@@ -2,11 +2,12 @@
 
 ### Requirement: Narrow viewports stack the preview toolbar below the heading
 
-When the preview header itself is narrow, it SHALL stack its heading above a wrapping toolbar and the view options, whatever the window's width or pointer type. Wider, the title SHALL share a row with the toolbar, above one row for the path, the facts and the view options. Controls MUST stay visible and tappable without crushing the title or overflowing horizontally, while the header stays pinned and opaque.
+When the preview header itself is narrow, it SHALL stack its heading above its controls, whatever the window's width or pointer type. Wider, the title SHALL share a row with the toolbar, above one row for the path, the facts under it and the view options. Controls MUST stay visible and tappable without crushing the title or overflowing horizontally, while the header stays pinned and opaque.
 
 #### Scenario: Stack at a width-based breakpoint without losing controls
 - **WHEN** the header is below the breakpoint chosen so portrait phones stack but landscape phones do not, regardless of pointer type
-- **THEN** the heading appears first in a column, followed by a separate toolbar row containing view segments and action icons, and a row with the view options
+- **THEN** the heading appears first in a column, followed by the view chooser and the view options, on one row while they fit it
+- **AND** the document's actions follow the chooser or, in touch mode, stand at the end of the title's row
 - **AND** every control MUST stay visible and tappable, the toolbar MUST NOT crush or clip the title, and the header MUST NOT overflow horizontally
 
 #### Scenario: Preserve header treatment while changing row layout
@@ -15,13 +16,13 @@ When the preview header itself is narrow, it SHALL stack its heading above a wra
 
 #### Scenario: Portrait phone shows title and controls on separate rows
 - **WHEN** the preview header renders at a portrait-phone width with a document active
-- **THEN** the heading occupies its own full-width row and the toolbar renders below it
+- **THEN** the title shares its row with the document's actions, and the view chooser and view options share the row below the path and the facts
 - **AND** all applicable controls (view segments, wrap, copy-source, outline) are visible and tappable
 - **AND** no horizontal page scroll is introduced
 
 #### Scenario: Landscape phone and desktop keep the single-row header
 - **WHEN** the preview header renders wider than the breakpoint
-- **THEN** the title and the toolbar share one row, and the path, type and facts take one row below, beside the view options where the view has any
+- **THEN** the title and the toolbar share one row, and the path and type, with the facts on a line under them, take one row below, beside the view options where the view has any
 
 #### Scenario: Preview squeezed by a neighbour
 - **WHEN** the sidebar, Chat or a right-docked terminal leaves the header narrow in a wide window
@@ -36,9 +37,9 @@ When the preview header itself is narrow, it SHALL stack its heading above a wra
 - **THEN** the path stays on one line, its folders shortening before the file's name and never breaking inside a word
 - **AND** the short SHA is hidden and the facts stay on one line
 
-#### Scenario: A nested path beside the facts
-- **WHEN** the row has no room for a nested path and every fact
-- **THEN** facts are left out whole, the last first, then the file's type, before a folder of the path is shortened
+#### Scenario: A nested path
+- **WHEN** the row has no room for a nested path and the file's type
+- **THEN** the type is left out before a folder of the path is shortened, and the facts on their own line are unaffected
 
 ### Requirement: Touch devices can adjust the preview text size
 On coarse-pointer devices the preview action bar SHALL provide a text-size control (`Aa`) that opens decrease and increase steps with the current size between them, and stays open while they are used. The size SHALL be a button that returns to 100%. They SHALL scale the document only, by a bounded scale (roughly 85% to 150%) with reflow, not a zoom. The step SHALL persist per device. A diff SHALL follow the scale. Fine-pointer devices SHALL NOT show the control.
@@ -89,23 +90,27 @@ Copy-source SHALL be offered in every view of a document. The outline toggle SHA
 
 #### Scenario: Source on a phone
 - **WHEN** Source is shown on a phone
-- **THEN** the view chooser, Copy and the text-size control share one row, with Wrap in the row of the view options below
+- **THEN** Copy and the text-size control are at the end of the title's row, and Wrap shares the view chooser's row
 
 #### Scenario: No document
 - **WHEN** a commit view or the empty state is shown
 - **THEN** neither button is shown
 
 ### Requirement: Preview controls are large enough to hit
-In touch mode every control in the preview header, the view options included, SHALL take a tap across at least 44 × 44 px of its own, not shared with a neighbour. In desktop mode each SHALL be at least 24 px in both directions.
+In touch mode every control in the preview header, the view options included, SHALL take a tap across at least 44 × 44 points of its own, not shared with a neighbour; where the page rests below scale 1, as on an iPhone Duo, at least 36 points of height SHALL do. Its text and the header's SHALL be at least 11 points. In desktop mode each control SHALL be at least 24 px in both directions.
 
 #### Scenario: Phone toolbar
 - **WHEN** a Markdown document is shown on a 390 px wide phone
 - **THEN** a tap 21 px from a control's centre, in any direction, reaches that control
-- **AND** the whole toolbar fits on one row
+- **AND** the view chooser, the change arrows and Wrap fit on one row in Diff, all drawn equally high and on one line
+
+#### Scenario: iPhone Duo
+- **WHEN** a document is shown in any view on any of the iPhone Duo's displays
+- **THEN** each control takes a tap across at least 44 × 36 points of its own, inside the page, and none covers another
 
 #### Scenario: Controls in the document
 - **WHEN** a document with metadata and a code block is shown on a phone
-- **THEN** the metadata card's heading and the code block's Copy button each take a tap across 44 px in both directions
+- **THEN** the metadata card's heading and the code block's Copy button each take a tap across 44 points in both directions
 
 ### Requirement: Opening a neighbour does not make the preview header flicker
 When Chat, the sidebar or the terminal opens, closes or changes its dock, the preview header SHALL be laid out for its new width in the first frame painted with it. Where the title and the toolbar still fit beside each other, the header SHALL keep its height.

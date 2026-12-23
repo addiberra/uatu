@@ -13,7 +13,7 @@ test.afterEach(async ({ request }) => {
   await request.post("/__e2e/reset");
 });
 
-test("code blocks expose a copy-to-clipboard control", async ({ page, request }) => {
+test("a code file is copied by the header's Copy, the only one it has", async ({ page, request }) => {
   await request.post("/__e2e/reset", {
     data: { extras: { "config.yaml": "key: value\nport: 4321\n" } },
   });
@@ -21,11 +21,12 @@ test("code blocks expose a copy-to-clipboard control", async ({ page, request })
   await installClipboardMock(page);
   await openTreeFile(page, "config.yaml");
 
-  const copyButton = page.locator("#preview pre .code-copy");
-  await expect(copyButton).toHaveCount(1);
+  await expect(page.locator("#preview pre.uatu-source-pre")).toBeVisible();
+  await expect(page.locator("#preview .code-copy")).toHaveCount(0);
 
+  const copyButton = page.locator("#copy-source-action");
   await copyButton.click();
-  await expect(copyButton).toHaveText("Copied!");
+  await expect(copyButton).toHaveClass(/is-copied/);
 
   const clipboard = await readClipboardMock(page);
   expect(clipboard).toBe("key: value\nport: 4321\n");
@@ -115,7 +116,7 @@ test("Markdown code block copy omits the trailing newline while preserving multi
   expect(await readClipboardMock(page)).toBe("git add .\ngit commit -m \"save\"");
 });
 
-test("split-view source pane and rendered AsciiDoc listing blocks keep verbatim copy contents", async ({ page, request }) => {
+test("a file in Both and rendered AsciiDoc listing blocks keep verbatim copy contents", async ({ page, request }) => {
   const markdownSource = "# Split Copy\n\n```bash\necho hello\n```\n";
   const asciidocSource = "= Guide\n\n[source,bash]\n----\nnpm test\necho done\n----\n";
   await request.post("/__e2e/reset", {
@@ -129,16 +130,16 @@ test("split-view source pane and rendered AsciiDoc listing blocks keep verbatim 
   await page.goto("/");
   await installClipboardMock(page);
 
-  // Split view: source pane keeps the file's trailing newline verbatim while
-  // the rendered pane strips only the Markdown fence's synthesized terminator.
+  // The file keeps its trailing newline verbatim, while the rendered pane strips
+  // only the Markdown fence's synthesized terminator.
   await openTreeFile(page, "split-copy.md");
   await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split.is-split-h")).toBeVisible();
 
-  const sourceCopy = page.locator("#preview pre.uatu-source-pre .code-copy");
-  await expect(sourceCopy).toHaveCount(1);
+  await expect(page.locator("#preview pre.uatu-source-pre .code-copy")).toHaveCount(0);
+  const sourceCopy = page.locator("#copy-source-action");
   await sourceCopy.click();
-  await expect(sourceCopy).toHaveText("Copied!");
+  await expect(sourceCopy).toHaveClass(/is-copied/);
   expect(await readClipboardMock(page)).toBe(markdownSource);
 
   const renderedCopy = page.locator("#preview pre[data-uatu-markdown-code] .code-copy");

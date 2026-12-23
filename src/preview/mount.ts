@@ -497,7 +497,6 @@ export async function renderSplitPayloads(
   attachLineNumbers(sourcePane);
   attachLinkScroll(sourcePane, renderedPane, renderedPayload.kind);
   applySourceWrap(sourcePane, wrapsNow());
-  attachCopyButtons(sourcePane);
   attachCopyButtons(renderedPane);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
 

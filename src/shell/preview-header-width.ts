@@ -7,16 +7,17 @@ import { coarsePointer, uiMode } from "./ui-mode";
 
 // Pane widths. Up to the first the preview is laid out as on a phone, without
 // a card; up to the second with less room around and inside the card.
-export const NARROW_PANE = 640;
+const NARROW_PANE = 640;
 const MEDIUM_PANE = 900;
 
 // Content widths of the header, in rem: its text and controls grow with the
 // reader's. Below the first the toolbar takes a row of its own (a finger's
 // toolbar is wider: larger buttons and the text size); below the last the facts
-// strip leaves out the author too.
+// strip leaves out the author too, and a finger's title has the row to itself.
 const NARROW_WIDTH = 33;
 const NARROW_WIDTH_COARSE = 41;
 const TIGHT_WIDTH = 22;
+const TIGHT_WIDTH_COARSE = 20;
 // A finger's toolbar with everything a document can bring to it. Narrower it
 // is short, and gives up what the view can do without.
 const FULL_TOOLBAR_COARSE = 33;
@@ -41,8 +42,14 @@ export function syncPreviewHeaderWidth(): void {
   const width = (header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
   const finger = coarsePointer() || uiMode() === "touch";
   const narrow = finger ? NARROW_WIDTH_COARSE : NARROW_WIDTH;
-  stamp(header, "width", width >= narrow ? null : width >= TIGHT_WIDTH ? "narrow" : "tight");
+  stamp(header, "width", width >= narrow ? null : width >= (finger ? TIGHT_WIDTH_COARSE : TIGHT_WIDTH) ? "narrow" : "tight");
   stamp(header, "toolbar", !finger || width >= FULL_TOOLBAR_COARSE ? null : "short");
+  // What a finger's title leaves for the document's actions at its row's end.
+  const actions = header.querySelector<HTMLElement>("#preview-action-bar");
+  const shown = Array.from(actions?.children ?? []).filter((child): child is HTMLElement => (child as HTMLElement).offsetWidth > 0);
+  const last = shown.at(-1);
+  const taken = finger && header.dataset.width === "narrow" && last ? `${last.offsetLeft + last.offsetWidth - shown[0]!.offsetLeft + 8}px` : "0px";
+  if (header.style.getPropertyValue("--preview-actions-width") !== taken) header.style.setProperty("--preview-actions-width", taken);
   // How much of a stacked header may scroll away under its title: the rows
   // between the title and the toolbar (styles.css, .preview-heading). On the
   // root, whose scroll padding clears the header.
@@ -54,11 +61,12 @@ export function syncPreviewHeaderWidth(): void {
     if (root.getPropertyValue("--preview-header-collapse") !== collapse) root.setProperty("--preview-header-collapse", collapse);
   }
   // Stacked, the view options are a row more to clear when they are there and
-  // do not share the actions' row.
+  // do not share another row.
   const options = header.querySelector<HTMLElement>(".view-options");
   if (options) {
-    const actions = header.querySelector<HTMLElement>("#preview-action-bar");
-    const shared = actions !== null && actions.offsetTop < options.offsetTop + options.offsetHeight && options.offsetTop < actions.offsetTop + actions.offsetHeight;
+    // The document's actions, or the view chooser.
+    const shared = [actions, header.querySelector<HTMLElement>("#view-control")]
+      .some(other => other !== null && other.offsetTop < options.offsetTop + options.offsetHeight && options.offsetTop < other.offsetTop + other.offsetHeight);
     const row = header.dataset.width && options.offsetHeight && !shared ? `${options.offsetHeight + parseFloat(getComputedStyle(header).rowGap || "0")}px` : "0px";
     const root = document.documentElement.style;
     if (root.getPropertyValue("--preview-options-row") !== row) root.setProperty("--preview-options-row", row);

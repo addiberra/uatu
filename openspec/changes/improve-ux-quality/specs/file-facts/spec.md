@@ -1,11 +1,15 @@
 ## ADDED Requirements
 
 ### Requirement: Facts and Git status never move the document
-The facts strip SHALL be one line of constant height whatever it holds, leaving out whole facts that have no room, the last first. Pending or repeated Git reads SHALL be named in it only once they take longer than about 700 ms. Author and commit already shown SHALL stay while they are read again.
+The facts strip SHALL be one line of constant height whatever it holds, leaving out whole facts that have no room, the last first; more room SHALL never show fewer. Pending or repeated Git reads SHALL be named in it only once they take longer than about 700 ms. Author and commit already shown SHALL stay while they are read again.
 
 #### Scenario: Files are saved repeatedly
 - **WHEN** the shown file is saved several times in a row, with Git answering quickly or slowly
 - **THEN** the header, the document and the sidebar's panes stay at the same position and height throughout
+
+#### Scenario: The preview gets wider
+- **WHEN** a file with uncommitted changes is shown in previews from 400 to 1100 px wide
+- **THEN** its author, its age and `uncommitted` are shown in each
 
 #### Scenario: An ordinary save
 - **WHEN** Git answers within half a second of a save

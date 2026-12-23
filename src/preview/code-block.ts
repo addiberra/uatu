@@ -79,8 +79,9 @@ export function applySourceWrap(container: HTMLElement, wrap: boolean): void {
   });
 }
 
+// Not on a whole file: the toolbar's Copy copies that.
 export function attachCopyButtons(container: HTMLElement) {
-  const blocks = container.querySelectorAll<HTMLPreElement>("pre");
+  const blocks = container.querySelectorAll<HTMLPreElement>("pre:not(.uatu-source-pre)");
   blocks.forEach(pre => {
     const code = pre.querySelector<HTMLElement>("code");
     if (!code) {

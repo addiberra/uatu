@@ -5,7 +5,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { expect, standardBeforeEach, test, waitForPreviewToSettle } from "./fixtures";
-import { DUO, PHONE, onDisplay } from "./foldable-helpers";
+import { DUO, PHONE, moveToDisplay, onDisplay, pageScrollTop, scrollPageTo } from "./foldable-helpers";
 import { expectViewerOpen } from "./media-viewer-helpers";
 import { openTreeFile } from "./tree-helpers";
 import { chooseLayout } from "./view-helpers";
@@ -122,6 +122,14 @@ test.describe("desktop", () => {
     await page.locator("#outline-toggle").click();
     await expect(stacked).toHaveCount(0);
     await expect(page.locator('[data-layout-value="split-h"]')).toHaveAttribute("aria-checked", "true");
+    // Wide enough for both: each column keeps a readable width beside it.
+    await page.setViewportSize({ width: 1500, height: 900 });
+    await page.locator("#outline-toggle").click();
+    await expect(page.locator("#document-outline")).toBeVisible();
+    await expect(stacked).toHaveCount(0);
+    expect(await page.locator("#preview .preview-pane-source").evaluate(pane => pane.getBoundingClientRect().width)).toBeGreaterThanOrEqual(400);
+    await page.locator("#outline-toggle").click();
+    await page.setViewportSize({ width: 1100, height: 900 });
 
     await page.locator("#view-diff").click();
     await page.locator('.uatu-diff-toolbar [data-style-value="split"]').click();
@@ -248,26 +256,33 @@ test.describe("desktop", () => {
     expect(seen).not.toContain("No document selected");
   });
 
-  test("Wrap follows the kind of file in a narrow preview until the reader chooses", async ({ page, request }) => {
+  test("Wrap follows the kind of file until the reader chooses, for prose and for code apart", async ({ page, request }) => {
     const prose = `${LONG}\nOne more line, itself long enough to pass the edge of a narrow preview by a good way.\n`;
     await open(page, request, "long.md", { extras: { ...EXTRAS, "code.ts": `export const value = "${"x".repeat(200)}";\n` }, git: true, dirty: { "long.md": prose } });
     await page.locator("#view-source").click();
-    await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "false");
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator("#preview pre.is-wrapped")).toBeVisible();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator("#preview pre.is-wrapped")).toBeVisible();
+    }
     await page.locator("#view-diff").click();
     await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "true");
     await page.goto("/code.ts");
     await expect(page.locator("#preview-path")).toHaveText("code.ts");
     await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "false");
 
-    // The reader's own choice holds for every file and width.
+    // The reader's own choice is for files of that kind, at any width.
     await wrapOn(page).click();
-    await wrapOn(page).click();
+    await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "true");
     await page.goto("/long.md");
     await expect(page.locator("#preview-path")).toHaveText("long.md");
+    await wrapOn(page).click();
+    await page.setViewportSize({ width: 1440, height: 844 });
+    await page.reload();
     await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "false");
+    await page.goto("/code.ts");
+    await expect(page.locator("#preview-path")).toHaveText("code.ts");
+    await expect(wrapOn(page)).toHaveAttribute("aria-pressed", "true");
   });
 
   test("what a view can be set to is in one place, and the document does not move for it", async ({ page, request }) => {
@@ -312,6 +327,7 @@ test.describe("desktop", () => {
   test("a diff's long line shows that it goes on, unified and split", async ({ page, request }) => {
     await open(page, request, "long.md", { git: true, dirty: { "long.md": `${LONG}\n${"wide ".repeat(80)}\n` } });
     await page.locator("#view-diff").click();
+    await wrapOn(page).click();
     for (const style of ["unified", "split"]) {
       await page.locator(`[data-style-value="${style}"]`).click();
       const code = page.locator(`diffs-container [data-code]`).last();
@@ -445,6 +461,55 @@ test.describe("desktop", () => {
     await expect(page.locator(".file-facts-added")).toBeInViewport();
   });
 
+  test("more room for the header never shows fewer facts", async ({ page, request }) => {
+    const file = "guides/architecture/decision.md";
+    await open(page, request, file, { extras: { [file]: LONG }, git: true, dirty: { [file]: `${LONG}\nMore.\n` } });
+    await page.locator("#sidebar-collapse").click();
+    const seen = () => page.locator(".file-facts-strip").evaluate(strip => {
+      const line = strip.getBoundingClientRect();
+      return [".file-facts-author", ".file-facts-freshness", ".file-facts-uncommitted"].filter(selector => {
+        const fact = strip.querySelector(selector);
+        const box = fact?.getBoundingClientRect();
+        return box && box.width > 0 && box.bottom <= line.bottom + 1 && box.right <= line.right + 1;
+      });
+    });
+    for (const view of ["rendered", "both", "source"]) {
+      await page.locator(`#view-${view}`).click();
+      for (const width of [540, 640, 720, 800, 900, 1024, 1200, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect.poll(seen, `${view} at ${width}px`).toEqual([".file-facts-author", ".file-facts-freshness", ".file-facts-uncommitted"]);
+      }
+    }
+  });
+
+  test("the layout choice stays out of Source when Chat closes", async ({ page, request }) => {
+    await open(page, request, "long.md");
+    await page.locator("#chat-panel-toggle, .chat-expand-strip").first().click();
+    await expect(page.locator("#chat-collapse")).toBeVisible();
+    await page.locator("#view-both").click();
+    await page.locator("#view-source").click();
+    await expect(page.locator("#wrap-toggle")).toBeVisible();
+    await page.locator("#chat-collapse").click();
+    await expect(page.locator("#chat-collapse")).toBeHidden();
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator(".uatu-layout-toolbar")).toBeHidden();
+    await page.locator("#view-both").click();
+    await expect(page.locator(".uatu-layout-toolbar")).toBeVisible();
+  });
+
+  test("a diagram is one button to assistive technology until it is zoomed", async ({ page, request }) => {
+    await open(page, request, "diagram-search.md");
+    await waitForPreviewToSettle(page);
+    const frame = page.locator("#preview .media-zoom-frame", { has: page.locator(".mermaid-trigger") }).first();
+    await frame.hover();
+    await expect(frame.locator('[data-zoom-action="expand"]')).toBeVisible();
+    await expect(frame.getByRole("button", { name: /fullscreen viewer/i })).toHaveCount(1);
+    await frame.getByRole("button", { name: "Zoom in", exact: true }).click();
+    await expect(frame.getByRole("button", { name: "Open fullscreen viewer" })).toHaveCount(1);
+    await frame.getByRole("button", { name: /^Fit/ }).click();
+    await expect(frame.getByRole("button", { name: /fullscreen viewer/i })).toHaveCount(1);
+  });
+
   test("selecting across a code block leaves its Copy button out", async ({ page, request }) => {
     await open(page, request, "long.md", { extras: { "long.md": "# Copying\n\nBefore.\n\n```sh\necho code\n```\n\nAfter.\n" } });
     await expect(page.locator("#preview .code-copy")).toHaveCount(1);
@@ -460,7 +525,7 @@ test.describe("touch", () => {
   test.use({ hasTouch: true, isMobile: true });
 
   for (const [name, display] of Object.entries({ phone: PHONE, ...DUO })) {
-    test(`every Preview control has 44px of its own and stays in one place: ${name}`, async ({ page, request }) => {
+    test(`every Preview control has a finger's room of its own and stays in one place: ${name}`, async ({ page, request }) => {
       await onDisplay(page, display);
       await open(page, request, "long.md", { git: true, dirty: { "long.md": `${LONG}\nOne more line.\n` } });
       if (await page.locator("#touch-tab-preview").isVisible()) await page.locator("#touch-tab-preview").tap();
@@ -468,21 +533,87 @@ test.describe("touch", () => {
         await page.locator(`#view-${view}`).tap();
         await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
         if (view === "diff") await expect(page.locator(".uatu-diff-host")).toBeVisible();
-        const problems = await page.evaluate(() => {
+        // Points: a page that rests below scale 1 draws a CSS pixel smaller. There
+        // the header keeps its height down.
+        const least = { width: 44 / display.rest - 0.1, height: (display.rest === 1 ? 44 : 36) / display.rest - 0.1 };
+        const problems = await page.evaluate(least => {
           const shown = [...document.querySelectorAll<HTMLElement>(".preview-header button, .view-options button, .uatu-diff-toolbar button")]
             .filter(button => button.checkVisibility() && button.getClientRects().length > 0);
           const boxes = shown.map(button => ({ name: button.id || button.textContent!.trim(), box: button.getBoundingClientRect() }));
-          const small = boxes.filter(({ box }) => box.width < 43.9 || box.height < 43.9).map(({ name, box }) => `${name} ${box.width}x${box.height}`);
+          const small = boxes.filter(({ box }) => box.width < least.width || box.height < least.height).map(({ name, box }) => `${name} ${box.width}x${box.height}`);
           const shared = boxes.flatMap((one, index) => boxes.slice(index + 1)
             .filter(two => Math.min(one.box.right, two.box.right) - Math.max(one.box.left, two.box.left) > 1 && Math.min(one.box.bottom, two.box.bottom) - Math.max(one.box.top, two.box.top) > 1)
             .map(two => `${one.name} over ${two.name}`));
           return { count: shown.length, small, shared, sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth };
-        });
+        }, least);
         expect(problems.count).toBeGreaterThan(4);
         expect({ ...problems, count: 0 }, view).toEqual({ count: 0, small: [], shared: [], sideways: false });
       }
     });
   }
+
+  test("the header of an iPhone Duo is read at 11 points or more", async ({ page, request }) => {
+    await onDisplay(page, DUO.folded);
+    await open(page, request, "long.md", { git: true, dirty: { "long.md": `${LONG}\nOne more line.\n` } });
+    for (const view of ["rendered", "diff"]) {
+      await page.locator(`#view-${view}`).tap();
+      await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
+      const small = await page.evaluate(rest => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(document.querySelector(".preview-header")!, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const parent = walker.currentNode.parentElement!;
+          if (walker.currentNode.textContent!.trim() && parent.checkVisibility() && !parent.closest(".sr-only") && parseFloat(getComputedStyle(parent).fontSize) * rest < 10.95) found.push(walker.currentNode.textContent!.trim());
+        }
+        return found;
+      }, DUO.folded.rest);
+      expect(small, view).toEqual([]);
+    }
+  });
+
+  test("a scrolled phone keeps two rows of the header in every view, drawn on one line", async ({ page, request }) => {
+    await onDisplay(page, PHONE);
+    await open(page, request, "long.md", { git: true, dirty: { "long.md": LONG.replaceAll("Paragraph 3", "Changed 3") } });
+    for (const view of ["rendered", "source", "diff"]) {
+      await page.locator(`#view-${view}`).tap();
+      await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
+      if (view === "diff") await expect(page.locator("#diff-navigation")).toBeVisible();
+      await scrollPageTo(page, 900);
+      await expect.poll(() => pageScrollTop(page)).toBeGreaterThan(500);
+      expect(await page.locator(".preview-header").evaluate(header => header.getBoundingClientRect().bottom), view).toBeLessThanOrEqual(100);
+      const middles = await page.locator(".preview-header").evaluate(header => ["#view-control", "#diff-next-change", "#wrap-toggle"]
+        .map(selector => header.querySelector<HTMLElement>(selector)!).filter(one => one.checkVisibility())
+        .map(one => { const box = one.getBoundingClientRect(); return Math.round(box.top + box.height / 2); }));
+      expect(new Set(middles).size, `${view}: ${middles}`).toBe(1);
+    }
+  });
+
+  test("the open viewer lays its media out again when the device unfolds, folds and turns", async ({ page, request }) => {
+    await onDisplay(page, DUO.folded);
+    await open(page, request, "diagram-search.md");
+    await waitForPreviewToSettle(page);
+    await page.locator(".mermaid-trigger").first().tap();
+    await expectViewerOpen(page);
+    const viewer = page.locator("dialog.media-viewer");
+    const state = () => viewer.evaluate(dialog => {
+      const drawing = dialog.querySelector("svg:not(button svg)")!.getBoundingClientRect();
+      const buttons = [...dialog.querySelectorAll("button")].filter(button => button.checkVisibility()).map(button => button.getBoundingClientRect());
+      return {
+        width: drawing.width, centre: Math.round((drawing.left + drawing.right) / 2 - innerWidth / 2),
+        inside: drawing.left >= -1 && drawing.right <= innerWidth + 1 && drawing.top >= -1 && drawing.bottom <= innerHeight + 1,
+        controls: buttons.length > 0 && buttons.every(box => box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight),
+      };
+    });
+    const folded = await state();
+    await moveToDisplay(page, DUO.unfoldedLandscape);
+    await expect.poll(async () => (await state()).width).toBeGreaterThan(folded.width * 1.5);
+    expect(await state()).toMatchObject({ inside: true, controls: true });
+    await moveToDisplay(page, DUO.unfoldedPortrait);
+    await expect.poll(async () => (await state()).inside).toBe(true);
+    await moveToDisplay(page, DUO.folded);
+    await expect.poll(async () => Math.abs((await state()).width - folded.width)).toBeLessThan(2);
+    expect(await state()).toEqual({ ...folded, width: expect.any(Number) });
+  });
 
   test("a diagram shows the way into the viewer before it is touched", async ({ page, request }) => {
     await onDisplay(page, PHONE);

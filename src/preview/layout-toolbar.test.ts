@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { parseHTML } from "linkedom";
 
 import type { ViewLayout } from "../shared/types";
-import { ensureLayoutToolbar } from "./layout-toolbar";
+import { ensureLayoutToolbar, syncLayoutToolbar } from "./layout-toolbar";
 
 function previewChrome() {
   const { document } = parseHTML(
@@ -35,6 +35,20 @@ describe("ensureLayoutToolbar", () => {
     expect(values).toEqual(["split-h", "split-v"]);
     expect(checkedValues(bar)).toEqual(["split-v"]);
     expect(bar.querySelector(".uatu-layout-toolbar-segment.is-active")?.getAttribute("data-layout-value")).toBe("split-v");
+  });
+
+  test("a change of width never brings it into a view other than Both", () => {
+    const { bar, onSelect } = previewChrome();
+    ensureLayoutToolbar(bar, true, "split-h", onSelect);
+    const toolbar = bar.querySelector<HTMLElement>(".uatu-layout-toolbar")!;
+    // Source is chosen, then Chat opens and is collapsed again.
+    ensureLayoutToolbar(bar, false, "single", onSelect);
+    for (const fits of [false, true]) {
+      syncLayoutToolbar(toolbar, "single", fits);
+      expect(toolbar.hasAttribute("hidden")).toBe(true);
+    }
+    ensureLayoutToolbar(bar, true, "split-h", onSelect);
+    expect(toolbar.hasAttribute("hidden")).toBe(false);
   });
 
   test("a later render updates the same toolbar and buttons in place instead of rebuilding them", () => {

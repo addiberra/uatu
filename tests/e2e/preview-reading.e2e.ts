@@ -202,19 +202,23 @@ test("margins, card and gutters follow the pane's width, not the window's", asyn
   await captureScreenshot(page, testInfo, "narrow-pane-wide-window");
 });
 
-test("running text keeps to a readable measure while tables and code use the width", async ({ page, request }) => {
+test("a document reads in one centred column that only a wide table or code block grows out of", async ({ page, request }) => {
   await openReading(page, request);
   await page.setViewportSize({ width: 1920, height: 900 });
-  const widths = () => page.evaluate(() => {
-    const width = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().width;
-    return { text: width("#preview > p"), code: width("#preview pre"), table: width("#preview table"), heading: width("#preview h1") };
+  const boxes = () => page.evaluate(() => {
+    const card = document.querySelector("#preview")!.getBoundingClientRect();
+    const box = (element: Element) => { const rect = element.getBoundingClientRect(); return { width: Math.round(rect.width), off: Math.round(Math.abs((rect.left + rect.right) / 2 - (card.left + card.right) / 2)) }; };
+    const code = (text: string) => box([...document.querySelectorAll("#preview pre")].find(pre => pre.textContent!.includes(text))!);
+    return { text: box(document.querySelector("#preview > p")!), heading: box(document.querySelector("#preview h1")!), short: code("echo short"), code: code("goes_on"), table: box(document.querySelector("#preview table")!) };
   });
-  await expect.poll(async () => (await widths()).code).toBeGreaterThan(1200);
-  const wide = await widths();
-  expect(wide.text).toBeLessThanOrEqual(680);
-  expect(wide.text).toBeGreaterThan(600);
-  expect(wide.table).toBeGreaterThan(1200);
-  expect(wide.heading).toBeGreaterThan(1200);
+  await expect.poll(async () => (await boxes()).code.width).toBeGreaterThan(1200);
+  const wide = await boxes();
+  expect(wide.text.width).toBeLessThanOrEqual(680);
+  expect(wide.text.width).toBeGreaterThan(600);
+  expect(wide.heading).toEqual(wide.text);
+  expect(wide.short).toEqual(wide.text);
+  expect(wide.table.width).toBeGreaterThan(1200);
+  for (const box of Object.values(wide)) expect(box.off).toBeLessThanOrEqual(1);
 });
 
 test("code, tables and Source show on which side they go on", async ({ page, request }, testInfo) => {
@@ -236,6 +240,8 @@ test("code, tables and Source show on which side they go on", async ({ page, req
 
   await page.locator("#view-source").click();
   const source = "#preview pre.uatu-source-pre > code";
+  await expect.poll(() => sides(source)).toEqual({ start: false, end: false });
+  await page.locator("#wrap-toggle").click();
   await expect.poll(() => sides(source)).toEqual({ start: false, end: true });
   await page.locator("#wrap-toggle").click();
   await expect.poll(() => sides(source)).toEqual({ start: false, end: false });
@@ -329,7 +335,7 @@ for (const width of [390, 320]) {
   test.describe(`a phone ${width}px wide`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
 
-    test("the header shrinks to its title and toolbar once scrolled, and nothing jumps", async ({ page, request }, testInfo) => {
+    test("the header shrinks to its title and its controls once scrolled, and nothing jumps", async ({ page, request }, testInfo) => {
       await openReading(page, request);
       const state = () => page.evaluate(() => {
         const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
@@ -341,7 +347,7 @@ for (const width of [390, 320]) {
       await page.evaluate(() => window.scrollTo(0, 900));
       await expect.poll(async () => (await state()).scroll).toBe(900);
       const scrolled = await state();
-      expect(scrolled.visible).toBeLessThanOrEqual(width === 320 ? 140 : 95);
+      expect(scrolled.visible).toBeLessThanOrEqual(width === 320 ? 140 : 100);
       expect(scrolled.visible).toBeLessThan(top.visible - 30);
       // The box, the page and the document's place in it are as they were.
       expect(scrolled).toMatchObject({ height: top.height, page: top.page, text: top.text });
@@ -377,9 +383,11 @@ for (const width of [390, 320]) {
       // A long line further down is no reason for a strip above the first.
       const padding = () => page.locator("#preview pre:has-text('echo first') > code").evaluate(code => parseFloat(getComputedStyle(code).paddingTop));
       expect(await padding()).toBeLessThan(16);
-      // Source: its first line, `# Reading`, is short too.
+      // Source has no Copy of its own, and starts at once.
       await page.locator("#view-source").tap();
-      await expect(page.locator("#preview pre.uatu-source-pre > code")).toHaveCSS("padding-top", /^12\./);
+      await expect(page.locator("#preview pre.uatu-source-pre")).toBeVisible();
+      await expect(page.locator("#preview .code-copy")).toHaveCount(0);
+      expect(await page.locator("#preview pre.uatu-source-pre").evaluate(pre => pre.querySelector(".uatu-cl")!.getBoundingClientRect().top - document.querySelector(".preview-header")!.getBoundingClientRect().bottom)).toBeLessThan(26);
     });
   });
 }

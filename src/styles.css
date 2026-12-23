@@ -153,10 +153,14 @@
   --surface-subtle: light-dark(#f6f8fa, #161b22);
   /* The selected choice of every segmented control (All/Recent/Changed,
      Rendered/Source/Diff, the layouts, Since base). In dark the raised surface
-     is the track's own colour, so the pill has a lighter fill and an edge. */
+     is the track's own colour, so the pill has a lighter fill. */
   --segment-selected-bg: light-dark(#ffffff, #30363d);
   --segment-selected-fg: light-dark(#0969da, #79c0ff);
-  --segment-selected-shadow: 0 0 0 1px light-dark(transparent, #6e7681), 0 1px 2px rgba(36, 41, 47, 0.08);
+  --segment-selected-shadow: 0 0 0 1px var(--control-edge), 0 1px 2px rgba(36, 41, 47, 0.08);
+  /* What a control's state is told by, the edge of the selected choice and the
+     track of a switch that is off: 3:1 against every surface around it. The
+     Hub's pages define the same (shared/control-contrast.test.ts). */
+  --control-edge: light-dark(#818b98, #6e7681);
   /* The pinned chat progress tracks (todo list, subagents) sit against this
      rather than --surface-raised. It has to differ from --surface-raised in
      BOTH schemes so the tracks read as their own tier: in dark, the three
@@ -2734,6 +2738,17 @@ html[data-ui-mode="touch"] .search-hit {
   html[data-ui-mode="touch"] :is(.find-toggle, .find-nav-button) { flex: 0 0 auto; }
 }
 
+/* The bar floats over the text, so its buttons are 36 points: seven of them. */
+html[data-ui-mode="touch"] .find-bar-inner :is(.find-toggle, .find-nav-button) {
+  min-width: calc(var(--touch-target) * 9 / 11);
+  height: calc(var(--touch-target) * 9 / 11);
+  font-size: max(0.8rem, var(--touch-label));
+}
+
+html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
+  font-size: max(0.78rem, var(--touch-label));
+}
+
 /* A desktop's panels are often no wider: the field and the count take the
    first row, the buttons the second. */
 @container (max-width: 34rem) {
@@ -2744,7 +2759,7 @@ html[data-ui-mode="touch"] .search-hit {
 
 /* The narrowest have no room for the field beside six buttons: the field and
    the count take the first row, the buttons the second. */
-@container (max-width: 22.5rem) {
+@container (max-width: 31rem) {
   html[data-ui-mode="touch"] .find-bar-inner { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.25rem; }
   html[data-ui-mode="touch"] .find-query { flex: 1 1 8rem; }
 }
@@ -3926,16 +3941,20 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   color: rgba(230, 237, 243, 0.55);
 }
 
-/* Two rows: the title beside the toolbar, then the path and the facts beside
-   the view options. The second is as tall without options, so the document
-   stays where it is from one view to the next. The header's
+/* Two rows: the title beside the toolbar, then the path over the facts beside
+   the view options. The facts have a line of their own at every width, so a
+   wider header never shows fewer. The second row is as tall without options, so
+   the document stays where it is from one view to the next. The header's
    own width arranges it, not the window's: the sidebar, Chat and a right-docked
    terminal all narrow the preview.
    shell/preview-header-width.ts stamps it as data-width; see the rules after .preview-toolbar. */
 .preview-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(2rem, auto);
+  /* The toolbar is over the last two columns and the options in the last, so the
+     facts have what the options leave, not what the wider toolbar does: the last
+     column never grows past the options, so the rest is the one before. */
+  grid-template-columns: minmax(0, 1fr) max-content minmax(max-content, 0);
+  grid-template-rows: auto minmax(2.4rem, auto);
   align-items: center;
   gap: 0.2rem 1.25rem;
   position: sticky;
@@ -3984,53 +4003,15 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
 }
 
 .preview-details {
-  grid-column: 1;
+  grid-column: 1 / 3;
   grid-row: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.2rem 0.9rem;
-}
-
-/* One line. Without room for a fact beside the whole path, the facts wrap to a
-   second one, which is not shown. */
-.preview-header:not([data-width], :has(.preview-reload-notice:not([hidden]), .preview-stale:not(:empty))) .preview-details {
-  flex-wrap: wrap;
-  max-height: 1.4rem;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.1rem;
 }
 
 .preview-header:not(:has(> .view-options > :not([hidden]))) .preview-details {
   grid-column: 1 / -1;
-}
-
-/* The path says which file this is: the facts give way to it, the last of them
-   first, and only then its folders. */
-.preview-details > .preview-meta {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-.preview-header:not([data-width]) .file-facts-strip {
-  flex: 1 1 5.5rem;
-}
-
-/* A diff's counts come first and are short. */
-.preview-header:not([data-width]) .file-facts-strip:has(> .file-facts-freshness:first-child) {
-  flex-basis: 3rem;
-}
-
-/* Where they would not fit beside the path, the type gives way to them. */
-.preview-shell[data-pane="medium"] .preview-header:not([data-width]):has(.file-facts-strip:not([hidden]) > .file-facts-freshness:first-child .file-facts-added) .preview-type {
-  display: none;
-}
-
-.preview-header:not([data-width]) .file-facts-author {
-  max-width: 8rem;
-}
-
-/* A notice beside the path takes what it needs; the facts go below it. */
-.preview-details:has(.preview-reload-notice:not([hidden])) {
-  flex-wrap: wrap;
 }
 
 .preview-heading h2 {
@@ -4070,7 +4051,7 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
 .preview-file {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 1.4rem 0.5rem;
   min-width: 0;
   max-width: 100%;
   /* The kind of file goes before the path is shortened: it wraps to a line
@@ -4140,6 +4121,14 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
+  max-width: 100%;
+}
+
+/* One longer than the whole line is cut with an ellipsis. */
+.file-facts-part > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .file-facts-author {
@@ -4323,8 +4312,8 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
     position: absolute;
     left: 50%;
     top: 50%;
-    width: max(100%, 44px);
-    height: 44px;
+    width: max(100%, var(--touch-target));
+    height: var(--touch-target);
     transform: translate(-50%, -50%);
   }
 }
@@ -4337,6 +4326,7 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
    controls instead of one continuous segmented set. */
 .preview-toolbar {
   display: inline-flex;
+  grid-column: 2 / -1;
   justify-self: end;
   align-items: center;
   gap: 0.5rem;
@@ -4356,7 +4346,7 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
    (Side by side / Stacked, Unified / Split, the changes, Wrap). */
 .view-options {
   grid-row: 2;
-  grid-column: 2;
+  grid-column: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4398,13 +4388,12 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
 
 .preview-header[data-width] .preview-details {
   grid-area: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
 }
 
 /* In a row of its own it fills that row: the chooser at its start, the
    document's actions at its end. */
 .preview-header[data-width] .preview-toolbar {
+  grid-column: auto;
   justify-self: stretch;
   flex-wrap: wrap;
 }
@@ -4449,12 +4438,98 @@ html[data-ui-mode="touch"] .preview-header[data-width="tight"] #preview-action-b
   grid-column: 2;
 }
 
-html[data-ui-mode="touch"] .preview-header[data-toolbar] .preview-toolbar {
-  column-gap: 0.25rem;
+html[data-ui-mode="touch"] .preview-header[data-toolbar] .view-segment {
+  font-size: max(0.75rem, var(--touch-label));
 }
 
-html[data-ui-mode="touch"] .preview-header[data-toolbar] .view-segment {
-  padding-inline: 0.15rem;
+/* With the largest text the views take a second line, not a scroll sideways. */
+html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control {
+  flex-wrap: wrap;
+  height: auto;
+  max-width: 100%;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control:has(#view-both:not([hidden])) .view-segment {
+  padding-inline: 0.25rem;
+}
+
+/* Otherwise the document's actions stand at the end of the title's row, and the
+   chooser shares its row with the view options while they fit: two rows are all
+   that stays when the document scrolls. The actions are a line of no height
+   above the title, which leaves them their width (preview-header-width.ts). */
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.125rem;
+  --preview-header-pad: 0.45rem;
+  padding-block: 0.45rem;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .view-options {
+  column-gap: 0.125rem;
+}
+
+/* A button on its own is its target, its frame included. */
+html[data-ui-mode="touch"] .preview-header[data-width] .wrap-control .view-segment {
+  margin-inline: -3px;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width] .wrap-control .view-segment::before {
+  inset-inline: 3px;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #diff-navigation {
+  gap: 0;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #diff-navigation .action-icon::before {
+  inset-inline: 2px;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .preview-toolbar {
+  display: contents;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .preview-heading {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+/* No gap under a line of no height. */
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"]:has(#preview-action-bar > .action-icon:not([hidden])) .preview-heading {
+  margin-top: -0.45rem;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-height: calc(var(--preview-control) - 6px);
+  padding-right: var(--preview-actions-width, 0px);
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-action-bar {
+  order: -1;
+  flex: 0 0 100%;
+  align-items: flex-start;
+  justify-content: flex-end;
+  height: 0;
+  margin: 0;
+  position: sticky;
+  top: calc(var(--pin-top, var(--surface-top)) + var(--preview-header-pad));
+  z-index: 2;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-action-bar > .action-icon {
+  margin-top: 0;
+  top: -3px;
+}
+
+/* Four views and a diff's buttons share the row; the count is told with each
+   step (#diff-change-status). */
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"][data-toolbar]:has(#view-both:not([hidden])) .diff-change-count {
+  display: none;
 }
 
 /* There an action the view cannot use gives its room up. */
@@ -4493,7 +4568,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] .preview-heading {
 
 html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   position: sticky;
-  top: calc(var(--surface-top) + var(--preview-header-pad));
+  top: calc(var(--pin-top, var(--surface-top)) + var(--preview-header-pad));
   z-index: 1;
   background: var(--preview-surface);
   /* Covers the rows in the padding above it as well. */
@@ -4561,16 +4636,12 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   width: 2.1rem;
   height: 1.15rem;
   border-radius: 999px;
-  background: light-dark(#cfd5db, #30363d);
+  background: var(--control-edge);
   transition: background-color 0.15s ease;
 }
 
 .follow-switch[aria-pressed="true"] .follow-switch-track {
   background: var(--accent);
-}
-
-.follow-switch:disabled .follow-switch-track {
-  background: light-dark(#cfd5db, #30363d);
 }
 
 .follow-switch-thumb {
@@ -5308,14 +5379,28 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   max-width: none;
 }
 
-/* Running text keeps to a line the eye can follow back, about 90 characters.
-   Tables, code, diagrams and pictures use the card's whole width. */
+/* One column for the whole document, centred in the card: its text, headings,
+   rules, code and pictures share its edges, and running text keeps to a line the
+   eye can follow back, about 90 characters. A table or a code block that needs
+   more grows out of it to both sides, as far as the card goes; a diagram is
+   centred on the same axis. Asciidoctor nests its blocks in sections, which
+   are the card's width themselves. */
 .preview.markdown-body {
-  --prose-measure: calc(42 * 16px * var(--preview-text-scale, 1));
+  --prose-measure: calc(42 * var(--preview-text));
 }
 
-.preview :is(p:not(:has(img, video, .media-zoom-frame)), li, dt, dd, blockquote, .markdown-alert, .toc, .sidebarblock, .exampleblock, .admonitionblock) {
+:is(.preview:not(.is-split), .preview-pane-rendered, .preview :where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble))
+  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .new-workspace) {
+  box-sizing: border-box;
   max-width: var(--prose-measure);
+  margin-inline: auto;
+}
+
+:is(.preview:not(.is-split), .preview-pane-rendered, .preview :where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble))
+  > :is(pre, table, .listingblock, .literalblock):not(.uatu-source-pre) {
+  width: fit-content;
+  min-width: min(100%, var(--prose-measure));
+  max-width: 100%;
 }
 
 .preview.empty {
@@ -5420,8 +5505,14 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 
 @media (pointer: coarse) {
   .metadata-card-summary {
-    min-height: 44px;
-    padding-block: 0.8rem;
+    /* Its text stands in the middle, whatever a point is worth here. */
+    box-sizing: border-box;
+    min-height: var(--touch-target);
+    padding-block: calc((var(--touch-target) - 1.6em) / 2);
+  }
+
+  .metadata-card :is(.metadata-card-summary-label, .metadata-card-summary-count) {
+    font-size: max(0.75rem, var(--touch-label));
   }
 }
 
@@ -5552,6 +5643,18 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   position: relative;
 }
 
+/* A whole file is the card's content, not a block on it. */
+.preview pre.uatu-source-pre {
+  --source-surface: var(--surface);
+  margin: 0;
+  border-radius: 0;
+  background: var(--source-surface);
+}
+
+:where(.preview-shell[data-pane="narrow"]) .preview pre.uatu-source-pre {
+  --source-surface: var(--preview-surface);
+}
+
 /* The code scrolls inside its block, so the block's Copy button stays put.
    Padded once: the highlighter's stylesheet pads it as well. */
 .preview pre:has(> code) {
@@ -5604,12 +5707,12 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 
 .preview pre.uatu-source-pre::before {
   left: 0;
-  background: linear-gradient(to left, transparent, var(--surface-subtle));
+  background: linear-gradient(to left, transparent, var(--source-surface));
 }
 
 .preview pre.uatu-source-pre::after {
   right: 0;
-  background: linear-gradient(to right, transparent, var(--surface-subtle));
+  background: linear-gradient(to right, transparent, var(--source-surface));
 }
 
 /* Per-line gutter. Each source line is a `.uatu-cl` block; its number is drawn
@@ -5630,7 +5733,7 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   /* `normal` so the real `\n` separators between `.uatu-cl` blocks collapse;
      each line restores `pre` for its own content below. */
   white-space: normal;
-  padding: 0.8rem 0;
+  padding: 0;
 }
 
 .preview pre.has-line-numbers .uatu-cl {
@@ -5742,7 +5845,7 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   .preview pre:has(> .code-copy) > code {
     padding-top: clamp(
       0.8rem,
-      (var(--first-line-length, 0) * 1ch + var(--uatu-ln-width, 1rem) + 3.6rem - 100%) * 1000,
+      (var(--first-line-length, 0) * 1ch + 4.6rem - 100%) * 1000,
       2.4rem
     );
   }
@@ -5753,10 +5856,12 @@ html[data-ui-mode="touch"] .overview-details-toggle {
     /* The block clips what is above it, 20px from the button's middle. */
     top: calc(50% + 2px);
     left: 50%;
-    width: max(100%, 44px);
-    height: 44px;
+    width: max(100%, var(--touch-target));
+    height: var(--touch-target);
     transform: translate(-50%, -50%);
   }
+
+  .preview .code-copy { font-size: max(0.7rem, var(--touch-label)); }
 }
 
 .preview img {
@@ -5774,7 +5879,7 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 }
 
 @media (hover: none) {
-  .preview .mermaid { padding: 2.3rem 0 3.2rem; }
+  .preview .mermaid { padding: calc(max(2.75rem, var(--touch-target)) - 0.45rem) 0 calc(max(2.75rem, var(--touch-target)) + 0.45rem); }
 }
 
 /* Un-rendered (lazily deferred) diagram slot. Reserves a minimum height so
@@ -6195,8 +6300,8 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 
 @media (pointer: coarse) {
   .media-zoom-button {
-    width: 2.75rem;
-    height: 2.75rem;
+    width: max(2.75rem, var(--touch-target));
+    height: max(2.75rem, var(--touch-target));
     font-size: 1.2rem;
   }
 
@@ -7169,20 +7274,26 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   display: none;
 }
 
-/* Touch target sizes, matching the 44px the preview toolbar already guarantees.
-   Keyed on the pointer rather than the presentation: an iPad in desktop mode
-   showing the rail still has no cursor. `padding-block` and not the `padding`
-   shorthand — the per-level `padding-left` indentation rules above must
+/* Touch target sizes. Keyed on the pointer rather than the presentation: an
+   iPad in desktop mode showing the rail still has no cursor. `padding-block` and
+   not the `padding` shorthand — the per-level `padding-left` indentation rules above must
    survive, and the shorthand would reset them to zero. */
 @media (pointer: coarse) {
   .uatu-outline-link {
-    min-height: 44px;
-    padding-block: 0.78rem;
+    display: flow-root;
+    align-content: center;
+    min-height: var(--touch-target);
+    padding-block: 0.2rem;
+    font-size: max(0.78rem, 1.1 * var(--touch-label));
   }
 
+  .uatu-outline-link[hidden] { display: none; }
+
+  .uatu-outline-title { font-size: max(0.78rem, 1.1 * var(--touch-label)); }
+
   .uatu-outline-head button {
-    width: 44px;
-    height: 44px;
+    width: var(--touch-target);
+    height: var(--touch-target);
   }
 }
 
@@ -7377,28 +7488,44 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   width: 100%;
 }
 
-/* Touch mode: every preview control is a 44px box. What is drawn of it is
-   shorter, on a layer inside, and the rest reaches over the padding around it,
-   so the header stays short and no two overlap. */
-html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon) {
+/* Touch mode: every preview control takes a finger's target, wide in full and
+   tall as far as the rows allow (39 points on an iPhone Duo). What is drawn of
+   it is 6px shorter, the chooser and the buttons alike, and the rest reaches
+   over the gaps around it, so the header stays short and no two overlap. */
+html[data-ui-mode="touch"] .preview-header {
+  --preview-control: min(var(--touch-target), 52px);
+}
+
+html[data-ui-mode="touch"] .preview-header .view-control {
+  box-sizing: border-box;
+  height: calc(var(--preview-control) - 6px);
+  padding: 2px;
+}
+
+html[data-ui-mode="touch"] .preview-header :is(.view-segment, .action-icon) {
   position: relative;
   isolation: isolate;
   box-sizing: border-box;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  margin-block: -6px;
+  min-width: var(--touch-target);
+  min-height: var(--preview-control);
+  margin-block: -3px;
   border-color: transparent;
   background: none;
   box-shadow: none;
 }
 
-html[data-ui-mode="touch"] .view-segment {
-  padding-inline: 0.35rem;
-  font-size: 0.8rem;
+html[data-ui-mode="touch"] .preview-header .view-segment {
+  margin-block: -6px;
+  padding-inline: 0.5rem;
+  font-size: max(0.8rem, var(--touch-label));
 }
 
-html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon)::before {
+html[data-ui-mode="touch"] .preview-header .text-size-action {
+  font-size: max(0.8rem, var(--touch-label));
+}
+
+html[data-ui-mode="touch"] .preview-header :is(.view-segment, .action-icon)::before {
   content: "";
   position: absolute;
   inset: 6px 0;
@@ -7406,13 +7533,13 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon)::bef
   border-radius: 0.3rem;
 }
 
-html[data-ui-mode="touch"] :is(.view-segment.is-active, .wrap-control .view-segment[aria-pressed="true"])::before {
+html[data-ui-mode="touch"] .preview-header :is(.view-segment.is-active, .wrap-control .view-segment[aria-pressed="true"])::before {
   background: var(--segment-selected-bg);
   box-shadow: var(--segment-selected-shadow);
 }
 
 html[data-ui-mode="touch"] .preview-header .action-icon::before {
-  inset: 5px 1px;
+  inset: 3px 0;
   border: 1px solid var(--border-soft);
   border-radius: 0.4rem;
   background: var(--surface-muted);
@@ -7427,8 +7554,9 @@ html[data-ui-mode="touch"] .preview-header .action-icon:is(.is-copied, .is-faile
   border-color: currentColor;
 }
 
-html[data-ui-mode="touch"] .preview-header .preview-action-bar {
-  gap: 0;
+/* The path, the facts and the type are read on the glass too. */
+html[data-ui-mode="touch"] .preview-header :is(#preview-path, .file-facts-strip, .file-facts-sha, .diff-change-count, .preview-type, .preview-updated, .preview-stale, .preview-reload-notice) {
+  font-size: max(0.72rem, var(--touch-label));
 }
 
 /* Around what is drawn, not over the neighbours' text. */
@@ -7440,9 +7568,9 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon):focu
   outline: var(--focus-ring);
 }
 
-/* A diff is rows edge to edge, with its own gutter: the card needs no page
-   margin around it, and gives the code that room. */
-.preview-shell:not([data-pane="narrow"]) .preview:has(> .uatu-diff-host) {
+/* A diff or a whole file is rows edge to edge, with its own gutter: the card
+   needs no page margin around it, and gives the code that room. */
+.preview-shell:not([data-pane="narrow"]) :is(.preview:has(> :is(.uatu-diff-host, .uatu-source-pre)), .preview-pane-source) {
   padding: 0.75rem;
 }
 
@@ -7494,7 +7622,8 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon):focu
 }
 
 html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions button) {
-  min-height: 44px;
+  min-height: var(--touch-target);
+  font-size: max(0.82rem, var(--touch-label));
 }
 
 .uatu-diff-fallback {
@@ -7724,13 +7853,15 @@ html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions 
    land on those too (the custom property inherits from #preview). */
 .preview.markdown-body,
 .preview .preview-pane.markdown-body {
-  font-size: calc(16px * var(--preview-text-scale, 1));
+  /* At least 14 points on the glass, as the fields around it grow too. */
+  --preview-text: calc(max(16px, 14px / var(--rest-scale, 1)) * var(--preview-text-scale, 1));
+  font-size: var(--preview-text);
 }
 
 /* A diff's rows live in Pierre's shadow root, which reads its size here. */
 .preview diffs-container {
-  --diffs-font-size: calc(13px * var(--preview-text-scale, 1));
-  --diffs-line-height: calc(20px * var(--preview-text-scale, 1));
+  --diffs-font-size: calc(max(13px, var(--touch-label)) * var(--preview-text-scale, 1));
+  --diffs-line-height: calc(max(20px, 1.5 * var(--touch-label)) * var(--preview-text-scale, 1));
 }
 
 /* Desktop chat panel (chat-side-panel change): Preview and Chat are
@@ -11620,9 +11751,9 @@ html[data-ui-mode="touch"] .preview-header {
   top: var(--surface-top);
 }
 
-/* Each row's controls reach 6px past what is drawn of them. */
+/* Each row's controls reach 3px past what is drawn of them. */
 html[data-ui-mode="touch"] .preview-header:not([data-width]) {
-  row-gap: 0.6rem;
+  row-gap: 0.5rem;
   grid-template-rows: auto minmax(2.45rem, auto);
 }
 
@@ -11893,6 +12024,7 @@ html[data-ui-mode="touch"]:not([data-split="side"], [data-split="stacked"]) .pre
    stick against: the offset that keeps it under the top inset while the page
    scrolls would push it that far down, over the layout chooser. */
 html[data-ui-mode="touch"]:not([data-split="side"], [data-split="stacked"]) .preview-shell:has(> .preview.is-split) .preview-header {
+  --pin-top: 0px;
   top: 0;
 }
 
@@ -14947,7 +15079,7 @@ html[data-ui-mode="touch"] diffs-container {
   /* Slimmer "N unmodified lines" rows and gaps around them. */
   --diffs-gap-block: 4px;
   --uatu-diff-separator-height: 24px;
-  --uatu-diff-number-size: calc(0.7rem * var(--preview-text-scale, 1));
+  --uatu-diff-number-size: calc(max(0.7rem, var(--touch-label)) * var(--preview-text-scale, 1));
   --uatu-diff-number-pad-start: 0.7ch;
   --uatu-diff-number-pad-end: 0.5ch;
   --uatu-diff-number-gap: 0.9ch;
@@ -14956,7 +15088,7 @@ html[data-ui-mode="touch"] diffs-container {
   --diffs-min-number-column-width: 1ch;
 }
 :where(.preview-shell[data-pane="narrow"]) diffs-container {
-  --uatu-diff-number-size: calc(0.7rem * var(--preview-text-scale, 1));
+  --uatu-diff-number-size: calc(max(0.7rem, var(--touch-label)) * var(--preview-text-scale, 1));
   --uatu-diff-number-pad-start: 0.7ch;
   --uatu-diff-number-pad-end: 0.5ch;
   --uatu-diff-number-gap: 0.9ch;
@@ -15047,7 +15179,7 @@ html[data-layout-offer][data-ui-mode="desktop"] .app-shell { padding-bottom: cal
     font-size: max(var(--zoom-free-text, 16px), 0.72rem);
   }
 
-  .uatu-outline-filter { font-size: max(var(--zoom-free-text, 16px), 0.78rem); }
+  .uatu-outline-filter { min-height: calc(var(--touch-target) - 6px); font-size: max(var(--zoom-free-text, 16px), 0.78rem); }
   .search-query { font-size: max(var(--zoom-free-text, 16px), 0.82rem); }
   .find-query,
   .terminal-auth-input {
