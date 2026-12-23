@@ -6,7 +6,7 @@ import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { test, expect } from "./hub-fixtures";
+import { chooseMore, test, expect } from "./hub-fixtures";
 import { captureScreenshot } from "./evidence";
 
 test.use({ hubWorkspaces: ["alpha", "beta", "gamma"], hubCredentials: true, hubWorktrees: true });
@@ -48,9 +48,16 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const alpha = section(page, "alpha");
     const open = alpha.getByRole("button", { name: "Open alpha", exact: true });
     await expect(open).toHaveClass(/primary/);
-    // Renaming looks like the other secondary actions beside it.
-    const style = (name: string) => alpha.getByRole("button", { name, exact: true }).evaluate(node => { const { borderTopColor, borderTopWidth, color, backgroundColor } = getComputedStyle(node); return { borderTopColor, borderTopWidth, color, backgroundColor }; });
-    expect(await style("Rename workspace alpha")).toEqual(await style("Add worktree to alpha"));
+    // Name, Open and Stop share the first line; Add worktree and More, the
+    // heading's. Rare actions are in More alone.
+    const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+    const link = alpha.getByRole("link", { name: "alpha: main (main checkout)", exact: true });
+    await expect(link).toHaveText("main");
+    expect(Math.abs(await middle(link) - await middle(open))).toBeLessThan(4);
+    const more = alpha.getByRole("button", { name: "More actions for alpha", exact: true });
+    expect(Math.abs(await middle(more) - await middle(alpha.getByRole("button", { name: "Add worktree to alpha", exact: true })))).toBeLessThan(2);
+    await expect(alpha.getByRole("button", { name: /^(Rename|Remove)/ })).toHaveCount(0);
+    expect((await alpha.boundingBox())!.height).toBeLessThan(size.width < 600 ? 210 : 160);
     // A row's text keeps a readable width beside or above its actions.
     expect((await alpha.locator(".row[data-workspace] .row-main").boundingBox())!.width).toBeGreaterThan(size.width < 600 ? 280 : 250);
     const tops = await page.locator(".hub-nav :is(a, button)").evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
@@ -67,7 +74,14 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     await expect(stop).toHaveCount(0);
     await expect(open).toBeVisible();
 
-    await alpha.getByRole("button", { name: "Rename workspace alpha", exact: true }).click();
+    // By keyboard: More opens on its first item, Escape comes back to it.
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Rename workspace", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
     const rename = page.getByRole("dialog", { name: 'Rename workspace "alpha"' });
     const field = rename.getByLabel("Workspace name");
     await expect(field).toBeFocused();
@@ -75,8 +89,11 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     await page.keyboard.press("Enter");
     await expect(section(page, "alpha docs")).toBeVisible();
     // The repainted row gives the keyboard its control back.
-    await expect(section(page, "alpha docs").getByRole("button").first()).toBeFocused();
+    await expect(section(page, "alpha docs").getByRole("button", { name: "More actions for alpha docs", exact: true })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // The worker's hub keeps a new name between tests.
+    const back = await hubContext.request.post(`${hub.origin}/api/hub/workspaces/alpha/display-name`, { headers: { Origin: hub.origin }, data: { displayName: "alpha" } });
+    expect(back.ok(), await back.text()).toBe(true);
   });
 }
 
@@ -126,10 +143,11 @@ test("stopping, starting and removing by keyboard keep the user's place, and a s
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Removing takes the row away: focus goes to the list it was in.
-  await page.getByRole("button", { name: "Remove gamma from Uatu", exact: true }).click();
+  await chooseMore(section(page, "gamma"), "Remove from UatuCode");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
-  await page.keyboard.press("Enter");
-  await page.getByRole("dialog").getByRole("button", { name: "Remove from Uatu", exact: true }).click();
+  await expect(section(page, "gamma").getByRole("button", { name: "More actions for gamma", exact: true })).toBeFocused();
+  await chooseMore(section(page, "gamma"), "Remove from UatuCode");
+  await page.getByRole("dialog").getByRole("button", { name: "Remove from UatuCode", exact: true }).click();
   await expect(page.getByRole("button", { name: "Start gamma", exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Inactive", exact: true })).toBeFocused();
   // The worker's hub resets every workspace it started with, this one too.
@@ -179,6 +197,15 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await page.keyboard.press("Enter");
     await expect(page.locator("#browser-error")).toBeHidden();
     await expect(page.locator("[data-browse-target]").first()).toHaveText(path.join(root, "nested"));
+
+    // An empty folder says so, and is itself what can be added.
+    const browser = page.locator("#browser");
+    await expect(browser).toContainText("No folders in here.");
+    await browser.getByRole("button", { name: "Add this folder: nested", exact: true }).click();
+    const adding = page.getByRole("dialog", { name: "Add workspace", exact: true });
+    await expect(adding).toContainText(path.join(root, "nested"));
+    await expect(adding.getByLabel("Workspace name")).toHaveValue("nested");
+    await adding.getByRole("button", { name: "Cancel", exact: true }).click();
 
     // The far end of the row, well away from its words.
     const up = page.getByRole("link", { name: "Parent folder", exact: true });
@@ -239,11 +266,11 @@ test("a refused sign-in keeps the user name and puts the caret in the password",
     await page.getByLabel("User").fill(name);
     await page.getByLabel("Password").fill("wrong");
     await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByRole("alert")).toHaveText("invalid credentials");
+    await expect(page.getByRole("alert")).toHaveText("Wrong user name or password.");
     await expect(page.getByLabel("User")).toHaveValue(name);
     await expect(page.getByLabel("Password")).toBeFocused();
     await expect(page.getByLabel("Password")).toHaveValue("");
-    await expect(page.getByLabel("Password")).toHaveAccessibleDescription("invalid credentials");
+    await expect(page.getByLabel("Password")).toHaveAccessibleDescription("Wrong user name or password.");
   }
   await context.close();
 });

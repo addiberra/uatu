@@ -630,7 +630,7 @@ test.describe("in-app notice for questions elsewhere", () => {
 
 // The dashboard says the same: the state the activity topic carries reaches
 // its rows through the Hub state, and stopping says what will be ended.
-test("a dashboard row says its agent awaits an answer, and Stop names it", async ({ hub, hubContext }) => {
+test("a dashboard row says its agent works or awaits an answer, Stop names it, and Awaiting leads to the question", async ({ hub, hubContext }) => {
   const staged = await stageActivity(hub, hubContext);
   const page = await hubContext.newPage();
   await page.goto(`${hub.origin}/s/alpha/`);
@@ -640,12 +640,32 @@ test("a dashboard row says its agent awaits an answer, and Stop names it", async
   const row = (id: string) => page.locator("#sessions .row", { has: page.getByRole("link", { name: id, exact: true }) });
   await expect(row("beta").getByText("Awaiting you", { exact: true })).toBeVisible();
   await expect(row("alpha").getByText("Awaiting you")).toHaveCount(0);
+  await expect(row("gamma").getByText("Working", { exact: true })).toBeVisible();
+  await expect(row("alpha").getByText("Working")).toHaveCount(0);
+  // Both at once: the one that needs you is shown.
+  const busy = (await childChatControl(staged.beta, { action: "seed", title: "Also busy", items: [] })) as { conversation: { id: string } };
+  await childChatControl(staged.beta, { action: "status", conversationId: busy.conversation.id, status: "running" });
+  await page.reload();
+  await expect(row("beta").getByText("Awaiting you", { exact: true })).toBeVisible();
+  await expect(row("beta").getByText("Working")).toHaveCount(0);
+  await childChatControl(staged.beta, { action: "status", conversationId: busy.conversation.id, status: "completed" });
 
   await row("beta").getByRole("button", { name: "Stop beta", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: 'Stop workspace "beta"?' });
   await expect(dialog).toContainText("An agent is waiting for your answer; it will be stopped.");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
+  const waiting = row("beta").getByRole("link", { name: "Awaiting you: open the waiting conversation in beta", exact: true });
+  await waiting.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/s/beta/.*conversation=${encodeURIComponent(staged.betaConversation)}`));
+  await expect(page.locator("#chat-conversation-select")).toHaveValue(staged.betaConversation);
+  await expect(page.locator("#chat-items")).toContainText("rm -rf build");
+
+  await page.goto(`${hub.origin}/`);
+  await expect(waiting).toBeVisible();
   await answerQuestion(staged);
+  await finishWork(staged);
   await expect(row("beta").getByText("Awaiting you")).toHaveCount(0, { timeout: 12_000 });
+  await expect(row("gamma").getByText("Working")).toHaveCount(0);
 });

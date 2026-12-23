@@ -80,7 +80,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 #### Scenario: States on line 2
 - **WHEN** other checkouts await the user, work, finished, are stopped, are missing, or conflict
 - **THEN** line 2's state reads `Awaiting you` (amber), `Working` (with a spinner in place of the status dot), `Finished`, `Stopped` (with a hollow dot), `Missing checkout` / `Missing folder`, or `Identity conflict`, and an idle running checkout carries no state word
-- **AND** a missing or conflicting checkout cannot be opened; its More actions offer Retry refresh and Remove from Uatu
+- **AND** a missing or conflicting checkout cannot be opened; its More actions offer Retry refresh and Remove from UatuCode
 
 #### Scenario: Going to another checkout
 - **WHEN** the user taps a running checkout's row
@@ -143,14 +143,14 @@ Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a 
 - **THEN** the switcher's footer offers Hub dashboard and Settings, and Sign out is on those pages
 
 ### Requirement: Each checkout row offers its actions
-Beside each workspace row, a More actions button SHALL offer what the Hub's state allows for that checkout: Delete worktree, Remove from Uatu, and Retry refresh for a missing or replaced one, decided by the rule the Hub dashboard's rows use and confirmed in the same dialogs. A row allowing none of them SHALL have no button.
+Beside each workspace row, a More actions button SHALL offer what the Hub's state allows for that checkout: Delete worktree, Remove from UatuCode, and Retry refresh for a missing or replaced one, decided by the rule the Hub dashboard's rows use and confirmed in the same dialogs. A row allowing none of them SHALL have no button.
 
 #### Scenario: Acting on a checkout
 - **WHEN** the user activates `More actions for feature/alpha` beside a stopped worktree Uatu created
-- **THEN** a menu labelled `Actions for feature/alpha` opens inside the dialog with `Delete worktree` and `Remove from Uatu`, its first item focused; a running one offers only `Delete worktree`, a main checkout never offers it, and a row allowing nothing has no button
+- **THEN** a menu labelled `Actions for feature/alpha` opens inside the dialog with `Delete worktree` and `Remove from UatuCode`, its first item focused; a running one offers only `Delete worktree`, a main checkout never offers it, and a row allowing nothing has no button
 - **AND** ArrowDown and ArrowUp move and wrap, Home and End jump, and Escape or Tab closes the menu onto the button, with the switcher still open
 - **AND** the button is one Tab stop in the dialog, and on touch the button and each item are at least 44px square
-- **AND** Delete worktree and Remove from Uatu open the Hub's own confirmation dialogs over the switcher; Cancel changes nothing and gives focus back to the button, and a confirmed one removes the row and leaves focus where the dialog starts it
+- **AND** Delete worktree and Remove from UatuCode open the Hub's own confirmation dialogs over the switcher; Cancel changes nothing and gives focus back to the button, and a confirmed one removes the row and leaves focus where the dialog starts it
 - **AND** a live refresh, the checkout starting included, keeps the button and an open menu, whose items follow what the checkout now allows: a stopped worktree that starts while its menu is open keeps only `Delete worktree`, and an item no longer allowed when chosen opens nothing; if the refresh removes the row from the rendered list (such as no longer matching the search), the menu closes and focus stays inside the switcher
 - **AND** a refresh that renames the row (a branch switched or a display name changed) relabels the button and the open menu in place, so Escape or Tab still closes the menu onto the button
 

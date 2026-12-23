@@ -41,6 +41,10 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 - **WHEN** either page renders in light or dark
 - **THEN** both private key fields SHALL have distinct accessible names, and status chips and primary buttons SHALL meet 4.5:1 contrast, chips at 11px or more
 
+#### Scenario: An agent's login state is said once
+- **WHEN** Settings lists an agent that is installed but not logged in
+- **THEN** its status SHALL read `Not logged in` once, and the line under its name SHALL say what logging in is for
+
 #### Scenario: Notifications does not move the navigation
 - **WHEN** Settings offers notification enrollment
 - **THEN** its control SHALL be in the page, not among the navigation links
@@ -50,7 +54,7 @@ After a refused sign-in the form SHALL keep the submitted user name, leave the p
 
 #### Scenario: Wrong password
 - **WHEN** a sign-in is refused for invalid credentials
-- **THEN** the user name is filled in, the password field has focus and is described by the error
+- **THEN** the user name is filled in, the password field has focus and is described by the error, which SHALL read `Wrong user name or password.`
 
 ## MODIFIED Requirements
 
@@ -140,6 +144,7 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 - **AND** that API SHALL start at the available configured default workspace parent, otherwise the daemon user's home, and return parent and child directories with name, Git status, registration identity, and running state
 - **AND** it SHALL list directories only, hiding dot-directories
 - **AND** a folder path field SHALL take the browser straight to a typed folder without registering it, and one full-width row SHALL lead to the parent folder
+- **AND** the folder being shown SHALL have a row of its own with Add this folder, or Start or Open when it is a workspace, and a folder without subfolders SHALL say so
 - **WHEN** a typed folder cannot be read
 - **THEN** the reason SHALL be shown, and the typed path and the listing SHALL stay as they were
 - **WHEN** a listed folder is chosen
@@ -266,10 +271,19 @@ The hub SHALL serve an authenticated dashboard listing running sessions and stop
 #### Scenario: Dashboard rows identify workspaces and shell state
 - **WHEN** the authenticated dashboard renders its rows
 - **THEN** every row SHALL use the mutable workspace display name as title and source path as secondary text; stable ids MAY appear as advanced URL details but MUST NOT be the primary label
-- **AND** running rows SHALL show shell count, attached/detached state and best-effort foreground-process label from the child's terminal session inventory; stopped rows SHALL offer Start
-- **AND** Open and Start SHALL be each row's primary action, with renaming a secondary action styled like the row's others
-- **AND** a running row whose agent awaits an answer SHALL read `Awaiting you`
+- **AND** running rows with terminals SHALL say in words how many are open and how many run in the background, with each best-effort foreground-process label from the child's terminal session inventory, and rows without any SHALL say nothing; stopped rows SHALL offer Start
+- **AND** a row SHALL lead with its name, its agents' state and Open or Start on one line where they fit, with Open and Start the primary action
 - **AND** Open SHALL navigate to `/s/<id>/`, and the dashboard SHALL share the hub origin and PWA installation with its linked sessions
+
+#### Scenario: Rows say what their agents do
+- **WHEN** an agent in a running workspace awaits an answer
+- **THEN** its row SHALL show `Awaiting you` as a link that opens the workspace with Chat in front on the waiting conversation
+- **WHEN** an agent works and none awaits an answer
+- **THEN** its row SHALL show `Working`, from the same activity facts as the switcher
+
+#### Scenario: Checkout links are told apart without their surroundings
+- **WHEN** two repositories both have `main` checked out
+- **THEN** each checkout link's accessible name SHALL hold the workspace's name and the branch shown
 
 #### Scenario: Running session shows live shell detail
 - **WHEN** a session has two shells, one running a long-lived TUI, and the user opens the dashboard
@@ -292,11 +306,11 @@ The dashboard SHALL offer a stop action per running session that terminates the 
 
 #### Scenario: The confirmation names only what will end
 - **WHEN** the stop confirmation is shown
-- **THEN** it SHALL say `workspace`, mention shells only when the workspace has some or they could not be counted, and mention agents only when one is working or awaiting an answer
+- **THEN** it SHALL say `workspace`, mention terminals only when the workspace has some or they could not be counted, and mention agents only when one is working or awaiting an answer
 - **AND** Cancel SHALL hold focus, and Cancel or Escape SHALL leave the workspace running
 
 ### Requirement: Worktree-capable dashboard uses selected Active groups layout
-Active groups SHALL be the sole worktree-capable dashboard layout, preserving original presentation, lifecycle actions, exact branches, provenance, and safety. Repository headings SHALL own parent Rename and fork; main checkouts SHALL have independent rows and lifecycle. No-capability product behavior SHALL remain unchanged.
+Active groups SHALL be the sole worktree-capable dashboard layout, preserving original presentation, lifecycle actions, exact branches, provenance, and safety. Repository headings SHALL own the fork and a More menu with the parent's rare actions; main checkouts SHALL have independent rows and lifecycle. No-capability product behavior SHALL remain unchanged.
 
 #### Scenario: Active groups remain stable across dashboard operations
 - **WHEN** the dashboard loads, reloads, creates, deletes, starts, or stops a checkout
@@ -306,7 +320,12 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 
 #### Scenario: Repository actions align and share the fork glyph
 - **WHEN** a repository heading renders at desktop or narrow width
-- **THEN** parent Rename and fork SHALL be grouped at the trailing edge aligned with subordinate rows' Open/Stop edge, with fork last, wrapping beneath the name without horizontal overflow
+- **THEN** fork and More SHALL be grouped at the trailing edge aligned with subordinate rows' Open/Stop edge, with More last, on the name's line where they fit and beneath it otherwise, without horizontal overflow
+
+#### Scenario: Rare actions are in More
+- **WHEN** a repository heading or a linked worktree's row offers Rename workspace, Remove from UatuCode or Delete worktree
+- **THEN** they SHALL be in its labelled More menu, operable by keyboard, with focus back on More when the menu or a dialog it opened is dismissed
+- **AND** a missing or replaced checkout SHALL keep Remove from UatuCode and Retry refresh in its row, beside the warning
 
 #### Scenario: Every fork control uses the same single-definition glyph
 - **WHEN** a fork control renders on a dashboard heading or a picker group header
@@ -343,8 +362,8 @@ One unchanged client dialog module SHALL render every worktree view from publish
 - **THEN** Create SHALL stay disabled and the dialog SHALL say why beside the field, offering a hyphenated name when spaces are the reason
 
 #### Scenario: Removing a registration reads as harmless
-- **WHEN** Remove from Uatu is confirmed for a checkout
-- **THEN** the dialog SHALL say in plain words that files and branch stay on disk, with Cancel and one neutral Remove from Uatu button and no checkbox
+- **WHEN** Remove from UatuCode is confirmed for a checkout
+- **THEN** the dialog SHALL say in plain words that files and branch stay on disk, with Cancel and one neutral Remove from UatuCode button and no checkbox
 - **AND** the file-deleting Delete worktree action SHALL be the destructive-coloured one, on the dashboard and in its dialog
 
 #### Scenario: Every missing or replaced path offers refresh without recreation
@@ -380,10 +399,10 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 
 #### Scenario: Dashboard hierarchy preserves focused lifecycle and policy access
 - **WHEN** the dashboard or switcher exposes worktree actions
-- **THEN** the switcher SHALL have switching, one **+ New worktree** for the current repository's main checkout, and each row's More actions (Delete worktree, Remove from Uatu, Retry refresh, as that row allows), without Details or other repositories' forks (those stay on the dashboard)
+- **THEN** the switcher SHALL have switching, one **+ New worktree** for the current repository's main checkout, and each row's More actions (Delete worktree, Remove from UatuCode, Retry refresh, as that row allows), without Details or other repositories' forks (those stay on the dashboard)
 - **AND** the dashboard SHALL retain original rows/actions, explicit parent/repository hierarchy, exact branch child names and parent forks, with all group rows on one left edge and no child indentation/tree lines
 - **AND** generic Details SHALL be absent; live-inherited parent credentials/shared policy SHALL be managed on the Hub's Settings page, without heading/child Configure controls; only a main or ordinary row with no credentials MAY link to its assignment there
-- **AND** Open/Start/Stop and Remove from Uatu (unregister) remain distinct from guarded owned-only Delete worktree, using existing secondary affordances when available
+- **AND** Open/Start/Stop and Remove from UatuCode (unregister) remain distinct from guarded owned-only Delete worktree, on the dashboard in each heading's or row's More
 
 #### Scenario: Worktree recovery and opening preserve context on real surfaces
 - **WHEN** the real switcher or dashboard surfaces are displayed
@@ -410,7 +429,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 
 #### Scenario: Preserve dashboard and existing lifecycle access
 - **WHEN** worktree capability data is present
-- **THEN** the original dashboard row renderer, paths, status dots, shell/credential summaries, style and applicable Rename/Stop/Start/Remove actions remain, augmented by nesting, branch labels and parent forks
+- **THEN** the original dashboard row renderer, paths, status dots, shell/credential summaries, style and applicable Rename/Stop/Start/Remove actions remain, the rare ones in More, augmented by nesting, branch labels and parent forks
 - **AND** children follow their parent while retaining truthful individual status/actions, and child rename remains excluded
 - **AND** there is no generic Details navigation or per-repository Configure control, and the switcher's worktree controls are **+ New worktree** and each row's More actions; parent policy stays on the Hub's Settings page, and the dashboard keeps its relevant recovery actions and guarded owned-only Delete
 
@@ -452,7 +471,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **WHEN** a touch user reviews deletion
 - **THEN** the compact `Delete worktree?` dialog identifies `<parent display name> / <branch>` with no full path, internal IDs, ownership, status card, duplicate fields or configuration inside
 - **AND** stopped copy is “The worktree’s files will be removed. The Git branch will be kept.” with Cancel and destructive Delete
-- **AND** running copy is “Its Uatu terminal and agent sessions will stop, then the worktree’s files will be removed. The Git branch will be kept.” with Cancel and destructive Stop and delete, with no extra checkbox
+- **AND** running copy is “Its UatuCode terminal and agent sessions will stop, then the worktree’s files will be removed. The Git branch will be kept.” with Cancel and destructive Stop and delete, with no extra checkbox
 - **AND** normal cases fit the phone viewport without dialog overflow or scrolling
 
 #### Scenario: Safety blocker stays compact and cannot be bypassed
@@ -466,3 +485,34 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **WHEN** the user opens a worktree and returns via the switcher or browser history
 - **THEN** the opening indicator clears, authoritative or explicitly stale checkout state is shown, and the returning workspace restores its own document/preview, terminal context and selected conversation
 - **AND** neither workspace's conversations are migrated or replaced by those from the other checkout
+
+### Requirement: Workspace and filesystem actions use distinct language
+Workspace and directory rows SHALL distinguish display-name editing, filesystem rename/removal, unregistration, and guarded worktree deletion. Git dependency safety SHALL constrain folder moves independently of runtime state.
+
+#### Scenario: Workspace naming is separate from folder movement
+- **WHEN** workspace or directory row actions are shown
+- **THEN** they SHALL distinguish Rename workspace, Rename folder, Remove from UatuCode, Remove folder, and Delete worktree
+- **AND** Rename workspace SHALL remain available for ordinary/main workspaces while stopped or running and SHALL change only the display name; linked child names SHALL reflect exact local branches, with independent child and branch renaming out of scope
+- **WHEN** Rename folder would break linked-checkout, main/common-directory, or ancestor dependencies, including outside the Hub registry
+- **THEN** it SHALL be refused with an explanation that stopping cannot make it safe and display-name editing offered only where applicable, without a separate folder-policy dialog
+- **WHEN** a folder move is permitted by those guards
+- **THEN** it SHALL retain existing coordinated filesystem behavior and stable URL id
+
+#### Scenario: Removal and lifecycle actions communicate distinct effects
+- **WHEN** a row offers removal or lifecycle actions
+- **THEN** Remove from UatuCode SHALL preserve the folder; Remove folder SHALL remain empty-directory-only; Delete worktree SHALL be separate and guarded for verified UatuCode-created linked checkouts
+- **AND** stopped registered directories SHALL offer Start, not Open; running workspaces SHALL offer Open
+
+#### Scenario: Running workspace display name is changed
+- **WHEN** a user renames a running workspace from `API` to `Payments API`
+- **THEN** Hub-owned workspace lists and navigation show `Payments API`
+- **AND** its session, folder path, stable id, and URL remain unchanged
+
+#### Scenario: Stopped registered folder is selected
+- **WHEN** the directory browser lists a registered workspace with no running session
+- **THEN** its primary action is Start
+- **AND** activating it uses the normal credential-aware start flow rather than navigating to an unavailable session
+
+#### Scenario: Unsafe folder move is explained
+- **WHEN** a proposed folder rename would invalidate worktree links
+- **THEN** the browser reports the refusal without stop as a bypass; ordinary/main display-name editing remains available, while a child's name continues to follow its branch

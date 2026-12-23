@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { test, expect } from "./hub-fixtures";
+import { chooseMore, test, expect } from "./hub-fixtures";
 import { captureScreenshot, saveEvidence } from "./evidence";
 
 test.use({ hubWorktrees: true, hubWorkspaces: ["nav-bounds"] });
@@ -57,7 +57,7 @@ for (const width of [320, 390, 1440]) test.describe(`Hub navigation at ${width}p
     const row = page.locator(".row[data-workspace]", { hasText: `bounds-${width}` });
     await expect(row).toBeAttached();
     for (const disclosure of await page.locator("[data-disclosure]:not([open])").all()) await disclosure.locator("summary").click();
-    await row.getByRole("button", { name: "Delete worktree", exact: true }).click();
+    await chooseMore(row, "Delete worktree");
     await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
     await withinViewport(page, dialog, 8);
     for (const control of await dialog.locator("button:visible, input:visible").all()) await withinViewport(page, control);

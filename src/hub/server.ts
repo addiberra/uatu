@@ -423,7 +423,7 @@ export function createHubFetchHandler(deps: HubDeps) {
     if (!isSameOriginRequest(request)) {
       return isJson
         ? json(403, { error: "cross-origin login rejected" }, NO_STORE_HEADERS)
-        : errorPage("cross-origin login rejected", 403);
+        : errorPage("This sign-in came from another site, so it was refused. Open the Hub at its own address and sign in there.", 403);
     }
 
     const ip = clientKeyForRateLimit(
@@ -433,7 +433,7 @@ export function createHubFetchHandler(deps: HubDeps) {
     if (!limiter.allow(ip)) {
       return isJson
         ? json(429, { error: "too many attempts — wait a minute and try again" }, NO_STORE_HEADERS)
-        : errorPage("too many attempts — wait a minute and try again", 429);
+        : errorPage("Too many attempts. Wait a minute, then try again.", 429);
     }
 
     let name = "";
@@ -464,7 +464,7 @@ export function createHubFetchHandler(deps: HubDeps) {
     } catch {
       return isJson
         ? json(400, { error: "malformed login request" }, NO_STORE_HEADERS)
-        : errorPage("malformed login request", 400);
+        : errorPage("The sign-in could not be read. Try again.", 400);
     }
 
     const user = await verifyLogin(config, name, password);
@@ -473,7 +473,7 @@ export function createHubFetchHandler(deps: HubDeps) {
       // Deliberately identical for wrong password and unknown user.
       return isJson
         ? json(401, { error: "invalid credentials" }, NO_STORE_HEADERS)
-        : errorPage("invalid credentials", 401, name);
+        : errorPage("Wrong user name or password.", 401, name);
     }
     limiter.reset(ip);
 
