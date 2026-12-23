@@ -10,7 +10,7 @@ const MEDIUM_PANE = 900;
 
 // Content widths of the header. Below the first the toolbar takes a row of its
 // own; below the second the facts strip leaves out the author too.
-const NARROW_WIDTH = 544;
+const NARROW_WIDTH = 656;
 const TIGHT_WIDTH = 352;
 
 function stamp(element: HTMLElement, name: "pane" | "width", value: string | null): void {
