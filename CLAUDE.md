@@ -176,7 +176,7 @@ src/
 │                   time in a preview too short for two, and the pane a find
 │                   match is in), reading-place (the line at the top, carried
 │                   from view to view), busy (aria-busy while a load is on its
-│                   way), diff view,
+│                   way), pinned-focus (Tab in the header scrolls nothing), diff view,
 │                   svg-images (visibility-bound image loading and suspension),
 │                   mermaid (theme, lazy-render re-observation), media-zoom
 │                   (inline zoom and the viewer for preview images and

@@ -3875,10 +3875,10 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   isolation: isolate;
 }
 
-/* The header is always in view, and so is the find bar. Focus on one of their
-   controls must not scroll the document to bring it below the room kept clear
-   for them (--preview-scroll-inset): the control answers for where it is with
-   that room taken off. */
+/* The header is always in view, and so is the find bar. Bringing one of their
+   controls into view must not scroll the document to put it below the room kept
+   clear for them (--preview-scroll-inset): the control answers for where it is
+   with that room taken off. preview/pinned-focus.ts does it for WebKit's focus. */
 :is(.preview-header, #preview-find-slot) :is(button, input, a, [tabindex]) {
   scroll-margin-top: calc(-1 * var(--preview-scroll-inset));
   scroll-margin-bottom: var(--preview-scroll-inset);

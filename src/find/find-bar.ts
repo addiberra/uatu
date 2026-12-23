@@ -308,7 +308,7 @@ export function openFindBar(target: FindEngine): void {
   if (seed.length > 0) {
     queryInput.value = seed;
   }
-  queryInput.focus();
+  queryInput.focus({ preventScroll: true });
   queryInput.select();
   run(true);
 }
@@ -371,7 +371,7 @@ function toggleOption(key: keyof MatchOptions): void {
   options = { ...options, [key]: !options[key] };
   run(true);
   render();
-  queryInput.focus();
+  queryInput.focus({ preventScroll: true });
 }
 
 // Boot-time wiring. Called once by app.ts.

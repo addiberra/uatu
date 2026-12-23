@@ -25,7 +25,8 @@ export function attachRadioKeys(group: HTMLElement): void {
     if (from === -1) return;
     event.preventDefault();
     const next = radios[(from + step + radios.length) % radios.length]!;
-    next.focus();
+    // Beside the one that had it, so in view; a pinned header must not scroll its page.
+    next.focus({ preventScroll: true });
     next.click();
   });
 }

@@ -150,12 +150,28 @@ test.describe("desktop", () => {
       }
       expect(visited).toContain("wrap-toggle");
     }
-    await page.keyboard.press("ControlOrMeta+f");
     const place = await shellTop(page);
+    await page.locator("#wrap-toggle").focus();
+    await scrollShell(page, place);
+    await page.keyboard.press("ControlOrMeta+f");
+    await expect(page.locator("#find-query")).toBeFocused();
+    expect(await shellTop(page)).toBe(place);
     for (let step = 0; step < 4; step++) {
       await page.keyboard.press("Tab");
       expect(await shellTop(page)).toBe(place);
     }
+  });
+
+  test("the arrow keys change the view without losing the place", async ({ page, request }) => {
+    await open(page, request);
+    const text = "Paragraph 3 of section 2";
+    await scrollShell(page, await shellTop(page) + await below(page, text) - 20);
+    await page.locator("#view-rendered").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#preview.is-split")).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator("#preview > pre.uatu-source-pre")).toBeVisible();
+    await expect.poll(async () => Math.abs(await below(page, text) - 20)).toBeLessThan(60);
   });
 
   test("the preview is busy only while something is on its way", async ({ page, request }) => {
