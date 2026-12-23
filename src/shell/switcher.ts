@@ -4,7 +4,7 @@
 //
 // Its faces: on touch, a fifth control in the bottom bar (outside the
 // tablist: it opens a dialog and is never a tab); on desktop, the sidebar
-// header's chip. Both open one dialog (`#hub-menu`, a full-height sheet on
+// header's chip. Both open one dialog (`#hub-menu`, a sheet from the bottom on
 // touch, a panel under the chip on desktop): a status card (Working in, with
 // Start while the session is stopped), one search, Checkouts (rendered by the
 // Hub's part, shell/hub-nav.ts, which owns the Hub's list and live activity,
@@ -27,7 +27,7 @@ import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import { createScreenViewportSizer, layoutViewportSize, type ScreenViewportSizer } from "../shared/visual-viewport";
 import { BUILD, formatBuildTime, shownBuildIdentifier } from "../shared/version";
 import { serverBuildIdentifier } from "./freshness";
-import { START_WORDS, middleTruncate, nextListSelection, switcherSpokenName, type StartState, type SwitcherBadge } from "./switcher-model";
+import { START_WORDS, middleTruncate, nextListSelection, switcherBadgeText, switcherSpokenName, type StartState, type SwitcherBadge } from "./switcher-model";
 import { uiMode } from "./ui-mode";
 
 // What the Hub's part (hub-nav.ts) contributes.
@@ -248,18 +248,15 @@ function paintBadge(badge: HTMLElement | null, value: SwitcherHubFacts["badge"])
   badge.hidden = value === null;
   const className = `hub-activity-badge${value ? ` is-${value.kind}` : ""}`;
   if (badge.className !== className) badge.className = className;
-  badge.textContent = value?.kind === "awaiting" || value?.kind === "finished" ? String(value.count) : "";
-  // The count is never about this workspace, whose own chat has its own mark:
-  // the faces with room say so ("1 other", styles.css).
-  badge.dataset.scope = value?.count === 1 ? "other" : "others";
+  badge.textContent = switcherBadgeText(value);
 }
 
 // --- Opening and closing --------------------------------------------------------
 
 // Touch's sheet fits the visible viewport while it is open: iOS lays the
 // software keyboard over the layout viewport, so a sheet sized to it keeps
-// its last rows (the search's results) behind the keyboard. The sheet is
-// placed at the visible region's top and ends at its bottom. A visible
+// its last rows (the search's results) behind the keyboard. The sheet
+// stands on the visible region's bottom and stops at its top. A visible
 // region too short for the status card, search, footer and rows together (a
 // phone in landscape with the keyboard up) marks the sheet `data-short`:
 // the status card and footer fold away so the list keeps the room.
@@ -285,9 +282,12 @@ function fitSheetToVisualViewport(panel: HTMLElement, fit: boolean): void {
       }
       panel.style.setProperty("--switcher-visual-top", `${Math.round(metrics.top)}px`);
       panel.style.setProperty("--switcher-visual-bottom", `${Math.round(metrics.occludedBottom)}px`);
-      // The sheet starts under the top inset, so on a display with a tall
-      // one it has less than the visible region: its own top says how much.
+      // The sheet stops under the top inset, so on a display with a tall one
+      // it has less than the visible region: its top when it is as tall as it
+      // may be says how much.
+      panel.style.height = "100%";
       const top = panel.getClientRects().length > 0 ? panel.getBoundingClientRect().top : metrics.top;
+      panel.style.removeProperty("height");
       panel.toggleAttribute("data-short", metrics.top + metrics.height - Math.max(top, metrics.top) < SHORT_SHEET_HEIGHT);
     },
   });
@@ -344,6 +344,7 @@ export function closeSwitcher(options: { restoreFocus?: boolean } = {}): void {
   hub?.closePopup(false);
   state.open = false;
   panel.hidden = true;
+  panel.style.removeProperty("--switcher-held");
   fitSheetToVisualViewport(panel, false);
   const backdrop = $<HTMLElement>("#switcher-backdrop");
   if (backdrop) backdrop.hidden = true;
@@ -460,6 +461,9 @@ function wirePanel(panel: HTMLElement): void {
   });
   const search = panel.querySelector<HTMLInputElement>("#switcher-search");
   search?.addEventListener("input", () => {
+    // Touch's sheet stands on the bottom edge: it would jump with every letter.
+    if (search.value === "") panel.style.removeProperty("--switcher-held");
+    else if (state.query === "") panel.style.setProperty("--switcher-held", `${panel.offsetHeight}px`);
     state.query = search.value;
     state.active = null;
     renderPanel();

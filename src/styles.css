@@ -116,7 +116,7 @@
   background: light-dark(#ffffff, #0d1117);
   color: light-dark(#24292f, #e6edf3);
   --sidebar-width: 360px;
-  --sidebar-rail-width: 36px;
+  --sidebar-rail-width: 56px;
   /* Keyboard focus, everywhere: see the :focus-visible rule below. */
   --focus-ring: 2px solid var(--accent);
   --border-soft: light-dark(#e6eaef, #21262d);
@@ -590,20 +590,35 @@ body.is-resizing-sidebar {
   border-right: 1px solid var(--border-soft);
   background: var(--surface);
   padding: 0.5rem 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 
 .rail-button {
   display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  gap: 0.15rem;
+  width: calc(100% - 4px);
+  min-height: 28px;
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
   color: var(--text-subtle);
   cursor: pointer;
-  padding: 0;
+  font: inherit;
+  padding: 0.3rem 0;
+}
+
+.rail-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail-label {
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .rail-button:hover {
@@ -620,16 +635,8 @@ body.is-resizing-sidebar {
   display: flex;
 }
 
-/* The rail's switcher: its attention badge sits under the glyph, inside the
-   button. */
-.rail-switcher {
-  flex-direction: column;
-  gap: 0.2rem;
-  height: auto;
-  min-height: 28px;
-  padding-block: 7px;
-}
-
+/* The rail's switcher: its attention badge sits under the label, inside the
+   button, on two lines where one is too wide. */
 .rail-switcher[hidden] {
   display: none;
 }
@@ -639,7 +646,33 @@ body.is-resizing-sidebar {
 }
 
 .rail-switcher .hub-activity-badge:not([hidden]) {
+  max-width: 100%;
+  height: auto;
   margin: 0;
+  padding: 0.1rem 0.2rem;
+  border-radius: 0.5rem;
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
+/* A phone-sized or short window keeps its room: icons alone, their names in
+   the tooltips, and the badge's words turned to run down the rail. */
+@media (max-width: 480px), (max-width: 30rem), (max-height: 420px) {
+  :root {
+    --sidebar-rail-width: 36px;
+  }
+
+  .rail-label {
+    display: none;
+  }
+
+  .rail-switcher .hub-activity-badge:not([hidden]) {
+    padding: 0.25rem 0.1rem;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+  }
 }
 
 /* Titlebar-inset contract with UatuCode Desktop (desktop-titlebar-inset
@@ -892,7 +925,7 @@ html.uatu-desktop-host
 
 /* The workspace switcher (shell/switcher.ts). Desktop: the sidebar header's
    chip. Touch: the tab bar's switcher button (below). Both open one dialog:
-   a panel under the chip on desktop, a full-height sheet on touch. */
+   a panel under the chip on desktop, a sheet from the bottom edge on touch. */
 .sidebar-hub-row {
   position: relative;
   /* Top padding mirrors the mode row's gap so the switcher breathes from
@@ -1021,22 +1054,15 @@ html.uatu-desktop-host
   }
 }
 
-/* Other workspaces' activity: a warm count pill when an interaction awaits
-   the user, a pink count pill when work finished unviewed, a quiet accent
-   dot while agents merely work — three levels. The controls' names carry
-   the same words. */
+/* Other workspaces' activity, in the same words on every face: a warm pill
+   (`1 waiting`) when an interaction awaits the user, a pink one (`1 done`)
+   when work finished unviewed, a quiet one (`1 working`) while agents merely
+   work. The controls' names say it in full. */
 .hub-activity-badge {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  line-height: 1;
-}
-
-.hub-activity-badge[hidden] {
-  display: none;
-}
-
-.hub-activity-badge.is-awaiting {
   min-width: 1.15rem;
   height: 1.15rem;
   /* Taller than the label's line box: without pulling it back into the
@@ -1044,60 +1070,39 @@ html.uatu-desktop-host
      below jumps each time a question arrives or is answered. */
   margin-block: -0.25rem;
   padding: 0 0.35rem;
-  border: 1px solid var(--notice-warn-border);
+  border: 1px solid var(--border-medium);
   border-radius: 999px;
-  background: var(--notice-warn-bg);
-  /* The attention amber is under 4.5:1 on its light fill. */
-  color: light-dark(#7d4e00, var(--attention));
+  color: var(--text-subtle);
   font-size: 0.6875rem;
   font-weight: 700;
-}
-
-/* A count is about the other workspaces; where there is room it says so. */
-:is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  line-height: 1;
   white-space: nowrap;
 }
 
-:is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished)::after {
-  content: "\00a0" attr(data-scope);
+.hub-activity-badge[hidden] {
+  display: none;
 }
 
-/* In a narrow or large-text sidebar the workspace's name needs the room. */
-@container switcher-chip (max-width: 13rem) {
-  .hub-toggle-button .hub-activity-badge::after {
-    content: none !important;
-  }
+.hub-activity-badge.is-awaiting {
+  border-color: var(--notice-warn-border);
+  background: var(--notice-warn-bg);
+  /* The attention amber is under 4.5:1 on its light fill. */
+  color: light-dark(#7d4e00, var(--attention));
 }
 
-/* The finished pill shares the awaiting pill's box, so the chip does not
-   change height as one badge gives way to the other. */
 .hub-activity-badge.is-finished {
-  min-width: 1.15rem;
-  height: 1.15rem;
-  margin-block: -0.25rem;
-  padding: 0 0.35rem;
-  border: 1px solid var(--finished);
-  border-radius: 999px;
-  background: transparent;
+  border-color: var(--finished);
   color: var(--finished);
-  font-size: 0.6875rem;
-  font-weight: 700;
 }
 
-.hub-activity-badge.is-working {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: uatu-pulse 1.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hub-activity-badge.is-working {
-    animation: none;
+/* In a narrow or large-text sidebar the branch gives way, and the badge keeps
+   a size that leaves the workspace's name some room. */
+@container switcher-chip (max-width: 13rem) {
+  .hub-toggle-button .hub-activity-badge {
+    font-size: min(0.6875rem, 13px);
+  }
+  .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
+    display: none;
   }
 }
 
@@ -1695,17 +1700,22 @@ html[data-ui-mode="touch"] .switcher-row-more {
   text-decoration: none;
 }
 
-/* Touch: a full-height sheet over every tab. */
+/* Touch: a sheet over every tab, as tall as what it holds, from the bottom
+   edge, where the thumb is. While a search thins the rows out it keeps the
+   height it had (--switcher-held, shell/switcher.ts). */
 /* --switcher-visual-top/-bottom: the visible viewport's edges while the
    sheet is open (shell/switcher.ts), so the software keyboard never covers
    it. A keyboard over the bottom edge also covers its safe area. */
 html[data-ui-mode="touch"] .switcher {
-  top: calc(var(--switcher-visual-top, 0px) + var(--usable-top) + 0.75rem);
+  --switcher-gap: 0.75rem;
+  --switcher-max: calc(100% - var(--switcher-visual-bottom, 0px) - var(--switcher-visual-top, 0px) - var(--usable-top) - var(--switcher-gap));
+  top: auto;
   left: 0;
   right: 0;
   bottom: var(--switcher-visual-bottom, 0px);
   width: auto;
-  max-height: none;
+  max-height: var(--switcher-max);
+  min-height: min(var(--switcher-held, 0px), var(--switcher-max));
   border-radius: 1rem 1rem 0 0;
   border-bottom: 0;
   font-size: 1rem;
@@ -1737,11 +1747,12 @@ html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-status, .switcher
   display: none;
 }
 
-/* A phone in landscape: two columns, the status card, search and footer on
-   the left and the lists on the right. */
+/* A phone in landscape: the whole screen in two columns, the status card,
+   search and footer on the left and the lists on the right. */
 @media (max-height: 500px) {
   html[data-ui-mode="touch"] .switcher {
-    top: calc(var(--switcher-visual-top, 0px) + var(--usable-top));
+    --switcher-gap: 0px;
+    height: 100%;
     border-radius: 0;
     padding-left: var(--usable-left);
     padding-right: var(--usable-right);
@@ -1841,11 +1852,11 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 /* A phone's button has no room for the count beside a centred glyph: the
    glyph makes way. */
 @media (max-width: 600px) and (min-height: 501px) {
-  .touch-switcher:has(.hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden])) .touch-switcher-top {
+  .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
     align-self: flex-start;
     margin-inline-start: 0.1rem;
   }
-  .touch-switcher .hub-activity-badge:is(.is-awaiting, .is-finished) {
+  .touch-switcher .hub-activity-badge {
     padding-inline: 0.25rem;
   }
 }
@@ -1871,10 +1882,6 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
   html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge:not([hidden]) {
     position: static;
-  }
-  /* The name needs the room; the switcher it opens says whose count it is. */
-  html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge::after {
-    content: none;
   }
 }
 
@@ -14716,7 +14723,7 @@ html[data-ui-mode="touch"][data-active-tab="terminal"]:is([data-tab-bar="rail-le
 }
 
 /* The switcher's glyph makes way for the count, as on a phone. */
-html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden])) .touch-switcher-top {
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
   align-self: flex-start;
   margin-inline-start: 0.75rem;
 }

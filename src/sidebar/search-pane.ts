@@ -617,9 +617,11 @@ export function noteSearchCorpusChange(): void {
 
 // Boot-time wiring. Called once by app.ts.
 export function initSearchPane(): void {
-  const opener = document.querySelector<HTMLButtonElement>("#sidebar-search");
-  if (opener) {
-    opener.title = `Search in files (${detectIsMac() ? "⇧⌘F" : "Ctrl+Shift+F"})`;
+  for (const opener of document.querySelectorAll<HTMLButtonElement>("#sidebar-search, #rail-search")) {
+    if (detectIsMac()) {
+      opener.title = "Search in files (⇧⌘F)";
+      opener.setAttribute("aria-keyshortcuts", "Meta+Shift+F");
+    }
     opener.addEventListener("click", () => openSearchPane());
   }
   queryInput.addEventListener("input", scheduleSearch);

@@ -50,6 +50,14 @@ export type SwitcherBadge =
   | { kind: "working"; count: number }
   | null;
 
+// What the badge shows, the same on every face: how many other workspaces, and
+// what they are doing or want.
+const BADGE_WORDS = { awaiting: "waiting", finished: "done", working: "working" } as const;
+
+export function switcherBadgeText(badge: SwitcherBadge): string {
+  return badge === null ? "" : `${badge.count} ${BADGE_WORDS[badge.kind]}`;
+}
+
 // The badge's spoken form — the chip's accessible name and tooltip carry it,
 // so the state is never colour alone.
 export function switcherBadgeLabel(badge: SwitcherBadge): string {

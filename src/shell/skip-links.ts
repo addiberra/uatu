@@ -2,6 +2,7 @@
 // focused (index.html, `.skip-links`). Each brings its surface on screen the
 // way its own control does and puts focus in it.
 
+import { revealPane } from "../sidebar/panes";
 import { setChatPanelOpen, isChatPanelOpen } from "../chat/surface";
 import { focusPreview, setSidebarCollapsed } from "./sidebar-visibility";
 import { revealPreviewSurface, setActiveTab } from "./tab-bar";
@@ -49,7 +50,17 @@ const TARGETS: Record<string, () => void> = {
   },
 };
 
+// The collapsed rail's Files button. No text field takes focus on a touch
+// screen, where that would bring up the keyboard.
+function showFiles(): void {
+  revealPane("files");
+  setSidebarCollapsed(false);
+  const coarse = window.matchMedia?.("(pointer: coarse)").matches;
+  focusFirst(...(coarse ? [] : ["#files-query"]), "#files-pane-filter [aria-checked=true]");
+}
+
 export function initSkipLinks(): void {
+  document.querySelector("#rail-files")?.addEventListener("click", showFiles);
   const onClick = (event: Event) => {
     const target = (event.target as Element).closest<HTMLElement>("[data-skip-to]")?.dataset.skipTo;
     if (target) TARGETS[target]?.();
