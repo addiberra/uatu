@@ -70,6 +70,16 @@ const SHARED_STYLE = `
     --danger-fill-hover: light-dark(#b91c25, #b62324);
     /* Keyboard focus, everywhere: see the :focus-visible rule below. */
     --focus-ring: 2px solid var(--accent);
+    /* The one look of a dialog, in both stylesheets (src/styles.css has the
+       same values; shared/dialog-tokens.test.ts holds them equal). */
+    --dialog-width: 28rem;
+    --dialog-padding: 1.25rem;
+    --dialog-radius: 0.5rem;
+    --dialog-title-size: 1rem;
+    --dialog-text-size: 0.88rem;
+    --dialog-button-height: 2.25rem;
+    --dialog-backdrop: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6));
+    --dialog-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.35);
     --attention: light-dark(#bf8700, #d29922);
     --attention-text: light-dark(#7d4e00, #d29922);
     --pane-header-bg: light-dark(#fbfcfd, #161b22);
@@ -130,6 +140,7 @@ const SHARED_STYLE = `
      than widening the page (and shifting fixed dialogs off phone screens). */
   @media (max-width: 600px) {
     .hub-nav { gap: 0; }
+    #stopped-start { flex: 1 0 100%; }
     .hub-nav a, .hub-nav button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 0.4rem; }
   }
   .sign-out { margin: 0; }
@@ -217,14 +228,10 @@ const SHARED_STYLE = `
   .row-title a { display: inline-block; min-width: 1.5rem; min-height: 1.5rem; line-height: 1.5rem; }
   .row-title a:focus-visible { outline-offset: -2px; }
   .row-title a:hover { color: var(--accent); text-decoration: none; }
-  .row-path {
-    color: var(--text-subtle);
-    font-size: 0.72rem;
-    font-family: var(--mono-font-family);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .row-path { display: flex; color: var(--text-subtle); font-size: 0.72rem; font-family: var(--mono-font-family); }
+  .row-path > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row-path-parents { flex: 0 1 auto; }
+  .row-path-name { flex: 0 0 auto; max-width: 100%; }
   .row-detail { color: var(--text-subtle); font-size: 0.72rem; }
   .row-detail a { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; font-weight: 600; white-space: nowrap; }
   .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
@@ -344,6 +351,9 @@ const SHARED_STYLE = `
   summary:focus-visible { outline-offset: -2px; }
   /* A finger's targets: 44px, and room between an action and its opposite. */
   @media (any-pointer: coarse), (max-width: 600px) {
+    :root {
+      --dialog-button-height: 44px;
+    }
     button, a.button { min-height: 44px; padding-inline: 0.9rem; }
     .row-title a, .row-detail a { min-width: 44px; min-height: 44px; line-height: 44px; }
     a.row-state { min-height: 44px; }
@@ -417,13 +427,16 @@ const SHARED_STYLE = `
   /* A modal dialog opens over the page, in the top layer, where the body's
      padding does not reach: its own box is the usable area, and the browser
      centres it there. */
-  .credential-dialog { inset: var(--usable-top) var(--usable-right) var(--usable-bottom) var(--usable-left); width: min(30rem, calc(100vw - var(--usable-left) - var(--usable-right) - 2rem)); max-height: calc(100dvh - var(--usable-top) - var(--usable-bottom) - 2rem); overflow: auto; padding: 0; color: var(--text-strong); background: var(--surface-raised); border: 1px solid var(--border-medium); border-radius: 0.5rem; box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.3); }
-  .credential-dialog::backdrop, dialog[data-worktree-dialog]::backdrop { background: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6)); }
-  .credential-dialog h2 { margin: 0; font-size: 0.9rem; }
-  .credential-dialog .form-stack { padding: 1rem; }
-  .credential-dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
-  .hub-confirm h2, .hub-confirm p { margin: 0; overflow-wrap: anywhere; }
-  .hub-confirm p { font-size: 0.85rem; }
+  .credential-dialog { overflow-wrap: anywhere; inset: var(--usable-top) var(--usable-right) var(--usable-bottom) var(--usable-left); width: min(var(--dialog-width), calc(100vw - var(--usable-left) - var(--usable-right) - 2rem)); max-height: calc(100dvh - var(--usable-top) - var(--usable-bottom) - 2rem); overflow: auto; padding: 0; color: var(--text-strong); background: var(--surface-raised); border: 1px solid var(--border-medium); border-radius: var(--dialog-radius); box-shadow: var(--dialog-shadow); }
+  .credential-dialog::backdrop, dialog[data-worktree-dialog]::backdrop { background: var(--dialog-backdrop); }
+  .credential-dialog h2 { margin: 0; font-size: var(--dialog-title-size); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .credential-dialog .form-stack { padding: var(--dialog-padding); gap: 0.75rem; }
+  /* Cancel first, the action last, at the right. */
+  .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+  /* They stay in view under a dialog taller than the screen. */
+  .credential-dialog .dialog-actions { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--dialog-padding)) calc(-1 * var(--dialog-padding)); padding: 0.5rem var(--dialog-padding) var(--dialog-padding); background: var(--surface-raised); }
+  .dialog-actions button { min-height: var(--dialog-button-height); max-width: 100%; font-size: 0.85rem; white-space: normal; }
+  .hub-confirm p { margin: 0; overflow-wrap: anywhere; color: var(--text-subtle); font-size: var(--dialog-text-size); }
   .hub-confirm button.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #ffffff; }
   .hub-confirm button.danger:hover { background: var(--danger-fill-hover); }
   .advisory { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-soft); background: light-dark(#fff8c5, #2d2405); color: var(--text-strong); font-size: 0.76rem; }
@@ -476,7 +489,6 @@ const SHARED_STYLE = `
   .folder-create-form .local-error { flex: 1 0 100%; margin: 0; }
   .dialog-options > summary { cursor: pointer; padding-block: 0.25rem; color: var(--text-strong); font-size: 0.78rem; font-weight: 600; }
   .dialog-options > label { display: block; margin-top: 0.55rem; }
-  .folder-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
   @media (max-width: 520px) {
     .form-row { flex-wrap: wrap; }
     .form-row input { flex-basis: 100%; }
@@ -720,7 +732,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       <h2 id="rename-folder-title">Rename folder</h2>
       <label>Folder name<input id="rename-folder-name" type="text" required /></label>
       <p id="rename-folder-error" class="local-error" role="alert" hidden></p>
-      <div class="folder-dialog-actions">
+      <div class="dialog-actions">
         <button id="rename-folder-cancel" type="button">Cancel</button>
         <button id="rename-folder-submit" class="primary" type="submit">Rename folder</button>
       </div>
@@ -742,7 +754,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
         </label>
       </details>
       <p id="add-workspace-error" class="local-error" role="alert" hidden></p>
-      <div class="folder-dialog-actions">
+      <div class="dialog-actions">
         <button id="add-workspace-cancel" type="button">Cancel</button>
         <button id="add-workspace-start" type="button">Add and start</button>
         <button id="add-workspace-submit" class="primary" type="submit">Add workspace</button>
@@ -767,7 +779,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       </details>
       <p class="row-detail" style="margin: 0;">Creates the folder, runs git init, and adds the workspace stopped. “Create and start” also opens it.</p>
       <p id="create-workspace-error" class="local-error" role="alert" hidden></p>
-      <div class="folder-dialog-actions">
+      <div class="dialog-actions">
         <button id="create-workspace-cancel" type="button">Cancel</button>
         <button id="create-workspace-start" type="button">Create and start</button>
         <button id="create-workspace-submit" class="primary" type="submit">Create workspace</button>
@@ -877,7 +889,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   <form id="personal-chat-preferences-form" class="form-stack">
     <div class="personal-chat-row"><label class="personal-chat-switch"><input id="personal-chat-auto-background" type="checkbox" role="switch" disabled aria-describedby="personal-chat-preferences-help" /><span>Keep workers running when I steer</span></label>
     <p id="personal-chat-preferences-status" class="row-detail" role="status">Loading…</p></div>
-    <p id="personal-chat-preferences-help" class="row-detail">When you send a message while the agent is still replying, the subagents and shell commands it has running carry on in the background instead of being stopped. Applies to your account on this Hub.</p>
+    <p id="personal-chat-preferences-help" class="row-detail">Steer sends your message into the reply an agent is still writing, where Queue holds it until that reply ends. When you steer, the subagents and shell commands it has running carry on in the background instead of being stopped. Applies to your account on this Hub.</p>
     <p id="personal-chat-preferences-error" class="local-error" role="alert" hidden></p>
   </form>
 </section>`;
@@ -989,7 +1001,7 @@ function hubDialog(options) {
       label.appendChild(input);
       form.appendChild(label);
     }
-    const actions = el("div", "folder-dialog-actions");
+    const actions = el("div", "dialog-actions");
     const cancel = el("button", null, "Cancel");
     cancel.type = "button";
     const confirm = el("button", options.danger ? "danger" : "primary", options.confirm);
@@ -1012,16 +1024,15 @@ function hubDialog(options) {
   });
 }
 async function askConfirm(options) { return (await hubDialog(options)) === true; }
-// What stopping a workspace ends: its shells and its agents' work, named only
-// when there are any. Shells are omitted by the Hub when it could not count
-// them, which is not the same as none.
+// What stopping a workspace ends and keeps, in one line. The agent at work
+// and the terminals are named when there are any; shells are omitted by the
+// Hub when it could not count them, which is not the same as none.
 function stopConsequences(w) {
-  const lines = [];
-  if (!w.shells) lines.push("Any open terminals will be closed, with whatever runs in them.");
-  else if (w.shells.length) lines.push(w.shells.length === 1 ? "Its terminal will be closed, with whatever runs in it." : "Its " + w.shells.length + " terminals will be closed, with whatever runs in them.");
-  if (w.awaiting) lines.push("An agent is waiting for your answer; it will be stopped.");
-  else if (w.working) lines.push("Its running agent work will be stopped.");
-  return lines;
+  const now = [
+    w.awaiting ? "the agent waiting for your answer" : w.working ? "the agent at work" : "",
+    w.shells?.length ? (w.shells.length === 1 ? "1 terminal" : w.shells.length + " terminals") + " and what runs there" : "",
+  ].filter(Boolean).join(" and ");
+  return ["Its agents and terminals will stop" + (now ? ", including " + now : "") + ". Your files stay as they are."];
 }
 // A workspace's terminals in words, naming what runs in each; nothing when it
 // has none, or when the Hub could not count them.
@@ -1065,6 +1076,17 @@ function agentState(w) {
   }
   return w.working ? el("span", "row-state is-working", "Working") : null;
 }
+// A folder's path on one line. What does not fit is cut from its parents, so
+// the folder's own name, which tells similar paths apart, stays in view; the
+// text and the tooltip hold it all.
+function pathLine(path) {
+  const cut = path.lastIndexOf("/");
+  const line = el("div", "row-path");
+  line.title = path;
+  if (cut > 0) line.appendChild(el("span", "row-path-parents", path.slice(0, cut)));
+  line.appendChild(el("span", "row-path-name", cut > 0 ? path.slice(cut) : path));
+  return line;
+}
 // A checkout's row (workspace set) puts its actions right after its name and
 // state, before the rest: see .workspace-row.
 function row({ title, href, titleClick, path, detail, detailLink, activity, owner, live, chip, chipWarn, button, buttons, workspace }) {
@@ -1094,7 +1116,7 @@ function row({ title, href, titleClick, path, detail, detailLink, activity, owne
   if (state) div.appendChild(state);
   if (path) {
     const place = workspace ? main.appendChild(el("div", "row-place")) : main;
-    place.appendChild(el("div", "row-path", path));
+    place.appendChild(pathLine(path));
   }
   if (activity) main.appendChild(el("div", "row-detail", activity));
   if (detail) {
@@ -1333,7 +1355,7 @@ function credentialCard(credential) {
   const enabledButton = el("button", null, credential.enabled ? "Disable" : "Enable");
   enabledButton.onclick = async () => {
     if (credential.enabled && providerCliCredential(credential)
-      && !(await askConfirm({ title: "Disable this token?", body: ["Disabling this provider CLI token may stop running workspaces that still use it and terminate their shells."], confirm: "Disable", danger: true }))) return;
+      && !(await askConfirm({ title: "Disable this token?", body: ["Disabling this provider CLI token may stop running workspaces that still use it, with their agents and terminals."], confirm: "Disable", danger: true }))) return;
     return credentialAction(credential.id, credential.enabled ? "disable" : "enable", {}, enabledButton, credential.enabled ? "Disabling…" : "Enabling…", actionError);
   };
   actions.appendChild(enabledButton);
@@ -1341,7 +1363,7 @@ function credentialCard(credential) {
   deleteButton.onclick = async () => {
     const assigned = (credential.assignments || []).length > 0;
     const detail = assigned ? " This will also remove all workspace assignments." : "";
-    const stopDetail = providerCliCredential(credential) ? " This may stop running workspaces that still use the token and terminate their shells." : "";
+    const stopDetail = providerCliCredential(credential) ? " This may stop running workspaces that still use the token, with their agents and terminals." : "";
     if (!(await askConfirm({ title: 'Delete credential "' + credential.name + '"?', body: [(detail + stopDetail + " Existing external connections may remain authenticated until they end.").trim()], confirm: "Delete", danger: true }))) return;
     await credentialAction(credential.id, "delete", { confirm: true, unassign: assigned }, deleteButton, "Deleting…", actionError);
   };
@@ -1440,7 +1462,7 @@ async function removeWorkspaceAssignment(entry, workspace, button, actionError) 
     return;
   }
   const role = entry.assignment.role === "authentication" ? "authentication" : "signing";
-  if (!(await askConfirm({ title: 'Stop "' + (workspace.name || workspace.id) + '" and remove its ' + role + ' credential?', body: ["The workspace is running. Its shells will be terminated."], confirm: "Stop and remove", danger: true }))) return;
+  if (!(await askConfirm({ title: 'Stop "' + (workspace.name || workspace.id) + '" and remove its ' + role + ' credential?', body: ["The workspace is running. Its agents and terminals will stop. Your files stay as they are."], confirm: "Stop and remove", danger: true }))) return;
   setLocalError(actionError, "");
   await withBusy(button, "…", async () => {
     try {
@@ -1620,10 +1642,12 @@ function openSession(id) {
 function unlockCredentialsDialog(title, summary, confirmLabel, credentials, refresh) {
   return new Promise(resolve => {
     const dialog = el("dialog", "credential-dialog");
-    const header = el("div", "pane-header");
-    header.appendChild(el("h2", null, title));
     const form = el("form", "form-stack");
     form.method = "dialog";
+    const heading = el("h2", null, title);
+    heading.id = "unlock-credentials-title";
+    dialog.setAttribute("aria-labelledby", heading.id);
+    form.appendChild(heading);
     form.appendChild(el("p", "credential-summary", summary));
     const fields = credentials.map(credential => {
       const label = el("label", null, credential.name + " passphrase");
@@ -1638,13 +1662,13 @@ function unlockCredentialsDialog(title, summary, confirmLabel, credentials, refr
     const errorTarget = el("p", "local-error");
     errorTarget.setAttribute("role", "alert");
     errorTarget.hidden = true;
-    const actions = el("div", "credential-dialog-actions");
+    const actions = el("div", "dialog-actions");
     const cancel = el("button", null, "Cancel");
     cancel.type = "button";
     const unlock = el("button", "primary", confirmLabel);
     actions.append(cancel, unlock);
     form.append(errorTarget, actions);
-    dialog.append(header, form);
+    dialog.append(form);
     document.body.appendChild(dialog);
     const finish = value => {
       dialog.close();
@@ -1675,8 +1699,8 @@ function unlockCredentialsDialog(title, summary, confirmLabel, credentials, refr
 function unlockForWorkspace(workspace, credentials) {
   return unlockCredentialsDialog(
     "Unlock credentials for " + (workspace.displayName || workspace.id),
-    "Unlock the assigned credentials, then the workspace will resume.",
-    "Unlock and resume",
+    "Unlock the assigned credentials, then the workspace will start and open.",
+    "Unlock and start",
     credentials,
     loadDashboardCredentials,
   );
@@ -1730,6 +1754,21 @@ function assignCredentialsLink(w) {
 function workspaceById(id) {
   return dashboardWorkspaces.find(entry => entry.id === id)
     || { id, displayName: id, credentialAssignments: { authentication: [], signing: [] } };
+}
+// The whole path, where the row may show only its end. A page the browser does
+// not give a clipboard (plain HTTP) has the tooltip alone.
+function copyPathAction(w) {
+  if (!w.path || !navigator.clipboard?.writeText) return [];
+  return [{
+    label: "Copy path",
+    ariaLabel: "Copy path of " + workspaceLabel(w),
+    onClick: async button => {
+      const errorTarget = actionErrorFor(button.standIn || button);
+      setLocalError(errorTarget, "");
+      try { await navigator.clipboard.writeText(w.path); showWorktreeConfirmation("Copied " + w.path); }
+      catch { setLocalError(errorTarget, "The path could not be copied: " + w.path); }
+    },
+  }];
 }
 // Starts a registered stopped workspace through the credential-aware flow:
 // unlock locked ones through the masked dialog, start, and navigate. Missing
@@ -1860,7 +1899,7 @@ async function requestFolderMutation(endpoint, request) {
     if (!error.payload?.needsStop) throw error;
     const workspaceIds = error.payload.workspaceIds || [];
     const names = workspaceIds.length ? workspaceIds.map(id => '"' + id + '"').join(", ") : "the affected workspaces";
-    if (!(await askConfirm({ title: "Stop " + names + " and continue?", body: ["Their terminals will be closed and their agents stopped."], confirm: "Stop and continue", danger: true }))) {
+    if (!(await askConfirm({ title: "Stop " + names + " and continue?", body: ["Their agents and terminals will stop."], confirm: "Stop and continue", danger: true }))) {
       return null;
     }
     return api(endpoint, { ...request, stop: true });
@@ -1911,7 +1950,7 @@ function folderAction(dir, folder) {
   const name = dir.displayName || dir.name;
   if (!dir.registeredId) return { label: "Add workspace", ariaLabel: "Add workspace for " + dir.name, onClick: () => openAddWorkspaceDialog(folder, dir.name, dir.git) };
   if (dir.running) return { label: "Open", ariaLabel: "Open " + name, onClick: () => openSession(dir.registeredId) };
-  return { label: "Start", ariaLabel: "Start " + name, onClick: button => startRegisteredWorkspace(workspaceById(dir.registeredId), button, document.getElementById("browser-error")) };
+  return { label: "Start and open", ariaLabel: "Start and open " + name, onClick: button => startRegisteredWorkspace(workspaceById(dir.registeredId), button, document.getElementById("browser-error")) };
 }
 // The folder being shown can itself be added, not only the ones in it. Its
 // parent's listing is what says whether it is a workspace or a repository; a
@@ -2135,6 +2174,7 @@ async function refresh(force) {
           ariaLabel: "Rename workspace " + workspaceLabel(w),
           onClick: button => renameWorkspace(w, button.standIn || button, () => refresh(true)),
         },
+        ...copyPathAction(w),
       ],
     })),
     "No workspaces running. Start one below.",
@@ -2152,8 +2192,8 @@ async function refresh(force) {
       workspace: w,
       buttons: [
         {
-          label: "Start",
-          ariaLabel: "Start " + workspaceLabel(w),
+          label: "Start and open",
+          ariaLabel: "Start and open " + workspaceLabel(w),
           className: "primary",
           onClick: button => startRegisteredWorkspace(w, button),
         },
@@ -2176,6 +2216,7 @@ async function refresh(force) {
             } catch (error) { setLocalError(errorTarget, error.message); }
           },
         },
+        ...copyPathAction(w),
       ],
     })),
   ];
@@ -2288,8 +2329,8 @@ async function refresh(force) {
           const rename = actions.querySelector('[aria-label^="Rename workspace"]'); if (rename) rename.remove();
           if (allowed.delete) action("Delete worktree", "delete");
         } else if (w.createWorktree === true) {
-          const fork = el("button"); fork.setAttribute("aria-label", "Add worktree to " + workspaceLabel(w)); fork.setAttribute("aria-haspopup", "menu");
-          fork.innerHTML = worktreeForkIcon + "<span>Add worktree</span>";
+          const fork = el("button"); fork.setAttribute("aria-label", "New worktree in " + workspaceLabel(w)); fork.setAttribute("aria-haspopup", "menu");
+          fork.innerHTML = worktreeForkIcon + "<span>New worktree</span>";
           fork.className = "add-worktree";
           fork.onclick = () => openWorktreeFork(target, fork); actions.append(fork);
         }
@@ -2661,7 +2702,7 @@ function showAddedWorkspace(result) {
     );
   } else {
     const status = document.getElementById("browser-status");
-    status.textContent = '"' + label + '" was added. It is stopped; press Start to open it.';
+    status.textContent = '"' + label + '" was added. It is stopped; press Start and open to use it.';
     status.hidden = false;
     announce(status.textContent);
   }
@@ -3246,6 +3287,9 @@ async function openLinkedAssignment(loaded) {
   const section = document.getElementById("workspace-assignments");
   section.open = true;
   await loaded;
+  // Until the page has loaded the browser may still go to the address's
+  // fragment, which takes the focus away again.
+  if (document.readyState !== "complete") await new Promise(resolve => window.addEventListener("load", () => setTimeout(resolve), { once: true }));
   section.scrollIntoView({ block: "start" });
   const field = section.querySelector("form select");
   if (field && document.activeElement === document.body) field.focus({ preventScroll: true });
@@ -3360,9 +3404,9 @@ export function stoppedSessionPage(
   // A registered stopped workspace offers Start directly
   // instead of dead-ending on a link back to the dashboard.
   const actions = registered
-    ? `${unassigned === undefined ? "" : `<p class="row-detail" style="margin: 0; padding: 0 1rem 0.9rem;">No credentials are assigned to it, so Git sign-in and commit signing may not work. <a href="/settings?assign=${encodeURIComponent(unassigned)}#workspace-assignments">Assign credentials</a></p>`}
+    ? `${unassigned === undefined ? "" : `<p class="row-detail" style="margin: 0; padding: 0 1rem 0.9rem;">No credentials are assigned to it, so Git sign-in and commit signing may not work. <a style="display: block;" href="/settings?assign=${encodeURIComponent(unassigned)}#workspace-assignments">Assign credentials</a></p>`}
   <div class="form-row" style="padding: 0 1rem 1rem; flex-wrap: wrap;">
-    <button id="stopped-start" class="primary" type="button">Start</button>
+    <button id="stopped-start" class="primary" type="button">Start and open</button>
     <a class="button" href="/">Dashboard</a>
     <a class="button" href="/settings">Settings</a>
   </div>
@@ -3390,7 +3434,7 @@ export function stoppedSessionPage(
         errorTarget.textContent = error.message;
         errorTarget.hidden = false;
         button.disabled = false;
-        button.textContent = "Start";
+        button.textContent = "Start and open";
         if (document.activeElement === document.body) button.focus();
       }
     };

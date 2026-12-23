@@ -11,38 +11,39 @@ They are not security isolation.
    button in the touch tab bar. Both show the workspace name with its branch.
 2. Select **+ New worktree** in the **Other workspaces** heading. It belongs to the current
    workspace's repository.
-3. Choose **New branch / worktree**, **Existing branch**, or **Register
-   worktree…**.
+3. Choose **From a new branch**, **From an existing branch**, or **Add existing
+   worktree**.
 4. Create the checkout. It starts stopped, and your current workspace stays open.
-5. Select **Open** in the creation confirmation — it appears at the top of the
-   window — to start and visit it. The confirmation leaves after a few seconds
+5. Select **Open** in the creation confirmation — it appears at the bottom of
+   the window — to start and visit it. The confirmation leaves after a few seconds
    unless you point at it or focus it.
 
-The Hub dashboard has the same fork actions, labelled **Add worktree**, beside
+The Hub dashboard has the same fork actions, labelled **New worktree**, beside
 every main workspace, including other repositories', and marks a worktree you
 just created there. Its Active groups section
 keeps repositories with a running checkout together. Stopped children are under
 an expandable row; completely stopped repositories are under Inactive groups,
-each with its own **Start**.
+each with its own **Start and open**. A
+repository without linked worktrees is a single row.
 Stopping the main checkout stops only that checkout. A child can run while main
 is stopped.
 
-### Registering a worktree Uatu did not create
+### Adding a worktree Uatu did not create
 
-**Register worktree…**, the fork menu's third item, lists only the checkouts
+**Add existing worktree**, the fork menu's third item, lists only the checkouts
 Git knows about that Uatu has not registered: one an agent or a plain
 `git worktree add` created, and any Uatu-created checkout whose registration
 did not complete. Each row shows its branch, whether it is an external
-worktree or of uncertain ownership, and its path, with **Register workspace**
-or **Retry registration**. When Git lists nothing unregistered it says so.
+worktree or of uncertain ownership, and its path, with **Add worktree**
+or **Try adding again**. When Git lists nothing unregistered it says so.
 It is the same view from the switcher and the dashboard.
 
 Checkouts Uatu has already registered are managed where you already see
 them. A switcher row goes to (or starts) its checkout, and its
 **More actions** button (⋯) offers what that checkout allows: **Delete
 worktree**, **Remove from UatuCode** and, for a missing or replaced path, **Retry
-refresh**. The Hub dashboard's rows offer Open, Stop or Start, and the same
-retry inline; Delete worktree, Remove from UatuCode and Rename workspace are
+refresh**. The Hub dashboard's rows offer Open, Stop or Start and open, and the same
+retry inline; Delete worktree, Remove from UatuCode, Rename workspace and Copy path are
 under **More**. Both open the same confirmations. The switcher has no row for the checkout you are working in, so
 it is never deleted from inside itself.
 
@@ -50,7 +51,7 @@ it is never deleted from inside itself.
 
 | Choice | Result |
 | --- | --- |
-| New branch / worktree | A new local branch from the exact branch selected in Create from. |
+| New branch | A new local branch from the exact branch selected in Create from. |
 | Existing local branch | A checkout of that local branch, without resetting it. |
 | Existing remote branch | A new local tracking branch, such as `feature/login` from `origin/feature/login`. |
 
@@ -131,7 +132,7 @@ pages immediately through the existing live stream. External changes may take a
 refresh to appear.
 
 A worktree created by Git, Claude Code or OpenCode is external. Open its
-parent's **Register worktree…** list (see above) and explicitly register it
+parent's **Add existing worktree** list (see above) and explicitly add it
 before opening it as a Uatu workspace. Registration preserves
 its path and does not grant Uatu deletion ownership. In an Existing branch flow,
 an already-checked-out branch offers that checkout's Open or registration action,
@@ -202,7 +203,7 @@ name remains available.
 ## Recover a partial operation
 
 - If checkout creation succeeds but registration fails, keep the checkout and
-  branch. Use **Retry registration** in the originating flow. It verifies and
+  branch. Use **Try adding again** in the originating flow. It verifies and
   registers the same checkout rather than creating another one.
 - If start fails, the configured child remains stopped. Retry Open or Start.
 - After a Hub interruption, recovery reconciles the operation journal with Git.

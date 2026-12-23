@@ -361,6 +361,17 @@ body {
   --screen-usable-right: var(--usable-right);
   --screen-usable-bottom: var(--usable-bottom);
   --screen-usable-left: var(--usable-left);
+  /* The one look of a dialog: the Hub's pages define the same values
+     (hub/pages.ts), and the worktree dialog reads them on both.
+     shared/dialog-tokens.test.ts holds the two lists equal. */
+  --dialog-width: 28rem;
+  --dialog-padding: 1.25rem;
+  --dialog-radius: 0.5rem;
+  --dialog-title-size: 1rem;
+  --dialog-text-size: 0.88rem;
+  --dialog-button-height: 2.25rem;
+  --dialog-backdrop: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6));
+  --dialog-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.35);
 }
 
 /* Chat's dialogs are children of the Chat surface and open over the screen. */
@@ -3404,15 +3415,15 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6));
+  background: var(--dialog-backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 100;
 }
 
-dialog[data-worktree-dialog]::backdrop {
-  background: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6));
+:is(dialog[data-worktree-dialog], .chat-action-confirm)::backdrop {
+  background: var(--dialog-backdrop);
 }
 
 .modal-backdrop[hidden] {
@@ -3421,28 +3432,31 @@ dialog[data-worktree-dialog]::backdrop {
 
 .modal-card {
   background: var(--surface-raised);
-  border-radius: 8px;
-  box-shadow: 0 20px 40px -10px rgba(15, 23, 42, 0.35);
-  padding: 1.25rem;
-  width: min(420px, calc(100% - 2rem));
+  border: 1px solid var(--border-medium);
+  border-radius: var(--dialog-radius);
+  box-shadow: var(--dialog-shadow);
+  padding: var(--dialog-padding);
+  width: min(var(--dialog-width), calc(100% - 2rem));
 }
 
 .modal-title {
   margin: 0 0 0.4rem;
-  font-size: 1rem;
+  font-size: var(--dialog-title-size);
   font-weight: 600;
+  line-height: 1.4;
   color: var(--text-strong);
 }
 
 .modal-body {
   margin: 0 0 1rem;
-  font-size: 0.88rem;
+  font-size: var(--dialog-text-size);
   color: var(--text-subtle);
   line-height: 1.4;
 }
 
 .modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
 }
@@ -3450,9 +3464,11 @@ dialog[data-worktree-dialog]::backdrop {
 .modal-button {
   appearance: none;
   font: inherit;
+  min-height: var(--dialog-button-height);
   font-size: 0.85rem;
-  padding: 0.45rem 0.85rem;
-  border-radius: 5px;
+  font-weight: 600;
+  padding: 0.3rem 0.85rem;
+  border-radius: 0.375rem;
   border: 1px solid var(--border-medium);
   background: var(--surface-raised);
   color: var(--text-strong);
@@ -3465,6 +3481,23 @@ dialog[data-worktree-dialog]::backdrop {
 
 .modal-button-default {
   border-color: var(--border-medium);
+}
+
+@media (any-pointer: coarse), (max-width: 600px) {
+  :root {
+    --dialog-button-height: 44px;
+  }
+}
+
+.modal-button-primary {
+  background: light-dark(#0969da, #1f6feb);
+  border-color: light-dark(#0969da, #1f6feb);
+  color: #ffffff;
+}
+
+.modal-button-primary:hover {
+  background: light-dark(#0969da, #1f6feb);
+  filter: brightness(0.94);
 }
 
 .modal-button-danger {
@@ -10999,6 +11032,11 @@ html[data-ui-mode="touch"] .touch-tab-bar {
   html[data-ui-mode="touch"] .touch-tab-badge { top: 0.35rem; }
 }
 
+/* What the worktree confirmation (shell/worktree-dialog.ts) stands clear of:
+   the bar, and on the Chat and Terminal tabs the composer or the key bar. */
+html[data-ui-mode="touch"] { --toast-bottom: var(--tab-bar-total); }
+html[data-ui-mode="touch"]:is([data-active-tab="chat"], [data-active-tab="terminal"]) { --toast-bottom: calc(var(--tab-bar-total) + 8.5rem); }
+
 /* The tablist inside the <nav> landmark lays the tabs out. */
 .touch-tab-list {
   display: flex;
@@ -12898,17 +12936,14 @@ html[data-ui-mode="touch"][data-chat-answering] #chat-drilldown-timeline {
 /* A modal dialog is centred in its inset box, which is the usable area. */
 .chat-action-confirm {
   inset: var(--usable-top) var(--usable-right) var(--usable-bottom) var(--usable-left);
-  width: min(28rem, calc(100vw - 2rem - var(--usable-left) - var(--usable-right)));
-  padding: 1.25rem;
+  width: min(var(--dialog-width), calc(100vw - 2rem - var(--usable-left) - var(--usable-right)));
+  padding: var(--dialog-padding);
   border: 1px solid var(--border-medium);
-  border-radius: 0.75rem;
+  border-radius: var(--dialog-radius);
   background: var(--surface-raised);
   color: var(--text-strong);
+  box-shadow: var(--dialog-shadow);
 }
-.chat-action-confirm::backdrop { background: rgb(0 0 0 / 45%); }
-.chat-action-confirm h2 { margin-top: 0; font-size: 1.1rem; }
-.chat-action-confirm-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
-.chat-action-confirm button { min-height: 2.75rem; }
 .chat-drilldown-task-facts [data-task-result],
 .chat-task-stop {
   min-width: 2.75rem;

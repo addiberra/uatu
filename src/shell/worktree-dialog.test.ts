@@ -350,7 +350,7 @@ describe("response contract boundary", () => {
     const h = harness({ "/": () => ({ inventory: {} }) });
     await open(h);
     expect(h.text()).toContain("Invalid worktree response.");
-    expect(h.text()).not.toContain("Every worktree Git lists is registered.");
+    expect(h.text()).not.toContain("Every worktree Git lists is already in UatuCode.");
   });
   test("malformed operation result never commits", async () => {
     const h = harness({ "/": () => inventory([mainCheckout(), checkout()]), "/create": () => ({ ok: true }) });
@@ -383,7 +383,7 @@ describe("response contract boundary", () => {
     const h = harness({ "/": () => inventory([mainCheckout(), checkout()]), "/preflight-delete": () => ({ ok: true, requiresStop: false }) });
     await open(h, { view: "delete", id: "atlas-child" });
     expect(h.text()).toContain("Invalid worktree response.");
-    expect(h.button("Delete")).toBeUndefined();
+    expect(h.button("Delete worktree")).toBeUndefined();
   });
   test("malformed JSON has a clean error and no automatic retry", async () => {
     const h = harness({ "/": () => new Response("{ not-json") });
@@ -411,7 +411,7 @@ describe("response contract boundary", () => {
 // dashboard cannot show — the checkouts Git lists for this repository that
 // Uatu has not registered — so there is no general inventory view, no
 // Refresh/Create toolbar, no main row and no registered rows.
-describe("the register list (Register worktree…)", () => {
+describe("the register list (Add existing worktree)", () => {
   const retained = () => checkout({
     checkoutId: "c-retained", workspaceId: undefined, registered: false,
     ownership: "uatu", branch: "feature/retained", sourceRef: "main",
@@ -433,8 +433,8 @@ describe("the register list (Register worktree…)", () => {
     expect(h.button("Cancel")).toBeTruthy();
     release!();
     await settle();
-    expect(h.text()).toContain("Every worktree Git lists is registered.");
-    expect(h.text()).toContain("Worktrees of Atlas that Git lists and UatuCode has not registered.");
+    expect(h.text()).toContain("Every worktree Git lists is already in UatuCode.");
+    expect(h.text()).toContain("Worktrees of Atlas that Git lists and UatuCode does not have yet.");
     expect(h.main().hasAttribute("aria-busy")).toBe(false);
   });
 
@@ -456,11 +456,11 @@ describe("the register list (Register worktree…)", () => {
     const labels = (index: number) => [...cards[index]!.querySelectorAll("button, a")].map(node => (node.textContent ?? "").trim());
     expect(cards[0]!.querySelector(".wt-muted")!.textContent).toBe("External worktree");
     expect(cards[0]!.querySelector(".wt-card-path")!.getAttribute("title")).toBe("/w/atlas.worktrees/feature-a");
-    expect(labels(0)).toEqual(["Register workspace"]);
+    expect(labels(0)).toEqual(["Add worktree"]);
     // A Uatu-created checkout whose registration did not complete: the retry
     // acts on that same checkout, and its recorded origin is still truthful.
     expect(cards[1]!.querySelector(".wt-muted")!.textContent).toBe("from main");
-    expect(labels(1)).toEqual(["Retry registration"]);
+    expect(labels(1)).toEqual(["Try adding again"]);
 
     // No general-inventory affordances survive.
     const buttons = [...h.main().querySelectorAll("button")].map(node => (node.textContent ?? "").trim());
@@ -470,13 +470,13 @@ describe("the register list (Register worktree…)", () => {
     expect(h.main().querySelector('a[href="/clone"]')).toBeNull();
   });
 
-  test("a row's Register workspace opens registration for that checkout", async () => {
+  test("a row's Add worktree opens registration for that checkout", async () => {
     const h = harness({ "/": () => inventory([mainCheckout(), external()]) });
     await open(h);
-    h.click(h.button("Register workspace"));
+    h.click(h.button("Add worktree"));
     await settle();
-    expect(h.heading().textContent).toBe("Register workspace");
-    expect(h.text()).toContain("Register as agent/outside at its existing path.");
+    expect(h.heading().textContent).toBe("Add existing worktree");
+    expect(h.text()).toContain("UatuCode adds agent/outside where it is");
   });
 
   // W4: a transport failure (not a non-2xx response — the fetch call itself
@@ -489,7 +489,7 @@ describe("the register list (Register worktree…)", () => {
     await open(h);
     expect(h.main().querySelector("[role=alert]")!.textContent)
       .toBe("Request failed. Nothing was retried automatically.");
-    expect(h.heading().textContent).toBe("Register worktree");
+    expect(h.heading().textContent).toBe("Add existing worktree");
   });
 
   test("an errored inventory reports its own reason", async () => {
@@ -572,24 +572,24 @@ describe("what a registered row may do (worktreeRowActions, shared by the dashbo
 });
 
 describe("the fork menu", () => {
-  // "Register worktree…" is the third item — the one entry point, from the
+  // "Add existing worktree" is the third item — the one entry point, from the
   // workspace switcher and (via the identical dashboard fork button) from the dashboard,
   // to the checkouts Git lists that Uatu has not registered.
   test("offers exactly the three creation/discovery items and opens the dialog in the chosen one", async () => {
     const h = harness({ "/": () => inventory([mainCheckout()]) });
     openWorktreeFork({ api: API, source: { id: "atlas", name: "Atlas" } }, h.anchor);
     const menu = h.document.querySelector('[role="menu"]')!;
-    expect(menu.getAttribute("aria-label")).toBe("Create worktree");
+    expect(menu.getAttribute("aria-label")).toBe("New worktree");
     expect([...menu.querySelectorAll('[role="menuitem"]')].map(item => item.textContent))
-      .toEqual(["New branch / worktree", "Existing branch", "Register worktree…"]);
+      .toEqual(["From a new branch", "From an existing branch", "Add existing worktree"]);
     h.click(menu.querySelectorAll('[role="menuitem"]')[1]);
     await settle();
     expect(h.document.querySelector('[role="menu"]')).toBeNull();
-    expect(h.text()).toContain("Existing branch · Atlas");
+    expect(h.text()).toContain("New worktree in Atlas");
     expect(h.main().querySelector("[name=branch]")).toBeNull();
   });
 
-  test("Register worktree… opens straight into the register list, with no occupancy detour", async () => {
+  test("Add existing worktree opens straight into the register list, with no occupancy detour", async () => {
     const external = checkout({ checkoutId: "c-ext", workspaceId: undefined, registered: false, ownership: "external", branch: "agent/r6", sourceRef: undefined });
     const h = harness({ "/": () => inventory([mainCheckout(), external]) });
     openWorktreeFork({ api: API, source: { id: "atlas", name: "Atlas" } }, h.anchor);
@@ -597,11 +597,11 @@ describe("the fork menu", () => {
     h.click(menu.querySelectorAll('[role="menuitem"]')[2]);
     await settle();
     expect(h.document.querySelector('[role="menu"]')).toBeNull();
-    expect(h.heading().textContent).toBe("Register worktree");
+    expect(h.heading().textContent).toBe("Add existing worktree");
     // An unregistered external tree is listed there, offering registration —
     // never opened or registered by the entry point itself.
     expect(h.text()).toContain("agent/r6");
-    expect(h.button("Register workspace")).toBeTruthy();
+    expect(h.button("Add worktree")).toBeTruthy();
     expect(h.requests.some(request => request.path === "/create")).toBe(false);
   });
 
@@ -662,10 +662,10 @@ describe("creation", () => {
   test("the new dialog preselects local main and Create needs a valid name", async () => {
     const h = harness({ "/": () => inventory([mainCheckout()], refs) });
     await open(h, { view: "create", mode: "new" });
-    expect(h.text()).toContain("New branch / worktree · Atlas");
+    expect(h.text()).toContain("New worktree in Atlas");
     const selection = h.main().querySelector<HTMLInputElement>("[name=selection]")!;
     const name = h.main().querySelector<HTMLInputElement>("[name=branch]")!;
-    const create = h.button("Create")!;
+    const create = h.button("Create worktree")!;
     expect(selection.value).toBe("local:main");
     expect(create.disabled).toBe(true);
     name.value = "--force";
@@ -694,8 +694,8 @@ describe("creation", () => {
     const h = harness({ "/": () => inventory([mainCheckout()], refs) });
     await open(h, { view: "create", mode: "existing" });
     expect(h.main().querySelector<HTMLInputElement>("[name=selection]")!.value).toBe("");
-    expect(h.button("Create")!.disabled).toBe(true);
-    expect(h.main().querySelector("label")!.textContent).toContain("Branch");
+    expect(h.button("Create worktree")!.disabled).toBe(true);
+    expect(h.main().querySelector("label")!.textContent).toContain("Existing branch");
   });
 
   test("a new branch is created from the committed selection, closes the dialog and offers explicit Open", async () => {
@@ -758,7 +758,7 @@ describe("creation", () => {
     expect(h.dialog()).not.toBeNull();
     const alert = h.main().querySelector("[role=alert]")!;
     expect(alert.textContent).toContain("Branch already checked out.");
-    expect([...alert.querySelectorAll("button, a")].map(node => (node.textContent ?? "").trim())).toEqual(["Start"]);
+    expect([...alert.querySelectorAll("button, a")].map(node => (node.textContent ?? "").trim())).toEqual(["Start and open"]);
     // The draft survives: name, query and the committed selection.
     expect(h.main().querySelector<HTMLInputElement>("[name=branch]")!.value).toBe("feature/a");
     expect(h.main().querySelector<HTMLInputElement>("[name=selection]")!.value).toBe("local:main");
@@ -783,11 +783,11 @@ describe("creation", () => {
     name.dispatchEvent(new h.window.Event("input"));
     h.submit();
     await settle();
-    expect(h.text()).toContain("Register workspace");
+    expect(h.text()).toContain("Add existing worktree");
     expect(h.text()).toContain("Registration failed.");
     expect(h.text()).toContain("Atlas / feature/new");
-    expect(h.button("Retry registration")).toBeTruthy();
-    expect(h.button("Create")).toBeUndefined();
+    expect(h.button("Try adding again")).toBeTruthy();
+    expect(h.button("Create worktree")).toBeUndefined();
     h.submit();
     await settle();
     expect(h.requests.find(request => request.path === "/register")!.body)
@@ -859,7 +859,7 @@ describe("fetch remote branches", () => {
     // The initial base rule never reapplies to a submitted draft, even
     // though "main" is still gone and "feature/a" is now the only local ref.
     expect(h.main().querySelector<HTMLInputElement>("[name=branch]")!.value).toBe("feature/new");
-    expect(h.button("Create")!.disabled).toBe(true);
+    expect(h.button("Create worktree")!.disabled).toBe(true);
   });
 });
 
@@ -877,8 +877,8 @@ describe("guarded deletion", () => {
     expect(h.text()).toContain("Atlas / feature/a");
     expect(h.text()).toContain("The worktree’s files will be removed. The Git branch will be kept.");
     expect(h.text()).not.toContain("/w/atlas.worktrees");
-    expect([...h.main().querySelectorAll("button")].map(node => (node.textContent ?? "").trim())).toEqual(["Cancel", "Delete"]);
-    expect(h.button("Delete")!.className).toBe("danger");
+    expect([...h.main().querySelectorAll("button")].map(node => (node.textContent ?? "").trim())).toEqual(["Cancel", "Delete worktree"]);
+    expect(h.button("Delete worktree")!.className).toBe("danger");
     expect(h.main().querySelector("input")).toBeNull();
     h.submit();
     await settle();
@@ -1010,7 +1010,7 @@ describe("deletion with local data", () => {
     expect(acknowledge(h)!.hasAttribute("required")).toBe(true);
     expect(acknowledge(h)!.checked === true || acknowledge(h)!.hasAttribute("checked")).toBe(false);
     expect(acknowledge(h)!.closest("label")!.textContent).toBe("Permanently delete these files with the worktree.");
-    expect(buttons(h)).toEqual(["Cancel", "Delete"]);
+    expect(buttons(h)).toEqual(["Cancel", "Delete worktree"]);
   });
 
   test("all three categories appear in a fixed order, and a running tree keeps Stop and delete", async () => {
@@ -1063,7 +1063,7 @@ describe("deletion with local data", () => {
     expect(h.main().querySelector("[role=alert]")!.textContent).toBe("Confirm to continue. Nothing changed.");
     // The form, its warning and its checkbox stay; only the reason is added.
     expect(warning(h)).not.toBeNull();
-    expect(buttons(h)).toEqual(["Cancel", "Delete"]);
+    expect(buttons(h)).toEqual(["Cancel", "Delete worktree"]);
     acknowledge(h)!.checked = true;
     h.submit();
     await settle();
@@ -1101,7 +1101,7 @@ describe("deletion with local data", () => {
     expect(warning(h)!.textContent).toContain("Untracked files (2)");
     expect([...warning(h)!.querySelectorAll("li li code")].map(node => node.textContent)).toEqual(["late.txt", "scratch.txt"]);
     expect(acknowledge(h)!.checked === true || acknowledge(h)!.hasAttribute("checked")).toBe(false);
-    expect(buttons(h)).toEqual(["Cancel", "Delete"]);
+    expect(buttons(h)).toEqual(["Cancel", "Delete worktree"]);
     expect(h.changed).toEqual([]);
     acknowledge(h)!.checked = true;
     h.submit();
@@ -1166,17 +1166,17 @@ describe("registration and forgetting", () => {
       view: "register", id: "c-ext",
     }, h.anchor);
     await settle();
-    expect(h.text()).toContain("Register workspace");
-    expect(h.text()).toContain("Authentication: deploy key; signing: release key");
-    expect(h.text()).toContain("Registration does not move files, transfer cleanup ownership or copy conversations.");
-    expect(h.text()).toContain("Start after registration");
+    expect(h.text()).toContain("Add existing worktree");
+    expect(h.text()).toContain("(authentication: deploy key; signing: release key)");
+    expect(h.text()).toContain("its files do not move and no conversations are copied");
+    expect(h.text()).toContain("Start it once added");
     const start = h.main().querySelector<HTMLInputElement>("[name=start]")!;
     start.checked = true;
     h.submit();
     await settle();
     expect(h.requests.find(request => request.path === "/register")!.body)
       .toEqual({ sourceWorkspaceId: "atlas", reference: "c-ext", start: true });
-    expect(h.document.querySelector("[data-worktree-confirmation]")!.textContent).toContain("Registered agent/ext");
+    expect(h.document.querySelector("[data-worktree-confirmation]")!.textContent).toContain("Added agent/ext");
   });
 
   test("a refused registration stays in the same flow on the same checkout", async () => {
@@ -1189,7 +1189,7 @@ describe("registration and forgetting", () => {
     h.submit();
     await settle();
     expect(h.main().querySelector("[role=alert]")!.textContent).toContain("Registration failed.");
-    expect(h.button("Register workspace")).toBeTruthy();
+    expect(h.button("Add worktree")).toBeTruthy();
   });
 
   // There is no general inventory to go back to any more: every view is the
@@ -1305,13 +1305,13 @@ describe("live invalidation", () => {
     await settle();
     expect(reads).toBe(2);
     // A view the user is working in is left exactly as it is.
-    h.click(h.button("Register workspace"));
+    h.click(h.button("Add worktree"));
     await settle();
     const before = reads;
     h.window.dispatchEvent(new h.window.Event("uatu:worktrees-invalidated"));
     await settle();
     expect(reads).toBe(before);
-    expect(h.text()).toContain("Register as agent/live at its existing path.");
+    expect(h.text()).toContain("UatuCode adds agent/live where it is");
   });
 });
 
@@ -1388,18 +1388,18 @@ describe("W2 branch name length", () => {
     expect(hint.hidden).toBe(true);
     name.value = "a".repeat(64);
     name.dispatchEvent(new h.window.Event("input"));
-    expect(h.button("Create")!.disabled).toBe(false);
+    expect(h.button("Create worktree")!.disabled).toBe(false);
     expect(hint.hidden).toBe(true);
     name.value = "a".repeat(65);
     name.dispatchEvent(new h.window.Event("input"));
-    expect(h.button("Create")!.disabled).toBe(true);
+    expect(h.button("Create worktree")!.disabled).toBe(true);
     expect(hint.hidden).toBe(false);
     expect(hint.textContent).toBe("Branch names are limited to 64 characters in UatuCode.");
     // Shortening it back under the ceiling clears the reason again.
     name.value = "a".repeat(64);
     name.dispatchEvent(new h.window.Event("input"));
     expect(hint.hidden).toBe(true);
-    expect(h.button("Create")!.disabled).toBe(false);
+    expect(h.button("Create worktree")!.disabled).toBe(false);
   });
 });
 
@@ -1638,7 +1638,7 @@ describe("W7 compact views keep Cancel reachable and name their own loading stat
     release();
     await settle();
     expect(h.text()).toContain("Delete worktree?");
-    expect(h.button("Delete")).toBeTruthy();
+    expect(h.button("Delete worktree")).toBeTruthy();
   });
 
   test("register: 'Loading checkout…' with only Cancel", async () => {
@@ -1682,9 +1682,9 @@ describe("W9 the inventory offers no generic navigation out of the session", () 
   });
 });
 
-// W11: selecting a remote ref under "Existing branch" silently committed
+// W11: selecting a remote ref under "From an existing branch" silently committed
 // mode:"remote-tracking" — a new local branch, named nowhere in the dialog.
-// Decision F7 (2026-09-19 live test): "Existing branch" used to list every
+// Decision F7 (2026-09-19 live test): "From an existing branch" used to list every
 // ref, so picking one another checkout already had produced nothing but the
 // Hub's "That branch is already checked out…" refusal. The list now offers
 // only branches a worktree could actually be created on. The server-side
@@ -1728,7 +1728,7 @@ describe("Existing branch offers only branches without a checkout", () => {
     const empty = h.main().querySelector<HTMLElement>("[data-branch-empty]")!;
     expect(empty.hidden).toBe(false);
     expect(empty.textContent).toBe("Every branch is already checked out. Create a new branch instead.");
-    expect(h.button("Create")!.disabled).toBe(true);
+    expect(h.button("Create worktree")!.disabled).toBe(true);
   });
 
   test("New branch / worktree still offers every ref as a base", async () => {
@@ -1804,8 +1804,8 @@ describe("every view has exactly one heading, which focuses it and labels the di
     // for the render that focuses.
     expect(h.main().querySelectorAll("h2")).toHaveLength(1);
     expect(h.heading().tagName).toBe("H2");
-    expect(h.heading().textContent).toBe("Register worktree");
-    expect(h.dialog()!.getAttribute("aria-label")).toBe("Register worktree");
+    expect(h.heading().textContent).toBe("Add existing worktree");
+    expect(h.dialog()!.getAttribute("aria-label")).toBe("Add existing worktree");
     // No chrome header, so no second heading and no separate Close button.
     expect(h.shadow()!.querySelector("header")).toBeNull();
     expect([...h.main().querySelectorAll("button")].map(node => (node.textContent ?? "").trim()))
@@ -1821,14 +1821,14 @@ describe("every view has exactly one heading, which focuses it and labels the di
 });
 
 describe("long branch names wrap in prose instead of overflowing", () => {
-  test("the register view's 'Register as' paragraph carries the wrap rule", async () => {
+  test("the register view's paragraph carries the wrap rule", async () => {
     const longBranch = `feature/${"x".repeat(60)}`;
     const external = checkout({ checkoutId: "c-ext", workspaceId: undefined, registered: false, ownership: "external", branch: longBranch, sourceRef: undefined });
     const h = harness({ "/": () => inventory([mainCheckout(), external]) });
     await open(h, { view: "register", id: "c-ext" });
     const style = h.main().querySelector("style")!.textContent ?? "";
     expect(style).toContain(".wt-form p{overflow-wrap:anywhere}");
-    const paragraph = [...h.main().querySelectorAll("form p")].find(node => (node.textContent ?? "").startsWith("Register as"))!;
+    const paragraph = [...h.main().querySelectorAll("form p")].find(node => (node.textContent ?? "").startsWith("UatuCode adds "))!;
     expect(paragraph.closest(".wt-form")).not.toBeNull();
     expect(paragraph.textContent).toContain(longBranch);
   });
@@ -1918,7 +1918,7 @@ describe("the branch list opens expanded and commits on touch", () => {
     expect(listbox.hidden).toBe(false);
     expect(h.main().querySelector("[data-branch-search]")!.getAttribute("aria-expanded")).toBe("true");
     expect(h.main().querySelector<HTMLElement>("[data-branch-empty]")!.hidden).toBe(true);
-    expect(h.button("Create")!.disabled).toBe(true);
+    expect(h.button("Create worktree")!.disabled).toBe(true);
   });
 
   test("a touch tap commits the option it started on and enables Create", async () => {
@@ -1937,7 +1937,7 @@ describe("the branch list opens expanded and commits on touch", () => {
     option.dispatchEvent(pointer("pointerup", "touch"));
     expect(h.main().querySelector<HTMLInputElement>("[name=selection]")!.value).toBe("local:release");
     expect(h.main().querySelector<HTMLInputElement>("[data-branch-search]")!.value).toBe("release");
-    expect(h.button("Create")!.disabled).toBe(false);
+    expect(h.button("Create worktree")!.disabled).toBe(false);
   });
 
   test("a mouse press still keeps focus in the field, and a drag off the list commits nothing", async () => {
@@ -1954,7 +1954,7 @@ describe("the branch list opens expanded and commits on touch", () => {
     options[0]!.dispatchEvent(pointer("pointercancel", "touch"));
     options[0]!.dispatchEvent(pointer("pointerup", "touch"));
     expect(h.main().querySelector<HTMLInputElement>("[name=selection]")!.value).toBe("");
-    expect(h.button("Create")!.disabled).toBe(true);
+    expect(h.button("Create worktree")!.disabled).toBe(true);
   });
 
   test("the footer's own buttons stay tappable: Cancel is never canceled on touch", async () => {
@@ -1975,7 +1975,7 @@ describe("the branch list opens expanded and commits on touch", () => {
 // chrome and the touch tab bar compete with it) to the top of the viewport,
 // under the desktop titlebar inset, and gained the app's success colour so it
 // is noticed at all.
-describe("the committed-operation confirmation sits at the top, in success colour", () => {
+describe("the committed-operation confirmation sits clear of navigation, in success colour", () => {
   async function created(): Promise<Harness> {
     const madeCheckout = checkout({ checkoutId: "c-new", workspaceId: "w-new", branch: "feature/new" });
     const h = harness({
@@ -1991,12 +1991,12 @@ describe("the committed-operation confirmation sits at the top, in success colou
     return h;
   }
 
-  test("it renders at the top, offset by the titlebar inset and the usable area, centered and above the app header", async () => {
+  test("it renders at the bottom, clear of the usable area's edge and the tab bar, centered", async () => {
     const h = await created();
     const toast = h.document.querySelector<HTMLElement>("[data-worktree-confirmation]")!;
     const style = toast.getAttribute("style") ?? "";
-    expect(style).toContain("top:calc(16px + var(--titlebar-inset,0px) + var(--usable-top,0px))");
-    expect(style).not.toContain("bottom:");
+    expect(style).toContain("bottom:calc(16px + var(--toast-bottom,var(--usable-bottom,0px)))");
+    expect(style).not.toContain("top:");
     // Centred in the usable area: half the difference of the side insets
     // moves the middle, and with no insets this is the plain 50%.
     expect(style).toContain("left:calc(50% + (var(--usable-left,0px) - var(--usable-right,0px)) / 2)");

@@ -846,7 +846,7 @@ export async function registerCreatedWorktree(options: RegisterCreatedWorktreeOp
     console.error(`uatu hub: worktree registration failed for ${pending.destination}: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
     throw WorktreeOperationError.of(
       "registration-failed",
-      "Registration failed. The checkout and branch are retained. Retry registration; do not create another checkout.",
+      "The worktree was created, but UatuCode could not add it. Its files and branch are kept. Try adding it again instead of creating another.",
       { retry: "retry-registration", retainedCheckoutId: pending.checkoutId, phase: "registering" },
       { cause: error },
     );

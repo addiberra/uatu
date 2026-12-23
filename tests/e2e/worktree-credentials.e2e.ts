@@ -127,13 +127,13 @@ for (const touch of [false, true]) test.describe(touch ? "worktree credentials o
     // Fork from the dashboard: the repository heading's own fork control
     // opens the one client worktree dialog.
     await page.goto(`${hub.origin}/`);
-    await page.getByRole("button", { name: `Add worktree to ${parentId}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "New branch / worktree", exact: true }).click();
+    await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
+    await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(`New branch / worktree · ${parentId}`);
+    await expect(dialog).toContainText(`New worktree in ${parentId}`);
     const branch = "feature/inherits";
-    await dialog.getByLabel("Name", { exact: true }).fill(branch);
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await dialog.getByLabel("New branch name", { exact: true }).fill(branch);
+    await dialog.getByRole("button", { name: "Create worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText(`Created ${branch}`);
     const childId = await childIdFor(page, parentId, branch);

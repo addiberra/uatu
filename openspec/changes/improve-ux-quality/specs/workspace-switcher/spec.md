@@ -91,7 +91,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: Creating a worktree
 - **WHEN** the user activates **+ New worktree** in the list's heading
-- **THEN** the worktree menu opens (New branch / worktree, Existing branch, Register worktree…) for the current repository
+- **THEN** the worktree menu opens (From a new branch, From an existing branch, Add existing worktree) for the current repository
 - **AND** after creation the user stays where they are, and the existing confirmation offers Open
 
 #### Scenario: Privacy of other workspaces

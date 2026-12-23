@@ -1310,7 +1310,7 @@ export function initChat(api = new ChatApiClient()): void {
   const queueDiscovery = new QueueDiscovery(presentationStorage);
   const actionFeedback = document.querySelector<HTMLElement>("#chat-action-feedback");
   let pendingChatAction: { dialog: HTMLDialogElement; closed: Promise<void>; reopening: boolean; cancel(): void } | undefined;
-  const confirmChatAction = async (title: string, message: string, accept: string, invoker?: HTMLElement): Promise<boolean> => {
+  const confirmChatAction = async (title: string, message: string, accept: string, invoker?: HTMLElement, destructive = false): Promise<boolean> => {
     const dialog = document.querySelector<HTMLDialogElement>("#chat-action-confirm");
     if (pendingChatAction && (!pendingChatAction.dialog.isConnected || pendingChatAction.dialog !== dialog)) pendingChatAction.cancel();
     if (!dialog || dialog.open) return false;
@@ -1329,7 +1329,10 @@ export function initChat(api = new ChatApiClient()): void {
     const inspection = previousFocus instanceof HTMLElement && drilldownTask?.contains(previousFocus) ? child?.task : undefined;
     dialog.querySelector("#chat-action-confirm-title")!.textContent = title;
     dialog.querySelector("#chat-action-confirm-body")!.textContent = message;
-    dialog.querySelector("#chat-action-confirm-accept")!.textContent = accept;
+    const acceptButton = dialog.querySelector("#chat-action-confirm-accept")!;
+    acceptButton.textContent = accept;
+    acceptButton.classList.toggle("modal-button-danger", destructive);
+    acceptButton.classList.toggle("modal-button-primary", !destructive);
     dialog.returnValue = "cancel";
     return new Promise((resolve, reject) => {
       let complete!: () => void;
@@ -1387,7 +1390,7 @@ export function initChat(api = new ChatApiClient()): void {
     const task = taskById(source.items, taskId);
     if (!task || itemId !== undefined && task.id !== itemId || task.status !== "running" || task.stateUncertain) return;
     if (declares("background-blocking-work") && task.taskType === "shell") {
-      if (!await confirmChatAction("Stop shell worker?", SHELL_WORKER_STOP_WARNING, "Stop shell worker", invoker)) return;
+      if (!await confirmChatAction("Stop shell worker?", SHELL_WORKER_STOP_WARNING, "Stop shell worker", invoker, true)) return;
       const current = taskById(projection?.items ?? [], taskId);
       if (projection?.conversationId !== source.conversationId || current?.id !== task.id || current.status !== "running" || current.stateUncertain || stoppingTasks.has(taskId)) return;
     }
@@ -4112,7 +4115,7 @@ export function initChat(api = new ChatApiClient()): void {
     const result = composer.pending(messageId, action);
     if (!result) return;
     if ("confirm" in result) {
-      if (!await confirmChatAction(result.title, result.explanation, result.acceptLabel, target)) return;
+      if (!await confirmChatAction(result.title, result.explanation, result.acceptLabel, target, action === "discard")) return;
       target.disabled = true;
       try {
         const completed = await result.confirm();
@@ -5567,7 +5570,7 @@ export function initChat(api = new ChatApiClient()): void {
     // to the conversation whose turn was being cancelled.
     const conversationId = projection.conversationId;
     if (document.documentElement.dataset.uiMode === "touch" && hasLiveWorkers()) {
-      if (!await confirmChatAction("Stop parent?", "Stops the parent and its still-blocking foreground work. Detached workers continue; their later notifications can wake the parent again.", "Stop parent", stop)) return;
+      if (!await confirmChatAction("Stop parent?", "Stops the parent and its still-blocking foreground work. Detached workers continue; their later notifications can wake the parent again.", "Stop parent", stop, true)) return;
       if (projection?.conversationId !== conversationId || !isLiveConversationStatus(projection.status) || cancelling) return;
     }
     // Stop is about to be disabled, which would drop the focus it holds.

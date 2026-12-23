@@ -1205,11 +1205,11 @@
           <span id="chat-copy-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
           <dialog id="chat-action-confirm" class="chat-action-confirm" aria-labelledby="chat-action-confirm-title" aria-describedby="chat-action-confirm-body">
             <form method="dialog">
-              <h2 id="chat-action-confirm-title"></h2>
-              <p id="chat-action-confirm-body"></p>
-              <div class="chat-action-confirm-buttons">
-                <button type="submit" class="chat-secondary-button" value="cancel" autofocus>Cancel</button>
-                <button id="chat-action-confirm-accept" type="submit" class="chat-secondary-button" value="confirm">Confirm</button>
+              <h2 id="chat-action-confirm-title" class="modal-title"></h2>
+              <p id="chat-action-confirm-body" class="modal-body"></p>
+              <div class="modal-actions">
+                <button type="submit" class="modal-button modal-button-default" value="cancel" autofocus>Cancel</button>
+                <button id="chat-action-confirm-accept" type="submit" class="modal-button modal-button-primary" value="confirm">Confirm</button>
               </div>
             </form>
           </dialog>

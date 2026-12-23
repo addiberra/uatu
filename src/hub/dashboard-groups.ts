@@ -11,7 +11,7 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
   type Folded = HTMLButtonElement & { standIn?: HTMLElement };
   const labelOf = (button: HTMLElement) => button.getAttribute("aria-label") || button.textContent || "";
   const isRename = (button: HTMLElement) => labelOf(button).startsWith("Rename workspace");
-  const isRare = (button: HTMLElement) => isRename(button) || /^(Remove |Delete worktree)/.test(labelOf(button));
+  const isRare = (button: HTMLElement) => isRename(button) || /^(Remove |Delete worktree|Copy path)/.test(labelOf(button));
   const fold = (buttons: Folded[], name: string) => {
     const more = make("button", "More") as HTMLButtonElement;
     more.type = "button";
@@ -42,7 +42,8 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
     if (created.until) return;
     created.until = Date.now() + 15000;
     for (let fold = node.closest("details"); fold; fold = fold.parentElement!.closest("details")) fold.setAttribute("open", "");
-    node.scrollIntoView?.({ block: "nearest" });
+    // The middle, clear of the confirmation at the bottom and the bar at the top.
+    node.scrollIntoView?.({ block: "center" });
   };
   const render = (workspaces: Workspace[], nodes: Map<string, HTMLElement>) => {
     const sessions = document.getElementById("sessions")!;
@@ -67,13 +68,17 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
       const actions = make("div", "", "row-actions");
       const name = parent.displayName || parent.id;
       const buttons = [...main.querySelectorAll<HTMLButtonElement>(".row-actions button")];
-      const fork = buttons.find(button => labelOf(button).startsWith("Add worktree"));
+      const fork = buttons.find(button => labelOf(button).startsWith("New worktree"));
       if (fork) actions.append(fork);
       // A missing or replaced checkout keeps its removal in the row, beside
       // the warning that offers it.
       const rare = buttons.filter(button => parent.availability ? isRename(button) : isRare(button));
       if (rare.length) actions.append(fold(rare, name));
-      heading.append(actions); group.append(heading);
+      // One checkout is one row: the repository's name leads it, and the
+      // heading's actions sit on its second line. A second checkout brings the
+      // heading back, over a row for each.
+      const single = children.length === 0;
+      if (!single) { heading.append(actions); group.append(heading); }
       // W10: "Main checkout" is a truthful claim about repository ownership
       // — the Hub only sets createWorktree when this row's .git is a real
       // repository directory, i.e. when a fork control exists at all. A
@@ -102,11 +107,26 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
       // An ordinary folder has no branch and is no kind of checkout.
       const checkout = isMain || Boolean(parent.branch || parent.detached || parent.repositoryId);
       titleEl.textContent = parent.detached ? "Detached HEAD" : parent.branch || (checkout || missing ? "Branch unknown" : "Folder");
-      const kind = isMain ? "Main checkout" : checkout && !missing ? "Linked worktree" : "";
+      const kind = isMain ? (single ? "" : "Main checkout") : checkout && !missing ? "Linked worktree" : "";
       if (kind) (main.querySelector(".row-place") ?? titleRow).prepend(make("span", kind, "chip"));
       // Every repository has a "main": out of context the link says whose.
       const nameLink = (link: HTMLElement | null, text: string) => { if (link?.tagName === "A") link.setAttribute("aria-label", text); };
       nameLink(titleEl, `${name}: ${titleEl.textContent}${isMain ? " (main checkout)" : ""}`);
+      if (single && titleEl !== titleRow) {
+        const branch = make("span", titleEl.textContent!, "row-branch");
+        titleEl.textContent = name;
+        const named = make("h3");
+        named.setAttribute("aria-label", name);
+        titleEl.replaceWith(named);
+        named.append(titleEl);
+        (main.querySelector(".row-place") ?? named.parentElement!).prepend(branch);
+        const below = make("div", "", "row-below");
+        const about = main.querySelector(".row-main");
+        below.append(actions);
+        if (about) below.append(about);
+        main.append(below);
+        main.classList.add("single-checkout");
+      }
       group.append(main);
       const count = children.filter(w => !w.running).length;
       const hidden = count ? details(`${parent.id}-stopped`, `${count} stopped worktree${count === 1 ? "" : "s"}`) : null;
@@ -121,7 +141,7 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
       if (hidden) group.append(hidden);
       if (!active) {
         // A missing checkout can neither start nor fork; the row says why.
-        const summary = `${parent.displayName || parent.id} · ${missing ? "folder missing" : "all stopped"}`;
+        const summary = `${parent.displayName || parent.id} · ${missing ? "folder missing" : single ? "stopped" : "all stopped"}`;
         const folded = details(`${parent.id}-inactive`, summary);
         folded.append(group);
         // Start stays in reach while the repository is folded. It unfolds the
@@ -130,7 +150,7 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
         const wrapper = make("div", "", "dashboard-inactive");
         wrapper.append(folded);
         if (start) {
-          const quick = make("button", "Start", "primary") as HTMLButtonElement;
+          const quick = make("button", "Start and open", "primary") as HTMLButtonElement;
           quick.type = "button";
           quick.setAttribute("aria-label", start.getAttribute("aria-label")!);
           quick.onclick = () => { folded.setAttribute("open", ""); start.click(); };
@@ -151,4 +171,4 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
 // all, in either color scheme. --surface-muted is defined in pages.ts's
 // SHARED_STYLE for both schemes and reads distinctly from .row:hover's
 // --surface-subtle.
-export const dashboardGroupsStyle = `.dashboard-repository{border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:flex-start;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 0 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0;font-size:1.02rem}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}.dashboard-group-heading{flex-wrap:wrap}@media(max-width:600px){.dashboard-group-heading{column-gap:.5rem}.dashboard-group-heading .row-actions{gap:.5rem}.dashboard-repository .row-actions button{padding-inline:.6rem}.dashboard-group-heading .add-worktree svg{display:none}}`;
+export const dashboardGroupsStyle = `.dashboard-repository{container-type:inline-size;border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:flex-start;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 6px 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0;font-size:1.02rem}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}.dashboard-group-heading{flex-wrap:wrap}.row-title>h3{margin:0;min-width:0;font:inherit}.row-branch{min-width:0;color:var(--text-strong);font-size:.78rem;overflow-wrap:anywhere}.row-below{flex:1 0 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.1rem .75rem}.row-below>.row-actions{grid-area:1/2}.row-below>.row-main{grid-area:1/1;padding-left:1.3rem}@media(max-width:600px){.dashboard-group-heading{column-gap:.5rem}.dashboard-group-heading .row-actions{gap:.5rem}.dashboard-repository .row-actions button{padding-inline:.6rem}.dashboard-group-heading .add-worktree svg{display:none}}@container(max-width:32.5rem){.single-checkout{gap:.4rem .5rem}.single-checkout button{padding-inline:.6rem}.single-checkout>.row-title{order:-1;flex:1 1 max(5rem,100% - 9.5rem);max-width:none}.single-checkout>.indicator-dot{order:-1}.single-checkout>.row-title a,.single-checkout>.row-title strong{display:inline-flex;align-items:center;line-height:1.3}.single-checkout .row-actions{margin-left:auto}.single-checkout>.row-actions{gap:.75rem}.single-checkout>.row-state{order:1;margin-left:1.05rem}.single-checkout .row-below,.single-checkout .row-below>.row-main{display:contents}.single-checkout .row-below>.row-actions{order:2}.single-checkout .row-main>*{order:3;flex:1 0 100%;padding-left:1.05rem}.single-checkout .row-main>.row-detail:last-child{margin-block:-.5rem}.single-checkout .add-worktree svg{display:none}}`;

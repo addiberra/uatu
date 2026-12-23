@@ -386,7 +386,7 @@ test.describe("desktop", () => {
       await page.getByRole("dialog").getByRole("button", { name: "Stop workspace", exact: true }).click();
       await expect(back(page)).toHaveAccessibleName(`Back to ${name} (stopped)`);
       // A stopped repository's group is folded; its removal is confirmed.
-      await page.getByText(`${name} · all stopped`).click();
+      await page.getByText(`${name} · stopped`).click();
       await chooseMore(page.locator(`[data-repository="${id}"]`), "Remove from UatuCode");
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Remove from UatuCode", exact: true }).click();
