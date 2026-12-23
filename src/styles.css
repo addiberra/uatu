@@ -1342,6 +1342,11 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   flex-shrink: 20;
 }
 
+/* A branch too short to cut stays whole. */
+.switcher-status-value .switcher-status-branch:not(:has(> :nth-child(2))) {
+  flex: none;
+}
+
 /* Text cut in its middle (switcher-model.ts, middleCutHtml). */
 .middle-cut {
   display: flex;

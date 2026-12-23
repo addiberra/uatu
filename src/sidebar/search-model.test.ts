@@ -58,6 +58,10 @@ describe("describeSearchSummary", () => {
     });
   });
 
+  test("a remembered query that has not been searched for yet gives no verdict", () => {
+    expect(summary({ pending: true, matches: 0 })).toEqual({ state: "idle", label: "" });
+  });
+
   test("a finished sweep with nothing is a verdict", () => {
     expect(summary({ running: false, matches: 0 })).toEqual({
       state: "empty",

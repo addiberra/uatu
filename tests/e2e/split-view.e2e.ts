@@ -242,11 +242,19 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect(control).toHaveAttribute("aria-pressed", "true");
     // Pressed means two panes are on screen; the Preview tab stands alone.
     await expect(control).toHaveText("Split");
-    await expect(control).toHaveAccessibleName("Split: Preview beside Terminal");
-    await page.locator("#touch-tab-preview").click();
+    await expect(control).toHaveAccessibleName("Split: Terminal left, Preview right");
+    // Both surfaces are marked in the bar, the active one alone as selected.
+    const preview = page.locator("#touch-tab-preview");
+    const mark = (tab: string) => page.locator(tab).evaluate(element => { const style = getComputedStyle(element, "::after"); return { outline: style.borderTopWidth !== "0px", filled: style.backgroundColor !== "rgba(0, 0, 0, 0)" }; });
+    await expect(preview).toHaveAttribute("aria-selected", "false");
+    await expect(preview).toHaveAccessibleDescription("Shown with Terminal");
+    expect(await mark("#touch-tab-preview")).toEqual({ outline: true, filled: false });
+    expect(await mark("#touch-tab-terminal")).toEqual({ outline: false, filled: true });
+    await preview.click();
+    await expect(preview).toHaveAccessibleDescription("");
     await expect(control).toHaveText("Split");
     await expect(control).toHaveAttribute("aria-pressed", "false");
-    await expect(control).toHaveAccessibleName("Split: Preview beside Terminal");
+    await expect(control).toHaveAccessibleName("Split: Terminal left, Preview right");
     // A tap there shows the last other tab beside Preview at once.
     await control.click();
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "terminal");

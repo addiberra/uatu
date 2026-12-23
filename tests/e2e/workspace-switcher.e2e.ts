@@ -109,6 +109,32 @@ test.describe("desktop", () => {
     await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
+  test("a long branch is cut in its middle and leaves the workspace its name, on the card and the chip", async ({ hub, hubContext }) => {
+    const page = await hubContext.newPage();
+    await openAtlas(hub, page);
+    const branch = "feature/a-branch-name-that-goes-on-for-much-longer-than-any-card-could-ever-show/final";
+    await page.route(url => url.pathname === "/api/hub/state", async route => {
+      const answer = await route.fetch();
+      const state = await answer.json() as { workspaces: { id: string; branch?: string }[] };
+      for (const workspace of state.workspaces) if (workspace.id === "atlas") workspace.branch = branch;
+      await route.fulfill({ response: answer, json: state });
+    });
+    await page.reload();
+    await expect(page.locator("#hub-toggle .hub-toggle-branch")).toHaveText(branch);
+    await page.locator("#hub-toggle").click();
+    const value = page.locator(".switcher-status-value");
+    await expect(value).toHaveAttribute("title", `atlas · ${branch}`);
+    for (const cut of ["#hub-toggle .hub-toggle-branch", ".switcher-status-branch"]) {
+      const parts = await page.locator(cut).evaluate(element => {
+        const [head, tail] = [...element.children] as HTMLElement[], box = element.parentElement!.closest("button, .switcher-status-value")!.getBoundingClientRect();
+        return { headCut: head!.scrollWidth > head!.clientWidth, tail: tail!.textContent, tailIn: tail!.getBoundingClientRect().right <= box.right + 1 };
+      });
+      expect(parts, cut).toEqual({ headCut: true, tail: "ow/final", tailIn: true });
+    }
+    expect(await page.locator(".switcher-status-repo").evaluate(name => name.scrollWidth <= name.clientWidth)).toBe(true);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   test("searching preselects the first match, visibly and accessibly, and Enter opens it", async ({ hub, hubContext }) => {
     const page = await hubContext.newPage();
     await openAtlas(hub, page);
@@ -153,6 +179,8 @@ test.describe("desktop", () => {
     const rail = page.locator("#rail-switcher");
     await expect(rail).toBeVisible();
     await expect(rail).toHaveAccessibleName("Switch. Working in atlas, main.");
+    await expect(rail.locator(".rail-label")).toHaveText("atlas");
+    await expect(page.locator("#rail-connection")).toHaveAttribute("title", "Connected to the UatuCode backend");
     await expect(rail).toHaveAttribute("aria-haspopup", "dialog");
     await expect(rail).toHaveAttribute("aria-controls", "hub-menu");
 
