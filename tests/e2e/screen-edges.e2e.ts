@@ -10,7 +10,7 @@ import { openChatConfiguration } from "./chat-helpers";
 import { workspacePath } from "./config";
 import { captureScreenshot } from "./evidence";
 import { expect, test } from "./fixtures";
-import { DUO, PHONE, cssInsets, onDisplay, statusBox, surfaceArea, underInsets, usableArea, pageScrollTop, scrollPageTo, type Display } from "./foldable-helpers";
+import { DUO, PHONE, cssInsets, onDisplay, statusBox, surfaceArea, underInsets, usableArea, paintedColour, pageScrollTop, scrollPageTo, type Display } from "./foldable-helpers";
 import { wavFixture } from "./media-fixtures";
 import { removeTerminalGates, terminalGate, waitForTerminalReady } from "./terminal-helpers";
 import { treeRow } from "./tree-helpers";
@@ -198,6 +198,36 @@ for (const name of ["folded", "foldedLandscape", "unfoldedLandscape"] as const) 
         expect((await box(page, ".terminal-panel .xterm-screen")).right).toBeLessThanOrEqual(area.right + 0.5);
         await captureScreenshot(page, testInfo, `rail-${name}-terminal-dark`);
       });
+    }
+  });
+}
+
+// WCAG contrast of two `rgb(r, g, b)` colours.
+function contrast(one: string, other: string): number {
+  const luminance = (colour: string) => {
+    const [r, g, b] = colour.match(/[\d.]+/g)!.slice(0, 3).map(Number).map(value => value / 255)
+      .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [light, dark] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+  return (light! + 0.05) / (dark! + 0.05);
+}
+
+for (const colorScheme of ["light", "dark"] as const) for (const name of ["folded", "foldedLandscape", "unfoldedLandscape"] as const) {
+  test(`the rail is readable over the terminal and over a page: iPhone Duo, ${name}, ${colorScheme}`, async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme });
+    await boot(page, request, DUO[name]);
+    for (const tab of ["terminal", "files"]) {
+      await page.locator(`#touch-tab-${tab}`).click();
+      if (tab === "terminal") await waitForTerminalReady(page);
+      for (const label of ["files", "preview", "chat", "terminal"]) {
+        const cell = page.locator(`#touch-tab-${label}`);
+        const text = await cell.evaluate(element => getComputedStyle(element).color);
+        // Beside the glyph, inside the cell: what the label is painted on.
+        const where = await box(page, `#touch-tab-${label}`);
+        const ground = await paintedColour(page, Math.round(where.left + 14), Math.round((where.top + where.bottom) / 2));
+        expect(contrast(text, ground), `${label} on the ${tab} tab: ${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 }

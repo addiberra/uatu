@@ -253,6 +253,8 @@ test("iPhone Duo, folded: the switcher button and its badge sit in the rail belo
     expect(cell.bottom).toBeCloseTo(area.bottom, 0);
     expect(cell.width).toBeGreaterThanOrEqual(44);
     expect(cell.height).toBeGreaterThanOrEqual(44);
+    // The count leaves the branch glyph whole.
+    expect((await rect(button.locator(".switcher-glyph"))).right).toBeLessThanOrEqual(mark.left);
     // The badge is inside its button.
     expect(mark.left).toBeGreaterThanOrEqual(cell.left - 0.5);
     expect(mark.right).toBeLessThanOrEqual(cell.right + 0.5);

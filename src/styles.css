@@ -14474,6 +14474,18 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
   background: none;
 }
 
+/* Over the terminal, which is dark in both themes, so are the rail's marks.
+   Side by side the terminal is the left pane, and a right rail is Preview's. */
+html[data-ui-mode="touch"][data-active-tab="terminal"]:is([data-tab-bar="rail-left"], [data-tab-bar="rail-right"]:not([data-split="side"])) .touch-tab-bar {
+  color-scheme: dark;
+}
+
+/* The switcher's glyph makes way for the count, as on a phone. */
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden])) .touch-switcher-top {
+  align-self: flex-start;
+  margin-inline-start: 0.75rem;
+}
+
 html[data-ui-mode="touch"][data-tab-bar="rail-right"] .touch-tab-bar {
   left: auto;
   right: 0;
@@ -14498,14 +14510,15 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 }
 
 /* The selected tab's cell is filled: a colour change alone is easy to miss
-   in a column of five. */
+   in a column of five. More of the wash takes the label under 4.5:1 in the
+   light theme. */
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-tab[aria-selected="true"]::after {
   content: "";
   position: absolute;
   inset: 3px 0.5rem;
   z-index: -1;
   border-radius: 0.75rem;
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 /* A short screen: each cell is its 44px tap box and no more. The bottom

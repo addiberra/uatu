@@ -110,3 +110,23 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 - **WHEN** the user double-taps a pane's header on a coarse-pointer device in desktop mode
 - **THEN** the pane collapses (or expands, if collapsed), persisted exactly as the − / + button would
 - **AND** a single tap changes nothing
+
+### Requirement: The rail keeps the tab bar's controls
+As a rail, each tab SHALL keep a touch target of at least 44 by 44 CSS px, its label, its selected state and its badges. The switcher button and the split control SHALL sit in the rail below the tabs, in the order the bottom bar gives them. On a screen 500 CSS px tall or less the rail's cells SHALL shrink to their 44 px minimum.
+
+#### Scenario: The rail keeps the tab contract
+- **WHEN** the tab bar renders as a rail
+- **THEN** it has `role="tablist"` with a vertical orientation, one selected tab, and the same arrow-key, Home and End navigation
+- **AND** the Terminal unseen-output dot and the Chat attention mark still show
+- **AND** the switcher button stays outside the tablist and the arrow keys skip it
+
+#### Scenario: A short screen
+- **WHEN** the rail renders on a screen 500 CSS px tall or less
+- **THEN** each of its cells is 44 px tall
+- **AND** each tab shows its label under its icon, inside its cell
+- **AND** every tab and the switcher button sit above the bottom inset
+
+#### Scenario: The rail beside the terminal
+- **WHEN** the terminal is the surface beside the rail, in the light or the dark theme
+- **THEN** the rail's labels, glyphs and the workspace's name take the colours that suit the terminal's dark ground, each label at a contrast of at least 4.5 to 1
+- **AND** beside any other surface, Preview in a side-by-side split included, they take the theme's own
