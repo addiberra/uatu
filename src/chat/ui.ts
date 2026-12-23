@@ -1746,11 +1746,13 @@ export function initChat(api = new ChatApiClient()): void {
     if (inlineContext) {
       const qualifier = readout?.window?.source === "estimate" ? "~" : "";
       const unknownLimit = `${limitLabel.toLowerCase()} unknown`;
-      setText(inlineContext, !readout || !declares("context") ? "Context not reported"
-        : readout.limit === undefined ? `${formatTokens(readout.used)} context · ${unknownLimit}`
-        : `${qualifier}${Math.round((readout.fraction ?? 0) * 100)}% · ${formatTokens(readout.used)}/${formatTokens(readout.limit)} context`);
-      inlineContext.title = !readout || !declares("context") ? "Context occupancy has not been reported"
-        : `${readout.used.toLocaleString()} tokens in context; ${readout.limit === undefined ? unknownLimit : `${readout.limit.toLocaleString()} ${readout.window?.source ?? "reported"} limit`}${readout.window?.freshness === "cached" ? " (cached)" : ""}`;
+      const reported = declares("context") ? readout : undefined;
+      inlineContext.hidden = !reported;
+      setText(inlineContext, !reported ? ""
+        : reported.limit === undefined ? `${formatTokens(reported.used)} context · ${unknownLimit}`
+        : `${qualifier}${Math.round((reported.fraction ?? 0) * 100)}% · ${formatTokens(reported.used)}/${formatTokens(reported.limit)} context`);
+      inlineContext.title = !reported ? ""
+        : `${reported.used.toLocaleString()} tokens in context; ${reported.limit === undefined ? unknownLimit : `${reported.limit.toLocaleString()} ${reported.window?.source ?? "reported"} limit`}${reported.window?.freshness === "cached" ? " (cached)" : ""}`;
     }
     const reportingModel = readout?.model ? modelValue(readout.model) : "";
     const windowKey = JSON.stringify([meter, readout?.limit, readout?.window]);

@@ -265,8 +265,9 @@ no longer offers the model.
 Touch keeps Attach and a two-line **agent · mode · model · effort** pill inline.
 Only declared/selected values appear; long names truncate with the full identity
 available to assistive technology and the familiar model chooser on activation.
-The second line shows actual context occupancy and known used/limit, or states
-what is unreported; it never substitutes cumulative worker/session usage.
+The second line shows actual context occupancy and known used/limit. It says
+nothing until the agent reports occupancy, and never substitutes cumulative
+worker/session usage.
 
 ### Side questions with /btw
 
