@@ -18,11 +18,12 @@ import {
   mergeResult,
   replaceResultsMarkup,
   shouldDispatch,
+  type SearchSummaryState,
 } from "./search-model";
 import { setSidebarCollapsed } from "../shell/sidebar-visibility";
 import { revealFilesSurface } from "../shell/tab-bar";
 import { detectIsMac } from "../terminal/clipboard";
-import { revealPane } from "./panes";
+import { revealPane, schedulePaneHeightNormalization, syncPaneDom } from "./panes";
 import { openSearchResult } from "./search-open";
 import { isDocumentVisible } from "../shared/file-visibility";
 
@@ -350,6 +351,23 @@ function render(): void {
   renderScope();
   renderNotice();
   renderResults();
+  syncCompact(summary.state);
+}
+
+// Without results the pane takes only its field, and Files the height. While
+// a new sweep has found nothing yet, the pane keeps the size it has.
+function syncCompact(state: SearchSummaryState): void {
+  const pane = resultsElement.closest<HTMLElement>("[data-pane-id]");
+  if (!pane) return;
+  const compact = state === "searching" ? pane.hasAttribute("data-compact") : results.length === 0;
+  if (compact !== pane.hasAttribute("data-compact")) {
+    pane.toggleAttribute("data-compact", compact);
+    syncPaneDom();
+    schedulePaneHeightNormalization();
+  } else if (compact) {
+    // A notice or the scope line changes what the field needs.
+    schedulePaneHeightNormalization();
+  }
 }
 
 function renderResults(): void {

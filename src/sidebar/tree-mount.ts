@@ -5,6 +5,7 @@ import { applyUserAncestorCollapse, applyUserRowClick } from "../shell/follow";
 import { TreeView } from "./tree-view";
 import { auditionFromFiles } from "./media-browsing";
 import { listIgnoredFolder } from "./folder-listing";
+import { uiMode } from "../shell/ui-mode";
 
 const treeElementMaybe = document.querySelector<HTMLDivElement>("#tree");
 
@@ -13,6 +14,18 @@ if (!treeElementMaybe) {
 }
 
 const treeElement: HTMLDivElement = treeElementMaybe;
+
+// Touch rows are a finger tall; desktop keeps the library's own height.
+const TOUCH_ROW_HEIGHT = 44;
+
+function rowHeight(): number | undefined {
+  return uiMode() === "touch" ? TOUCH_ROW_HEIGHT : undefined;
+}
+
+// After a change of layout mode; renderSidebar() then rebuilds the rows.
+export function syncTreeRowHeight(): void {
+  treeView?.setRowHeight(rowHeight());
+}
 
 // The library-backed tree view. Created lazily on first non-empty render so
 // teardowns when the watched roots become empty don't leak a hidden instance.
@@ -31,6 +44,7 @@ export function ensureTreeView(): TreeView {
       onDeselectDocument: applyUserAncestorCollapse,
       onPlayDocument: auditionFromFiles,
       onListFolder: listIgnoredFolder,
+      rowHeight: rowHeight(),
     });
   }
   return treeView;
