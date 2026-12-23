@@ -1,6 +1,6 @@
 // The Checkouts list view for the workspace switcher (shell/hub-nav.ts):
 // renders checkout rows, repository headings, each row's More actions menu,
-// and the `+ New` worktree menu, keeping row wrappers and links as stable
+// and the `+ New worktree` menu, keeping row wrappers and links as stable
 // DOM nodes across live refreshes and regrouping, and deferring live DOM
 // shifts while a pointer press is in flight so an active press or open menu
 // is never dropped.
@@ -11,6 +11,7 @@
 // sibling), in row order, and is placed over its row's right end: after
 // every render, and whenever the listbox's size changes.
 
+import { attentionNoticeHref } from "./attention-notice";
 import { hubWorkspaceUrl } from "../shared/app-url";
 import {
   checkoutName,
@@ -159,7 +160,7 @@ export type CheckoutsView = {
 };
 
 export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
-  // The menu `+ New` or a row's More actions opened, while it is on screen: a
+  // The menu `+ New worktree` or a row's More actions opened, while it is on screen: a
   // popup of the switcher's, mounted inside its panel.
   let popup: HTMLElement | null = null;
   let closeOpenPopup: ((restore?: boolean) => void) | null = null;
@@ -567,7 +568,8 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
           : "A different checkout occupies this path. Resolve the identity conflict, then choose Retry refresh from its actions.";
         if (link.title !== unavailableTitle) link.title = unavailableTitle;
       } else {
-        const href = hubWorkspaceUrl(workspace.id);
+        // A row that says "Awaiting you" leads to the question, in Chat.
+        const href = state?.tone === "awaiting" ? attentionNoticeHref(workspace.id) : hubWorkspaceUrl(workspace.id);
         if (link.getAttribute("href") !== href) link.setAttribute("href", href);
         link.removeAttribute("aria-disabled");
         if (link.hasAttribute("title")) link.removeAttribute("title");
@@ -712,7 +714,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
     renderCheckoutsNow(container, query);
   };
 
-  // `+ New` in the Checkouts heading: the worktree menu of the current
+  // `+ New worktree` in the list's heading: the worktree menu of the current
   // repository's main checkout. Other repositories' forks stay on the Hub
   // dashboard. Kept by the main checkout's id, and relabelled in place when
   // the repository's name changes, so an open menu keeps a connected anchor
@@ -735,7 +737,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
     fork.type = "button";
     fork.className = "hub-menu-fork switcher-new";
     fork.dataset.forkFor = main.id;
-    fork.innerHTML = `<span aria-hidden="true">+</span> New`;
+    fork.innerHTML = `<span aria-hidden="true">+</span> New worktree`;
     relabel(fork);
     fork.setAttribute("aria-haspopup", "menu");
     fork.setAttribute("aria-expanded", "false");

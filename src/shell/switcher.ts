@@ -249,6 +249,9 @@ function paintBadge(badge: HTMLElement | null, value: SwitcherHubFacts["badge"])
   const className = `hub-activity-badge${value ? ` is-${value.kind}` : ""}`;
   if (badge.className !== className) badge.className = className;
   badge.textContent = value?.kind === "awaiting" || value?.kind === "finished" ? String(value.count) : "";
+  // The count is never about this workspace, whose own chat has its own mark:
+  // the faces with room say so ("1 other", styles.css).
+  badge.dataset.scope = value?.count === 1 ? "other" : "others";
 }
 
 // --- Opening and closing --------------------------------------------------------

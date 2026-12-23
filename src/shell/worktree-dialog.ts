@@ -174,7 +174,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
   /** F11 (2026-09-19 live test): the fork glyph — a long sideways trunk
    *  with a branch curving off it — that the dashboard's fork controls draw
    *  (hub/pages.ts reads it by this plain name off `window` from its inlined
-   *  copy of this module). The switcher's `+ New` is a text control and
+   *  copy of this module). The switcher's `+ New worktree` is a text control and
    *  does not use it. */
   const worktreeForkIcon = '<svg viewBox="0 0 32 20" width="30" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="6" r="2.4"/><circle cx="28" cy="6" r="2.4"/><circle cx="28" cy="15" r="2.4"/><path d="M6.4 6h19.2M6.4 6.8c7 1.5 8 8.2 15 8.2h4.2"/></svg>';
 

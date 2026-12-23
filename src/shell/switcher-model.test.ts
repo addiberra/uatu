@@ -25,8 +25,8 @@ describe("the switcher's words", () => {
   });
 
   test("the spoken name says where you work, then the badge", () => {
-    expect(switcherSpokenName({ repository: "uatu", name: "feat/switcher", badge: "1 workspace awaiting your reply" }))
-      .toBe("Switch. Working in uatu, feat/switcher. 1 workspace awaiting your reply.");
+    expect(switcherSpokenName({ repository: "uatu", name: "feat/switcher", badge: "1 other workspace awaiting your reply" }))
+      .toBe("Switch. Working in uatu, feat/switcher. 1 other workspace awaiting your reply.");
     expect(switcherSpokenName({ repository: null, name: "notes", badge: "" })).toBe("Switch. Working in notes.");
     expect(switcherSpokenName({ repository: "uatu", name: "main", badge: "", stopped: true })).toBe("Switch. Working in uatu, main, stopped.");
     // A branch that shares the repository's name still follows it.
@@ -57,11 +57,11 @@ describe("distinguishingTails", () => {
 
 describe("switcherBadgeLabel", () => {
   test("the badge is spoken, never colour alone", () => {
-    expect(switcherBadgeLabel({ kind: "awaiting", count: 1 })).toBe("1 workspace awaiting your reply");
-    expect(switcherBadgeLabel({ kind: "awaiting", count: 2 })).toBe("2 workspaces awaiting your reply");
-    expect(switcherBadgeLabel({ kind: "finished", count: 1 })).toBe("Work finished in 1 workspace");
-    expect(switcherBadgeLabel({ kind: "finished", count: 3 })).toBe("Work finished in 3 workspaces");
-    expect(switcherBadgeLabel({ kind: "working", count: 1 })).toBe("Agents working in 1 workspace");
+    expect(switcherBadgeLabel({ kind: "awaiting", count: 1 })).toBe("1 other workspace awaiting your reply");
+    expect(switcherBadgeLabel({ kind: "awaiting", count: 2 })).toBe("2 other workspaces awaiting your reply");
+    expect(switcherBadgeLabel({ kind: "finished", count: 1 })).toBe("Work finished in 1 other workspace");
+    expect(switcherBadgeLabel({ kind: "finished", count: 3 })).toBe("Work finished in 3 other workspaces");
+    expect(switcherBadgeLabel({ kind: "working", count: 1 })).toBe("Agents working in 1 other workspace");
     expect(switcherBadgeLabel(null)).toBe("");
   });
 });

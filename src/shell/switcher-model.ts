@@ -54,7 +54,7 @@ export type SwitcherBadge =
 // so the state is never colour alone.
 export function switcherBadgeLabel(badge: SwitcherBadge): string {
   if (badge === null) return "";
-  const plural = badge.count === 1 ? "workspace" : "workspaces";
+  const plural = badge.count === 1 ? "other workspace" : "other workspaces";
   switch (badge.kind) {
     case "awaiting":
       return `${badge.count} ${plural} awaiting your reply`;

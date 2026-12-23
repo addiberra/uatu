@@ -351,8 +351,8 @@ describe("initHubNav with the live activity topic", () => {
     expect(badge.hidden).toBe(false);
     expect(badge.className).toBe("hub-activity-badge is-awaiting");
     expect(badge.textContent).toBe("1");
-    expect(toggle.getAttribute("aria-label")).toContain("1 workspace awaiting your reply");
-    expect(toggle.title).toContain("1 workspace awaiting your reply");
+    expect(toggle.getAttribute("aria-label")).toContain("1 other workspace awaiting your reply");
+    expect(toggle.title).toContain("1 other workspace awaiting your reply");
 
     // The open menu names it, and keeps up without being reopened.
     toggle.dispatchEvent(new window.Event("click", { bubbles: true }));
@@ -369,7 +369,7 @@ describe("initHubNav with the live activity topic", () => {
     deliver!("two", { running: true, working: true, awaiting: false });
     expect(badge.className).toBe("hub-activity-badge is-working");
     expect(badge.textContent).toBe("");
-    expect(toggle.getAttribute("aria-label")).toContain("Agents working in 1 workspace");
+    expect(toggle.getAttribute("aria-label")).toContain("Agents working in 1 other workspace");
     expect(entryState()).toBe("Working");
     deliver!("two", { running: true, working: false, awaiting: false });
     expect(badge.hidden).toBe(true);
@@ -382,7 +382,7 @@ describe("initHubNav with the live activity topic", () => {
     expect(badge.hidden).toBe(false);
     expect(badge.className).toBe("hub-activity-badge is-finished");
     expect(badge.textContent).toBe("1");
-    expect(toggle.getAttribute("aria-label")).toContain("Work finished in 1 workspace");
+    expect(toggle.getAttribute("aria-label")).toContain("Work finished in 1 other workspace");
     expect(entryState()).toBe("Finished");
     expect([...menu.querySelectorAll<HTMLElement>(".hub-menu-state.is-finished")]).toHaveLength(1);
     deliver!("two", { running: true, working: false, awaiting: false, finished: false });
@@ -671,7 +671,7 @@ describe("initHubNav with the live activity topic", () => {
       expect(page.badge.className).toBe("hub-activity-badge is-awaiting");
       expect(page.badge.textContent).toBe("1");
       const items = page.openMenu();
-      expect(hrefs(items)).toContain("/s/three/");
+      expect(hrefs(items)).toContain("/s/three/?awaiting=1");
       const scratch = items.find(item => item.getAttribute("href") === "/s/scratch/");
       expect(scratch?.querySelector(".hub-menu-state")?.textContent).toBe("Stopped");
     });
