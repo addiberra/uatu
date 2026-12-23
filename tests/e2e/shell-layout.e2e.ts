@@ -226,7 +226,7 @@ test.describe("desktop", () => {
     await waitForTerminalReady(page);
     const panel = page.locator("#terminal-panel");
     await page.locator("#chat-input").click();
-    await page.setViewportSize({ width: 800, height: 340 });
+    await page.setViewportSize({ width: 800, height: 430 });
     await expect(panel).toHaveAttribute("data-display", "minimized");
     await page.locator("#chat-input").fill("still here");
     await page.locator("#chat-send").click({ trial: true });
@@ -243,6 +243,87 @@ test.describe("desktop", () => {
     await page.setViewportSize({ width: 800, height: 700 });
     await expect(panel).toHaveAttribute("data-display", "normal");
     expect(JSON.parse((await stored(page, "uatu:terminal-state"))!).displayMode).toBe("normal");
+  });
+
+  test("a minimized terminal leaves a window too short for it and Chat's composer, and its buttons bring it back", async ({ page, request }) => {
+    await page.setViewportSize({ width: 640, height: 700 });
+    await openConversation(page, request);
+    await page.locator("#rail-terminal-toggle").click();
+    await waitForTerminalReady(page);
+    const panel = page.locator("#terminal-panel");
+    await page.locator("#terminal-minimize").click();
+    await page.locator("#chat-input").fill("still here");
+    const whole = async () => {
+      const height = page.viewportSize()!.height;
+      const send = await box(page.locator("#chat-send"));
+      const limit = await panel.isVisible() ? (await box(panel)).y : height;
+      expect(send.y + send.height).toBeLessThanOrEqual(limit);
+      await page.locator("#chat-send").click({ trial: true });
+    };
+    // Each step down keeps Send whole: the transcript gives way, then the strip.
+    for (const height of [600, 520, 460, 420, 380, 350]) {
+      await page.setViewportSize({ width: 640, height });
+      await expect.poll(async () => { await whole(); return true; }).toBe(true);
+    }
+    await expect(panel).toBeHidden();
+    const toggle = page.locator("#rail-terminal-toggle");
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(panel).toHaveAttribute("data-display", "fullscreen");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 640, height: 700 });
+    await expect(panel).toBeVisible();
+    await expect(page.locator("#chat-input")).toHaveValue("still here");
+  });
+
+  test("the rail leads with Files and Search, and every button has a name, a tooltip and a label", async ({ page }) => {
+    await page.locator("#sidebar-collapse").click();
+    const buttons = page.locator(".sidebar-rail .rail-button").filter({ visible: true });
+    expect(await buttons.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(["sidebar-expand", "rail-files", "rail-search", "rail-follow-toggle", "rail-terminal-toggle"]);
+    for (const button of (await buttons.all()).slice(1)) {
+      await expect(button).toHaveAttribute("title", /\w/);
+      await expect(button).toHaveAccessibleName(/\w/);
+      const [outer, label] = [await box(button), await box(button.locator(".rail-label"))];
+      expect(label.x).toBeGreaterThanOrEqual(outer.x);
+      expect(label.x + label.width).toBeLessThanOrEqual(outer.x + outer.width);
+    }
+
+    await page.getByRole("button", { name: "Search in files", exact: true }).click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(page.locator("#search-query")).toBeFocused();
+    await page.locator("#sidebar-collapse").click();
+    await page.getByRole("button", { name: "Show files", exact: true }).click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(page.locator("#files-query")).toBeFocused();
+
+    // A phone-sized window keeps its width: icons alone, in a drawer's rail.
+    await page.setViewportSize({ width: 390, height: 700 });
+    await expect(page.locator(".rail-label").first()).toBeHidden();
+    expect((await box(page.locator(".sidebar-rail"))).width).toBeLessThanOrEqual(36);
+    await page.getByRole("button", { name: "Show files", exact: true }).click();
+    await expect(page.locator("#files-query")).toBeFocused();
+  });
+
+  test("every divider is itself 12px to press, and its line keeps its place in the layout", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openConversation(page, request);
+    await page.locator("#terminal-toggle").click();
+    await waitForTerminalReady(page);
+    for (const [selector, side] of [["#sidebar-resizer", "width"], ["#chat-resizer", "width"], ["#terminal-resizer", "height"], ['[data-pane-resizer="change-overview"]', "height"]] as const) {
+      expect((await box(page.locator(selector)))[side], selector).toBeGreaterThanOrEqual(12);
+    }
+    const [work, panel, bar] = [await box(page.locator(".work-row")), await box(page.locator("#terminal-panel")), await box(sidebar(page))];
+    expect(panel.y - (work.y + work.height)).toBeCloseTo(4, 0);
+    expect(work.x - (bar.x + bar.width)).toBeCloseTo(6, 0);
+    expect((await box(page.locator("#panels-toggle"))).height).toBeGreaterThanOrEqual(28);
+
+    // Held by its far edge, the divider does not jump to the pointer.
+    const divider = await box(page.locator("#sidebar-resizer"));
+    await page.mouse.move(divider.x + 11, 400);
+    await page.mouse.down();
+    await page.mouse.move(divider.x + 51, 400, { steps: 4 });
+    await page.mouse.up();
+    expect((await box(sidebar(page))).width).toBeCloseTo(bar.width + 40, 0);
   });
 
   test("skip links are the first Tab stops, shown on focus, and lead to each surface", async ({ page }) => {
@@ -351,6 +432,23 @@ test.describe("phone", () => {
     await expect(bar).toBeVisible();
   });
 
+  test("Files spells out Follow, Panes and Desktop where they fit", async ({ page }) => {
+    await page.locator("#touch-tab-files").tap();
+    const follow = page.locator("#follow-toggle");
+    const shownLabel = () => follow.locator(".follow-switch-label").evaluate(label => getComputedStyle(label).fontSize !== "0px");
+    const headerLabels = page.locator(".panels-toggle-label, .ui-mode-toggle-label");
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await shownLabel()).toBe(false);
+    await expect(headerLabels.filter({ visible: true })).toHaveCount(0);
+    for (const [width, height] of [[621, 904], [820, 1180]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await shownLabel()).toBe(true);
+      await expect(headerLabels.filter({ visible: true })).toHaveText(["Panes", "Desktop"]);
+      const [outer, label] = [await box(follow), await box(follow.locator(".follow-switch-label"))];
+      expect(label.x + label.width).toBeLessThanOrEqual(outer.x + outer.width);
+    }
+  });
+
   test("tab labels are at least 11px and fit at 320", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     const labels = await page.locator(".touch-tab-label").filter({ visible: true }).evaluateAll(nodes => nodes.map(node => {
@@ -405,13 +503,15 @@ test.describe("phone", () => {
     // The cue has a place of its own beside the keys, never over one.
     const [keys, cue] = [await box(page.locator(".terminal-keybar-keys")), await box(more)];
     expect(cue.x).toBeGreaterThanOrEqual(keys.x + keys.width);
+    expect(cue.width).toBeGreaterThanOrEqual(44);
     // The row belongs to the terminal: dark, though the app is light.
     await expect(page.locator("#terminal-keybar")).toHaveCSS("background-color", "rgb(11, 18, 32)");
     await expect.poll(async () => {
       if (await more.isVisible()) await more.tap();
       return more.isVisible();
     }).toBe(false);
-    await expect(page.locator(".terminal-keybar-key").last()).toBeInViewport({ ratio: 1 });
+    // Whole but for the fraction of a pixel a scroll position rounds away.
+    await expect(page.locator(".terminal-keybar-key").last()).toBeInViewport({ ratio: 0.98 });
     await page.getByRole("button", { name: "Show first keys", exact: true }).tap();
     await expect(more).toBeVisible();
     await expect(page.locator(".terminal-keybar").getByRole("button", { name: "Escape", exact: true })).toBeInViewport({ ratio: 1 });

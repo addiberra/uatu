@@ -739,6 +739,9 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
   };
 }
 
+// How far a pane's divider lies over the body above it (styles.css).
+const RESIZER_OVERLAP_PX = 4;
+
 // The height at which a pane shows all of its body without scrolling: its
 // header and resizer plus the body's own content. Folded to nothing first, so
 // the body's scroll height is its content however tall the pane is now.
@@ -748,8 +751,8 @@ function paneContentHeight(pane: HTMLElement): number {
   const flex = pane.style.flex;
   const scrollTop = body.scrollTop;
   pane.style.flex = "0 0 0px";
-  const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, :scope > .pane-resizer"))
-    .reduce((sum, element) => sum + element.getBoundingClientRect().height + (parseFloat(getComputedStyle(element).marginTop) || 0), 0);
+  const height = (selector: string) => pane.querySelector<HTMLElement>(`:scope > ${selector}`)?.getBoundingClientRect().height ?? 0;
+  const chrome = height(".pane-header") + Math.max(0, height(".pane-resizer") - RESIZER_OVERLAP_PX);
   const content = body.scrollHeight;
   pane.style.flex = flex;
   body.scrollTop = scrollTop;

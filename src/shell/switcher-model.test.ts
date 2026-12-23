@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { distinguishingTails, matchesSearch, middleTruncate, nextListSelection, switcherBadgeLabel, switcherSpokenName } from "./switcher-model";
+import { distinguishingTails, matchesSearch, middleTruncate, nextListSelection, switcherBadgeLabel, switcherBadgeText, switcherSpokenName } from "./switcher-model";
 
 describe("nextListSelection", () => {
   const rows = ["alpha", "beta", "gamma"];
@@ -31,6 +31,13 @@ describe("the switcher's words", () => {
     expect(switcherSpokenName({ repository: "uatu", name: "main", badge: "", stopped: true })).toBe("Switch. Working in uatu, main, stopped.");
     // A branch that shares the repository's name still follows it.
     expect(switcherSpokenName({ repository: "docs", name: "docs", badge: "" })).toBe("Switch. Working in docs, docs.");
+  });
+
+  test("the badge says how many and what they need, never a bare number or pill", () => {
+    expect(switcherBadgeText({ kind: "awaiting", count: 2 })).toBe("2 waiting");
+    expect(switcherBadgeText({ kind: "finished", count: 1 })).toBe("1 done");
+    expect(switcherBadgeText({ kind: "working", count: 3 })).toBe("3 working");
+    expect(switcherBadgeText(null)).toBe("");
   });
 
   test("the search matches any field, ignoring case and outer whitespace", () => {

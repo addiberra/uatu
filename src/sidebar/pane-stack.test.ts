@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { COMFORTABLE_CONTENT_PX, allocatePaneHeights, comfortableMinimum, paneParticipatesInStack, requestsForFittedHeights, tradePaneHeight } from "./pane-stack";
+import { COMFORTABLE_CONTENT_PX, allocatePaneHeights, heightLeftOver, comfortableMinimum, paneParticipatesInStack, requestsForFittedHeights, tradePaneHeight } from "./pane-stack";
 
 describe("paneParticipatesInStack", () => {
   test("visible expanded panes participate", () => {
@@ -114,5 +114,20 @@ describe("requestsForFittedHeights", () => {
   test("a pane dragged to its minimum stores its minimum", () => {
     const requests = requestsForFittedHeights(panes, 700, new Map([["files", 200]]));
     expect(requests.get("files")).toBe(200);
+  });
+});
+
+describe("the height Search takes from Files", () => {
+  const search = { id: "search", requested: 300, minimum: 200 };
+  const panes = [{ id: "change-overview", requested: 100, minimum: 100 }, search, { id: "files", requested: 0, minimum: 190 }];
+
+  test("is what the other panes leave once Files shows its rows", () => {
+    expect(heightLeftOver(search, panes, 900, 250)).toBe(550);
+    // A short list of files still keeps the pane's minimum.
+    expect(heightLeftOver(search, panes, 900, 120)).toBe(610);
+  });
+
+  test("is its own request where Files needs the rest", () => {
+    expect(heightLeftOver(search, panes, 900, 2000)).toBe(300);
   });
 });

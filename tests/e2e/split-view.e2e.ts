@@ -1056,6 +1056,7 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect(page.locator("html")).toHaveAttribute("data-split-roomy", "stacked");
     await page.locator("#split-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "stacked");
+    await expect(page.locator("#split-toggle")).toHaveAccessibleName("Split: Preview above Files");
     const stacked = (await box(page, ".sidebar")).top;
     await moveToDisplay(page, display);
     await expect(page.locator("html")).toHaveAttribute("data-split", "side");

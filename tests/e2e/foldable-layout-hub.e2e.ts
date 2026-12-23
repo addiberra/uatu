@@ -243,7 +243,7 @@ test("iPhone Duo, folded: the switcher button and its badge sit in the rail belo
     const badge = button.locator(".hub-activity-badge");
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/is-awaiting/);
-    await expect(badge).toHaveText("1");
+    await expect(badge).toHaveText("1 waiting");
     await expect(button).toHaveAttribute("aria-label", /1 other workspace awaiting your reply/);
     const [terminal, cell, mark] = [await rect(page.locator("#touch-tab-terminal")), await rect(button), await rect(badge)];
     // The last cell of the rail: under the tabs, inside the inset, down to the bottom safe edge.
