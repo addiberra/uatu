@@ -4,7 +4,7 @@
 // owns the closure that mutates panel state — every UI handler funnels
 // through its named methods so persistence and refit happen consistently.
 
-import { CHAT_PREVIEW_MIN_WIDTH, chatPanelMinimumHeight, onChatPanelMinimumChange } from "../chat/surface";
+import { CHAT_PREVIEW_MIN_WIDTH, chatPanelFixedHeight, chatPanelMinimumHeight, onChatPanelMinimumChange } from "../chat/surface";
 import { initSeparator } from "../shared/separator";
 import { appUrl } from "../shared/app-url";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
@@ -100,6 +100,9 @@ function writeTerminalVisiblePreference(visible: boolean): void {
 const RESIZER_THICKNESS = 4;
 // Preview's title and a few lines under it, where Chat asks for less.
 const PREVIEW_MIN_HEIGHT = 200;
+// The minimized header strip leaves Chat its header, its composer and a line
+// of the transcript with the jump button over it.
+const CHAT_LINE_HEIGHT = 48;
 
 function bottomDockRoom(): number {
   const stack = document.querySelector<HTMLElement>(".main-stack");
@@ -494,7 +497,28 @@ export function setupTerminalPanel(
     else crowdedFront ??= panel!.contains(document.activeElement) ? "terminal" : "work";
   }
 
+  // The minimized header strip leaves the window when Chat's header and
+  // composer need its row. Its height is the one it last had.
+  let stripHeight = 0;
+  function syncStripRoom(): void {
+    const chat = chatPanelFixedHeight();
+    document.getElementById("chat-surface")?.style.setProperty("--chat-fixed-height", `${chat}px`);
+    const strip = !touchModeNow() && !panel!.hasAttribute("hidden") && effectiveDock() === "bottom" && effectiveDisplayMode() === "minimized";
+    const stack = document.querySelector<HTMLElement>(".main-stack")?.clientHeight ?? 0;
+    if (strip && !panel!.hasAttribute("data-gives-way")) stripHeight = panel!.offsetHeight;
+    const givesWay = strip && chat > 0 && stack > 0 && stack - RESIZER_THICKNESS - stripHeight < chat + CHAT_LINE_HEIGHT;
+    if (givesWay === panel!.hasAttribute("data-gives-way")) return;
+    const hadFocus = panel!.contains(document.activeElement);
+    panel!.toggleAttribute("data-gives-way", givesWay);
+    resizer!.toggleAttribute("data-gives-way", givesWay);
+    const shown = String(!givesWay && !panel!.hasAttribute("hidden"));
+    toggle!.setAttribute("aria-pressed", shown);
+    railTerminalToggle?.setAttribute("aria-pressed", shown);
+    if (givesWay && hadFocus) restoreFocusOrigin();
+  }
+
   function syncPanelLayout(): void {
+    syncStripRoom();
     if (panel!.hasAttribute("hidden") || touchModeNow()) return;
     const resized = writePanelSize();
     const front = crowdedFront;
@@ -648,6 +672,7 @@ export function setupTerminalPanel(
     // Only the normal size has a boundary to move.
     resizer!.tabIndex = display === "normal" ? 0 : -1;
     syncViewportSizer();
+    syncStripRoom();
   }
 
   function fitAll() {

@@ -75,6 +75,22 @@ export function allocatePaneHeights(
   return heights;
 }
 
+// Search's request while it lists results: its own, or everything the other
+// panes leave once Files shows its `filesContent`. Files' rows decide it, not
+// the results, so the pane holds still while the user types.
+export function heightLeftOver(
+  search: PaneHeightRequest,
+  panes: readonly PaneHeightRequest[],
+  available: number,
+  filesContent: number,
+): number {
+  const others = panes.reduce((sum, pane) => {
+    if (pane.id === search.id) return sum;
+    return sum + Math.max(pane.minimum, pane.id === "files" ? filesContent : pane.requested);
+  }, 0);
+  return Math.max(search.requested, available - others);
+}
+
 export type PaneSide = { height: number; minimum: number };
 
 // The one boundary drag both resize gestures share: `grown` takes `delta`

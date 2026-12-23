@@ -45,6 +45,12 @@ With a query in the Files filename filter, ArrowDown SHALL move focus to the fir
 - **WHEN** the filter field holds a query and the user presses Escape in it
 - **THEN** the query, the count and the list are cleared together and the field keeps focus
 
+#### Scenario: The filter hides the file that opens
+- **WHEN** a file the query leaves out opens while the query stands, for example from a search result or by Follow
+- **THEN** Files names that file as hidden by the filter and offers `Clear filter`, and a screen reader hears it once
+- **AND** activating it clears the query and focuses the file's row
+- **AND** typing a query that leaves out the file already open says nothing
+
 ### Requirement: Change Overview takes its content's height
 A Change Overview pane the user has not resized SHALL take the height its content needs, and give way to no other pane. When the panes do not fit at all, it SHALL scroll.
 
@@ -186,16 +192,26 @@ The sidebar connection indicator SHALL communicate the current live-channel stat
 - **THEN** the connection indicator is no longer visible (it lives inside the sidebar chrome that the collapse hides)
 
 ### Requirement: Collapse and expand the sidebar
-The browser UI SHALL provide a control to collapse the sidebar to a narrow rail and a control (or the same toggled control) to restore full width. The preference SHALL persist across reloads in the same browser for that origin; the preview MUST use freed width. The rail SHALL expose Follow and Terminal icon toggles with the state and access behavior below.
+The browser UI SHALL provide a control to collapse the sidebar to a narrow rail and a control (or the same toggled control) to restore full width. The preference SHALL persist across reloads in the same browser for that origin; the preview MUST use freed width. The rail SHALL expose Files, Search, Follow and Terminal with the state and access behavior below.
 
 #### Scenario: Collapsed-sidebar controls are used by pointer or keyboard
 - **WHEN** the sidebar is collapsed
 - **THEN** rail Follow and Terminal toggles SHALL drive the same state as expanded-sidebar counterparts without requiring expansion or a keyboard shortcut, including on touch devices
 - **AND** each toggle MUST be pointer- and keyboard-reachable and reflect its current state: `aria-pressed` mirrors `followEnabled`, and the terminal control mirrors panel visibility
 
+#### Scenario: What the rail's buttons are called
+- **WHEN** the rail is shown
+- **THEN** each button has an accessible name and a tooltip, which gives its shortcut where it has one, and a short label under its icon
+- **AND** at 480 CSS pixels wide or 420 high and below, or when large text leaves as little room, the rail is narrower and drops the labels
+
+#### Scenario: Files and Search from the rail
+- **WHEN** the user activates the rail's Files or Search
+- **THEN** the sidebar expands, or opens as a drawer in a narrow window, with that pane shown and expanded
+- **AND** focus is in that pane: in the search field, or on Files' filter, whose field takes no focus where that would raise a software keyboard
+
 #### Scenario: Collapsing hides the document list
 - **WHEN** a user clicks the sidebar collapse control
-- **THEN** the sidebar shrinks to a narrow rail showing the expand control, a Follow toggle, and a Terminal toggle
+- **THEN** the sidebar shrinks to a narrow rail showing the expand control, then Files and Search, the workspace switcher in a Hub, and the Follow and Terminal toggles
 - **AND** the preview pane grows to fill the freed width
 
 #### Scenario: Toggling the terminal from the rail
@@ -378,6 +394,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 - **THEN** it takes its header and input only, and has no divider of its own
 - **WHEN** a query shows results
 - **THEN** Search and Files keep usable heights and the other panes, except Change Overview, give way, until the user resizes them
+- **AND** Search takes the height Files has no rows for, which depends on Files' rows alone, so it does not change with the results
 
 #### Scenario: The last pane shown
 - **WHEN** no expanded pane follows a pane

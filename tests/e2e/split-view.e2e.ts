@@ -218,7 +218,7 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await boot(page, request, DUO.unfoldedPortrait);
     await page.locator("#touch-tab-preview").click();
     const control = page.locator("#split-toggle");
-    await expect(control).toHaveAccessibleName("Split: Preview beside Chat");
+    await expect(control).toHaveAccessibleName("Split: Preview above Chat");
     await expect(control).toHaveAttribute("aria-pressed", "false");
     await control.click();
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "chat");
@@ -1056,6 +1056,7 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect(page.locator("html")).toHaveAttribute("data-split-roomy", "stacked");
     await page.locator("#split-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "stacked");
+    await expect(page.locator("#split-toggle")).toHaveAccessibleName("Split: Preview above Files");
     const stacked = (await box(page, ".sidebar")).top;
     await moveToDisplay(page, display);
     await expect(page.locator("html")).toHaveAttribute("data-split", "side");

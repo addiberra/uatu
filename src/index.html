@@ -224,6 +224,7 @@
                 <rect x="4.5" y="1.75" width="7" height="12.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />
                 <line x1="7" y1="12" x2="9" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
               </svg>
+              <span class="ui-mode-toggle-label" aria-hidden="true">Desktop</span>
             </button>
             <button
               id="sidebar-collapse"
@@ -269,9 +270,8 @@
                 <span class="indicator-dot" aria-hidden="true"></span>
               </span>
               <span id="hub-current" class="hub-toggle-label"></span>
-              <!-- Other workspaces' activity, from the live stream: a count
-                   pill while one awaits the user, a quiet dot while agents
-                   merely work. The button's aria-label carries the words. -->
+              <!-- Other workspaces' activity, from the live stream: a pill
+                   that says how many and what they need ("1 waiting"). The button's aria-label carries the words. -->
               <span id="hub-activity-badge" class="hub-activity-badge" aria-hidden="true" hidden></span>
               <svg class="switcher-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
                 <path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -303,7 +303,7 @@
         <div class="sidebar-tools-row">
         <!-- Project search (sidebar/search-pane.ts): opens and focuses the
              Search pane, which the lean default pane set leaves hidden. -->
-        <button id="sidebar-search" class="terminal-toggle-button sidebar-search-button" type="button" aria-label="Search in files" title="Search in files (Ctrl+Shift+F)">
+        <button id="sidebar-search" class="terminal-toggle-button sidebar-search-button" type="button" aria-label="Search in files" title="Search in files (Ctrl+Shift+F)" aria-keyshortcuts="Control+Shift+F">
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
           <span class="terminal-toggle-label">Search in files</span>
         </button>
@@ -438,6 +438,8 @@
                   <button id="files-query-clear" type="button" aria-label="Clear filename filter" title="Clear filename filter">×</button>
                 </div>
               </div>
+              <!-- Written by sidebar/shell.ts when the filter hides a file opened since. -->
+              <div id="files-hidden-notice" class="files-hidden-notice pane-toolbar" role="status"></div>
               <p id="tree-empty-message" class="tree-empty" hidden>No files found in the watched roots.</p>
               <div id="tree" class="tree"></div>
               <div id="recent-files" class="recent-files" hidden></div>
@@ -496,10 +498,12 @@
         title="Resize sidebar"
       ></div>
 
-      <!-- Collapsed-sidebar rail: expand plus Follow / Terminal toggles, so
-           neither capability needs the expanded sidebar or a keyboard
-           shortcut (which touch keyboards cannot produce). The two toggles
-           drive the same state as their expanded-sidebar counterparts. -->
+      <!-- Collapsed-sidebar rail: expand, then what the sidebar holds (Files
+           and project search first, the workspace switcher), then the Follow,
+           Terminal and layout toggles, so none of them needs the expanded
+           sidebar or a keyboard shortcut (which touch keyboards cannot
+           produce). Follow and Terminal drive the same state as their
+           expanded-sidebar counterparts. -->
       <div class="sidebar-rail">
         <button
           id="sidebar-expand"
@@ -519,6 +523,15 @@
             />
           </svg>
         </button>
+        <button id="rail-files" class="rail-button" type="button" aria-label="Show files" title="Show files">
+          <!-- The Files tab's folder. -->
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.75 3.75h4l1.5 1.75h7v7.25H1.75z"/></svg>
+          <span class="rail-label" aria-hidden="true">Files</span>
+        </button>
+        <button id="rail-search" class="rail-button" type="button" aria-label="Search in files" title="Search in files (Ctrl+Shift+F)" aria-keyshortcuts="Control+Shift+F">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+          <span class="rail-label" aria-hidden="true">Search</span>
+        </button>
         <!-- The workspace switcher's rail opener (shell/switcher.ts): the
              chip goes with the collapsed sidebar, so the rail offers the
              same dialog. Hidden unless the page is served through a hub. -->
@@ -534,6 +547,7 @@
           hidden
         >
           <svg class="switcher-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="5.5" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.1c0 2.6-3.2 2.4-6.2 4"/></svg>
+          <span class="rail-label" aria-hidden="true">Switch</span>
           <span class="hub-activity-badge" aria-hidden="true" hidden></span>
         </button>
         <button
@@ -555,22 +569,7 @@
             />
             <circle cx="8" cy="8" r="2" fill="currentColor" />
           </svg>
-        </button>
-        <!-- UI-mode toggle, collapsed-sidebar variant: the header control
-             disappears with the sidebar, and desktop mode on a coarse-
-             pointer device must NEVER be a trap — one of the two toggles is
-             reachable in every desktop-mode state. -->
-        <button
-          id="rail-ui-mode-toggle"
-          class="rail-button ui-mode-toggle"
-          type="button"
-          aria-label="Switch to touch layout"
-          title="Switch to touch layout"
-        >
-          <svg class="mode-glyph mode-glyph-touch" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <rect x="4.5" y="1.75" width="7" height="12.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />
-            <line x1="7" y1="12" x2="9" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-          </svg>
+          <span class="rail-label" aria-hidden="true">Follow</span>
         </button>
         <button
           id="rail-terminal-toggle"
@@ -592,6 +591,24 @@
               d="M3 4.5 6.5 8 3 11.5M8 11.5h5"
             />
           </svg>
+          <span class="rail-label" aria-hidden="true">Terminal</span>
+        </button>
+        <!-- UI-mode toggle, collapsed-sidebar variant: the header control
+             disappears with the sidebar, and desktop mode on a coarse-
+             pointer device must NEVER be a trap — one of the two toggles is
+             reachable in every desktop-mode state. -->
+        <button
+          id="rail-ui-mode-toggle"
+          class="rail-button ui-mode-toggle"
+          type="button"
+          aria-label="Switch to touch layout"
+          title="Switch to touch layout"
+        >
+          <svg class="mode-glyph mode-glyph-touch" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <rect x="4.5" y="1.75" width="7" height="12.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4" />
+            <line x1="7" y1="12" x2="9" y2="12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+          <span class="rail-label" aria-hidden="true">Touch</span>
         </button>
       </div>
 

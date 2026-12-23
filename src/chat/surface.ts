@@ -151,9 +151,10 @@ export function isChatPanelOpen(): boolean {
   return layout.chat !== "collapsed";
 }
 
-/** What the desktop panel needs now, 0 while it is collapsed. The work dock is
- *  left out: it folds behind its own button where room is short. */
-export function chatPanelMinimumHeight(): number {
+/** The desktop panel's header, notices and composer: all but the transcript, 0
+ *  while it is collapsed. The work dock is left out: it folds behind its own
+ *  button where room is short. */
+export function chatPanelFixedHeight(): number {
   const surface = document.getElementById("chat-surface");
   if (!surface || !isChatPanelOpen() || uiMode() === "touch") return 0;
   let fixed = 0;
@@ -163,7 +164,13 @@ export function chatPanelMinimumHeight(): number {
     if (style.display === "none" || style.position === "absolute" || style.position === "fixed") continue;
     fixed += child.getBoundingClientRect().height;
   }
-  return chatMinimumHeight(fixed, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  return fixed;
+}
+
+/** What the desktop panel needs now, 0 while it is collapsed. */
+export function chatPanelMinimumHeight(): number {
+  const fixed = chatPanelFixedHeight();
+  return fixed === 0 ? 0 : chatMinimumHeight(fixed, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 }
 
 /** Calls back whenever chatPanelMinimumHeight may have changed. */

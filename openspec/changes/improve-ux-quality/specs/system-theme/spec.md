@@ -18,6 +18,10 @@ sibling, selected by the active scheme.
 - **WHEN** the preview header renders under the dark scheme
 - **THEN** its opaque background is the dark surface token, not hardcoded white
 
+#### Scenario: The file tree in the sidebar
+- **WHEN** the Files pane is shown in either scheme
+- **THEN** the tree has the sidebar's own surface colour, not one of its library's
+
 ### Requirement: Filled primary buttons share one colour
 
 Every filled primary button in Chat, the workspace and the Hub pages SHALL take its background from the `--accent-fill` token, and its text SHALL have a contrast of at least 4.5:1 against it in both schemes, at rest and under the pointer.

@@ -176,10 +176,18 @@ export class CoordinatedScrollOwner {
     this.request();
   }
 
-  /** Focus on a control in the transcript: a native reveal may be on its way to it. */
-  private controlFocused(): boolean {
+  /**
+   * Whether an upward movement can be the clamp of `layoutChanged`. The
+   * scrollport grows by no more than the window has beside it, so a longer way
+   * is a reader's; and with focus on a control in the transcript the movement
+   * is its native reveal.
+   */
+  private surroundingsExplain(distance: number): boolean {
+    if (!this.surroundingsChanged) return false;
+    const windowHeight = this.scroller.ownerDocument.defaultView?.innerHeight;
+    if (windowHeight && distance > windowHeight - this.scroller.clientHeight) return false;
     const active = this.scroller.ownerDocument.activeElement;
-    return active !== null && active !== this.scroller && this.scroller.contains(active);
+    return active === null || active === this.scroller || !this.scroller.contains(active);
   }
 
   /** Finish a render in its existing rAF, using that callback's timestamp.
@@ -684,7 +692,7 @@ export class CoordinatedScrollOwner {
       this.upwardPending = false;
       this.options.anchor.pause(this.options.measure(!this.pendingPosition, false));
       this.readerChose();
-    } else if ((geometry.clientHeight !== previous.clientHeight || (this.surroundingsChanged && movement === "up" && !this.controlFocused()))
+    } else if ((geometry.clientHeight !== previous.clientHeight || (movement === "up" && this.surroundingsExplain(previousTop - currentTop)))
       && this.options.anchor.isPinned()) {
       // Native caret positioning can move a pinned transcript upward when
       // composer/dock chrome resizes its viewport. That is layout, not reader

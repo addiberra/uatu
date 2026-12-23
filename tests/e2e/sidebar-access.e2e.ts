@@ -245,6 +245,61 @@ test("Search without a query takes its input only; with results it and Files bot
   expect((await rect(files)).height).toBeGreaterThan(180);
 });
 
+test("Search takes the height Files has no rows for, and its last lines fade while more results follow", async ({ page, request }) => {
+  await boot(page, request);
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await page.keyboard.press("ControlOrMeta+Shift+f");
+  await page.keyboard.type("the");
+  await expect(page.locator(".search-hit").nth(3)).toBeVisible();
+  const search = page.locator('[data-pane-id="search"]');
+  const stack = await rect(page.locator(".pane-stack"));
+  // Two fifths of the stack is what it asks for by itself.
+  await expect.poll(async () => (await rect(search)).height).toBeGreaterThan(stack.height * 0.45);
+  const rows = page.locator("#tree [data-type=item]");
+  const files = await rect(page.locator('[data-pane-id="files"]'));
+  const last = await rect(rows.last());
+  expect(last.y + last.height).toBeLessThanOrEqual(files.y + files.height);
+
+  await page.setViewportSize({ width: 1280, height: 560 });
+  const results = page.locator(".search-results");
+  await expect(results).toHaveAttribute("data-overflow-below", "");
+  await expect(results).not.toHaveCSS("mask-image", "none");
+  await results.hover();
+  await page.mouse.wheel(0, 20000);
+  await expect(results).not.toHaveAttribute("data-overflow-below", "");
+  await expect(results).toHaveCSS("mask-image", "none");
+});
+
+test("a file the filter hides says so when it opens, and Clear filter leads to its row", async ({ page, request }) => {
+  await boot(page, request);
+  const query = page.locator("#files-query");
+  const notice = page.locator("#files-hidden-notice");
+  // Typed over the open file, the filter hides it on purpose.
+  await query.fill("diagram");
+  await expect(treeRow(page, "README.md")).toHaveCount(0);
+  await expect(notice).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+Shift+f");
+  await page.keyboard.type("setup");
+  const hit = page.locator('.search-hit[aria-label^="guides/setup.md"]').first();
+  await hit.click();
+  await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+  await expect(notice).toHaveText("The filter hides setup.md.Clear filter");
+  await notice.getByRole("button", { name: "Clear filter" }).click();
+  await expect(query).toHaveValue("");
+  await expect(notice).toBeHidden();
+  await expect(treeRow(page, "guides/setup.md")).toBeFocused();
+  await expect(treeRow(page, "guides/setup.md")).toBeInViewport({ ratio: 1 });
+});
+
+test("the tree stands on the sidebar's own surface in light and dark", async ({ page, request }) => {
+  await boot(page, request);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    const surface = await page.locator(".sidebar").evaluate(node => getComputedStyle(node).backgroundColor);
+    await expect(page.locator("#tree")).toHaveCSS("background-color", surface);
+  }
+});
+
 test("the open file is in view in a tree longer than its pane", async ({ page, request }) => {
   await boot(page, request);
   await page.setViewportSize({ width: 1280, height: 520 });

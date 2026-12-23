@@ -235,6 +235,8 @@ export class TreeView {
   // overwrites every prior declaration — no removal pass needed.
   private applyTreeTheme(scheme: ColorScheme): void {
     Object.assign(this.container.style, TREE_THEMES[scheme]);
+    // The sidebar's own surface: the palette's gray is not one of the app's.
+    this.container.style.setProperty("--trees-bg-override", "var(--surface)");
     this.container.style.setProperty("--trees-git-ignored-color-override", "var(--trees-fg-muted)");
     // The row's Options button is as wide as its lane; 18px is the default.
     this.container.style.setProperty("--trees-action-lane-width-override", "24px");
@@ -721,6 +723,11 @@ export class TreeView {
       if (doc && this.filter.allowedByRoot.get(doc.rootId)?.has(doc.relativePath)) return true;
     }
     return false;
+  }
+
+  // The height of every row shown now, folded folders' contents left out.
+  rowsHeight(): number {
+    return this.tree ? this.tree.getVisibleCount() * this.tree.getItemHeight() : 0;
   }
 
   // Empty input clears all Git annotations.

@@ -37,4 +37,4 @@ On a roomy viewport the tab bar SHALL hold one split control after the four tabs
 
 #### Scenario: What the control says
 - **WHEN** the control is shown, on any tab and in either state
-- **THEN** its label reads `Split`, its accessible name starts with `Split` and names the two surfaces, like `Split: Preview beside Chat`, and it is pressed exactly while two panes show
+- **THEN** its label reads `Split`, its accessible name starts with `Split` and names the two surfaces, like `Split: Preview beside Chat`, or `above` where the panes stack, and it is pressed exactly while two panes show

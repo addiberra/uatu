@@ -30,7 +30,7 @@ The browser UI SHALL expose a Follow toggle that controls one piece of session s
 #### Scenario: Touch mode shows Follow without a menu
 - **WHEN** the Files tab is shown in touch mode
 - **THEN** the Follow chip is visible beside `Search in files`, on one row and at least 44px tall, and one tap switches it
-- **AND** it reads `Follow`, or `Paused` while a pause is being noticed, and its accessible name stays `Follow latest change`
+- **AND** it reads `Follow latest change` where its half of the row has room and `Follow` where not (`Follow paused` or `Paused` while a pause is being noticed), and its accessible name stays `Follow latest change`
 
 #### Scenario: Desktop keeps its Follow row
 - **WHEN** the sidebar is expanded in desktop mode

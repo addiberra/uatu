@@ -3,6 +3,7 @@
 // `.overflow-cue`: `data-overflow-end` while there is more to the right,
 // `data-overflow-start` once something has scrolled off to the left. A block
 // that fits, or is scrolled to that end, has no cue on that side.
+// `data-overflow-below` says the same of a list that goes on downwards.
 //
 // For any element that is its own horizontal scroller: preview code blocks and
 // tables, whole-file Source. Chat's code blocks show it with CSS alone, since a
@@ -15,10 +16,12 @@ export function hiddenSides(box: { scrollLeft: number; scrollWidth: number; clie
   return { start: box.scrollLeft > 1, end: box.scrollLeft + box.clientWidth < box.scrollWidth - 1 };
 }
 
-function sync(element: HTMLElement): void {
+/** Restamps an element whose content was replaced. */
+export function syncOverflowCue(element: HTMLElement): void {
   const { start, end } = hiddenSides(element);
   element.toggleAttribute("data-overflow-start", start);
   element.toggleAttribute("data-overflow-end", end);
+  element.toggleAttribute("data-overflow-below", element.scrollTop + element.clientHeight < element.scrollHeight - 1);
 }
 
 let resizes: ResizeObserver | null = null;
@@ -28,7 +31,7 @@ function observer(): ResizeObserver | null {
   return (resizes ??= new ResizeObserver(entries => {
     for (const { target } of entries) {
       const cued = target.closest<HTMLElement>(`.${OVERFLOW_CUE_CLASS}`);
-      if (cued?.isConnected) sync(cued);
+      if (cued?.isConnected) syncOverflowCue(cued);
       else resizes?.unobserve(target);
     }
   }));
@@ -39,7 +42,7 @@ export function attachOverflowCue(elements: Iterable<HTMLElement>): void {
   for (const element of elements) {
     if (element.classList.contains(OVERFLOW_CUE_CLASS)) continue;
     element.classList.add(OVERFLOW_CUE_CLASS);
-    element.addEventListener("scroll", () => sync(element), { passive: true });
+    element.addEventListener("scroll", () => syncOverflowCue(element), { passive: true });
     // Its own box and its content's: either can change alone.
     observer()?.observe(element);
     if (element.firstElementChild) observer()?.observe(element.firstElementChild);

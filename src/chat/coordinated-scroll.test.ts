@@ -108,6 +108,15 @@ describe("coordinated scrolling", () => {
     expect(f.anchor.isPinned()).toBe(false);
   });
 
+  test("an upward way longer than the window beside the scrollport is the reader's, also during a layout change", () => {
+    const f = fixture();
+    Object.defineProperty(f.document, "defaultView", { configurable: true, value: { innerHeight: 500 } });
+    f.grow(2000); f.owner.request(); f.flush(1);
+    f.owner.layoutChanged();
+    f.move(1400); f.event("scroll");
+    expect(f.anchor.isPinned()).toBe(false);
+  });
+
   test("a reveal of a focused transcript control during a layout change is not a clamp", () => {
     const f = fixture();
     f.grow(900); f.owner.request(); f.flush(1);

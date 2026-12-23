@@ -7,13 +7,14 @@ import {
   YIELDING_PANE_CONTENT_PX,
   allocatePaneHeights,
   comfortableMinimum,
+  heightLeftOver,
   paneParticipatesInStack,
   requestsForFittedHeights,
   tradePaneHeight,
   type PaneHeightRequest,
 } from "./pane-stack";
 import { renderSidebar } from "./shell";
-import { syncTreeRowHeight } from "./tree-mount";
+import { ensureTreeView, syncTreeRowHeight } from "./tree-mount";
 import { onRevealUsagePane } from "../chat/usage-pane";
 import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import { initSeparator } from "../shared/separator";
@@ -634,7 +635,21 @@ function measureStackFit(): StackFit | null {
     const others = panes.reduce((sum, pane) => pane === front ? sum : sum + pane.request.minimum, 0);
     front.request.minimum = comfortableMinimum(paneChromeHeight(front.element), front.request.minimum, others, available);
   }
+  const files = panes.find(pane => pane.id === "files");
+  if (searching && comfortable && front && files) {
+    front.request.requested = heightLeftOver(front.request, panes.map(pane => pane.request), available, filesContentHeight(files.element));
+  }
   return { panes, available, growId, comfortable };
+}
+
+// The space above and below the list's rows.
+const FILES_LIST_MARGIN_PX = 16;
+
+// What Files needs to show every row it lists. The tree and Recent draw only
+// the rows in view, so their lists say it, not the pane's own content.
+function filesContentHeight(pane: HTMLElement): number {
+  const recent = pane.querySelector<HTMLElement>("#recent-files:not([hidden]) > div");
+  return paneChromeHeight(pane) + (recent ? recent.offsetHeight : ensureTreeView().rowsHeight()) + FILES_LIST_MARGIN_PX;
 }
 
 // The share of the stack a pane whose content can run long asks for, until
@@ -651,6 +666,7 @@ function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | u
   }
   if (stored) return { id, requested: stored, minimum };
   // Results come and go while the user types: a steady height, not theirs.
+  // measureStackFit adds what Files leaves unused.
   if (id === "search") return { id, requested: available * UNSIZED_PANE_SHARE.search!, minimum };
   const content = paneContentHeight(element);
   // A summary of two lines, or the details the user opened: whole either way.
@@ -723,6 +739,9 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
   };
 }
 
+// How far a pane's divider lies over the body above it (styles.css).
+const RESIZER_OVERLAP_PX = 4;
+
 // The height at which a pane shows all of its body without scrolling: its
 // header and resizer plus the body's own content. Folded to nothing first, so
 // the body's scroll height is its content however tall the pane is now.
@@ -732,8 +751,8 @@ function paneContentHeight(pane: HTMLElement): number {
   const flex = pane.style.flex;
   const scrollTop = body.scrollTop;
   pane.style.flex = "0 0 0px";
-  const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, :scope > .pane-resizer"))
-    .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0);
+  const height = (selector: string) => pane.querySelector<HTMLElement>(`:scope > ${selector}`)?.getBoundingClientRect().height ?? 0;
+  const chrome = height(".pane-header") + Math.max(0, height(".pane-resizer") - RESIZER_OVERLAP_PX);
   const content = body.scrollHeight;
   pane.style.flex = flex;
   body.scrollTop = scrollTop;

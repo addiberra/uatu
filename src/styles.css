@@ -116,7 +116,7 @@
   background: light-dark(#ffffff, #0d1117);
   color: light-dark(#24292f, #e6edf3);
   --sidebar-width: 360px;
-  --sidebar-rail-width: 36px;
+  --sidebar-rail-width: 56px;
   /* Keyboard focus, everywhere: see the :focus-visible rule below. */
   --focus-ring: 2px solid var(--accent);
   --border-soft: light-dark(#e6eaef, #21262d);
@@ -488,30 +488,24 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   display: none;
 }
 
+/* Every divider is 12px to press (shared/separator.ts) in the 4–8px its line
+   takes in the layout: negative margins lay the rest over its neighbours. */
 .sidebar-resizer {
   grid-area: resize;
-  width: 6px;
+  width: 12px;
+  margin-right: -6px;
   cursor: col-resize;
-  background: var(--surface);
-  border-right: 1px solid var(--border-soft);
+  background: linear-gradient(to right, var(--surface) 5px, var(--border-soft) 5px 6px, transparent 6px);
   position: relative;
+  z-index: 4;
 }
 
 .sidebar-resizer::before {
   content: "";
   position: absolute;
-  inset: 0 2px;
+  inset: 0 8px 0 2px;
   background: transparent;
   transition: background-color 0.15s ease;
-}
-
-/* Every divider takes a press within 12px (shared/separator.ts); the line it
-   draws stays thin. */
-.sidebar-resizer::after {
-  content: "";
-  position: absolute;
-  inset: 0 -6px 0 0;
-  z-index: 4;
 }
 
 .sidebar-resizer:focus-visible {
@@ -602,20 +596,35 @@ body.is-resizing-sidebar {
   border-right: 1px solid var(--border-soft);
   background: var(--surface);
   padding: 0.5rem 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
 }
 
 .rail-button {
   display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  gap: 0.15rem;
+  width: calc(100% - 4px);
+  min-height: 28px;
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
   color: var(--text-subtle);
   cursor: pointer;
-  padding: 0;
+  font: inherit;
+  padding: 0.3rem 0;
+}
+
+.rail-button:focus-visible {
+  outline-offset: -2px;
+}
+
+.rail-label {
+  font-size: 11px;
+  line-height: 1.2;
 }
 
 .rail-button:hover {
@@ -632,16 +641,8 @@ body.is-resizing-sidebar {
   display: flex;
 }
 
-/* The rail's switcher: its attention badge sits under the glyph, inside the
-   button. */
-.rail-switcher {
-  flex-direction: column;
-  gap: 0.2rem;
-  height: auto;
-  min-height: 28px;
-  padding-block: 7px;
-}
-
+/* The rail's switcher: its attention badge sits under the label, inside the
+   button, on two lines where one is too wide. */
 .rail-switcher[hidden] {
   display: none;
 }
@@ -651,7 +652,33 @@ body.is-resizing-sidebar {
 }
 
 .rail-switcher .hub-activity-badge:not([hidden]) {
+  max-width: 100%;
+  height: auto;
   margin: 0;
+  padding: 0.1rem 0.2rem;
+  border-radius: 0.5rem;
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
+/* A phone-sized or short window keeps its room: icons alone, their names in
+   the tooltips, and the badge's words turned to run down the rail. */
+@media (max-width: 480px), (max-width: 30rem), (max-height: 420px) {
+  :root {
+    --sidebar-rail-width: 36px;
+  }
+
+  .rail-label {
+    display: none;
+  }
+
+  .rail-switcher .hub-activity-badge:not([hidden]) {
+    padding: 0.25rem 0.1rem;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+  }
 }
 
 /* Titlebar-inset contract with UatuCode Desktop (desktop-titlebar-inset
@@ -904,7 +931,7 @@ html.uatu-desktop-host
 
 /* The workspace switcher (shell/switcher.ts). Desktop: the sidebar header's
    chip. Touch: the tab bar's switcher button (below). Both open one dialog:
-   a panel under the chip on desktop, a full-height sheet on touch. */
+   a panel under the chip on desktop, a sheet from the bottom edge on touch. */
 .sidebar-hub-row {
   position: relative;
   /* Top padding mirrors the mode row's gap so the switcher breathes from
@@ -1017,8 +1044,11 @@ html.uatu-desktop-host
 }
 
 /* Running is only known while the page is connected: the Hub's last word on
-   it is out of date otherwise, and the connection indicator says why. */
-:root:has(#connection-state:not(.is-live)) .hub-toggle-button .indicator-dot.is-live {
+   it is out of date otherwise, and the connection indicator says why.
+   A :has() on the root or the shell is asked again for every change under it,
+   and restyled the page for each character the terminal measures: this one
+   and the right dock's below watch only what they need. */
+.sidebar-header:has(#connection-state:not(.is-live)) ~ .sidebar-hub-row .indicator-dot.is-live {
   background: var(--border-medium);
   animation: none;
 }
@@ -1030,22 +1060,15 @@ html.uatu-desktop-host
   }
 }
 
-/* Other workspaces' activity: a warm count pill when an interaction awaits
-   the user, a pink count pill when work finished unviewed, a quiet accent
-   dot while agents merely work — three levels. The controls' names carry
-   the same words. */
+/* Other workspaces' activity, in the same words on every face: a warm pill
+   (`1 waiting`) when an interaction awaits the user, a pink one (`1 done`)
+   when work finished unviewed, a quiet one (`1 working`) while agents merely
+   work. The controls' names say it in full. */
 .hub-activity-badge {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  line-height: 1;
-}
-
-.hub-activity-badge[hidden] {
-  display: none;
-}
-
-.hub-activity-badge.is-awaiting {
   min-width: 1.15rem;
   height: 1.15rem;
   /* Taller than the label's line box: without pulling it back into the
@@ -1053,60 +1076,46 @@ html.uatu-desktop-host
      below jumps each time a question arrives or is answered. */
   margin-block: -0.25rem;
   padding: 0 0.35rem;
-  border: 1px solid var(--notice-warn-border);
+  border: 1px solid var(--border-medium);
   border-radius: 999px;
-  background: var(--notice-warn-bg);
-  /* The attention amber is under 4.5:1 on its light fill. */
-  color: light-dark(#7d4e00, var(--attention));
+  color: var(--text-subtle);
   font-size: 0.6875rem;
   font-weight: 700;
-}
-
-/* A count is about the other workspaces; where there is room it says so. */
-:is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden]) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  line-height: 1;
   white-space: nowrap;
 }
 
-:is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished)::after {
-  content: "\00a0" attr(data-scope);
+.hub-activity-badge[hidden] {
+  display: none;
 }
 
-/* In a narrow or large-text sidebar the workspace's name needs the room. */
-@container switcher-chip (max-width: 13rem) {
-  .hub-toggle-button .hub-activity-badge::after {
-    content: none !important;
-  }
+.hub-activity-badge.is-awaiting {
+  border-color: var(--notice-warn-border);
+  background: var(--notice-warn-bg);
+  /* The attention amber is under 4.5:1 on its light fill. */
+  color: light-dark(#7d4e00, var(--attention));
 }
 
-/* The finished pill shares the awaiting pill's box, so the chip does not
-   change height as one badge gives way to the other. */
 .hub-activity-badge.is-finished {
-  min-width: 1.15rem;
-  height: 1.15rem;
-  margin-block: -0.25rem;
-  padding: 0 0.35rem;
-  border: 1px solid var(--finished);
-  border-radius: 999px;
-  background: transparent;
+  border-color: var(--finished);
   color: var(--finished);
-  font-size: 0.6875rem;
-  font-weight: 700;
 }
 
-.hub-activity-badge.is-working {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-radius: 999px;
-  background: var(--accent);
-  animation: uatu-pulse 1.8s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hub-activity-badge.is-working {
-    animation: none;
+/* In a narrow or large-text sidebar the branch gives way, and the badge goes
+   to a line of its own, so the workspace's name keeps its room. */
+@container switcher-chip (max-width: 13rem) {
+  .hub-toggle-button {
+    flex-wrap: wrap;
+  }
+  .hub-toggle-label {
+    flex-basis: 40%;
+  }
+  .hub-toggle-button .hub-activity-badge {
+    order: 1;
+    font-size: min(0.6875rem, 13px);
+  }
+  .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
+    display: none;
   }
 }
 
@@ -1704,17 +1713,22 @@ html[data-ui-mode="touch"] .switcher-row-more {
   text-decoration: none;
 }
 
-/* Touch: a full-height sheet over every tab. */
+/* Touch: a sheet over every tab, as tall as what it holds, from the bottom
+   edge, where the thumb is. While a search thins the rows out it keeps the
+   height it had (--switcher-held, shell/switcher.ts). */
 /* --switcher-visual-top/-bottom: the visible viewport's edges while the
    sheet is open (shell/switcher.ts), so the software keyboard never covers
    it. A keyboard over the bottom edge also covers its safe area. */
 html[data-ui-mode="touch"] .switcher {
-  top: calc(var(--switcher-visual-top, 0px) + var(--usable-top) + 0.75rem);
+  --switcher-gap: 0.75rem;
+  --switcher-max: calc(100% - var(--switcher-visual-bottom, 0px) - var(--switcher-visual-top, 0px) - var(--usable-top) - var(--switcher-gap));
+  top: auto;
   left: 0;
   right: 0;
   bottom: var(--switcher-visual-bottom, 0px);
   width: auto;
-  max-height: none;
+  max-height: var(--switcher-max);
+  min-height: min(var(--switcher-held, 0px), var(--switcher-max));
   border-radius: 1rem 1rem 0 0;
   border-bottom: 0;
   font-size: 1rem;
@@ -1746,11 +1760,12 @@ html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-status, .switcher
   display: none;
 }
 
-/* A phone in landscape: two columns, the status card, search and footer on
-   the left and the lists on the right. */
+/* A phone in landscape: the whole screen in two columns, the status card,
+   search and footer on the left and the lists on the right. */
 @media (max-height: 500px) {
   html[data-ui-mode="touch"] .switcher {
-    top: calc(var(--switcher-visual-top, 0px) + var(--usable-top));
+    --switcher-gap: 0px;
+    height: 100%;
     border-radius: 0;
     padding-left: var(--usable-left);
     padding-right: var(--usable-right);
@@ -1850,11 +1865,11 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 /* A phone's button has no room for the count beside a centred glyph: the
    glyph makes way. */
 @media (max-width: 600px) and (min-height: 501px) {
-  .touch-switcher:has(.hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden])) .touch-switcher-top {
+  .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
     align-self: flex-start;
     margin-inline-start: 0.1rem;
   }
-  .touch-switcher .hub-activity-badge:is(.is-awaiting, .is-finished) {
+  .touch-switcher .hub-activity-badge {
     padding-inline: 0.25rem;
   }
 }
@@ -1880,10 +1895,6 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
   html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge:not([hidden]) {
     position: static;
-  }
-  /* The name needs the room; the switcher it opens says whose count it is. */
-  html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge::after {
-    content: none;
   }
 }
 
@@ -1925,8 +1936,8 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   align-self: stretch;
   display: grid;
   place-items: center;
-  width: 1.4rem;
-  margin-right: -0.3rem;
+  /* As wide as a finger, like the keys it leads to. */
+  width: 44px;
   padding: 0;
   border: 0;
   border-radius: 0.375rem;
@@ -2047,6 +2058,11 @@ html[data-ui-mode="touch"] .panel-option {
 
 /* The one control that brings a hidden pane back says what it is, where the
    header has room beside the name. */
+.sidebar-header-actions .icon-button {
+  min-width: 28px;
+  min-height: 28px;
+}
+
 .icon-button.panels-toggle {
   width: auto;
   gap: 0.35rem;
@@ -2055,14 +2071,38 @@ html[data-ui-mode="touch"] .panel-option {
   font-size: 0.76rem;
 }
 
-html[data-ui-mode="touch"] .panels-toggle-label {
+.ui-mode-toggle-label {
   display: none;
 }
 
 /* In rem too: with larger text the app's name needs the room. */
 @media (pointer: coarse), (max-width: 900px), (max-width: 56.25rem) {
-  .panels-toggle-label {
+  html:not([data-ui-mode="touch"]) .panels-toggle-label {
     display: none;
+  }
+}
+
+/* Touch's Files header spans the screen: its icons say what they are where
+   there is room beside the app's name. */
+html[data-ui-mode="touch"] .sidebar-header {
+  container-type: inline-size;
+}
+
+html[data-ui-mode="touch"] .panels-toggle-label {
+  display: none;
+}
+
+@container (min-width: 25rem) {
+  html[data-ui-mode="touch"] :is(.panels-toggle-label, .ui-mode-toggle-label) {
+    display: inline;
+  }
+
+  html[data-ui-mode="touch"] #ui-mode-toggle {
+    width: auto;
+    gap: 0.35rem;
+    padding: 0 0.45rem;
+    font: inherit;
+    font-size: 0.76rem;
   }
 }
 
@@ -2376,6 +2416,11 @@ h2 {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* The list goes on: its last lines fade (shared/overflow-cue.ts). */
+.search-results[data-overflow-below] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
 }
 
 .search-file {
@@ -2741,51 +2786,45 @@ html[data-ui-mode="touch"] .find-slot {
    horizontal bar above the panel when bottom-docked, vertical strip on the
    left edge when right-docked. */
 .panel-resizer {
-  flex: 0 0 auto;
-  background: var(--border-soft);
-  position: relative;
+  background-color: var(--border-soft);
 }
 
-.panel-resizer[data-orientation="horizontal"] {
-  height: 4px;
-  width: auto;
+/* A 4px line, painted in the content box. The rest of the 12px goes where
+   nothing else needs it: right of a vertical line, away from the scrollbar on
+   its left. */
+.panel-resizer,
+.terminal-pane-resizer {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 4;
+  background-clip: content-box;
+}
+
+.panel-resizer[data-orientation="horizontal"],
+.terminal-panes[data-orientation="vertical"] .terminal-pane-resizer {
+  height: 12px;
+  margin-block: -4px;
+  padding-block: 4px;
   cursor: row-resize;
 }
 
-.panel-resizer[data-orientation="vertical"] {
-  width: 4px;
-  height: auto;
+.panel-resizer[data-orientation="vertical"],
+.terminal-panes[data-orientation="horizontal"] .terminal-pane-resizer {
+  width: 12px;
+  margin-right: -8px;
+  padding-right: 8px;
   cursor: col-resize;
-}
-
-/* The rest of the 12px goes where nothing else needs it: right of a vertical
-   line, away from the scrollbar on its left. */
-.panel-resizer::after,
-.terminal-pane-resizer::after {
-  content: "";
-  position: absolute;
-  z-index: 4;
-}
-
-.panel-resizer[data-orientation="horizontal"]::after,
-.terminal-panes[data-orientation="vertical"] .terminal-pane-resizer::after {
-  inset: -4px 0;
-}
-
-.panel-resizer[data-orientation="vertical"]::after,
-.terminal-panes[data-orientation="horizontal"] .terminal-pane-resizer::after {
-  inset: 0 -8px 0 0;
 }
 
 .panel-resizer:focus-visible,
 .terminal-pane-resizer:focus-visible {
   outline-offset: 0;
-  z-index: 4;
 }
 
 .panel-resizer:hover,
 body.is-resizing-terminal .panel-resizer {
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
 }
 
 .terminal-panel {
@@ -2833,6 +2872,13 @@ body.is-resizing-terminal .panel-resizer {
 .terminal-panel[data-display="minimized"] .terminal-keybar,
 .terminal-panel[data-display="minimized"] .terminal-switcher,
 .terminal-panel[data-display="minimized"] .find-slot {
+  display: none;
+}
+
+/* A window too short for Chat's composer and the header strip too: the
+   strip goes, and the sidebar's Terminal buttons bring the terminal back. */
+.panel-resizer[data-gives-way],
+.terminal-panel[data-gives-way] {
   display: none;
 }
 
@@ -2897,7 +2943,7 @@ body.is-resizing-terminal .panel-resizer {
    Desktop mode only — in touch mode a live panel parked behind another tab
    must not reshape the Preview surface (`:not` rather than an explicit
    desktop attribute so the pre-stamp first paint keeps desktop behavior). */
-html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right"]:not([hidden])) .main-stack {
+html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="right"]:not([hidden])) {
   flex-direction: row;
 }
 
@@ -3291,23 +3337,11 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 
 /* Resizer between two split panes. Orientation matches the panes container. */
 .terminal-pane-resizer {
-  flex: 0 0 auto;
-  position: relative;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.terminal-panes[data-orientation="horizontal"] .terminal-pane-resizer {
-  width: 4px;
-  cursor: col-resize;
-}
-
-.terminal-panes[data-orientation="vertical"] .terminal-pane-resizer {
-  height: 4px;
-  cursor: row-resize;
+  background-color: rgba(255, 255, 255, 0.06);
 }
 
 .terminal-pane-resizer:hover {
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
 }
 
 /* Search in files and Terminal share one row under the Follow row, with the
@@ -4570,7 +4604,7 @@ html[data-ui-mode="touch"] .files-query-control button { min-width: 36px; }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) {
   flex: 0 0 auto; min-width: 0; margin-left: auto;
 }
-html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > :not(.files-query-toggle) { display: none; }
+html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > :is(#files-query, #files-query-clear) { display: none; }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > .files-query-toggle {
   position: relative; display: grid; place-items: center; width: 36px; height: 32px;
   border: 1px solid var(--border-soft); border-radius: 0.3rem; background: var(--surface-raised); color: var(--text-subtle);
@@ -4671,11 +4705,11 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 }
 
 .pane-resizer {
-  height: 0.5rem;
+  height: calc(0.5rem + 4px);
+  margin-top: -4px;
   flex: 0 0 auto;
   cursor: row-resize;
-  border-top: 1px solid var(--border-soft);
-  background: var(--surface);
+  background: linear-gradient(transparent 4px, var(--border-soft) 4px 5px, var(--surface) 5px);
   position: relative;
 }
 
@@ -4684,17 +4718,11 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   position: absolute;
   left: 1.25rem;
   right: 1.25rem;
-  top: 50%;
+  top: calc(50% + 2px);
   height: 2px;
   transform: translateY(-50%);
   background: transparent;
   transition: background-color 0.15s ease;
-}
-
-.pane-resizer::after {
-  content: "";
-  position: absolute;
-  inset: -4px 0 0;
 }
 
 .pane-resizer:focus-visible {
@@ -4746,6 +4774,29 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   padding: 0.6rem 1.25rem;
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+
+/* The open file is not in the filtered list, and how to see it there. */
+.files-hidden-notice {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  margin: 0;
+  padding: 0.15rem 1.25rem;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.files-hidden-notice:empty {
+  display: none;
+}
+
+.files-hidden-notice span {
+  min-width: 0;
 }
 
 .tree-empty-action {
@@ -7522,7 +7573,7 @@ body.is-resizing-chat {
 }
 
 body.is-resizing-chat .chat-resizer {
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
 }
 
 .chat-surface {
@@ -7590,8 +7641,10 @@ html[data-ui-mode="desktop"][data-chat-work-expanded] .chat-work-dock {
 html[data-ui-mode="desktop"][data-chat-work-expanded] .chat-work-close:not([hidden]) {
   display: block; min-height: 44px; margin: 0.25rem;
 }
+/* In a very short window what the header and the composer leave
+   (--chat-fixed-height, terminal/panel.ts): Send and Stop stay in view. */
 html[data-ui-mode="desktop"] .chat-transcript-area {
-  min-height: min(12rem, calc(var(--chat-panel-height, 0px) * 0.35));
+  min-height: min(12rem, calc(var(--chat-panel-height, 0px) * 0.35), max(0px, calc(var(--chat-panel-height, 0px) - var(--chat-fixed-height, 0px) - 0.5rem)));
 }
 
 /* Assistant messages render into `.markdown-body`, which github-markdown-css
@@ -11474,14 +11527,17 @@ html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: 
 .pane-toggle:focus-visible { outline: none; }
 .pane-toggle:focus-visible::before { outline: var(--focus-ring); outline-offset: -2px; }
 html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) > .pane-header { background: var(--surface-track); }
-/* Touch mode: Follow and Search share one row. The switch says `Follow`, or
-   `Paused` for a moment, where the desktop row has room for the whole label
+/* Touch mode: Follow and Search share one row. Where the switch has no room
+   for its whole label it says `Follow`, or `Paused` for a moment
    (shell/follow.ts); its accessible name is the same in both. */
 .sidebar-quick { display: contents; }
 html[data-ui-mode="touch"] .sidebar-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.4rem; }
 html[data-ui-mode="touch"] .sidebar-quick > * { flex: 1 1 8.5rem; min-width: 0; margin: 0; padding: 0; }
-html[data-ui-mode="touch"] .follow-switch-label { font-size: 0; }
-html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: 0.82rem; }
+html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; }
+@container (max-width: 13.5rem) {
+  html[data-ui-mode="touch"] .follow-switch-label { font-size: 0; }
+  html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: 0.82rem; }
+}
 html[data-ui-mode="touch"] .follow-switch { min-height: 44px; }
 html[data-ui-mode="touch"] .sidebar-header-actions .icon-button { min-width: 44px; min-height: 44px; }
 html[data-ui-mode="touch"] .sidebar-search-button { min-height: 44px; justify-content: center; }
@@ -14988,7 +15044,7 @@ html[data-ui-mode="touch"][data-active-tab="terminal"]:is([data-tab-bar="rail-le
 }
 
 /* The switcher's glyph makes way for the count, as on a phone. */
-html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden])) .touch-switcher-top {
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
   align-self: flex-start;
   margin-inline-start: 0.75rem;
 }

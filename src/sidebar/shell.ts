@@ -11,7 +11,7 @@ import {
   filterEmptyStateCopy,
   renderChangeOverview,
 } from "./change-overview";
-import { applyFilesPaneFilter, filesQuery, syncFilesPaneFilterControl } from "./files-filter";
+import { applyFilesPaneFilter, clearFilesQuery, filesQuery, syncFilesPaneFilterControl } from "./files-filter";
 import { renderGitLog } from "./git-log";
 import {
   renderPanelsMenu,
@@ -19,6 +19,7 @@ import {
   syncPaneDom,
 } from "./panes";
 import { ensureTreeView } from "./tree-mount";
+import { findDocument } from "../shared/types";
 import type { DocumentPatch } from "../shared/document-updates";
 import { syncIndexStatus } from "../shell/index-status";
 import { matchesFileQuery, RecentModel } from "./recent-model";
@@ -77,6 +78,7 @@ function setResultCount(count: number): void {
 function syncFilesPresentation(): void {
   const view = ensureTreeView();
   view.setQuery(filesQuery);
+  syncHiddenNotice();
   const recent = appState.filesPaneFilter === "recent";
   syncIgnoredVisibilityControl();
   const entries = recentModel.entries(filesQuery).filter(doc => isDocumentVisible(doc, appState.showIgnored) && matchesMediaType(doc, filesMediaType));
@@ -97,6 +99,37 @@ function syncFilesPresentation(): void {
     : appState.discovery.status === "ready" ? "No files found in the watched roots."
     : appState.discovery.status === "error" ? `Indexing failed: ${appState.discovery.message ?? "Unavailable"}` : "Indexing files…",
     Boolean(filesQuery) && appState.filesPaneFilter === "changed");
+}
+
+// Following a link, Follow or a search result can open a file the filename
+// filter leaves out: the pane says so and offers the way to its row. A filter
+// typed over the file that was open already hides it on purpose.
+let queryBaseline: { query: string; selectedId: string | null } = { query: "", selectedId: null };
+
+function syncHiddenNotice(): void {
+  const { selectedId } = appState;
+  if (queryBaseline.query !== filesQuery) queryBaseline = { query: filesQuery, selectedId };
+  const moved = filesQuery !== "" && selectedId !== null && selectedId !== queryBaseline.selectedId;
+  const doc = moved ? findDocument(appState.roots, selectedId) : undefined;
+  const hidden = doc !== undefined && !matchesFileQuery(recentModel.searchPath(doc), filesQuery) ? doc : null;
+  const notice = document.querySelector<HTMLElement>("#files-hidden-notice")!;
+  const signature = hidden?.id ?? "";
+  if ((notice.dataset.file ?? "") === signature) return;
+  notice.dataset.file = signature;
+  notice.replaceChildren();
+  if (!hidden) return;
+  const text = document.createElement("span");
+  text.textContent = `The filter hides ${hidden.name}.`;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tree-empty-action";
+  button.textContent = "Clear filter";
+  button.addEventListener("click", () => {
+    clearFilesQuery();
+    if (appState.filesPaneFilter === "recent") focusFirstFileMatch();
+    else ensureTreeView().focusDocument(hidden.id);
+  });
+  notice.append(text, button);
 }
 
 // Says what the filter searched: only the changed files under Changed.
@@ -215,8 +248,9 @@ export function initSidebarWidth() {
     sidebarResizerElement.setPointerCapture(event.pointerId);
     document.body.classList.add("is-resizing-sidebar");
 
+    const held = event.clientX - currentWidth;
     const onMove = (moveEvent: PointerEvent) => {
-      setSidebarWidth(moveEvent.clientX);
+      setSidebarWidth(moveEvent.clientX - held);
     };
     const onUp = () => {
       document.body.classList.remove("is-resizing-sidebar");

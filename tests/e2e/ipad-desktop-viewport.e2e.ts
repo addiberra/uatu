@@ -338,6 +338,7 @@ for (const engine of ["chromium", "webkit"] as const) {
       await viewport(page, { height: (LANDSCAPE.height - 390) / 2, width: LANDSCAPE.width / 2, offsetTop: 200, offsetLeft: 0, scale: 2 });
       await expect(shell).toHaveCSS("height", `${LANDSCAPE.height - 390}px`);
       await expect(page.locator("html")).toHaveAttribute("data-desktop-occluded", "");
+      await expect.poll(async () => (await boxOf("composer")).bottom).toBeLessThanOrEqual((await boxOf("shell")).bottom + 1);
       expect({ shell: await boxOf("shell"), composer: await boxOf("composer"), send: await boxOf("send") }).toEqual(reference);
 
       // It closes and the zoom stays: the full workspace returns.
