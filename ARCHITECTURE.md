@@ -324,7 +324,8 @@ answers, and `shell/screen-edges-stamp.ts` is its one writer:
   before first paint, from a script at the top of `<body>`, because the bundler
   links the stylesheet after the head's script. As a rail the bar takes no
   bottom strip: `tabBarBottomInset()` reports only the bottom inset.
-- The corner allowance (`--corner-top`, part of `--usable-top`): 18 points
+- The corner allowance (`--corner-top`, part of `--usable-top`): 18 points (22 on
+  an iPhone Duo's cover display, in landscape only)
   where a rounded top corner has no inset over it. iOS reports no radius, so
   the rule in `shared/corner-allowance.ts` is a constant with conditions. It is
   self-contained because the Hub's pages embed its source.

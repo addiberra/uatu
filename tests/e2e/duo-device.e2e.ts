@@ -1,0 +1,125 @@
+// The iPhone Duo of duo-device.ts: it agrees with the display descriptions
+// the other foldable tests use, follows a fold, and shows that the app's
+// text and controls stay clear of the glass's rounded corners.
+
+import type { APIRequestContext, Page } from "@playwright/test";
+
+import { DUO_GLASS, emulateDuoDevice, type Corners } from "./duo-device";
+import { captureScreenshot } from "./evidence";
+import { expect, test } from "./fixtures";
+import { DUO, cssInsets, edgesOf, type Display } from "./foldable-helpers";
+import { waitForTerminalReady } from "./terminal-helpers";
+
+const NAMES = Object.keys(DUO) as (keyof typeof DUO)[];
+
+async function boot(page: Page, request: APIRequestContext, display: Display): Promise<void> {
+  await request.post("/__e2e/reset");
+  await request.post("/__e2e/chat", { data: { action: "seed", title: "Duo", items: [
+    { id: "message:first", type: "user_message", createdAt: 1, text: "A conversation" },
+    { id: "message:reply", type: "assistant_message", createdAt: 2, markdown: "A reply that wraps across the transcript, so its text reaches both edges of the surface on every display." },
+  ], older: [] } });
+  const { token } = await request.get("/__e2e/terminal-token").then(response => response.json()) as { token: string };
+  await page.setViewportSize(display.viewport);
+  await emulateDuoDevice(page);
+  await page.goto(`/?t=${encodeURIComponent(token)}`);
+  await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+}
+
+/** What the page made of the display, beside what foldable-helpers.ts says of it. */
+async function expectDisplay(page: Page, name: keyof typeof DUO): Promise<void> {
+  const display = DUO[name];
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-duo", name);
+  await expect(root).toHaveAttribute("data-ui-mode", "touch");
+  await expect(root).toHaveAttribute("data-tab-bar", edgesOf(display).tabBar);
+  if (edgesOf(display).statusCorner) await expect(root).toHaveAttribute("data-status-corner", "right");
+  else await expect(root).not.toHaveAttribute("data-status-corner");
+  const right = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--device-safe-right")));
+  expect(right).toBeCloseTo(cssInsets(display).right, 1);
+}
+
+/** Visible text and controls with a corner of their box under the curve of the glass, by more than a hair. */
+const underGlass = (page: Page, corners: Corners, rest: number) => page.evaluate(({ corners, rest }) => {
+  const [width, height] = [innerWidth, innerHeight];
+  const [topLeft, topRight, bottomRight, bottomLeft] = corners.map(radius => radius / rest) as [number, number, number, number];
+  const curves = [
+    { radius: topLeft, x: topLeft, y: topLeft, sx: -1, sy: -1 },
+    { radius: topRight, x: width - topRight, y: topRight, sx: 1, sy: -1 },
+    { radius: bottomRight, x: width - bottomRight, y: height - bottomRight, sx: 1, sy: 1 },
+    { radius: bottomLeft, x: bottomLeft, y: height - bottomLeft, sx: -1, sy: 1 },
+  ];
+  const cut = (box: DOMRect) => curves.some(({ radius, x, y, sx, sy }) => {
+    const dx = ((sx < 0 ? box.left : box.right) - x) * sx;
+    const dy = ((sy < 0 ? box.top : box.bottom) - y) * sy;
+    return dx > 0 && dy > 0 && Math.hypot(dx, dy) > radius + 1;
+  });
+  const found: string[] = [];
+  const shown = (element: Element, box: DOMRect) => {
+    if (box.width < 2 || box.height < 2 || box.right <= 0 || box.bottom <= 0 || box.left >= width || box.top >= height) return false;
+    if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+    const hit = document.elementFromPoint((Math.max(box.left, 0) + Math.min(box.right, width)) / 2, (Math.max(box.top, 0) + Math.min(box.bottom, height)) / 2);
+    // Something in front of it (another surface) or the control it belongs to.
+    return hit !== null && (element.contains(hit) || hit === element.closest("button, a"));
+  };
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    if (!node.textContent?.trim() || !node.parentElement) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    // The letters, not the line's box: half the leading is empty.
+    const size = parseFloat(getComputedStyle(node.parentElement).fontSize);
+    for (const line of range.getClientRects()) {
+      const trim = Math.max(0, (line.height - size * 0.75) / 2);
+      if (shown(node.parentElement, line) && cut(new DOMRect(line.x, line.y + trim, line.width, line.height - 2 * trim))) found.push(`text "${node.textContent.trim().slice(0, 30)}"`);
+    }
+  }
+  for (const svg of document.querySelectorAll("button svg, a svg, img")) {
+    const box = svg.getBoundingClientRect();
+    if (shown(svg, box) && cut(box)) found.push(`icon in ${svg.parentElement?.id || svg.parentElement?.className}`);
+  }
+  return found;
+}, { corners, rest });
+
+test.use({ hasTouch: true, isMobile: true });
+
+for (const name of NAMES) {
+  test(`iPhone Duo, ${name}: the page takes the display's shape and keeps clear of its corners`, async ({ page, request }, testInfo) => {
+    const display = DUO[name];
+    await boot(page, request, display);
+    await expectDisplay(page, name);
+    for (const tab of ["files", "preview", "chat", "terminal"]) {
+      // The drawn glass lies over the whole page, and takes no tap.
+      await page.locator(`#touch-tab-${tab}`).tap();
+      await expect(page.locator("html")).toHaveAttribute("data-active-tab", tab);
+      if (tab === "terminal") await waitForTerminalReady(page);
+      if (tab === "chat") await expect(page.getByText("A reply that wraps")).toBeVisible();
+      await captureScreenshot(page, testInfo, `duo-${name}-${tab}`);
+      expect(await underGlass(page, DUO_GLASS[name].corners, display.rest), tab).toEqual([]);
+    }
+  });
+}
+
+test("folding, unfolding and rotating a loaded page moves it to the new display", async ({ page, request }) => {
+  await boot(page, request, DUO.folded);
+  for (const name of ["folded", "unfoldedLandscape", "unfoldedPortrait", "foldedLandscape", "folded"] as const) {
+    await page.setViewportSize(DUO[name].viewport);
+    await expectDisplay(page, name);
+  }
+});
+
+test("a window of any other size is not a Duo", async ({ page, request }) => {
+  await boot(page, request, { viewport: { width: 390, height: 844 }, points: { top: 0, right: 0, bottom: 0, left: 0 }, rest: 1 });
+  await expect(page.locator("#duo-glass")).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-tab-bar", "bottom");
+});
+
+test.describe("in a browser without touch", () => {
+  test.use({ hasTouch: false, isMobile: false });
+
+  test("the page still sees a coarse pointer, in scripts and in styles", async ({ page, request }) => {
+    await boot(page, request, DUO.unfoldedLandscape);
+    await expectDisplay(page, "unfoldedLandscape");
+    const targets = await page.evaluate(() => [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).filter(rule => rule instanceof CSSMediaRule && /pointer:\s*coarse/.test(rule.media.mediaText)).length);
+    expect(targets).toBe(0);
+  });
+});

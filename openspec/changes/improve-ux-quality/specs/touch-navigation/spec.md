@@ -132,7 +132,7 @@ As a rail, each tab SHALL keep a touch target of at least 44 by 44 CSS px, its l
 - **AND** beside any other surface, Preview in a side-by-side split included, they take the theme's own
 
 ### Requirement: Content stays clear of a rounded corner that no inset covers
-In an installed app on a device that reports a safe-area inset, where a top corner has a top inset under 18 points and a side inset under 16, the usable area SHALL start 18 points below the top edge. A display under 600 points on its short side SHALL get this in landscape only. Surfaces and what opens over them SHALL keep controls and text below it; backgrounds MAY run to the edge. Elsewhere the top of the usable area SHALL be the top inset alone.
+In an installed app on a device that reports a safe-area inset, where a top corner has a top inset under 18 points and a side inset under 16, the usable area SHALL start 18 points below the top edge. A display under 600 points on its short side SHALL start 22 points below, in landscape only. Surfaces and what opens over them SHALL keep controls and text below it; backgrounds MAY run to the edge. Elsewhere the top of the usable area SHALL be the top inset alone.
 
 #### Scenario: Unfolded iPhone Duo in landscape, installed app
 - **WHEN** the installed app runs on a 951 by 669 point display with an 84 point right inset, a 34 point bottom inset and no top or left inset
@@ -149,7 +149,7 @@ In an installed app on a device that reports a safe-area inset, where a top corn
 
 #### Scenario: Folded iPhone Duo in landscape
 - **WHEN** the installed app runs on the cover display in landscape, where either top corner may be the round one
-- **THEN** each surface's first control and first line of text sit at least 18 points below the top edge
+- **THEN** each surface's first control and first line of text sit at least 22 points below the top edge
 
 #### Scenario: A phone in landscape
 - **WHEN** the installed app runs with a 59 point inset on both sides and no top inset

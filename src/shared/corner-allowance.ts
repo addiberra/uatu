@@ -34,13 +34,14 @@ export type CornerInput = {
  * display under 600 points on its short side gets it in landscape only. That
  * is an iPhone Duo's cover: held upright its bare corner is on the hinge side,
  * which is nearly square, and turned one of the two ways it is a 59 point one.
- * No API says which way, so both get the allowance.
+ * No API says which way, so both get the allowance, 22 points for that corner.
  */
 export function cornerTopAllowance(input: CornerInput): number {
-  const allowance = 18;
   if (!input.installed) return 0;
   if (Math.max(input.top, input.right, input.bottom, input.left) < 1) return 0;
-  if (Math.min(input.width, input.height) < 600 && input.width <= input.height) return 0;
+  const cover = Math.min(input.width, input.height) < 600;
+  if (cover && input.width <= input.height) return 0;
+  const allowance = cover ? 22 : 18;
   const bare = input.top < allowance && (input.left < 16 || input.right < 16);
   return bare ? allowance : 0;
 }
