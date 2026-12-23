@@ -481,7 +481,8 @@ src/
 │                         and the viewer wired to preview images and
 │                         diagrams, kept across edits of the shown file),
 │                         anchors, image/binary fallbacks,
-│                         metadata card, code-block decorations
+│                         metadata card, code-block decorations,
+│                         scroll memory for Back and Forward
 ├── zoom/                 Media zoom shared by the preview and chat: the
 │                         engine (transform.ts — fit, clamp, anchored zoom,
 │                         keep-visible and cover pan bounds, actual pixels;
@@ -539,7 +540,8 @@ src/
 ├── pwa/                  PWA assets, shared notification enrollment UI,
 │                         and the hub's push-only service worker
 └── shared/               Cross-cutting helpers: html escape, types,
-                          license check, build version
+                          license check, build version, radio-group
+                          keyboard handling
 ```
 
 Unit tests are colocated with their subjects (`foo.ts` and `foo.test.ts` sit in the same folder). E2E tests live in `tests/e2e/` under feature-named files (`mermaid.e2e.ts`, `sidebar.e2e.ts`, `document-tree.e2e.ts`, etc.); the Playwright `webServer` is `tests/e2e/server.ts`, not in `src/`.
