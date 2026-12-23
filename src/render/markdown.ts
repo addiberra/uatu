@@ -97,8 +97,7 @@ export function renderMarkdownToHtml(source: string): RenderedMarkdown {
   sanitizeSrcsets(safe);
   if (safe.type === "root") {
     applyMarkdownCodeAttribute(safe);
-    applyAlerts(safe);
-    applyTaskLists(safe);
+    applyGithubMarkup(safe);
   }
   markExternalAnchors(safe);
   return { html: highlightCodeBlocks(toHtml(safe)), metadata };
@@ -237,6 +236,13 @@ function applyMarkdownCodeAttribute(parent: { children: HtmlNode[] }): void {
     }
     applyMarkdownCodeAttribute(node);
   }
+}
+
+// Alerts and task lists on a sanitized tree, shared with chat's own Markdown
+// pipeline (chat/visual-markdown.ts) so both render the same.
+export function applyGithubMarkup(root: { children: HtmlNode[] }): void {
+  applyAlerts(root);
+  applyTaskLists(root);
 }
 
 const ALERT_MARKER = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(\n|$)/i;

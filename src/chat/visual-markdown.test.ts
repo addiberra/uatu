@@ -456,6 +456,7 @@ describe("agent visual Markdown", () => {
       '<a href="file:///refused" onclick="bad()">File</a><a href="data:text/html,unsafe" style="color:red">Data</a>',
       'text\n\n```js\nconst answer = 42;\n```\n\n    indented\n\n> ```text\n> quote\n> ```',
       '<table><tr><td>Cell</td></tr>text outside</table>',
+      '> [!WARNING]\n> Mind the **gap**.\n\n- [x] Done\n- [ ] Open',
     ];
     for (const source of fixtures) expect(prepareChatVisualMarkdown(source, false).html).toBe(renderMarkdownToHtml(source).html);
     // Chat preserves raw container context until sanitization, unlike the
