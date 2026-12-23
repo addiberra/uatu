@@ -11,6 +11,7 @@ import { liveChannel, onManualRecovery, registerLiveTeardown, registerRecoveryWo
 import { isHubPage } from "../shared/app-url";
 import { onWorkspaceCredentialRefresh } from "../terminal/client";
 import { AGENT_LOGIN_REQUIRED_CODE, ChatApiClient, ChatConnectionInterruptedError, ChatTransportError, type ChatEventStream } from "./client";
+import { measureChatWork } from "./performance";
 import { TimelineAnchorController, type AnchorGeometry, type TimelineAnchor, type TimelinePosition } from "./anchor";
 import { ATTACHMENT_VIEW_SELECTOR, readAttachmentView, setAttachmentView } from "./attachment-view";
 import { CoordinatedScrollOwner, type RevealOptions } from "./coordinated-scroll";
@@ -1099,6 +1100,16 @@ export function initChat(api = new ChatApiClient()): void {
     taskList.hidden = false;
   };
 
+  const workDockElement = document.querySelector<HTMLElement>("#chat-work-dock");
+  // What `measureWorkAfterRender` last measured, and whether the dock changed since.
+  let measuredWork: string | null = null;
+  let workContentChanged = true;
+  const isWorkChange = (record: MutationRecord) => record.type !== "attributes"
+    || (record.target as Element).getAttribute(record.attributeName!) !== record.oldValue;
+  const workContent = workDockElement && typeof MutationObserver === "function"
+    ? new MutationObserver(records => { workContentChanged ||= records.some(isWorkChange); }) : null;
+  workContent?.observe(workDockElement!, { subtree: true, childList: true, characterData: true,
+    attributeOldValue: true, attributeFilter: ["hidden", "open", "class", "data-expanded", "data-state"] });
   const compactWorkersList = document.querySelector<HTMLDetailsElement>("#chat-compact-workers");
   const compactWorkersLabel = document.querySelector<HTMLElement>("#chat-compact-workers-label");
   const compactWorkersItems = document.querySelector<HTMLElement>("#chat-compact-workers-items");
@@ -1189,7 +1200,7 @@ export function initChat(api = new ChatApiClient()): void {
     // compact composer keeps. The local device-only note is guidance.
     dismissalNotice.toggleAttribute("data-feedback", Boolean(personalDismissals && dismissalText));
     const summary = workerSummary(workers);
-    compactWorkersLabel.textContent = summary;
+    setText(compactWorkersLabel, summary);
     compactWorkersList.querySelector("summary")?.setAttribute("aria-label", `Workers: ${summary}`);
     compactWorkersList.hidden = workers.length === 0;
     const open = compactWorkerState.paint(projection?.conversationId ?? null,
@@ -1199,7 +1210,7 @@ export function initChat(api = new ChatApiClient()): void {
     compactWorkersList.querySelector("summary")?.setAttribute("aria-expanded", String(compactWorkersList.open));
     compactView?.paint(projection?.conversationId ?? null, workers, stoppingTasks, declares("background-tasks"));
     viewDismissals.paint(items);
-    syncQueueOverflow();
+    measureWorkAfterRender();
   };
   compactWorkersItems?.addEventListener("mousedown", event => keepTouchComposerFocus(event));
   compactWorkersList?.querySelector("summary")?.addEventListener("mousedown", event => keepTouchComposerFocus(event));
@@ -1700,9 +1711,9 @@ export function initChat(api = new ChatApiClient()): void {
     if (inlineContext) {
       const qualifier = readout?.window?.source === "estimate" ? "~" : "";
       const unknownLimit = `${limitLabel.toLowerCase()} unknown`;
-      inlineContext.textContent = !readout || !declares("context") ? "Context not reported"
+      setText(inlineContext, !readout || !declares("context") ? "Context not reported"
         : readout.limit === undefined ? `${formatTokens(readout.used)} context · ${unknownLimit}`
-        : `${qualifier}${Math.round((readout.fraction ?? 0) * 100)}% · ${formatTokens(readout.used)}/${formatTokens(readout.limit)} context`;
+        : `${qualifier}${Math.round((readout.fraction ?? 0) * 100)}% · ${formatTokens(readout.used)}/${formatTokens(readout.limit)} context`);
       inlineContext.title = !readout || !declares("context") ? "Context occupancy has not been reported"
         : `${readout.used.toLocaleString()} tokens in context; ${readout.limit === undefined ? unknownLimit : `${readout.limit.toLocaleString()} ${readout.window?.source ?? "reported"} limit`}${readout.window?.freshness === "cached" ? " (cached)" : ""}`;
     }
@@ -1759,6 +1770,8 @@ export function initChat(api = new ChatApiClient()): void {
   };
 
   const promptRail = document.querySelector<HTMLElement>("#chat-prompt-rail");
+  // Built once the surfaces it watches are known; see "observer =" below.
+  let observer: ResizeObserver | null = null;
 
   /**
    * Where the transcript starts and ends, from the surface's top: the rail
@@ -1793,7 +1806,9 @@ export function initChat(api = new ChatApiClient()): void {
     // every call, since it follows the scroll position rather than the set.
     const signature = prompts.length < 2 ? "" : prompts.slice(-12).map(prompt => prompt.id).join("\u0002");
     if (signature === paintedRail) {
-      if (signature !== "") syncPromptRailActive();
+      // Content that grows under an unchanged set of dots resizes `items`:
+      // the resize observer marks the active dot then, from a settled layout.
+      if (signature !== "" && !observer) syncPromptRailActive();
       return;
     }
     paintedRail = signature;
@@ -1826,6 +1841,7 @@ export function initChat(api = new ChatApiClient()): void {
   /** Marks the dot of the prompt currently governing the viewport. */
   const syncPromptRailActive = () => {
     if (!promptRail || promptRail.hidden) return;
+    const finish = measureChatWork("rail-geometry");
     const dots = [...promptRail.querySelectorAll<HTMLElement>("[data-prompt-target]")];
     let activeId: string | null = null;
     if (timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop <= 48) {
@@ -1841,6 +1857,7 @@ export function initChat(api = new ChatApiClient()): void {
       }
     }
     for (const dot of dots) dot.classList.toggle("is-active", dot.dataset.promptTarget === activeId);
+    finish();
   };
 
   // The rail scrubs like an iOS scroll index: press anywhere on it to see
@@ -2030,7 +2047,6 @@ export function initChat(api = new ChatApiClient()): void {
     syncBackgroundTasks();
     syncCompactWork();
     syncScheduledWakeups();
-    syncQueueOverflow();
     syncOutstandingRequests();
     syncContextIndicator();
     syncPromptRail();
@@ -2046,7 +2062,7 @@ export function initChat(api = new ChatApiClient()): void {
     }
     applyFocusAfterPaint(renderer, items);
     reconcileAnswerAfterPaint();
-    syncDesktopWorkLayout();
+    measureWorkAfterRender();
     restorePendingScroll();
   };
 
@@ -2849,7 +2865,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (asideButton) {
       asideButton.hidden = !activeId || !composer.sideAnswer(activeId) && !composer.sideGenerating(activeId);
       asideButton.disabled = !projection || Boolean(activeId && composer.sideGenerating(activeId));
-      asideButton.textContent = activeId && composer.sideGenerating(activeId) ? "Side answer…" : activeId && composer.sideAnswer(activeId)?.failed ? "Side question failed" : "Side answer ready";
+      setText(asideButton, activeId && composer.sideGenerating(activeId) ? "Side answer…" : activeId && composer.sideAnswer(activeId)?.failed ? "Side question failed" : "Side answer ready");
     }
     const hasContent = Boolean(input.value.trim()) || currentPendingAttachments().length > 0
       || (activeId !== null && composer.uploading(activeId));
@@ -2862,7 +2878,7 @@ export function initChat(api = new ChatApiClient()): void {
       const workers = hasLiveWorkers();
       stop.classList.toggle("has-worker-scope", declares("background-blocking-work"));
       stop.setAttribute("aria-label", workers ? "Stop parent" : "Stop response");
-      stop.textContent = workers ? "Stop parent" : "Stop";
+      setText(stop, workers ? "Stop parent" : "Stop");
       stop.title = workers ? "Stop the parent and still-blocking work. Detached workers continue; their later notifications can wake the parent again." : "Stop";
     }
     if (actionFeedback) {
@@ -2911,10 +2927,10 @@ export function initChat(api = new ChatApiClient()): void {
       || staged.variant && staged.variant !== effective?.variant
     ));
     const prefix = nextTurn ? "Next turn · " : "";
-    configurationSummary.textContent = prefix + configurationLabels.summary;
+    setText(configurationSummary, prefix + configurationLabels.summary);
     const inline = document.querySelector<HTMLElement>("#chat-inline-configuration");
     if (inline) {
-      inline.textContent = prefix + configurationLabels.inline;
+      setText(inline, prefix + configurationLabels.inline);
       inline.title = [agent?.name, inline.textContent].filter(Boolean).join(" · ");
     }
     configurationTrigger.setAttribute("aria-label", configurationLabels.accessible.length
@@ -3885,7 +3901,31 @@ export function initChat(api = new ChatApiClient()): void {
     }
   });
 
+  /**
+   * Allocates the work dock again after a render, only when something it
+   * measures may have changed: the dock's own content or the few facts it
+   * reads from elsewhere. Every size it depends on has a resize observer
+   * below. Measuring on each streamed update forced a full layout three times
+   * per update for an answer that could not differ.
+   */
+  function measureWorkAfterRender() {
+    const inputs = `${document.documentElement.dataset.uiMode}\u0001${timeline?.querySelector(".chat-message-revert") !== null}`;
+    workContentChanged ||= workContent?.takeRecords().some(isWorkChange) ?? true;
+    if (!workContentChanged && inputs === measuredWork) return;
+    syncQueueOverflow();
+    syncDesktopWorkLayout();
+    // What the pass itself wrote is not a change to measure again.
+    workContent?.takeRecords();
+    measuredWork = inputs;
+    workContentChanged = !workContent;
+  }
   function syncQueueOverflow() {
+    if (!queueDockElement || !surface) return;
+    const finish = measureChatWork("work-geometry");
+    allocateWork();
+    finish();
+  }
+  function allocateWork() {
     if (!queueDockElement || !surface) return;
     const scroller = queueDockElement.parentElement!;
     // Both cards retain their own header and content pane. Preserve the last
@@ -4029,7 +4069,7 @@ export function initChat(api = new ChatApiClient()): void {
     const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && !isListedCommand(input?.value ?? "") && currentPendingAttachments().length === 0;
     if (hint) {
       hint.hidden = !projection || touch || !window.matchMedia("(pointer: fine) and (hover: hover)").matches;
-      hint.textContent = keyboardChoice ? "Enter: steer · Alt+Enter: queue" : "Enter: send · Shift+Enter: new line";
+      setText(hint, keyboardChoice ? "Enter: steer · Alt+Enter: queue" : "Enter: send · Shift+Enter: new line");
     }
     const discovery = document.querySelector<HTMLElement>("#chat-queue-discovery");
     if (discovery) discovery.hidden = !queueDiscovery.visible(!send?.disabled && isLiveConversationStatus(projection?.status)
@@ -4038,7 +4078,7 @@ export function initChat(api = new ChatApiClient()): void {
     const keys = sendSupportsHold() && !isListedCommand(input?.value ?? "") && currentPendingAttachments().length === 0
       ? `${touch ? "Ctrl+Enter" : "Enter"}: Steer; Alt+Enter: Queue while working`
       : `${touch ? "Ctrl+Enter" : "Enter"} sends`;
-    if (help) help.textContent = `${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}Enter activates Send immediately. In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`;
+    if (help) setText(help, `${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}Enter activates Send immediately. In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`);
   }
 
   revertedItems?.addEventListener("pointerdown", event => {
@@ -5479,7 +5519,15 @@ export function initChat(api = new ChatApiClient()): void {
   });
   let dockHeight: number | null = null;
   let dockGrowth: Animation | null = null;
-  const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+  observer = typeof ResizeObserver === "function" ? new ResizeObserver(entries => {
+    // The transcript's own growth changes no box the dock is measured from.
+    if (entries?.length && entries.every(entry => entry.target === items || entry.target === drilldownItems)) {
+      if (!chatSurfaceActive()) return;
+      syncPromptRailActive();
+      parentScroll.request();
+      childScroll?.request();
+      return;
+    }
     if (workDock && document.documentElement.dataset.uiMode === "touch" && !workDock.hasAttribute("data-work-content-expanded")) {
       // Text enlargement can make fixed chrome taller than its percentage
       // budget. Secondary work yields before the primary composer does.
@@ -6123,6 +6171,11 @@ const REQUEST_ANSWER_CONTROLS = [
   ".chat-request-actions [data-permission-confirm]",
   ".chat-request-actions [data-permission-cancel]",
 ].join(", ");
+
+/** Writes text only when it differs: rewriting the same words still costs a layout. */
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
 
 function isTextEditingControl(value: Element | null): boolean {
   if (value instanceof HTMLTextAreaElement) return true;

@@ -1540,7 +1540,9 @@ export class RevertedMessagesDockRenderer {
       }
       this.target.insertBefore(node, cursor);
     }
-    this.label.textContent = `${messages.length} reverted ${messages.length === 1 ? "message" : "messages"}`;
+    const label = `${messages.length} reverted ${messages.length === 1 ? "message" : "messages"}`;
+    // Rewriting the same words on every render would cost a layout each time.
+    if (this.label.textContent !== label) this.label.textContent = label;
     this.shell.hidden = messages.length === 0;
   }
 

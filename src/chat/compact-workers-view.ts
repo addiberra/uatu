@@ -12,6 +12,7 @@ export class CompactWorkersView {
   private readonly list = document.createElement("ul");
   private readonly rows = new Map<string, HTMLLIElement>();
   private readonly dismiss = document.createElement("button");
+  private painted = "";
 
   constructor(private readonly host: HTMLElement, onDismiss?: () => void) {
     this.list.setAttribute("aria-label", "Workers, active first");
@@ -41,6 +42,11 @@ export class CompactWorkersView {
   }
 
   paint(conversation: string | null, workers: readonly CompactWorker[], stopping: ReadonlySet<string>, canStop: boolean): void {
+    // A streaming turn paints many times a second with the same workers. The
+    // clocks tick on the surface's own timer, so there is nothing to rewrite.
+    const signature = JSON.stringify([conversation, workers, [...stopping], canStop]);
+    if (signature === this.painted) return;
+    this.painted = signature;
     const focused = document.activeElement;
     const focusedRow = focused instanceof Element && this.host.contains(focused) ? focused.closest<HTMLLIElement>("[data-worker-id]") : null;
     const ids = new Set(workers.map(worker => worker.id));
