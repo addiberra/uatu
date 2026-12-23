@@ -68,6 +68,8 @@ export type TreeViewOptions = {
   // Escape on a row while a filename filter is on: the owner of the filter
   // ends it everywhere, field and count included.
   onClearQuery?: () => void;
+  // Folders to open once they are listed.
+  openFolders?: readonly string[];
   // Height of one row; the library's own when absent.
   rowHeight?: number;
 };
@@ -203,6 +205,9 @@ export class TreeView {
   // rebuilds the tree on the next update, with these folders open again.
   private rowHeight: number | undefined;
   private reopenedFolders: string[] = [];
+  // Folders open when this workspace was last left, each opened once it is
+  // listed. They belong to the full tree, and wait while Changed is shown.
+  private readonly foldersToRestore: Set<string>;
   // A freshly built tree shows the open file's row, and keeps it in view while
   // the pane settles on its height, until the user works in the tree.
   private keepSelectionInView = false;
@@ -216,6 +221,7 @@ export class TreeView {
     this.onListFolder = options.onListFolder;
     this.onClearQuery = options.onClearQuery;
     this.rowHeight = options.rowHeight;
+    this.foldersToRestore = new Set(options.openFolders);
     const release = () => { this.keepSelectionInView = false; };
     for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) this.container.addEventListener(type, release, { passive: true });
     if (typeof ResizeObserver === "function") {
@@ -456,6 +462,7 @@ export class TreeView {
         this.ensureRevealCueStyleElement();
         this.syncFollowOverrideObserver();
         this.applyFollowOverrideAttribute();
+        this.restoreFolders();
         this.syncDocumentSelection(selectedDocumentId, initialSelectedPath, revealSelection);
         this.reopenedFolders = [];
         if (this.query) this.tree.setSearch(this.query);
@@ -515,6 +522,7 @@ export class TreeView {
           }
         }
         this.lastPathsKey = nextKey;
+        this.restoreFolders();
       }
 
       this.ensureRevealCueStyleElement();
@@ -635,6 +643,7 @@ export class TreeView {
         if (this.folderRowsVisible) updatedStatuses.push({ path, status: "ignored" });
       }
       if (operations.length) tree.batch(operations);
+      this.restoreFolders();
       if (removedStatusPaths.length || updatedStatuses.length) tree.applyGitStatusPatch({ remove: removedStatusPaths, set: updatedStatuses });
       this.requestedDocumentId = selectedId;
       this.currentSelectedPath = selectedId ? this.pathForDocumentId(selectedId) : null;
@@ -707,13 +716,24 @@ export class TreeView {
   // virtualized list first.
   focusDocument(documentId: string): void {
     const path = this.pathForDocumentId(documentId);
-    if (path === null || !this.tree) return;
+    if (path !== null) this.focusPath(path);
+  }
+
+  private focusPath(path: string): void {
+    if (!this.tree) return;
     this.tree.scrollToPath(path, { focus: true });
     this.tree.focusPath(path);
     const focusRow = () => this.container.shadowRoot
       ?.querySelector<HTMLElement>(`[data-type="item"][data-item-path="${CSS.escape(path)}"]:not([data-file-tree-sticky-row])`)
       ?.focus({ preventScroll: true });
     requestAnimationFrame(() => requestAnimationFrame(focusRow));
+  }
+
+  // Where the keyboard enters the list: the open file's row, or the first one.
+  focusList(): void {
+    const rows = this.tree?.getVisibleRows(0, this.tree.getVisibleCount()) ?? [];
+    const row = rows.find(candidate => candidate.path === this.currentSelectedPath) ?? rows[0];
+    if (row) this.focusPath(row.path);
   }
 
   hasFilterMembers(): boolean {
@@ -1218,6 +1238,23 @@ export class TreeView {
       }
     }
     return expanded;
+  }
+
+  private restoreFolders(): void {
+    if (this.tree === null || this.lastFilterKind !== "all") return;
+    for (const path of this.foldersToRestore) {
+      const handle = this.tree.getItem(path);
+      if (!handle || !isDirectoryHandle(handle)) continue;
+      this.foldersToRestore.delete(path);
+      handle.expand();
+    }
+  }
+
+  // The full tree's open folders, for the next visit. An ignored folder's
+  // contents are listed on request, so it is not opened again unasked.
+  openFolders(): string[] {
+    const open = this.lastFilterKind === "changed" ? this.fullTreeExpansionSnapshot ?? [] : this.readExpandedPaths();
+    return mergeUnique(open, [...this.foldersToRestore]).filter(path => ![path, ...ancestorPaths(path)].some(folder => this.foldersByPath.has(folder)));
   }
 
   // The library re-renders its virtualized rows on every scroll/expand/etc.,

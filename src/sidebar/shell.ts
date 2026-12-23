@@ -166,6 +166,12 @@ export function focusFirstFileMatch(): void {
   if (first) ensureTreeView().focusDocument(first.id);
 }
 
+// ArrowDown from an empty filename filter: into the list, at the open file.
+export function focusFilesList(): void {
+  if (appState.filesPaneFilter !== "recent") ensureTreeView().focusList();
+  else (recentElement.querySelector<HTMLButtonElement>(".recent-file-open[aria-current]") ?? recentElement.querySelector<HTMLButtonElement>(".recent-file-open"))?.focus();
+}
+
 export function openFirstFileMatch(): void {
   const first = firstFileMatch();
   if (first) applyUserRowClick(first.id);

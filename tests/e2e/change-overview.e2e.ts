@@ -25,13 +25,16 @@ test("Change Overview and Git Log render git-backed change context", async ({ pa
   const overview = page.locator("#change-overview");
   // One line says how much changed and against what (the precise anchor);
   // the rest is behind it.
-  await expect(overview.locator("summary")).toContainText(/^\s*\d+ changed files\s+compared with main\s*$/);
+  await expect(overview.locator(".overview-summary")).toHaveText(/^\s*\d+ changed files\s+compared with main\s*$/);
   const facts = overview.locator(".repo-facts");
   await expect(facts).toBeHidden();
   const folded = (await page.locator('[data-pane-id="change-overview"]').boundingBox())!.height;
-  await overview.locator("summary").focus();
+  const details = overview.getByRole("button", { name: "Repository details" });
+  await details.focus();
   await page.keyboard.press("Enter");
   await expect(facts).toBeVisible();
+  await expect(details).toBeFocused();
+  await expect(details).toHaveAttribute("aria-expanded", "true");
   await expect(facts).toContainText("feature/review-load");
   await expect(facts).toContainText(/Uncommitted changes\s*yes/);
   await expect(facts).toContainText("main (no remote default found)");
@@ -101,7 +104,7 @@ test("Change Overview renders an untracked categorical indicator when untracked 
   });
   await page.goto("/");
 
-  await page.locator("#change-overview summary").click();
+  await page.locator("#change-overview .overview-details-toggle").click();
   const indicator = page.locator("#change-overview [data-untracked-indicator]");
   await expect(indicator).toBeVisible();
   await expect(indicator).toContainText("untracked");
@@ -120,7 +123,7 @@ test("Change Overview omits the untracked indicator when no untracked files are 
 
   // The pane has rendered before we can assert absence: wait for the repo
   // facts to mount so we know `renderChangeOverview` has fired.
-  await page.locator("#change-overview summary").click();
+  await page.locator("#change-overview .overview-details-toggle").click();
   await expect(page.locator("#change-overview .repo-facts")).toBeVisible();
   await expect(page.locator("#change-overview [data-untracked-indicator]")).toHaveCount(0);
 });

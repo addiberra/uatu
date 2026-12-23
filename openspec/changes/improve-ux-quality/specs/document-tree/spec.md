@@ -35,6 +35,17 @@ The sidebar SHALL display one quiet count of eligible file entries in the select
 
 ## ADDED Requirements
 
+### Requirement: Open folders survive leaving the workspace
+The folders open in the full tree SHALL be kept for the browser tab's session, per workspace, and opened again when the page returns, each as soon as it is listed. A folder Git ignores as a whole SHALL NOT be opened again unasked, since that would list its contents.
+
+#### Scenario: To another workspace and back
+- **WHEN** the user opens `guides`, goes to another workspace in the same tab, and returns
+- **THEN** `guides` is open
+
+#### Scenario: Left while Changed was shown
+- **WHEN** the page is left with Changed selected and the user selects All after returning
+- **THEN** the folders that were open under All are open
+
 ### Requirement: Tree rows suit the pointer and show the open file
 File rows SHALL be at least 44px tall in touch mode and keep their compact height in desktop mode, with the tree's scrolling and keyboard use following the row height. When the tree first shows, and when its pane changes size before the user works in it, the open file's row SHALL be in view.
 

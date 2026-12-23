@@ -50,26 +50,33 @@ export type SwitcherBadge =
   | { kind: "working"; count: number }
   | null;
 
-// What the badge shows, the same on every face: how many other workspaces, and
-// what they are doing or want.
+// What the badge shows: how many OTHER workspaces, and what they are doing or
+// want. A narrow bar or rail has room for the number alone.
 const BADGE_WORDS = { awaiting: "waiting", finished: "done", working: "working" } as const;
 
-export function switcherBadgeText(badge: SwitcherBadge): string {
-  return badge === null ? "" : `${badge.count} ${BADGE_WORDS[badge.kind]}`;
+export function switcherBadgeText(badge: SwitcherBadge, compact = false): string {
+  if (badge === null) return "";
+  return compact ? String(badge.count) : `${badge.count} other ${BADGE_WORDS[badge.kind]}`;
 }
 
-// The badge's spoken form — the chip's accessible name and tooltip carry it,
-// so the state is never colour alone.
-export function switcherBadgeLabel(badge: SwitcherBadge): string {
+// The badge's spoken form — each face's accessible name and tooltip carry it,
+// so the state is never colour alone. It names the workspaces it counts, the
+// first few of a long list.
+const NAMED_WORKSPACES = 3;
+
+export function switcherBadgeLabel(badge: SwitcherBadge, names: readonly string[] = []): string {
   if (badge === null) return "";
-  const plural = badge.count === 1 ? "other workspace" : "other workspaces";
+  const one = badge.count === 1;
+  const others = `${badge.count} other ${one ? "workspace" : "workspaces"}`;
+  const more = names.length - NAMED_WORKSPACES;
+  const which = names.length === 0 ? "" : `: ${names.slice(0, NAMED_WORKSPACES).join(", ")}${more > 0 ? ` and ${more} more` : ""}`;
   switch (badge.kind) {
     case "awaiting":
-      return `${badge.count} ${plural} awaiting your reply`;
+      return `${others} ${one ? "needs" : "need"} your answer${which}`;
     case "finished":
-      return `Work finished in ${badge.count} ${plural}`;
+      return `Work finished in ${others}${which}`;
     case "working":
-      return `Agents working in ${badge.count} ${plural}`;
+      return `Agents working in ${others}${which}`;
   }
 }
 

@@ -8,11 +8,15 @@ The sidebar SHALL show a control labelled `Search in files`, in desktop and touc
 - **THEN** the Search pane appears and its query field has focus
 
 ### Requirement: The panes menu can be dismissed
-The sidebar panes menu SHALL close on Escape, returning focus to its button, and on a press outside it. In an expanded desktop sidebar with room, its button SHALL read `Panes`.
+The sidebar panes menu SHALL close on Escape, returning focus to its button, and on a press outside it. In an expanded desktop sidebar with room, its button SHALL read `Panes`. In desktop mode the menu SHALL end with a short list of the app's keyboard shortcuts, in the platform's notation.
 
 #### Scenario: Escape and outside press
 - **WHEN** the panes menu is open and the user presses Escape, or presses elsewhere
 - **THEN** the menu closes, and after Escape its button has focus
+
+#### Scenario: Looking up a shortcut
+- **WHEN** a desktop user opens the panes menu, whose button's tooltip mentions the shortcuts
+- **THEN** the list under the panes names the keys for project search, find, moving between changes, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
 
 ### Requirement: A hidden pane can be brought back at once
 Hiding a pane with its own control SHALL show a notice in the sidebar for about eight seconds, naming the pane and offering Undo. Undo SHALL show the pane again and put focus on its hide control.
@@ -26,11 +30,15 @@ Hiding a pane with its own control SHALL show a notice in the sidebar for about 
 - **THEN** focus moves to `Undo`, not to the page body
 
 ### Requirement: The filename filter leads to its matches
-With a query in the Files filename filter, ArrowDown SHALL move focus to the first matching file and Enter SHALL open it. A query with no counted match SHALL say what was searched, naming the query, and under Changed SHALL say only changed files were searched and offer to search all files.
+From the Files filename filter, ArrowDown SHALL move focus into the list: to the first match of a query, or to the open file (else the first row) without one. Enter SHALL open the first match. A query with no counted match SHALL say what was searched, naming the query, and under Changed SHALL say only changed files were searched and offer to search all files.
 
 #### Scenario: Keyboard from the filter
 - **WHEN** the user types `setup` and presses Enter
 - **THEN** the first matching file in the view's order opens
+
+#### Scenario: ArrowDown without a query
+- **WHEN** the filter is empty, `README.md` is open and listed, and the user presses ArrowDown in the field
+- **THEN** the row of `README.md` has focus, in the tree and in Recent alike
 
 #### Scenario: Nothing changed matches
 - **WHEN** Changed is selected and no changed file matches `setup`
@@ -128,7 +136,7 @@ The sidebar connection indicator SHALL communicate the current live-channel stat
 
 #### Scenario: Connection chrome is displayed beside independent Chat status
 - **WHEN** the shell renders its connection indicator
-- **THEN** it SHALL be inside the sidebar header beneath the `UatuCode` wordmark, not per-document preview controls; sidebar collapse MAY hide it with the chrome
+- **THEN** it SHALL be inside the sidebar header beneath the `UatuCode` wordmark (beside it or the logo in touch mode), not per-document preview controls; sidebar collapse MAY hide it with the chrome
 - **AND** its hover tooltip MUST describe the current UatuCode backend connection state, for example `Connected to the UatuCode backend` or `The workspace session is stopped`
 - **AND** label and animation MUST NOT vary by Mode-equivalent state because the SPA is single-mode
 - **AND** on Hub pages it SHALL reflect brokered-stream transport and the current workspace's applied `document` state; Chat-topic resync or unavailability MUST NOT change it, and Chat status SHALL remain in Chat
@@ -184,7 +192,7 @@ The sidebar connection indicator SHALL communicate the current live-channel stat
 
 #### Scenario: Indicator lives under the UatuCode wordmark
 - **WHEN** the SPA renders the sidebar header
-- **THEN** the connection indicator is rendered inside `.sidebar-header > .brand > .brand-text`, immediately below the `UatuCode` wordmark
+- **THEN** the connection indicator is rendered inside `.sidebar-header > .brand > .brand-text`, immediately below the `UatuCode` wordmark; in touch mode it follows the wordmark, or the logo where the row has no room for the name
 - **AND** the connection indicator is NOT rendered in the preview toolbar
 
 #### Scenario: Indicator hides when the sidebar is collapsed
@@ -241,9 +249,10 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 - **THEN** the sidebar shows as its rail while that lasts, and the stored preference is unchanged
 - **AND** the column returns when Chat closes or the row grows
 - **AND** expanding the sidebar meanwhile shows it, until Chat is opened again
+- **AND** where that folded Chat away for want of room, opening a file, a search result or a commit from the sidebar brings both back as they were: Chat beside Preview, and the sidebar as its rail
 
 ### Requirement: Render repository change context in the Change Overview pane
-`Change Overview` SHALL render available repository/change-context data and MUST show Git membership, the number of changed files and the resolved compare anchor in one summary line, with branch or detached commit, uncommitted state, base and untracked presence in a disclosure below it. It MUST show `.uatu.json` parsing warnings and a clear unavailable or non-git message rather than fail.
+`Change Overview` SHALL render available repository/change-context data and MUST show Git membership, the number of changed files and the resolved compare anchor in one summary line, with branch or detached commit, uncommitted state, base and untracked presence in a disclosure below it. A count above zero SHALL lead to the files it counts. It MUST show `.uatu.json` parsing warnings and a clear unavailable or non-git message rather than fail.
 
 #### Scenario: Change Overview summarizes a workspace's changes
 - **WHEN** Change Overview is displayed, whether or not repository and changed-files data are available
@@ -255,7 +264,8 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 #### Scenario: Git-backed change has repository data
 - **WHEN** the browser receives repository metadata and a computed changed-files context
 - **THEN** the `Change Overview` pane reads like `3 changed files compared with main`, naming the repository first when there are several
-- **AND** opening its details shows the branch or detached commit, whether there are uncommitted changes, and the base with where it came from
+- **AND** activating `3 changed files` shows Files with Changed selected and no filename query, the first changed file focused
+- **AND** a `Repository details` button beside the line shows the branch or detached commit, whether there are uncommitted changes, and the base with where it came from
 - **AND** the details stay open or closed, and keep focus, while the data refreshes
 - **AND** the pane does not show raw mechanical statistics such as `Touched lines`, `Diff hunks`, or `Directory spread`
 - **AND** the pane renders no score, level pill, or meter

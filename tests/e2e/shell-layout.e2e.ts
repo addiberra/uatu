@@ -440,9 +440,11 @@ test.describe("phone", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await shownLabel()).toBe(false);
     await expect(headerLabels.filter({ visible: true })).toHaveCount(0);
-    for (const [width, height] of [[621, 904], [820, 1180]] as const) {
+    // One row at each width: Follow is the last to say more.
+    for (const [width, height, whole] of [[621, 904, false], [820, 1180, true]] as const) {
       await page.setViewportSize({ width, height });
-      expect(await shownLabel()).toBe(true);
+      expect(await shownLabel()).toBe(whole);
+      expect((await box(page.locator(".sidebar-top"))).height).toBeLessThanOrEqual(48);
       await expect(headerLabels.filter({ visible: true })).toHaveText(["Panes", "Desktop"]);
       const [outer, label] = [await box(follow), await box(follow.locator(".follow-switch-label"))];
       expect(label.x + label.width).toBeLessThanOrEqual(outer.x + outer.width);

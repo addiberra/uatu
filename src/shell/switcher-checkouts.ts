@@ -568,7 +568,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
           : "A different checkout occupies this path. Resolve the identity conflict, then choose Retry refresh from its actions.";
         if (link.title !== unavailableTitle) link.title = unavailableTitle;
       } else {
-        // A row that says "Awaiting you" leads to the question, in Chat.
+        // A row that says "Needs your answer" leads to the question, in Chat.
         const href = state?.tone === "awaiting" ? attentionNoticeHref(workspace.id) : hubWorkspaceUrl(workspace.id);
         if (link.getAttribute("href") !== href) link.setAttribute("href", href);
         link.removeAttribute("aria-disabled");

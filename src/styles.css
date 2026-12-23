@@ -648,8 +648,6 @@ body.is-resizing-sidebar {
   display: flex;
 }
 
-/* The rail's switcher: its attention badge sits under the label, inside the
-   button, on two lines where one is too wide. */
 .rail-switcher[hidden] {
   display: none;
 }
@@ -658,20 +656,23 @@ body.is-resizing-sidebar {
   opacity: 0.55;
 }
 
+.rail-switcher {
+  position: relative;
+}
+
 .rail-switcher .hub-activity-badge:not([hidden]) {
-  max-width: 100%;
-  height: auto;
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 8px);
+  min-width: 16px;
+  height: 16px;
   margin: 0;
-  padding: 0.1rem 0.2rem;
-  border-radius: 0.5rem;
+  padding: 0 3px;
   font-size: 11px;
-  line-height: 1.15;
-  text-align: center;
-  white-space: normal;
 }
 
 /* A phone-sized or short window keeps its room: icons alone, their names in
-   the tooltips, and the badge's words turned to run down the rail. */
+   the tooltips, and the switcher's number under its glyph. */
 @media (max-width: 480px), (max-width: 30rem), (max-height: 420px) {
   :root {
     --sidebar-rail-width: 36px;
@@ -682,9 +683,7 @@ body.is-resizing-sidebar {
   }
 
   .rail-switcher .hub-activity-badge:not([hidden]) {
-    padding: 0.25rem 0.1rem;
-    white-space: nowrap;
-    writing-mode: vertical-rl;
+    position: static;
   }
 }
 
@@ -958,14 +957,19 @@ html.uatu-desktop-host
   overflow: hidden;
 }
 
+/* The workspace's name has the chip's first line to itself. The second holds
+   the branch and, at its far end, what other workspaces want: that is not
+   this one's state, so it does not stand beside this one's name. */
 .hub-toggle-button {
   appearance: none;
   width: 100%;
-  min-height: 2.1rem;
-  display: flex;
+  min-height: 2.75rem;
+  display: grid;
+  grid-template: "glyph name name chevron" auto "glyph branch badge chevron" auto / auto minmax(0, 1fr) auto auto;
+  align-content: center;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.6rem;
+  column-gap: 0.45rem;
+  padding: 0.3rem 0.6rem;
   background: transparent;
   border: 0;
   color: var(--text-strong);
@@ -980,22 +984,22 @@ html.uatu-desktop-host
   background: var(--surface-muted);
 }
 
-.hub-toggle-button[data-stopped] .hub-toggle-label,
+.hub-toggle-button[data-stopped] :is(.hub-toggle-name, .hub-toggle-branch),
 .hub-toggle-button[data-stopped] .switcher-chip-glyph {
   opacity: 0.6;
 }
 
 .hub-toggle-button .switcher-chevron {
+  grid-area: chevron;
   color: var(--text-subtle);
-  flex-shrink: 0;
 }
 
 /* The branch glyph, with the session's liveness as a small dot on it. */
 .switcher-chip-glyph {
+  grid-area: glyph;
   position: relative;
   display: inline-grid;
   place-items: center;
-  flex-shrink: 0;
   color: var(--text-subtle);
 }
 
@@ -1010,11 +1014,7 @@ html.uatu-desktop-host
 }
 
 .hub-toggle-label {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  min-width: 0;
+  display: contents;
 }
 
 .hub-toggle-name,
@@ -1025,18 +1025,12 @@ html.uatu-desktop-host
   white-space: nowrap;
 }
 
-/* A long branch gives way before the workspace name does. */
 .hub-toggle-name {
-  flex: 0 1 auto;
-  max-width: 70%;
-}
-
-.hub-toggle-name:only-child {
-  max-width: 100%;
+  grid-area: name;
 }
 
 .hub-toggle-branch {
-  flex: 1 1 0;
+  grid-area: branch;
   color: var(--text-subtle);
   font-size: 0.75rem;
   font-weight: 500;
@@ -1067,10 +1061,11 @@ html.uatu-desktop-host
   }
 }
 
-/* Other workspaces' activity, in the same words on every face: a warm pill
-   (`1 waiting`) when an interaction awaits the user, a pink one (`1 done`)
-   when work finished unviewed, a quiet one (`1 working`) while agents merely
-   work. The controls' names say it in full. */
+/* Other workspaces' activity: a warm pill (`1 other waiting`) when an
+   interaction awaits the user, a pink one (`1 other done`) when work finished
+   unviewed, a quiet one (`1 other working`) while agents merely work. The
+   touch bar and the rails have room for the number alone, at the glyph's
+   shoulder. The controls' names and tooltips say it in full. */
 .hub-activity-badge {
   display: inline-flex;
   align-items: center;
@@ -1078,9 +1073,9 @@ html.uatu-desktop-host
   flex-shrink: 0;
   min-width: 1.15rem;
   height: 1.15rem;
-  /* Taller than the label's line box: without pulling it back into the
-     flex line, the chip grows by ~2 px when the pill appears and every row
-     below jumps each time a question arrives or is answered. */
+  /* Taller than the branch's line box: without pulling it back into the
+     line, the chip grows when the pill appears and every row below jumps
+     each time a question arrives or is answered. */
   margin-block: -0.25rem;
   padding: 0 0.35rem;
   border: 1px solid var(--border-medium);
@@ -1108,17 +1103,16 @@ html.uatu-desktop-host
   color: var(--finished);
 }
 
-/* In a narrow or large-text sidebar the branch gives way, and the badge goes
-   to a line of its own, so the workspace's name keeps its room. */
+.hub-toggle-button .hub-activity-badge {
+  grid-area: badge;
+}
+
+/* In a narrow or large-text sidebar the badge has the second line alone. */
 @container switcher-chip (max-width: 13rem) {
-  .hub-toggle-button {
-    flex-wrap: wrap;
-  }
-  .hub-toggle-label {
-    flex-basis: 40%;
-  }
   .hub-toggle-button .hub-activity-badge {
-    order: 1;
+    margin-block: 0;
+    height: auto;
+    padding-block: 2px;
     font-size: min(0.6875rem, 13px);
   }
   .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
@@ -1280,7 +1274,7 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   flex: none;
 }
 
-.switcher-status-value strong {
+.switcher-status-value :is(strong, .switcher-status-branch) {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -1291,12 +1285,9 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   flex: 1 1 0;
   min-width: 3ch;
   max-width: max-content;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-subtle);
 }
 
-.switcher-status-stopped {
+:is(.switcher-status-branch, .switcher-status-stopped) {
   color: var(--text-subtle);
 }
 
@@ -1862,31 +1853,20 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
-  top: min(0.25rem, 4px);
-  right: min(0.3rem, 5px);
+  top: 3px;
+  left: calc(50% + 11px);
+  min-width: 17px;
+  height: 17px;
   margin: 0;
-  height: min(1.1rem, 18px);
-  min-height: 0;
-  font-size: min(0.6875rem, 11px);
-}
-
-/* A phone's button has no room for the count beside a centred glyph: the
-   glyph makes way. */
-@media (max-width: 600px) and (min-height: 501px) {
-  .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
-    align-self: flex-start;
-    margin-inline-start: 0.1rem;
-  }
-  .touch-switcher .hub-activity-badge {
-    padding-inline: 0.25rem;
-  }
+  padding: 0 4px;
+  font-size: 11px;
 }
 
 .touch-switcher[data-stopped] :is(.touch-switcher-top, .touch-switcher-name, .touch-switcher-branch) {
   opacity: 0.55;
 }
 
-/* A short touch screen: the slim bar; glyph, name and count on one line,
+/* A short touch screen: the slim bar; glyph, count and name on one line,
    the tap box still 44px tall. */
 @media (max-height: 500px) {
   html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
@@ -1903,6 +1883,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
   html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge:not([hidden]) {
     position: static;
+    margin-inline-start: -0.3rem;
+  }
+  html[data-ui-mode="touch"] :is(.touch-switcher-name, .touch-switcher-branch) {
+    order: 1;
   }
 }
 
@@ -2064,6 +2048,58 @@ html[data-ui-mode="touch"] .panel-option {
   min-height: 44px;
 }
 
+/* As wide as the header may be: from the button's own edge, it would leave
+   the sidebar where more controls stand beside it. */
+html:not([data-ui-mode="touch"]) .sidebar-header { position: relative; }
+html:not([data-ui-mode="touch"]) .panels-control { position: static; }
+html:not([data-ui-mode="touch"]) .panels-menu {
+  box-sizing: border-box;
+  width: 17rem;
+  max-width: 100%;
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+}
+
+.panels-shortcuts {
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.5rem 0.35rem;
+  border-top: 1px solid var(--border-soft);
+  font-size: 0.75rem;
+}
+
+.panels-shortcuts h3 {
+  margin: 0 0 0.35rem;
+  color: var(--text-strong);
+  font-size: inherit;
+}
+
+.panels-shortcuts dl {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.panels-shortcuts dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+}
+
+.panels-shortcuts dt {
+  color: var(--text-subtle);
+}
+
+.panels-shortcuts dd {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+/* Touch mode has no keyboard to speak of. */
+html[data-ui-mode="touch"] .panels-shortcuts {
+  display: none;
+}
+
 /* The one control that brings a hidden pane back says what it is, where the
    header has room beside the name. */
 .sidebar-header-actions .icon-button {
@@ -2092,15 +2128,11 @@ html[data-ui-mode="touch"] .panel-option {
 
 /* Touch's Files header spans the screen: its icons say what they are where
    there is room beside the app's name. */
-html[data-ui-mode="touch"] .sidebar-header {
-  container-type: inline-size;
-}
-
 html[data-ui-mode="touch"] .panels-toggle-label {
   display: none;
 }
 
-@container (min-width: 25rem) {
+@container files-top (min-width: 34rem) {
   html[data-ui-mode="touch"] :is(.panels-toggle-label, .ui-mode-toggle-label) {
     display: inline;
   }
@@ -2362,10 +2394,17 @@ h2 {
   padding: 0 0.25rem;
 }
 
+.search-query-control {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .search-query {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0.28rem 0.45rem;
+  padding: 0.28rem 1.7rem 0.28rem 0.45rem;
   border: 1px solid var(--border-medium);
   border-radius: 5px;
   background: var(--surface);
@@ -2376,6 +2415,26 @@ h2 {
 
 .search-query:focus-visible {
   outline-offset: -2px;
+}
+
+.search-clear {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-subtle);
+  font: inherit;
+  cursor: pointer;
+}
+
+.search-query:placeholder-shown + .search-clear {
+  display: none;
+}
+
+html[data-ui-mode="touch"] .search-clear {
+  min-width: 36px;
 }
 
 .search-toggles {
@@ -2480,7 +2539,7 @@ h2 {
   cursor: pointer;
 }
 
-html[data-ui-mode="touch"] .search-query { min-height: 44px; }
+html[data-ui-mode="touch"] .search-query { min-height: 44px; padding-right: 36px; }
 html[data-ui-mode="touch"] .search-toggles .find-toggle { min-width: 44px; min-height: 44px; }
 
 html[data-ui-mode="touch"] .search-hit {
@@ -4892,46 +4951,18 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 /* One line per repository: what changed, against what. Branch, commit, base
    and untracked files open under it. */
-.overview-details {
-  margin: 0 0 0.45rem;
-}
-
-.overview-details > summary {
+.overview-line {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   min-height: 24px;
-  border-radius: 0.3rem;
-  cursor: pointer;
-  list-style: none;
-}
-
-.overview-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.overview-details > summary::after {
-  content: "";
-  flex: 0 0 auto;
-  width: 0.4rem;
-  height: 0.4rem;
-  margin: 0 0.2rem 0.15rem auto;
-  border-right: 1.6px solid var(--text-subtle);
-  border-bottom: 1.6px solid var(--text-subtle);
-  transform: rotate(45deg);
-}
-
-.overview-details[open] > summary::after {
-  margin-bottom: -0.15rem;
-  transform: rotate(-135deg);
-}
-
-.overview-details[open] > summary {
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
 .overview-summary {
+  flex: 1 1 auto;
   min-width: 0;
+  margin: 0;
   color: var(--text-subtle);
   font-size: 0.78rem;
   line-height: 1.35;
@@ -4943,8 +4974,80 @@ html[data-ui-mode="touch"] .tree-empty-action {
   font-weight: 600;
 }
 
-html[data-ui-mode="touch"] .overview-details > summary {
+.overview-count {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.overview-count:hover {
+  text-decoration: underline;
+}
+
+/* The words are the button; its target is the row's height. */
+.overview-count::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 12px) -4px;
+}
+
+.overview-details-toggle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  cursor: pointer;
+}
+
+.overview-details-toggle:hover {
+  background: var(--surface-muted);
+}
+
+.overview-details-toggle::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-bottom: 0.15rem;
+  border-right: 1.6px solid var(--text-subtle);
+  border-bottom: 1.6px solid var(--text-subtle);
+  transform: rotate(45deg);
+}
+
+.overview-details-toggle[aria-expanded="true"]::after {
+  margin-bottom: -0.15rem;
+  transform: rotate(-135deg);
+}
+
+.overview-details {
+  margin: 0 0 0.45rem;
+}
+
+.overview-details[hidden] {
+  display: none;
+}
+
+html[data-ui-mode="touch"] .overview-line {
   min-height: 44px;
+}
+
+html[data-ui-mode="touch"] .overview-count::after {
+  inset: calc(50% - 22px) -4px;
+}
+
+html[data-ui-mode="touch"] .overview-details-toggle {
+  width: 44px;
+  height: 44px;
 }
 
 .repo-facts {
@@ -11643,48 +11746,66 @@ html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: 
 .pane-toggle:focus-visible { outline: none; }
 .pane-toggle:focus-visible::before { outline: var(--focus-ring); outline-offset: -2px; }
 html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) > .pane-header { background: var(--surface-track); }
-/* Touch mode: Follow and Search share one row. Where the switch has no room
-   for its whole label it says `Follow`, or `Paused` for a moment
-   (shell/follow.ts); its accessible name is the same in both. */
+/* Above the panes. Desktop: a row each for the brand, the workspace, Follow
+   and the two buttons. Touch: one slim row, so the panes keep the Files tab:
+   the logo and the connection, Panes and Desktop, Follow, and a search button.
+   It wraps where larger text or a very narrow screen asks for it, and says
+   more (the app's name, the buttons' words) where there is room. Follow says
+   `Follow`, or `Paused` for a moment (shell/follow.ts), where its whole label
+   does not fit; its accessible name is the same in both. */
+.sidebar-top,
 .sidebar-quick { display: contents; }
-html[data-ui-mode="touch"] .sidebar-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.4rem; }
-html[data-ui-mode="touch"] .sidebar-quick > * { flex: 1 1 8.5rem; min-width: 0; margin: 0; padding: 0; }
-html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; }
+html[data-ui-mode="touch"] .sidebar-top {
+  container: files-top / inline-size;
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+html[data-ui-mode="touch"] .sidebar-header { display: contents; }
+html[data-ui-mode="touch"] .sidebar-quick { flex: 1 0 auto; display: flex; gap: 0.25rem; }
+html[data-ui-mode="touch"] .sidebar-quick > * { min-width: 0; margin: 0; padding: 0; }
+html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; flex: 1 0 6.4rem; }
+html[data-ui-mode="touch"] .sidebar-tools-row { flex: 0 0 auto; }
 @container (max-width: 13.5rem) {
   html[data-ui-mode="touch"] .follow-switch-label { font-size: 0; }
   html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: 0.82rem; }
 }
 html[data-ui-mode="touch"] .follow-switch { min-height: 44px; }
 html[data-ui-mode="touch"] .sidebar-header-actions .icon-button { min-width: 44px; min-height: 44px; }
-html[data-ui-mode="touch"] .sidebar-search-button { min-height: 44px; justify-content: center; }
-html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { flex: 0 1 auto; }
-/* Under the brand: the pane stack. The workspace switcher is the tab bar's
-   button on touch. */
+html[data-ui-mode="touch"] .sidebar-search-button { min-width: 44px; min-height: 44px; justify-content: center; }
+/* The Search pane has its own field, so the button that opens it steps back. */
+html[data-ui-mode="touch"] .sidebar-search-button[data-pane-shown] { display: none; }
+html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { display: none; }
+/* The first item to give way, and the one that takes what is left over. */
+html[data-ui-mode="touch"] .brand { flex: 100 1 6rem; gap: 0.35rem; min-height: 44px; }
+html[data-ui-mode="touch"] .brand-logo { width: 28px; height: 28px; }
+html[data-ui-mode="touch"] .brand-text { flex: 1 1 auto; flex-flow: row wrap; align-items: center; gap: 0 0.6rem; }
+html[data-ui-mode="touch"] .connection-state { overflow: hidden; }
+html[data-ui-mode="touch"] .connection-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-ui-mode="touch"] :is(.brand-wordmark, .build-badge) { display: none; }
+html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
+@media (max-width: 430px) {
+  html[data-ui-mode="touch"] .sidebar-top { margin-inline: -0.6rem; }
+  html[data-ui-mode="touch"] .sidebar-header-actions { gap: 0; }
+}
+@container files-top (min-width: 31rem) {
+  html[data-ui-mode="touch"] .brand { flex-basis: 14rem; }
+  html[data-ui-mode="touch"] .brand-wordmark { display: block; font-size: 1.05rem; }
+}
+@container files-top (min-width: 48rem) {
+  html[data-ui-mode="touch"] .sidebar-mode-row { flex-basis: 14rem; }
+  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { display: inline; flex: 0 1 auto; }
+}
+/* The workspace switcher is the tab bar's button on touch. */
 html[data-ui-mode="touch"] .sidebar-hub-row { display: none; }
-html[data-ui-mode="touch"] .sidebar-body { margin-top: 0.5rem; }
+html[data-ui-mode="touch"] .sidebar-body { margin-top: 0.4rem; }
 
-/* A short touch screen (a phone in landscape, about 390px tall): the brand
-   collapses to one slim row (a small logo, the name, the status; the build
-   badge goes), so the expanded pane keeps most of the Files tab. */
+/* A short touch screen (a phone in landscape): less above the row. */
 @media (max-height: 500px) {
-  html[data-ui-mode="touch"][data-active-tab="files"] .sidebar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: 0.75rem;
-    padding-top: calc(var(--surface-top) + 0.25rem);
-  }
-  html[data-ui-mode="touch"] .sidebar-header { grid-column: 1; grid-row: 1; min-height: 44px; }
-  html[data-ui-mode="touch"] .sidebar-quick { grid-column: 2; grid-row: 1; justify-self: end; width: 19rem; padding: 0; }
-  html[data-ui-mode="touch"] .sidebar-body { grid-column: 1 / -1; }
-  html[data-ui-mode="touch"] .sidebar-body { grid-row: 2; align-self: stretch; margin-top: 0.25rem; }
-  html[data-ui-mode="touch"] .brand { gap: 0.45rem; }
-  html[data-ui-mode="touch"] .brand-logo { width: 28px; height: 28px; }
-  html[data-ui-mode="touch"] .brand-text { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
-  html[data-ui-mode="touch"] .brand-wordmark { font-size: 1.05rem; }
-  html[data-ui-mode="touch"] .build-badge { display: none; }
-  html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
+  html[data-ui-mode="touch"][data-active-tab="files"] .sidebar { padding-top: calc(var(--surface-top) + 0.25rem); }
+  html[data-ui-mode="touch"] .sidebar-body { margin-top: 0.25rem; }
 }
 
 /* Preview surface: the main-stack as-is, hidden while another tab is
@@ -14962,6 +15083,16 @@ html[data-split-roomy="stacked"] .touch-split-glyph-side {
   }
 }
 
+/* Where the panes are. shell/split.ts writes these to each box they place: not
+   inherited, a move of the divider restyles those boxes and nothing in them. */
+@property --split-divider { syntax: "*"; inherits: false; }
+@property --split-primary-right { syntax: "*"; inherits: false; }
+@property --split-primary-top { syntax: "*"; inherits: false; }
+@property --split-primary-bottom { syntax: "*"; inherits: false; }
+@property --split-preview-left { syntax: "*"; inherits: false; }
+@property --split-preview-bottom { syntax: "*"; inherits: false; }
+@property --split-visual-top { syntax: "*"; inherits: false; }
+
 /* Side by side: the active surface ends at the divider. The side inset is
    Preview's to clear now, so the surface pads for none on that side. A status
    cluster in the top right corner is over Preview too, whose pane is never
@@ -15156,12 +15287,6 @@ html[data-ui-mode="touch"][data-active-tab="terminal"]:is([data-tab-bar="rail-le
   color-scheme: dark;
 }
 
-/* The switcher's glyph makes way for the count, as on a phone. */
-html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
-  align-self: flex-start;
-  margin-inline-start: 0.75rem;
-}
-
 html[data-ui-mode="touch"][data-tab-bar="rail-right"] .touch-tab-bar {
   left: auto;
   right: 0;
@@ -15219,7 +15344,7 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
    right for as far down as the inset reaches, which is --status-corner-height
    below the surface's top. Sheets, dialogs and notices keep --usable-top.
    -------------------------------------------------------------------------- */
-html[data-ui-mode="touch"][data-status-corner] .sidebar-header {
+html[data-ui-mode="touch"][data-status-corner] .sidebar-top {
   box-sizing: border-box;
   min-height: max(0px, calc(var(--status-corner-height) - 0.75rem));
   padding-right: max(0px, calc(var(--status-corner-width) - 1.25rem));

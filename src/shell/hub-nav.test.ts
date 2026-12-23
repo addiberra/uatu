@@ -350,9 +350,9 @@ describe("initHubNav with the live activity topic", () => {
     deliver!("two", { running: true, working: true, awaiting: true });
     expect(badge.hidden).toBe(false);
     expect(badge.className).toBe("hub-activity-badge is-awaiting");
-    expect(badge.textContent).toBe("1 waiting");
-    expect(toggle.getAttribute("aria-label")).toContain("1 other workspace awaiting your reply");
-    expect(toggle.title).toContain("1 other workspace awaiting your reply");
+    expect(badge.textContent).toBe("1 other waiting");
+    expect(toggle.getAttribute("aria-label")).toContain("1 other workspace needs your answer");
+    expect(toggle.title).toContain("1 other workspace needs your answer");
 
     // The open menu names it, and keeps up without being reopened.
     toggle.dispatchEvent(new window.Event("click", { bubbles: true }));
@@ -360,7 +360,7 @@ describe("initHubNav with the live activity topic", () => {
     const entryState = () => [...menu.querySelectorAll<HTMLElement>(".hub-menu-item")]
       .find(item => item.textContent?.includes("Payments"))
       ?.querySelector<HTMLElement>(".hub-menu-state")?.textContent ?? null;
-    expect(entryState()).toBe("Awaiting you");
+    expect(entryState()).toBe("Needs your answer");
     // No conversation content or title reaches the menu.
     expect(menu.textContent).not.toContain("question");
 
@@ -368,7 +368,7 @@ describe("initHubNav with the live activity topic", () => {
     // working note, then clears once the agent goes idle.
     deliver!("two", { running: true, working: true, awaiting: false });
     expect(badge.className).toBe("hub-activity-badge is-working");
-    expect(badge.textContent).toBe("1 working");
+    expect(badge.textContent).toBe("1 other working");
     expect(toggle.getAttribute("aria-label")).toContain("Agents working in 1 other workspace");
     expect(entryState()).toBe("Working");
     deliver!("two", { running: true, working: false, awaiting: false });
@@ -381,7 +381,7 @@ describe("initHubNav with the live activity topic", () => {
     deliver!("two", { running: true, working: false, awaiting: false, finished: true });
     expect(badge.hidden).toBe(false);
     expect(badge.className).toBe("hub-activity-badge is-finished");
-    expect(badge.textContent).toBe("1 done");
+    expect(badge.textContent).toBe("1 other done");
     expect(toggle.getAttribute("aria-label")).toContain("Work finished in 1 other workspace");
     expect(entryState()).toBe("Finished");
     expect([...menu.querySelectorAll<HTMLElement>(".hub-menu-state.is-finished")]).toHaveLength(1);
@@ -411,7 +411,7 @@ describe("initHubNav with the live activity topic", () => {
     // The list's stale word on the stopped session does not put the dot back.
     expect(chipDot.className).toBe("indicator-dot");
     expect(badge.className).toBe("hub-activity-badge is-awaiting");
-    expect(badge.textContent).toBe("1 waiting");
+    expect(badge.textContent).toBe("1 other waiting");
   });
 
   type Facts = { running: boolean; working: boolean; awaiting: boolean; finished: boolean };
@@ -669,7 +669,7 @@ describe("initHubNav with the live activity topic", () => {
       // Only New's question counts: Scratch, listed again but not started,
       // carries nothing of its old one.
       expect(page.badge.className).toBe("hub-activity-badge is-awaiting");
-      expect(page.badge.textContent).toBe("1 waiting");
+      expect(page.badge.textContent).toBe("1 other waiting");
       const items = page.openMenu();
       expect(hrefs(items)).toContain("/s/three/?awaiting=1");
       const scratch = items.find(item => item.getAttribute("href") === "/s/scratch/");
@@ -952,7 +952,7 @@ describe("initHubNav with the live activity topic", () => {
     expect(control.hidden).toBe(false);
     expect(badge.hidden).toBe(false);
     expect(badge.className).toBe("hub-activity-badge is-awaiting");
-    expect(badge.textContent).toBe("1 waiting");
+    expect(badge.textContent).toBe("1 other waiting");
     channel.dispose();
   });
 });

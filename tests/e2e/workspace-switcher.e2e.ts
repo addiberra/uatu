@@ -105,6 +105,8 @@ test.describe("desktop", () => {
     expect(boxes.cut).toBe(true);
     expect(boxes.branchWidth).toBeGreaterThan(20);
     expect(boxes.branch).toBeLessThanOrEqual(boxes.chip);
+    // A read still under way would fail with the page it is for.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("searching preselects the first match, visibly and accessibly, and Enter opens it", async ({ hub, hubContext }) => {
@@ -1198,7 +1200,7 @@ test.describe("touch", () => {
         return { inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5, whole: node.scrollWidth <= node.clientWidth, cut: node.scrollWidth > node.clientWidth };
       };
       const repo = part(".switcher-status-repo");
-      const branch = part("strong");
+      const branch = part(".switcher-status-branch");
       const state = part(".switcher-status-stopped");
       return { repoCut: repo.cut, branchInside: branch.inside, branchWhole: branch.whole, stateInside: state.inside, stateWhole: state.whole };
     });
