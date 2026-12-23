@@ -30,9 +30,9 @@ export type KeybarItem =
 
 // Ordered by tap frequency: interaction keys and the arrows first, so a phone
 // shows them without scrolling, then the clipboard, the paging cluster and the
-// process-control tail. The row scrolls horizontally when it overflows, and an
-// arrow at its edge says so.
-// The switch action leads the row and is styled apart from the key pills —
+// process-control tail. The keys scroll horizontally when they overflow, and an
+// arrow beside them pages through them.
+// The switch action leads the row, outside the scrolling keys —
 // it's navigation between terminals, not a key, and the frequency ordering
 // below only ranks keys against each other.
 export const KEYBAR_ITEMS: readonly KeybarItem[] = [
@@ -47,8 +47,8 @@ export const KEYBAR_ITEMS: readonly KeybarItem[] = [
   { kind: "sequence", label: "→", sequence: "\x1b[C", ariaLabel: "Arrow right" },
   { kind: "paste", label: "paste", ariaLabel: "Paste from clipboard" },
   { kind: "select", label: "select", ariaLabel: "Select terminal text" },
-  { kind: "sequence", label: "⇞", sequence: "\x1b[5~", ariaLabel: "Page up" },
-  { kind: "sequence", label: "⇟", sequence: "\x1b[6~", ariaLabel: "Page down" },
+  { kind: "sequence", label: "pgup", sequence: "\x1b[5~", ariaLabel: "Page up" },
+  { kind: "sequence", label: "pgdn", sequence: "\x1b[6~", ariaLabel: "Page down" },
   { kind: "sequence", label: "home", sequence: "\x1b[H", ariaLabel: "Home" },
   { kind: "sequence", label: "end", sequence: "\x1b[F", ariaLabel: "End" },
   { kind: "sequence", label: "^D", sequence: "\x04", ariaLabel: "Control D" },
@@ -96,6 +96,8 @@ export type KeybarDeps = {
 export function initTerminalKeybar(deps: KeybarDeps): void {
   let selectButton: HTMLButtonElement | null = null;
   let switchButton: HTMLButtonElement | null = null;
+  const keys = deps.container.ownerDocument.createElement("div");
+  keys.className = "terminal-keybar-keys";
   const renderedItems: Array<{ button: HTMLButtonElement; item: KeybarItem }> = [];
   const syncSwitchButton = () => {
     switchButton?.setAttribute("aria-expanded", deps.isSwitcherOpen() ? "true" : "false");
@@ -199,34 +201,48 @@ export function initTerminalKeybar(deps: KeybarDeps): void {
         syncSwitchButton();
       });
     }
-    deps.container.appendChild(button);
+    (item.kind === "switch" ? deps.container : keys).appendChild(button);
   }
-  initMoreKeysCue(deps.container);
+  deps.container.appendChild(keys);
+  initMoreKeysCue(deps.container, keys);
   deps.container.ownerDocument.addEventListener("uatu:terminal-selection-change", syncSelectButton);
   deps.container.ownerDocument.addEventListener("uatu:terminal-switcher-change", syncSwitchButton);
   syncSelectButton();
   syncSwitchButton();
 }
 
-// The arrow at the row's right edge while keys follow out of view. It scrolls
-// to them; a swipe does the same.
-function initMoreKeysCue(container: HTMLElement): void {
+// The arrow beside the keys while they do not all fit. It pages to the first key
+// out of view, and from the end back to the start; a swipe scrolls them too.
+function initMoreKeysCue(container: HTMLElement, keys: HTMLElement): void {
   const more = container.ownerDocument.createElement("button");
   more.type = "button";
   more.className = "terminal-keybar-more";
-  more.textContent = "›";
-  more.title = "More keys";
-  more.setAttribute("aria-label", "Show more keys");
   // Every key is a tab stop of its own, which scrolls the row by itself.
   more.tabIndex = -1;
   more.hidden = true;
   container.appendChild(more);
+  const atEnd = () => keys.scrollLeft + keys.clientWidth >= keys.scrollWidth - 8;
   const sync = () => {
-    more.hidden = container.scrollLeft + container.clientWidth >= container.scrollWidth - 8;
+    // Measured with the arrow's own width counted in, so showing it cannot be
+    // what makes the keys overflow, nor hiding it what makes them fit.
+    const room = more.hidden ? keys.clientWidth : more.getBoundingClientRect().right - keys.getBoundingClientRect().left;
+    more.hidden = keys.scrollWidth <= Math.ceil(room);
+    const name = atEnd() ? "Show first keys" : "Show more keys";
+    more.textContent = atEnd() ? "‹" : "›";
+    more.title = name;
+    more.setAttribute("aria-label", name);
   };
   // Keep focus in xterm on press so the software keyboard stays open.
   more.addEventListener("pointerdown", event => event.preventDefault());
-  more.addEventListener("click", () => container.scrollBy({ left: container.clientWidth * 0.75, behavior: "smooth" }));
-  container.addEventListener("scroll", sync, { passive: true });
+  more.addEventListener("click", () => {
+    if (atEnd()) {
+      keys.scrollTo({ left: 0, behavior: "smooth" });
+      return;
+    }
+    const view = keys.getBoundingClientRect();
+    const next = Array.from(keys.children, key => key.getBoundingClientRect()).find(key => key.right > view.right + 1);
+    if (next) keys.scrollBy({ left: next.left - view.left, behavior: "smooth" });
+  });
+  keys.addEventListener("scroll", sync, { passive: true });
   if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(container);
 }

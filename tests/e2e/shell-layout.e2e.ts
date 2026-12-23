@@ -402,10 +402,18 @@ test.describe("phone", () => {
     }
     const more = page.getByRole("button", { name: "Show more keys", exact: true });
     await expect(more).toBeVisible();
+    // The cue has a place of its own beside the keys, never over one.
+    const [keys, cue] = [await box(page.locator(".terminal-keybar-keys")), await box(more)];
+    expect(cue.x).toBeGreaterThanOrEqual(keys.x + keys.width);
+    // The row belongs to the terminal: dark, though the app is light.
+    await expect(page.locator("#terminal-keybar")).toHaveCSS("background-color", "rgb(11, 18, 32)");
     await expect.poll(async () => {
       if (await more.isVisible()) await more.tap();
       return more.isVisible();
     }).toBe(false);
     await expect(page.locator(".terminal-keybar-key").last()).toBeInViewport({ ratio: 1 });
+    await page.getByRole("button", { name: "Show first keys", exact: true }).tap();
+    await expect(more).toBeVisible();
+    await expect(page.locator(".terminal-keybar").getByRole("button", { name: "Escape", exact: true })).toBeInViewport({ ratio: 1 });
   });
 });

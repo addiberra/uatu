@@ -1837,10 +1837,22 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   display: none;
   flex-shrink: 0;
   gap: 0.25rem;
-  padding: 0.35rem 0.4rem;
+  padding: 0.3rem 0.4rem;
+  /* Part of the terminal, which is dark in both themes. */
+  color-scheme: dark;
   border-bottom: 1px solid var(--border-soft);
-  background: var(--surface-subtle);
+  background: var(--terminal-bg, #0b1220);
+}
+
+/* The keys scroll between the two controls that stay: the terminal switcher
+   before them and the paging arrow after them, so neither is over a key. */
+.terminal-keybar-keys {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0.25rem;
+  min-width: 0;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
 }
 
@@ -1850,21 +1862,19 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
 }
 
-/* More keys to the right (terminal/keybar.ts): the row fades out under an
-   arrow that stays at its edge until the last key is in view. */
+/* Leads to the keys out of view, and at the last one back to the first
+   (terminal/keybar.ts). Absent while every key fits. */
 .terminal-keybar-more {
-  position: sticky;
-  right: -0.4rem;
-  z-index: 2;
   flex: 0 0 auto;
   align-self: stretch;
   display: grid;
-  place-items: center end;
-  width: 1.75rem;
-  margin: -0.35rem -0.4rem -0.35rem -2rem;
-  padding: 0 0.3rem 0 0;
+  place-items: center;
+  width: 1.4rem;
+  margin-right: -0.3rem;
+  padding: 0;
   border: 0;
-  background: linear-gradient(to right, transparent, var(--surface-subtle) 55%);
+  border-radius: 0.375rem;
+  background: none;
   color: var(--text-strong);
   font: inherit;
   font-size: 1.15rem;
@@ -1879,9 +1889,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 .terminal-keybar-key {
   appearance: none;
   flex-shrink: 0;
-  min-width: 2.1rem;
-  min-height: 30px;
-  padding: 0.3rem 0.35rem;
+  min-width: 2.15rem;
+  min-height: 40px;
+  scroll-snap-align: start;
+  padding: 0.3rem 0.3rem;
   font-family: var(--mono-font-family);
   font-size: 0.8rem;
   color: var(--text-strong);
@@ -1889,6 +1900,13 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   border: 1px solid var(--border-medium);
   border-radius: 0.375rem;
   cursor: pointer;
+}
+
+/* A short screen, a phone in landscape, keeps its lines for the shell. */
+@media (max-height: 500px) {
+  .terminal-keybar-key {
+    min-height: 32px;
+  }
 }
 
 .terminal-keybar-key:active {
@@ -1911,13 +1929,9 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
    row and is filled rather than outlined so the eye separates it from the key
    cluster it sits beside. */
 .terminal-keybar-key.terminal-keybar-switch {
-  position: sticky;
-  left: 0;
-  z-index: 1;
   color: var(--text-strong);
   background: var(--surface-subtle);
   border-color: var(--border-medium);
-  box-shadow: 0.35rem 0 0.35rem -0.35rem rgba(0, 0, 0, 0.4);
   font-size: 0.95rem;
 }
 
@@ -2621,6 +2635,11 @@ body.is-resizing-terminal .panel-resizer {
   position: relative;
 }
 
+/* It holds focus only until its shell opens. */
+.terminal-panel:focus {
+  outline: none;
+}
+
 .terminal-panel[data-dock="bottom"] {
   height: var(--terminal-panel-height, 240px);
   min-height: 120px;
@@ -2730,6 +2749,32 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   text-transform: uppercase;
   color: rgba(230, 237, 243, 0.7);
   flex: 0 0 auto;
+  container: terminal-header / inline-size;
+}
+
+/* How the keyboard leaves the terminal, said while the terminal has it. The
+   text field is described by this element whether or not there is room here. */
+.terminal-leave-hint {
+  display: none;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.terminal-leave-hint kbd {
+  font-family: inherit;
+  color: var(--terminal-fg, #e6edf3);
+}
+
+@container terminal-header (min-width: 28rem) {
+  html:not([data-ui-mode="touch"]) .terminal-panel:has(.terminal-panes :focus) .terminal-leave-hint {
+    display: block;
+  }
 }
 
 .terminal-panel-controls {

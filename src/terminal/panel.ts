@@ -124,6 +124,9 @@ function showMacShortcuts(): void {
   for (const button of document.querySelectorAll<HTMLElement>("#terminal-toggle, #rail-terminal-toggle, #terminal-split")) {
     button.title = button.title.replace("Ctrl+Shift+`", "⌃⇧`").replace("Ctrl+`", "⌃`");
   }
+  // Not ⌃⇧↑, which macOS keeps for Mission Control.
+  const leaveKey = document.querySelector("#terminal-leave-hint kbd");
+  if (leaveKey) leaveKey.textContent = "⇧⌘↑";
 }
 
 // Touch-mode terminal surface: the panel renders fullscreen whenever the
@@ -308,6 +311,9 @@ export function setupTerminalPanel(
   // A user-initiated panel show that found no pane yet (fresh spawn path):
   // the next pane added takes focus once its terminal opens.
   let focusPaneWhenReady = false;
+  // What had keyboard focus before the terminal took it, and the text selected
+  // in the page then: hiding the terminal gives both back.
+  let focusOrigin: { element: HTMLElement | null; range: Range | null } | null = null;
   // Suppresses per-pane activation, focus and refit while a planned batch
   // attaches; the batch performs each once when it finishes.
   let batchingAttach = false;
@@ -738,6 +744,11 @@ export function setupTerminalPanel(
     close.textContent = "×";
 
     element.append(host, close);
+    // xterm adds its text field to the host when it opens, and the key that
+    // leaves the terminal is part of what a screen reader says about it.
+    host.addEventListener("focusin", event => {
+      if (event.target instanceof HTMLTextAreaElement) event.target.setAttribute("aria-describedby", "terminal-leave-hint");
+    });
 
     // Click anywhere in the pane (other than the close button) makes it
     // active so a subsequent split / keyboard input goes to the right place.
@@ -1613,6 +1624,9 @@ export function setupTerminalPanel(
     } catch {
       // Already detached.
     }
+    // The pane takes its focused control with it. The panel holds focus for the
+    // successor, or for the hide that gives it back.
+    if (panes.size === 1 && entry.element.contains(document.activeElement)) closeButton!.focus({ preventScroll: true });
     panes.delete(id);
     rebuildPanesContainer();
     if (activePaneId === id) {
@@ -1782,6 +1796,7 @@ export function setupTerminalPanel(
   // panes this show creates or attaches do not take it either.
   function setVisible(visible: boolean, persist = true, focusOnShow = false, holdFocus = false) {
     if (visible) {
+      if (focusOnShow) rememberFocusOrigin();
       panel!.removeAttribute("hidden");
       resizer!.removeAttribute("hidden");
       toggle!.setAttribute("aria-pressed", "true");
@@ -1820,6 +1835,8 @@ export function setupTerminalPanel(
         focusActivePane();
       }
     } else {
+      const hadFocus = panel!.contains(document.activeElement);
+      focusPaneWhenReady = false;
       panel!.setAttribute("hidden", "");
       resizer!.setAttribute("hidden", "");
       crowdedFront = null;
@@ -1845,15 +1862,57 @@ export function setupTerminalPanel(
       // is a no-op on pane state.
       if (touchTerminalActive()) {
         setActiveTab("preview");
+      } else if (hadFocus) {
+        restoreFocusOrigin();
       }
+      focusOrigin = null;
     }
     if (persist) writeTerminalVisiblePreference(visible);
+  }
+
+  function rememberFocusOrigin(from?: EventTarget): void {
+    let origin = from ?? document.activeElement;
+    // The file tree focuses its rows inside a shadow root.
+    while (!from && origin instanceof Element && origin.shadowRoot?.activeElement) origin = origin.shadowRoot.activeElement;
+    if (origin instanceof Node && (panel!.contains(origin) || modal!.contains(origin))) return;
+    const element = origin instanceof HTMLElement && origin !== document.body ? origin : null;
+    const selection = document.getSelection();
+    const range = selection && selection.rangeCount > 0 && !selection.isCollapsed ? selection.getRangeAt(0).cloneRange() : null;
+    focusOrigin = { element, range: range ?? (focusOrigin && focusOrigin.element === element ? focusOrigin.range : null) };
+  }
+
+  // A text field keeps its own selection. The page's is put back by hand,
+  // since taking focus cleared it.
+  function restoreFocusOrigin(): void {
+    const shown = (element: HTMLElement | null) => element?.isConnected && element.getClientRects().length > 0;
+    const target = [focusOrigin?.element ?? null, toggle, railTerminalToggle].find(shown);
+    target?.focus({ preventScroll: true });
+    const range = focusOrigin?.range;
+    if (!range || !range.startContainer.isConnected || !range.endContainer.isConnected) return;
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    const selection = document.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+
+  // The way out for the keyboard: Tab and Escape belong to the shell, so a key
+  // of its own moves to the panel's controls, from where Tab goes on. Where
+  // touch layout has no controls in the header, the keybar is next.
+  function focusPanelControls(): void {
+    for (const button of panel!.querySelectorAll<HTMLButtonElement>(".terminal-panel-controls button, .terminal-keybar button")) {
+      if (button.disabled || button.getClientRects().length === 0) continue;
+      button.focus({ preventScroll: true });
+      return;
+    }
   }
 
   function focusActivePane() {
     const entry = activePaneId ? panes.get(activePaneId) : undefined;
     if (entry) entry.handle.focus();
     else focusPaneWhenReady = true;
+    // Until the shell can take it, the panel holds focus: what is typed or
+    // tabbed meanwhile starts here, not at the control that opened it.
+    if (!touchModeNow() && !panel!.contains(document.activeElement)) panel!.focus({ preventScroll: true });
   }
 
   function toggleVisible() {
@@ -1948,7 +2007,14 @@ export function setupTerminalPanel(
   panel.addEventListener("focusout", () => {
     if (viewportSizer.isAttached()) requestAnimationFrame(() => fitAll());
   });
+  // The way into the terminal by a press or by Tab. A show remembers its own
+  // before any focus moves.
+  document.addEventListener("focusout", event => {
+    if (event.relatedTarget instanceof Node && panel!.contains(event.relatedTarget)) rememberFocusOrigin(event.composedPath()[0]);
+  }, true);
   closeButton.addEventListener("click", () => {
+    // Safari does not focus a pressed button, and closing gives focus back.
+    closeButton.focus({ preventScroll: true });
     if (panes.size === 0) {
       setVisible(false);
       return;
@@ -2011,6 +2077,13 @@ export function setupTerminalPanel(
       // (toggle, touch tab switch, split, Escape) reach the surfaces behind
       // it; the switcher handles its own Escape.
       if (shortcutsHeld()) return;
+      if (event.key === "ArrowUp" && event.shiftKey && (event.ctrlKey || event.metaKey)
+        && event.target instanceof Node && panesContainer!.contains(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+        focusPanelControls();
+        return;
+      }
       if (event.key === "`" || event.key === "´") {
         if (!event.ctrlKey && !event.metaKey) return;
         if (event.shiftKey) {

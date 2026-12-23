@@ -1238,10 +1238,14 @@
           aria-label="Terminal"
           data-dock="bottom"
           data-display="normal"
+          tabindex="-1"
           hidden
         >
           <header class="terminal-panel-header">
             <span class="terminal-panel-title">Terminal</span>
+            <!-- Tab and Escape go to the shell, so the header says how the
+                 keyboard leaves it (terminal/panel.ts writes the Mac's key). -->
+            <span id="terminal-leave-hint" class="terminal-leave-hint"><kbd>Ctrl+Shift+↑</kbd> <span>leaves the terminal</span></span>
             <div class="terminal-panel-controls" role="group" aria-label="Terminal controls">
               <button
                 id="terminal-split"
