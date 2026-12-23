@@ -370,17 +370,17 @@ One unchanged client dialog module SHALL render every worktree view from publish
 - **THEN** the row stays visible and disabled with an inline Retry that re-reads authoritative inventory, and no create or recreate action is offered
 
 ### Requirement: Hub offers explicit worktree lifecycle navigation
-The workspace switcher SHALL focus on switching, on creating worktrees in the current repository through **+ New**, and on each other checkout's lifecycle through its row's More actions, with explicit checkout identity. Real switcher and dashboard surfaces SHALL preserve lifecycle, provenance, safety, accessible interaction, and independent workspace context without generic Details navigation.
+The workspace switcher SHALL focus on switching, on creating worktrees in the current repository through **+ New worktree**, and on each other checkout's lifecycle through its row's More actions, with explicit checkout identity. Real switcher and dashboard surfaces SHALL preserve lifecycle, provenance, safety, accessible interaction, and independent workspace context without generic Details navigation.
 
 #### Scenario: Picker repository identity and grouping are unambiguous
 - **WHEN** the switcher shows workspaces with or without repository-family membership
 - **THEN** the status card SHALL name the current checkout's repository followed by its branch, identically for main and child, and the chip and touch button SHALL name the repository first and the branch as secondary text
-- **AND** Checkouts rows SHALL share one left edge without indentation or tree lines, naming a main checkout by its repository and a worktree by its branch, with the branch and one state on a muted second line; checkouts of more than one repository SHALL be grouped under compact repository headings (the current repository's first), and a row never repeats its repository
+- **AND** workspace rows SHALL share one left edge without indentation or tree lines, naming a main checkout by its repository and a worktree by its branch, with the branch and one state on a muted second line; checkouts of more than one repository SHALL be grouped under compact repository headings (the current repository's first), and a row never repeats its repository
 - **AND** workspaces without a repository family SHALL keep only their display name without branch; grouping and identity MUST NOT be inferred from names
 
 #### Scenario: Dashboard hierarchy preserves focused lifecycle and policy access
 - **WHEN** the dashboard or switcher exposes worktree actions
-- **THEN** the switcher SHALL have switching, one **+ New** for the current repository's main checkout, and each row's More actions (Delete worktree, Remove from Uatu, Retry refresh, as that row allows), without Details or other repositories' forks (those stay on the dashboard)
+- **THEN** the switcher SHALL have switching, one **+ New worktree** for the current repository's main checkout, and each row's More actions (Delete worktree, Remove from Uatu, Retry refresh, as that row allows), without Details or other repositories' forks (those stay on the dashboard)
 - **AND** the dashboard SHALL retain original rows/actions, explicit parent/repository hierarchy, exact branch child names and parent forks, with all group rows on one left edge and no child indentation/tree lines
 - **AND** generic Details SHALL be absent; live-inherited parent credentials/shared policy SHALL be managed on the Hub's Settings page, without heading/child Configure controls; only a main or ordinary row with no credentials MAY link to its assignment there
 - **AND** Open/Start/Stop and Remove from Uatu (unregister) remain distinct from guarded owned-only Delete worktree, using existing secondary affordances when available
@@ -393,7 +393,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **AND** keyboard, touch, themes, and titlebar inset SHALL be supported, with no-capability dashboard behavior unchanged
 
 #### Scenario: Fork targets the selected main workspace
-- **WHEN** the reviewer activates **+ New** in the switcher or the fork on either of two main workspace rows on the real dashboard
+- **WHEN** the reviewer activates **+ New worktree** in the switcher or the fork on either of two main workspace rows on the real dashboard
 - **THEN** a small dropdown offers New branch / worktree, Existing branch and Register worktree…, and creation targets that parent only without a source/path readout in the popup
 - **AND** Register worktree… opens a compact list of only the checkouts Git lists for that repository that Uatu has not registered — each with its branch, ownership label and path, offering Register workspace for an external tree and Retry registration for a retained Uatu-created checkout — with `Every worktree Git lists is registered.` and Cancel when there are none
 - **AND** neither child has a fork action or independent credential/settings form
@@ -412,7 +412,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **WHEN** worktree capability data is present
 - **THEN** the original dashboard row renderer, paths, status dots, shell/credential summaries, style and applicable Rename/Stop/Start/Remove actions remain, augmented by nesting, branch labels and parent forks
 - **AND** children follow their parent while retaining truthful individual status/actions, and child rename remains excluded
-- **AND** there is no generic Details navigation or per-repository Configure control, and the switcher's worktree controls are **+ New** and each row's More actions; parent policy stays on the Hub's Settings page, and the dashboard keeps its relevant recovery actions and guarded owned-only Delete
+- **AND** there is no generic Details navigation or per-repository Configure control, and the switcher's worktree controls are **+ New worktree** and each row's More actions; parent policy stays on the Hub's Settings page, and the dashboard keeps its relevant recovery actions and guarded owned-only Delete
 
 #### Scenario: Nested rows show unobtrusive truthful provenance
 - **WHEN** child workspaces appear on the original-style dashboard
@@ -430,7 +430,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **WHEN** a user opens the switcher from a child worktree of a repository
 - **THEN** the status card reads that checkout's repository followed by its branch, in the same weight and size as a main checkout's own repository-then-branch reading, and the chip keeps its running/stopped indicator and its activity badge
 - **WHEN** the switcher lists checkouts of two repositories
-- **THEN** **+ New** in the Checkouts heading belongs to the current repository, each repository's rows sit under its own small heading, and every row shares one left edge with no indentation or tree lines
+- **THEN** **+ New worktree** in the **Other workspaces** heading belongs to the current repository, each repository's rows sit under its own small heading, and every row shares one left edge with no indentation or tree lines
 - **AND** the switcher fits a 390 px viewport without horizontal overflow in both colour schemes
 
 #### Scenario: Worktree actions are available without leaving the workspace

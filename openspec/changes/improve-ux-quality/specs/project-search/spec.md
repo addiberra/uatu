@@ -10,3 +10,10 @@ Each result's file heading SHALL start at the left, above its hits, keeping the 
 #### Scenario: Enter from the field
 - **WHEN** results are shown and the user presses Enter in the query field
 - **THEN** the first result opens at its match
+
+### Requirement: Opening a result keeps your place
+Opening a result SHALL leave the results at their scroll position and mark that result as the selected one, visibly and to assistive technology, until another is opened or the results change without it.
+
+#### Scenario: Opening a result far down
+- **WHEN** the user scrolls the results and opens one
+- **THEN** the results have not moved, and that result alone is selected (`aria-selected`)

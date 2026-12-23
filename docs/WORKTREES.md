@@ -9,7 +9,7 @@ They are not security isolation.
 
 1. Open the workspace switcher: the chip above the file tree, or the last
    button in the touch tab bar. Both show the workspace name with its branch.
-2. Select **+ New** in the **Checkouts** heading. It belongs to the current
+2. Select **+ New worktree** in the **Other workspaces** heading. It belongs to the current
    workspace's repository.
 3. Choose **New branch / worktree**, **Existing branch**, or **Register
    worktree…**.
@@ -38,7 +38,7 @@ or **Retry registration**. When Git lists nothing unregistered it says so.
 It is the same view from the switcher and the dashboard.
 
 Checkouts Uatu has already registered are managed where you already see
-them. A switcher Checkouts row goes to (or starts) its checkout, and its
+them. A switcher row goes to (or starts) its checkout, and its
 **More actions** button (⋯) offers what that checkout allows: **Delete
 worktree**, **Remove from Uatu** and, for a missing or replaced path, **Retry
 refresh**. The Hub dashboard's rows offer Open, Start, the same Delete worktree
@@ -96,10 +96,11 @@ Detached HEAD, or Branch unknown.
 The switcher's status card reads `Working in <repository> · <branch>` for
 every checkout — a worktree shows **atlas** · probe/first-attempt exactly as
 its main checkout shows **atlas** · main — and its chip and touch button name
-the branch. Its **Checkouts** list holds every other checkout in two lines:
+the branch. Its **Other workspaces** list holds every other checkout in two lines:
 the name (the repository for a main checkout, the branch for a worktree), then
 the branch when the name is not the branch, and one state such as `Awaiting
-you`, `Working` or `Stopped`. With more than one repository, the rows sit under
+you`, `Working` or `Stopped`. A row that reads `Awaiting you` opens Chat on the
+conversation that waits. With more than one repository, the rows sit under
 a small heading per repository, the current one first.
 
 ## Parent policy and checkout context

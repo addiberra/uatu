@@ -20,7 +20,7 @@ The page's first Tab stops SHALL be links to Files, Preview, Chat and, where the
 
 #### Scenario: The surface is not showing
 - **WHEN** the user follows the link to a collapsed sidebar, a collapsed Chat, a hidden or minimized terminal, or an inactive touch tab
-- **THEN** that surface is shown the way its own control shows it, and focus is in it
+- **THEN** that surface is shown the way its own control shows it, and focus is in it, for a terminal as soon as its shell opens
 
 #### Scenario: No terminal
 - **WHEN** the workspace has no terminal backend
@@ -41,6 +41,7 @@ Every divider that resizes panels (sidebar width, sidebar panes, Chat, the termi
 #### Scenario: A press beside the line
 - **WHEN** the user presses within the 12-pixel band around a thinner line
 - **THEN** the drag starts
+- **AND** the band leaves the scrollbar and the controls beside the line usable
 
 ### Requirement: The selected segment stands out in both themes
 Every segmented choice in the app SHALL mark its selected option with the same fill, clearly lighter than the control's track in the dark theme as in the light one, so the selection does not rest on text colour alone.

@@ -8,11 +8,22 @@ The sidebar SHALL show a control labelled `Search in files`, in desktop and touc
 - **THEN** the Search pane appears and its query field has focus
 
 ### Requirement: The panes menu can be dismissed
-The sidebar panes menu SHALL close on Escape, returning focus to its button, and on a press outside it.
+The sidebar panes menu SHALL close on Escape, returning focus to its button, and on a press outside it. In an expanded desktop sidebar with room, its button SHALL read `Panes`.
 
 #### Scenario: Escape and outside press
 - **WHEN** the panes menu is open and the user presses Escape, or presses elsewhere
 - **THEN** the menu closes, and after Escape its button has focus
+
+### Requirement: A hidden pane can be brought back at once
+Hiding a pane with its own control SHALL show a notice in the sidebar for about eight seconds, naming the pane and offering Undo. Undo SHALL show the pane again and put focus on its hide control.
+
+#### Scenario: Undo a hidden pane
+- **WHEN** the user hides Files and activates `Undo`
+- **THEN** Files is shown again and its hide control has focus
+
+#### Scenario: Hiding with the keyboard
+- **WHEN** the user hides a pane from the keyboard
+- **THEN** focus moves to `Undo`, not to the page body
 
 ### Requirement: The filename filter leads to its matches
 With a query in the Files filename filter, ArrowDown SHALL move focus to the first matching file and Enter SHALL open it. A query with no counted match SHALL say what was searched, naming the query, and under Changed SHALL say only changed files were searched and offer to search all files.
@@ -26,12 +37,28 @@ With a query in the Files filename filter, ArrowDown SHALL move focus to the fir
 - **THEN** Files reads `No changed files match “setup”.` with `Search all files`
 - **AND** activating it selects All and keeps the query
 
+#### Scenario: Escape in the filtered list
+- **WHEN** a query filters the tree or Recent and the user presses Escape in the list
+- **THEN** the query is empty, the count is of all files and the list shows all files
+
+#### Scenario: Escape in the field
+- **WHEN** the filter field holds a query and the user presses Escape in it
+- **THEN** the query, the count and the list are cleared together and the field keeps focus
+
 ### Requirement: Change Overview takes its content's height
-A Change Overview pane the user has not resized SHALL take the height its content needs, within the pane stack's fitting and minimum rules.
+A Change Overview pane the user has not resized SHALL take the height its content needs, and give way to no other pane. When the panes do not fit at all, it SHALL scroll.
 
 #### Scenario: Room for the whole overview
 - **WHEN** the sidebar has room and no stored height
 - **THEN** Change Overview shows all of its rows without scrolling and Files takes the rest
+
+#### Scenario: Other panes open
+- **WHEN** Search with results or Git Log is open beside Change Overview at 1440 by 900
+- **THEN** no line of Change Overview is cut
+
+#### Scenario: Opening the details
+- **WHEN** the user opens or closes the details of Change Overview
+- **THEN** the pane takes the new height of its content
 
 ### Requirement: Sidebar controls and text stay usable
 Sidebar pane actions, filter segments, search hits and the connection control SHALL have a hit area at least 24px in desktop mode and 44px in touch mode. Sidebar text SHALL be at least 11px.
@@ -200,20 +227,26 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 - **AND** expanding the sidebar meanwhile shows it, until Chat is opened again
 
 ### Requirement: Render repository change context in the Change Overview pane
-`Change Overview` SHALL render available repository/change-context data and MUST show Git membership, branch or detached commit, dirty status, and resolved compare anchor (base ref or fallback mode). It MUST show `.uatu.json` parsing warnings and SHALL show a clear unavailable/non-git message rather than fail when data is unavailable. Statistics and untracked presence SHALL follow the rules below.
+`Change Overview` SHALL render available repository/change-context data and MUST show Git membership, the number of changed files and the resolved compare anchor in one summary line, with branch or detached commit, uncommitted state, base and untracked presence in a disclosure below it. It MUST show `.uatu.json` parsing warnings and a clear unavailable or non-git message rather than fail.
 
 #### Scenario: Change Overview summarizes a workspace's changes
 - **WHEN** Change Overview is displayed, whether or not repository and changed-files data are available
-- **THEN** the sidebar MUST NOT list raw mechanical statistics such as changed-file count, touched-line count, diff-hunk count, or directory spread
+- **THEN** the sidebar MUST NOT list raw mechanical statistics such as touched-line count, diff-hunk count, or directory spread
 - **AND** the pane MUST NOT render a review-burden score, level, meter, or score explanation; no such concepts exist
-- **AND** when the workspace contains at least one untracked entry, the pane MUST render a count-free categorical presence indicator answering the workspace-state question "are there untracked files at all?" over the changed-files list
+- **AND** when the workspace contains at least one untracked entry, the pane MUST render, in its details, a count-free categorical presence indicator answering the workspace-state question "are there untracked files at all?" over the changed-files list
 - **AND** no untracked entries MUST mean no such indicator is rendered
 
 #### Scenario: Git-backed change has repository data
 - **WHEN** the browser receives repository metadata and a computed changed-files context
-- **THEN** the `Change Overview` pane shows the branch or detached commit, dirty status, and compare anchor
-- **AND** the pane does not show raw mechanical statistics such as `Changed files`, `Touched lines`, `Diff hunks`, or `Directory spread`
+- **THEN** the `Change Overview` pane reads like `3 changed files compared with main`, naming the repository first when there are several
+- **AND** opening its details shows the branch or detached commit, whether there are uncommitted changes, and the base with where it came from
+- **AND** the details stay open or closed, and keep focus, while the data refreshes
+- **AND** the pane does not show raw mechanical statistics such as `Touched lines`, `Diff hunks`, or `Directory spread`
 - **AND** the pane renders no score, level pill, or meter
+
+#### Scenario: Plain words for the base
+- **WHEN** the base is a fallback rather than the remote's default branch
+- **THEN** the details say so in plain words, like `main (no remote default found)`, and without any base the compare control says that both choices show uncommitted changes
 
 #### Scenario: Watch root has no git repository
 - **WHEN** the browser receives a non-git repository state for the watched root
@@ -229,7 +262,7 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 - **WHEN** the changed-files list received by the browser contains at least one entry with the untracked status
 - **THEN** the `Change Overview` pane renders a categorical indicator that the change includes untracked files
 - **AND** the indicator does not display a count
-- **AND** the rest of the pane (branch, commit, dirty status, anchor) renders unchanged
+- **AND** the rest of the pane (count, branch, commit, uncommitted state, anchor) renders unchanged
 
 #### Scenario: Untracked categorical indicator is absent when no untracked files are present
 - **WHEN** the changed-files list received by the browser contains no entries with the untracked status
@@ -338,12 +371,13 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 #### Scenario: Files comes first in a stack nobody has sized
 - **WHEN** Change Overview, Files and Git Log or Usage are shown and the user has resized none of them
 - **THEN** Files gets a comfortable height, about seven rows, before the panes beside it get more than their minimum
+- **AND** the minimum of a Change Overview nobody has resized is the height of its content
 
 #### Scenario: Search without a query
 - **WHEN** Search is open in the desktop stack with no query
 - **THEN** it takes its header and input only, and has no divider of its own
 - **WHEN** a query shows results
-- **THEN** Search and Files keep usable heights and the other panes give way, until the user resizes them
+- **THEN** Search and Files keep usable heights and the other panes, except Change Overview, give way, until the user resizes them
 
 #### Scenario: The last pane shown
 - **WHEN** no expanded pane follows a pane

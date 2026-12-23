@@ -30,6 +30,11 @@ On a roomy viewport the tab bar SHALL hold one split control after the four tabs
 - **THEN** it holds the four tabs and no split control
 
 #### Scenario: The control on the Preview tab
-- **WHEN** Preview is the active tab on a roomy viewport, where the choice changes nothing on screen
-- **THEN** the control's label reads `Split on` or `Split off`, and its accessible name says that it shows or hides Preview beside the other tabs
-- **AND** on the other tabs the label reads `Split`
+- **WHEN** Preview is the active tab, alone on a roomy viewport, and the user taps the control
+- **THEN** the last other tab used, Chat at first, opens beside Preview at once and the control is pressed
+- **WHEN** the user taps it again
+- **THEN** the split goes and that other tab fills the usable area
+
+#### Scenario: What the control says
+- **WHEN** the control is shown, on any tab and in either state
+- **THEN** its label reads `Split`, its accessible name starts with `Split` and names the two surfaces, like `Split: Preview beside Chat`, and it is pressed exactly while two panes show

@@ -165,6 +165,11 @@ The control that toggles the terminal panel's visibility SHALL be located in the
 
 Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-C/D/Z, arrows, Page Up/Down, Home, End, Paste, sticky Ctrl, and terminal switching. Keys SHALL use the focused PTY's typed-input path. Keybar actions MUST preserve terminal focus except the switcher, which takes focus while open and returns it on dismissal. The row SHALL NOT appear on fine-pointer devices, SHALL sit above a home-indicator inset, and SHALL disable switching with other non-selection keys during Select.
 
+#### Scenario: The keybar's look and paging
+- **WHEN** the keybar shows in either theme
+- **THEN** it has the terminal's dark colours, its page keys read `pgup` and `pgdn`, and its keys are at least 40px tall, or 32px on a screen at most 500px high
+- **AND** when the keys do not fit, a paging control has a place of its own beside them, never over a key, and moves by whole keys; at the end it leads back to the first keys
+
 #### Scenario: Sticky Ctrl exposes and consumes its single-shot latch
 - **WHEN** Ctrl is tapped on the keybar
 - **THEN** its armed state is visually indicated and MUST be exposed through `aria-pressed`
@@ -244,3 +249,24 @@ Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-
 - **WHEN** the keys do not all fit, as on a 390px phone
 - **THEN** the four arrow keys are within the first view and a control at the row's end shows that more keys follow and scrolls to them
 - **AND** at the end of the row, or when every key fits, that control is not shown
+
+## ADDED Requirements
+
+### Requirement: The keyboard can leave the terminal
+Ctrl+Shift+Up (also Cmd+Shift+Up) in a terminal pane SHALL move focus to the panel's first control. Tab, Escape and Ctrl with a letter SHALL still reach the shell. The panel header SHALL show the key while a pane has focus and there is room, and the terminal's accessible description SHALL state it.
+
+#### Scenario: Leaving for the toolbar
+- **WHEN** a pane has focus and the user presses Ctrl+Shift+Up
+- **THEN** the panel's first control has focus and nothing reaches the shell
+- **AND** Tab moves on through the panel's controls
+
+### Requirement: Hiding the terminal returns focus
+Hiding or closing the terminal while focus is in it SHALL return focus, and the text selection, to where they were before the user went to the terminal.
+
+#### Scenario: A quick look at the terminal
+- **WHEN** the user writes in the chat composer, presses Ctrl+`, and presses it again
+- **THEN** the composer has focus with the same caret or selection
+
+#### Scenario: The origin is gone
+- **WHEN** the control that had focus no longer shows
+- **THEN** focus goes to a visible Terminal toggle, not to the page body

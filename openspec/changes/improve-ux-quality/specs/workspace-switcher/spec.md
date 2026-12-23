@@ -7,16 +7,17 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **WHEN** a Hub-served workspace on `feat/switcher` in repository `uatu` is shown on a 390×844 touch phone
 - **THEN** the bottom bar's last control, about one and a half tab cells wide with a divider before it, shows a branch glyph over `uatu` with `feat/switcher` in smaller muted text below, each cut in the middle when long
 - **AND** it is a button outside the tablist: it never reads as selected, the arrow keys that rove the four tabs skip it, and it is one Tab stop after the tabs
-- **AND** its accessible name reads like `Switch. Working in uatu, feat/switcher. 1 workspace awaiting your reply.`
-- **AND** it carries the attention badge under the existing badge rules, its face dims while the session is stopped, and it is present on every tab
+- **AND** its accessible name reads like `Switch. Working in uatu, feat/switcher. 1 other workspace awaiting your reply.`
+- **AND** it carries the attention badge under the existing badge rules, reading `1 other` or `2 others` and covering neither glyph nor name; its face dims while the session is stopped, and it is present on every tab
 
 #### Scenario: A phone in landscape
 - **WHEN** the same page is shown on an 844×390 touch phone
-- **THEN** the button puts the glyph, the workspace name, the branch and the attention count on one line in the slim bar, and a tap at its centre reaches it
+- **THEN** the button puts the glyph, the workspace name, the branch and the attention count, as a bare number, on one line in the slim bar, and a tap at its centre reaches it
 
 #### Scenario: Desktop's chip
 - **WHEN** the same workspace is shown in desktop mode
 - **THEN** the sidebar header's chip shows the branch glyph with the session's liveness dot, `uatu` and then `feat/switcher` in muted text, with the same accessible name as the touch button
+- **AND** its attention count reads `1 other` or `2 others`, since it never counts this workspace
 - **AND** activating it opens the switcher
 - **AND** the dot shows running only while the page is connected; while it connects or reconnects the dot is neutral, whatever the Hub last reported
 
@@ -30,7 +31,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: The collapsed sidebar's rail
 - **WHEN** the same workspace is shown in desktop mode with the sidebar collapsed to its rail
-- **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and attention badge, which opens the same switcher beside the rail and takes focus back when it closes
+- **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention count below the glyph, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
 
 #### Scenario: A first Hub read that fails
 - **WHEN** a Hub-served page's first read of the Hub's state gets no answer, or a busy or failing Hub's
@@ -46,7 +47,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **THEN** without extending `/api/hub/state`, the Hub publishes neither branch nor `createWorktree`, so the switcher falls back to the workspace's display name (matching the Hub dashboard)
 
 ### Requirement: Checkout rows show what helps you choose
-**Checkouts** SHALL list every Hub workspace except the current one, which the status card names, ordered by who needs you. Each row SHALL have at most two lines, and tapping it SHALL go to its checkout. The heading SHALL carry **+ New** when the current repository can host worktrees. When the checkouts belong to more than one repository, they SHALL be grouped by repository, with a compact heading for a group whose rows do not name it; with one repository there SHALL be no heading.
+**Other workspaces** SHALL list every Hub workspace except the current one, which the status card names, ordered by who needs you. Each row SHALL have at most two lines, and tapping it SHALL go to its checkout. The heading SHALL carry **+ New worktree** when the current repository can host worktrees. Checkouts of several repositories SHALL be grouped by repository, with a compact heading where the rows do not name it.
 
 #### Scenario: Two lines and an order
 - **WHEN** the switcher lists other checkouts
@@ -57,7 +58,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: Checkouts of two repositories
 - **WHEN** the switcher opens in `atlas · main` and the Hub also has `atlas`'s worktrees `feature/alpha` and `fix/pane-heights` and the repository `beacon` with its worktree `feat/search`
-- **THEN** Checkouts shows a group headed `atlas` holding `feature/alpha` and `fix/pane-heights`, then a group headed `beacon` holding `beacon` and `feat/search`, each group a labelled group named by its repository
+- **THEN** Other workspaces shows a group headed `atlas` holding `feature/alpha` and `fix/pane-heights`, then a group headed `beacon` holding `beacon` and `feat/search`, each group a labelled group named by its repository
 - **AND** each heading is the repository's name, small and muted, and sticks to the top of the scrolling list while its group's rows pass under it
 - **AND** groups are ordered by the row that needs the user most, as rows are; among equals the current repository's group comes first, the others follow by name, and folders outside any repository come last under `Other folders`; within a group the rows keep their two lines and their order by who needs you, and no row repeats its repository on line 2
 - **AND** the current checkout's repository counts even without another row of its own, so a list of only `beacon`'s checkouts still has its heading
@@ -84,17 +85,83 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 #### Scenario: Going to another checkout
 - **WHEN** the user taps a running checkout's row
 - **THEN** the page navigates to that checkout's stable session URL; a stopped one is started first (`Starting…` on its row), and a locked credential routes to the Hub's start flow
+- **AND** a row that reads `Awaiting you` opens the workspace with Chat in front, on the conversation that waits
 - **AND** a modified click or middle click keeps the link's open-elsewhere behaviour
 - **AND** leaving the page closes the switcher, so the browser's Back to a page kept in its back/forward cache does not show the sheet still open over it
 
 #### Scenario: Creating a worktree
-- **WHEN** the user activates **+ New** in the Checkouts heading
+- **WHEN** the user activates **+ New worktree** in the list's heading
 - **THEN** the worktree menu opens (New branch / worktree, Existing branch, Register worktree…) for the current repository
 - **AND** after creation the user stays where they are, and the existing confirmation offers Open
 
 #### Scenario: Privacy of other workspaces
 - **WHEN** other workspaces report activity
 - **THEN** their rows show states only, never conversation content or titles
+
+### Requirement: The switcher is one dialog with a status card, search, Checkouts and a footer
+Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a full-height sheet on touch and a panel under the chip on desktop, with the same sections, words and order. From top to bottom it SHALL hold a status card, one search field, **Other workspaces** and a footer with `Hub dashboard` and `Settings`; the list SHALL fold away, heading and all, while it has no row to show and no **+ New worktree** to carry. It MUST NOT offer Sign out.
+
+#### Scenario: The status card
+- **WHEN** the switcher opens on `uatu · feat/switcher`
+- **THEN** the card reads `Working in uatu · feat/switcher`
+- **AND** while the current session is stopped the card reads `Working in … · Stopped` with Start, which starts the session in place without navigating, reads `Starting…` until the session reports running (or the live-channel confirmation wait times out so recovery stays possible), and starts nothing more when pressed again meanwhile
+- **AND** when the current checkout is missing or replaced, the card names that in place of `Stopped` (`Missing checkout`, `Missing folder` or `Identity conflict`) and offers no Start
+- **AND** on a phone a repository name too long for the card is cut on its own, and the branch and that state stay whole
+
+#### Scenario: One search
+- **WHEN** the user types `feat` in the search field
+- **THEN** the status card folds away and the list shows only rows whose name, display name, stable id, branch, line-2 path (whole, not its shown tail), state or repository match, under their repository headings
+- **AND** when nothing matches the section folds away, and clearing the field brings the status card and every row back
+- **AND** on touch the field is not focused on open, so the keyboard does not cover the list; on desktop focus starts in it
+- **AND** on touch the open sheet fits the visible viewport, so once the field is focused the software keyboard covers none of its rows
+
+#### Scenario: Keyboard and screen readers
+- **WHEN** focus is in the search field
+- **THEN** it is a combobox over the workspaces listbox: ArrowDown and ArrowUp move the active row and wrap at both ends, Enter activates it, and Escape closes the dialog (or an open row/worktree menu inside it) without acting on surfaces behind it such as the document Outline or the touch Terminal tab, with focus returned to the control that opened it
+- **AND** Tab and Shift+Tab stay inside the dialog while it is open
+- **AND** while it is open, the find shortcuts (⌘F, ⇧⌘F, ⌘G and their Ctrl forms, and UatuCode Desktop's, which reach the page through its host bridge) and the terminal's (Ctrl/⌘+` and its Shift form, which toggle the terminal, switch to the touch Terminal tab or split) do not act on the surfaces behind it
+- **AND** opening it closes a popover left open behind it (Files options), so nothing sits above the dialog
+- **AND** each repository group is a labelled group, each row is named by both its lines and its state in words plus what Enter does, and no state relies on colour alone
+- **AND** the workspaces listbox owns only its rows (options) and repository groups; each row's More actions button is a control outside it, shown at the row's right end and reached by Tab in row order
+- **AND** every control in the dialog has a tap box at least 44px tall on touch
+
+#### Scenario: A narrow desktop window
+- **WHEN** the switcher opens in desktop mode in a window 390px wide, from the chip or from the collapsed sidebar's rail
+- **THEN** the panel stays whole inside the viewport, its left edge moved in from its anchor as far as it needs
+
+#### Scenario: Landscape phone
+- **WHEN** the switcher opens on an 844×390 touch phone
+- **THEN** it fills the screen in two columns: the status card, search and footer on the left and the list on the right, rows keeping their two lines; the list scrolls and the sheet itself does not
+- **AND** with the software keyboard up the sheet fits the short visible viewport: the status card and footer fold away, and the list ends above the keyboard with its last row reachable
+
+#### Scenario: A Hub with nothing else to list
+- **WHEN** the switcher opens on a Hub whose only workspace is the current one, a plain folder outside any repository
+- **THEN** it holds the status card, the search field and the footer, with no **Other workspaces** heading over an empty list
+
+#### Scenario: Sign out stays on the Hub's pages
+- **WHEN** the user wants to sign out from a workspace
+- **THEN** the switcher's footer offers Hub dashboard and Settings, and Sign out is on those pages
+
+### Requirement: Each checkout row offers its actions
+Beside each workspace row, a More actions button SHALL offer what the Hub's state allows for that checkout: Delete worktree, Remove from Uatu, and Retry refresh for a missing or replaced one, decided by the rule the Hub dashboard's rows use and confirmed in the same dialogs. A row allowing none of them SHALL have no button.
+
+#### Scenario: Acting on a checkout
+- **WHEN** the user activates `More actions for feature/alpha` beside a stopped worktree Uatu created
+- **THEN** a menu labelled `Actions for feature/alpha` opens inside the dialog with `Delete worktree` and `Remove from Uatu`, its first item focused; a running one offers only `Delete worktree`, a main checkout never offers it, and a row allowing nothing has no button
+- **AND** ArrowDown and ArrowUp move and wrap, Home and End jump, and Escape or Tab closes the menu onto the button, with the switcher still open
+- **AND** the button is one Tab stop in the dialog, and on touch the button and each item are at least 44px square
+- **AND** Delete worktree and Remove from Uatu open the Hub's own confirmation dialogs over the switcher; Cancel changes nothing and gives focus back to the button, and a confirmed one removes the row and leaves focus where the dialog starts it
+- **AND** a live refresh, the checkout starting included, keeps the button and an open menu, whose items follow what the checkout now allows: a stopped worktree that starts while its menu is open keeps only `Delete worktree`, and an item no longer allowed when chosen opens nothing; if the refresh removes the row from the rendered list (such as no longer matching the search), the menu closes and focus stays inside the switcher
+- **AND** a refresh that renames the row (a branch switched or a display name changed) relabels the button and the open menu in place, so Escape or Tab still closes the menu onto the button
+
+#### Scenario: Retrying a missing checkout
+- **WHEN** a worktree's folder is gone and the user chooses Retry refresh from its row's More actions
+- **THEN** the switcher reads the Hub's list again and the row stays `Missing checkout`, with nothing recreated, its tooltip pointing to Retry refresh
+- **AND** once the folder is restored outside Uatu (including resolving a `replaced` identity conflict), Retry refresh runs an authoritative identity recheck and turns the row back into a checkout that opens, focus staying on its button; when the restored checkout allows no action (running, and no worktree Uatu created), the button goes and focus moves to the row itself
+
+#### Scenario: The checkout you are in
+- **WHEN** the switcher is open in a worktree's own session
+- **THEN** the worktree has no row and no More actions, so it cannot be deleted or removed from inside itself
 
 ## ADDED Requirements
 

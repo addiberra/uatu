@@ -2,12 +2,12 @@
 
 ### Requirement: Follow toggle exposes a single session-level boolean
 
-The browser UI SHALL expose a Follow toggle that controls one piece of session state — a boolean `followEnabled`. Its presentations SHALL be the Follow chip and the collapsed sidebar rail's icon control, with exactly one visible according to sidebar state. Desktop mode shows the chip in its own sidebar row; touch mode keeps it in a sidebar menu whose header button marks Follow on.
+The browser UI SHALL expose a Follow toggle that controls one piece of session state — a boolean `followEnabled`. Its presentations SHALL be the Follow chip and the collapsed sidebar rail's icon control, with exactly one visible according to sidebar state. Desktop mode shows the chip in its own sidebar row; touch mode shows it beside `Search in files`.
 
 #### Scenario: Both Follow presentations expose the same accessible state
 - **WHEN** the sidebar shows the Follow chip or its collapsed-rail counterpart
 - **THEN** the visible control MUST reflect `followEnabled` exactly via `aria-pressed`: `"true"` when on and `"false"` when off
-- **AND** beyond these two presentations and touch mode's menu-button indicator there SHALL be no other UI-visible representation of Follow's state
+- **AND** beyond these two presentations there SHALL be no other UI-visible representation of Follow's state
 - **AND** both presentations MUST be reachable by mouse, touch, and keyboard following existing chip-control conventions
 
 #### Scenario: Chip aria-pressed mirrors the session state
@@ -27,16 +27,14 @@ The browser UI SHALL expose a Follow toggle that controls one piece of session s
 - **THEN** the Follow chip's `aria-pressed` reflects the value set from the rail
 - **AND** collapsing again shows the rail control with the same pressed state
 
-#### Scenario: Touch mode keeps Follow in the sidebar menu
+#### Scenario: Touch mode shows Follow without a menu
 - **WHEN** the Files tab is shown in touch mode
-- **THEN** no full-width Follow row takes space under the sidebar header; the header's menu button (`aria-expanded`, named `Sidebar menu, Follow on` or `… off`) shows a dot while Follow is on
-- **AND** opening the menu shows the Follow chip, and switching it keeps the menu open with the chip and the button's dot updated
-- **AND** opening the menu from the keyboard moves focus to the chip
-- **AND** a tap outside the menu or Escape closes it, Escape doing so wherever focus has moved meanwhile and returning focus to the button
+- **THEN** the Follow chip is visible beside `Search in files`, on one row and at least 44px tall, and one tap switches it
+- **AND** it reads `Follow`, or `Paused` while a pause is being noticed, and its accessible name stays `Follow latest change`
 
 #### Scenario: Desktop keeps its Follow row
 - **WHEN** the sidebar is expanded in desktop mode
-- **THEN** the Follow chip is in its own row under the sidebar header, and the menu button is not shown
+- **THEN** the Follow chip is in its own row under the sidebar header
 
 #### Scenario: The switch says what it follows
 - **WHEN** the Follow chip or its rail counterpart is shown

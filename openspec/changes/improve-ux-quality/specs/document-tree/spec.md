@@ -47,3 +47,18 @@ File rows SHALL be at least 44px tall in touch mode and keep their compact heigh
 - **WHEN** a page loads with a file selected that is below the visible rows
 - **THEN** the tree scrolls until its row is in view
 - **AND** once the user scrolls or uses the tree, a pane resize no longer moves it
+
+### Requirement: A row says when its file was written
+A file row SHALL show how long ago its file was written, whole at any sidebar width: the file's name gives way first. The clock mark SHALL belong to the most recently written of all files, and show only when that file is listed.
+
+#### Scenario: A filter hides the newest file
+- **WHEN** `NOTES.md` was written last and the filter lists only `README.md`
+- **THEN** no row carries the mark
+
+#### Scenario: What a row is called
+- **WHEN** a screen reader reads a row's age, in the tree or in Recent
+- **THEN** it hears words such as `Written 5 minutes ago`, and `Latest write` first for the marked file in the tree
+
+#### Scenario: A narrow phone
+- **WHEN** the Files tab is 320px wide and a file name is long
+- **THEN** the name is cut with an ellipsis and the age is whole
