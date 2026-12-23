@@ -193,8 +193,8 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
 .wt-toolbar,.wt-actions{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;margin:.9rem 0}.wt-card{padding:1rem;border:1px solid var(--border-soft);border-radius:8px;margin:8px 0}.wt-card h3{margin:0;font-size:1rem;overflow-wrap:anywhere}.wt-card-top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.wt-path{font: .8rem var(--mono-font-family);overflow-wrap:anywhere}
 .wt-card-path{font: .8rem var(--mono-font-family);color:var(--text-subtle);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .wt-form p{overflow-wrap:anywhere}
-.wt-button,.wt-content button{display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--border-medium);border-radius:6px;padding:.45rem .7rem;background:transparent;color:inherit;text-decoration:none;font:inherit}.wt-button.primary,.wt-content button.primary{background:light-dark(#0969da,#1f6feb);color:white}.wt-content button:disabled{opacity:.5;cursor:wait}.wt-content .danger{border-color:var(--danger);color:var(--danger)}
-.wt-notice{padding:1rem;border:1px solid var(--accent);border-radius:8px;margin:1rem 0;overflow-wrap:anywhere}.wt-notice.error{border-color:var(--danger)}.wt-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.wt-form{display:grid;gap:1rem}.wt-form label{display:grid;gap:.35rem;font-weight:600;font-size:.9rem}.wt-form label.check{display:flex;align-items:start;font-weight:400}.wt-form input:not([type=checkbox]),.wt-form select{width:100%;min-width:0;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-medium);border-radius:5px;padding:.55rem}.wt-form fieldset{border:1px solid var(--border-soft);border-radius:6px;min-width:0}.wt-form legend{font-weight:600}.wt-summary{display:grid;grid-template-columns:8rem 1fr;gap:.55rem}.wt-summary dd{margin:0;overflow-wrap:anywhere}.wt-summary dt{color:var(--text-subtle)}.wt-content :focus-visible{outline:2px solid var(--accent);outline-offset:3px}.wt-content [hidden]{display:none!important}
+.wt-button,.wt-content button{display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--border-medium);border-radius:6px;padding:.45rem .7rem;background:transparent;color:inherit;text-decoration:none;font:inherit}.wt-button.primary,.wt-content button.primary{background:light-dark(#0969da,#1f6feb);color:white}.wt-content button:disabled{opacity:.5;cursor:wait}.wt-content button.danger{background:light-dark(#d1242f,#da3633);border-color:light-dark(#d1242f,#da3633);color:white}.wt-content button.danger:hover{background:light-dark(#b91c25,#b62324)}
+.wt-notice{padding:1rem;border:1px solid var(--accent);border-radius:8px;margin:1rem 0;overflow-wrap:anywhere}.wt-notice.error{border-color:var(--danger)}.wt-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.wt-form{display:grid;gap:1rem}.wt-form label{display:grid;gap:.35rem;font-weight:600;font-size:.9rem}.wt-form label.check{display:flex;align-items:start;font-weight:400}.wt-form input:not([type=checkbox]),.wt-form select{width:100%;min-width:0;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-medium);border-radius:5px;padding:.55rem;font-weight:400}.wt-form fieldset{border:1px solid var(--border-soft);border-radius:6px;min-width:0}.wt-form legend{font-weight:600}.wt-summary{display:grid;grid-template-columns:8rem 1fr;gap:.55rem}.wt-summary dd{margin:0;overflow-wrap:anywhere}.wt-summary dt{color:var(--text-subtle)}.wt-content :focus-visible{outline:var(--focus-ring,2px solid var(--accent));outline-offset:2px}.wt-content [hidden]{display:none!important}
 @media(max-width:600px){.wt-grid{grid-template-columns:1fr}.wt-content button,.wt-button{min-height:44px}.wt-summary{grid-template-columns:1fr;gap:.2rem}.wt-summary dd{margin-bottom:.7rem}}
 </style>`;
   }
@@ -747,7 +747,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     const menu = document.createElement("div");
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-label", options.label);
-    menu.style.cssText = "position:fixed;z-index:2000;width:232px;padding:6px;border:1px solid var(--border-medium,#888);border-radius:10px;background:var(--surface,#fff);color:var(--text-strong,inherit);box-shadow:0 8px 32px #0003;font:14px system-ui";
+    menu.style.cssText = "position:fixed;z-index:2000;width:232px;padding:6px;border:1px solid var(--border-medium,#888);border-radius:10px;background:var(--surface,#fff);color:var(--text-strong,inherit);box-shadow:0 8px 32px #0003;font-size:14px;font-family:inherit";
     anchor.setAttribute("aria-expanded", "true");
     const controller = new AbortController();
     const restoreAnchorFocus = options.restoreFocus ?? (target => target.focus());
@@ -835,6 +835,8 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     // area, so the dialog starts below the top inset and is centred between
     // the side insets.
     dialog.style.cssText = "inset:var(--usable-top,0px) var(--usable-right,0px) var(--usable-bottom,0px) var(--usable-left,0px);width:min(420px,calc(100vw - 24px - var(--usable-left,0px) - var(--usable-right,0px)));max-height:calc(100dvh - 48px - var(--titlebar-inset,0px) - var(--usable-top,0px) - var(--usable-bottom,0px));margin:calc(24px + var(--titlebar-inset,0px)) auto 24px;padding:0;border:1px solid var(--border-medium);border-radius:12px;background:var(--surface);color:var(--text-strong);box-shadow:0 16px 64px #0004";
+    // Each page gives it the backdrop its other confirmations have.
+    dialog.setAttribute("data-worktree-dialog", "");
     const host = document.createElement("div");
     dialog.append(host);
     const root = host.attachShadow({ mode: "open" });
@@ -845,7 +847,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     // The page's rule that keeps a focused field from zooming iOS does not
     // reach into a shadow root, so the fields here carry their own copy
     // (shared/zoom-free-text). `--zoom-free-text` is inherited from the root.
-    root.innerHTML = `<style>:host{font:14px system-ui}main{padding:16px}button,input,select{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}@media (any-pointer:coarse){input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea{font-size:max(var(--zoom-free-text,16px),1em)}}a{color:inherit}button,a{cursor:pointer}[hidden]{display:none!important}</style><main></main>`;
+    root.innerHTML = `<style>:host{font-size:14px;font-family:inherit}main{padding:16px}button,input,select{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}@media (any-pointer:coarse){input:not([type=checkbox],[type=radio],[type=hidden]),select,textarea{font-size:max(var(--zoom-free-text,16px),1em)}}a{color:inherit}button,a{cursor:pointer}[hidden]{display:none!important}</style><main></main>`;
     const main = root.querySelector("main")!;
     const close = () => dialog.close();
 

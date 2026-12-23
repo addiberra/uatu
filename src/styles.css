@@ -3145,6 +3145,10 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   z-index: 100;
 }
 
+dialog[data-worktree-dialog]::backdrop {
+  background: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6));
+}
+
 .modal-backdrop[hidden] {
   display: none;
 }

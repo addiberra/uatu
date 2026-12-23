@@ -1220,8 +1220,8 @@ describe("registration and forgetting", () => {
     // button is the confirmation.
     expect(h.button("Remove from Uatu")!.classList.contains("danger")).toBe(false);
     expect(h.main().querySelector("input[type=checkbox]")).toBeNull();
-    // The dashboard's own danger style: red text as well as a red border.
-    expect(worktreeDialogStyle()).toContain(".wt-content .danger{border-color:var(--danger);color:var(--danger)}");
+    // Filled, as every confirmed destructive button in the app and the Hub.
+    expect(worktreeDialogStyle()).toContain(".wt-content button.danger{background:light-dark(#d1242f,#da3633)");
     h.submit();
     await settle();
     expect(h.requests.find(request => request.path === "/forget")!.body)
