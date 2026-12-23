@@ -51,6 +51,9 @@ export function modelIdentityLabel(model: ChatModel): string {
   return `${detail} · ${label}: ${model.contextLimit.toLocaleString()} tokens`;
 }
 
+// Mode and reasoning share a row, where a longer label would lose its end.
+const AGENT_DECIDES = "Agent decides";
+
 export function agentControlledModelLabel(agentName?: string): string {
   return `Let ${agentName || "the agent"} choose`;
 }
@@ -354,7 +357,7 @@ export function createChatConfigurationPicker(
       elements.modeSelect.replaceChildren();
       if (modeAvailable) {
         const defaultMode = state.modes.find(mode => mode.default);
-        if (!state.configuration.mode && !defaultMode) addOption(elements.modeSelect, `Let ${state.agent?.name || "the agent"} choose`, "");
+        if (!state.configuration.mode && !defaultMode) addOption(elements.modeSelect, AGENT_DECIDES, "");
         for (const mode of state.modes) {
           const option = addOption(elements.modeSelect, configurationOptionLabel(mode.name), mode.name);
           if (mode.description) option.title = mode.description;
@@ -378,7 +381,7 @@ export function createChatConfigurationPicker(
     if (elements.variantSelect) {
       elements.variantSelect.replaceChildren();
       if (variantAvailable) {
-        if (!state.configuration.variant) addOption(elements.variantSelect, `Let ${state.agent?.name || "the agent"} choose reasoning`, "");
+        if (!state.configuration.variant) addOption(elements.variantSelect, AGENT_DECIDES, "");
         for (const variant of variants) addOption(elements.variantSelect, configurationOptionLabel(variant), variant);
         const selectedVariant = state.configuration.variant;
         if (selectedVariant && !variants.includes(selectedVariant)) {

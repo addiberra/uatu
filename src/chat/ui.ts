@@ -2974,6 +2974,9 @@ export function initChat(api = new ChatApiClient()): void {
       setText(inline, prefix + configurationLabels.inline);
       inline.title = [agent?.name, inline.textContent].filter(Boolean).join(" · ");
     }
+    const choices = [["models", "model"], ["modes", "mode"], ["variants", "reasoning effort"]] as const;
+    const offered = choices.filter(([capability]) => declares(capability)).map(([, name]) => name);
+    configurationTrigger.title = offered.length ? `Choose ${new Intl.ListFormat("en").format(offered)}` : "Chat settings";
     configurationTrigger.setAttribute("aria-label", configurationLabels.accessible.length
       ? `Chat configuration. ${nextTurn ? "Next turn. " : ""}${configurationLabels.accessible.join(". ")}`
       : "Chat settings");
