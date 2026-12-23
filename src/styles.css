@@ -3581,7 +3581,7 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
 
 @media (any-pointer: coarse), (max-width: 600px) {
   :root {
-    --dialog-button-height: 44px;
+    --dialog-button-height: var(--touch-target);
   }
 }
 
