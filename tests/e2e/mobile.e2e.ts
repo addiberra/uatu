@@ -391,7 +391,7 @@ test.describe("touch tab navigation", () => {
     await expect(menu.locator(".sidebar-menu-indicator")).toBeVisible();
 
     // A tap elsewhere closes it; Escape closes it and returns focus.
-    await page.touchscreen.tap(200, 700);
+    await page.locator(".brand-logo").tap();
     await expect(menu).toHaveAttribute("aria-expanded", "false");
     await expect(chip).toBeHidden();
     await menu.focus();

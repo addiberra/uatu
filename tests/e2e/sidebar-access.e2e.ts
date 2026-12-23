@@ -130,6 +130,69 @@ test("sidebar controls have at least 24px hit areas and no text under 11px", asy
   expect(small).toEqual([]);
 });
 
+async function rect(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("no box");
+  return box;
+}
+
+test("Search without a query takes its input only; with results it and Files both stay usable", async ({ page, request }) => {
+  await boot(page, request);
+  const search = page.locator('[data-pane-id="search"]');
+  const files = page.locator('[data-pane-id="files"]');
+  const before = (await rect(files)).height;
+  await page.getByRole("button", { name: "Search in files", exact: true }).click();
+  await expect(page.locator("#search-query")).toBeFocused();
+  await expect.poll(async () => (await rect(search)).height).toBeLessThan(130);
+  await expect(page.locator('[data-pane-resizer="search"]')).toBeHidden();
+  expect((await rect(files)).height).toBeGreaterThan(before - 130);
+  // Files is the last pane shown: there is nothing below it to trade with.
+  await expect(page.locator('[data-pane-resizer="files"]')).toBeHidden();
+
+  await page.keyboard.type("setup");
+  await expect(page.locator(".search-hit").first()).toBeVisible();
+  await expect(page.locator('[data-pane-resizer="search"]')).toBeVisible();
+  await expect.poll(async () => (await rect(search)).height).toBeGreaterThan(180);
+  expect((await rect(files)).height).toBeGreaterThan(180);
+});
+
+test("the open file is in view in a tree longer than its pane", async ({ page, request }) => {
+  await boot(page, request);
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.goto("/guides/setup.md");
+  await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+  await expect(treeRow(page, "guides/setup.md")).toBeInViewport({ ratio: 1 });
+});
+
+test("the Terminal button writes its shortcut in the platform's way, and drops the badge before its label is cut", async ({ page, request }) => {
+  await boot(page, request);
+  const button = page.locator("#terminal-toggle");
+  const badge = button.locator("kbd");
+  const mac = await page.evaluate(() => navigator.platform.startsWith("Mac"));
+  await expect(button).toHaveAttribute("title", mac ? "Toggle terminal panel (⌃`)" : "Toggle terminal panel (Ctrl+`)");
+  const whole = () => button.locator(".terminal-toggle-label").evaluate(label => label.scrollWidth <= label.clientWidth);
+  await expect(badge).toBeHidden();
+  expect(await whole()).toBe(true);
+  const divider = page.locator("#sidebar-resizer");
+  await divider.focus();
+  for (let step = 0; step < 10; step += 1) await page.keyboard.press("ArrowRight");
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText(mac ? "⌃`" : "Ctrl+`");
+  expect(await whole()).toBe(true);
+});
+
+test("the selected segment is lighter than its track in the dark theme", async ({ page, request }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await boot(page, request);
+  for (const selector of ["#files-pane-filter [aria-checked=true]", "#view-control [aria-checked=true]"]) {
+    const [segment, track] = await page.locator(selector).first().evaluate(element => {
+      const light = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).reduce((sum, value) => sum + Number(value), 0);
+      return [light(getComputedStyle(element).backgroundColor), light(getComputedStyle(element.parentElement!).backgroundColor)];
+    });
+    expect(segment).toBeGreaterThan(track! + 45);
+  }
+});
+
 test.describe("touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -145,5 +208,24 @@ test.describe("touch", () => {
     const hit = page.locator(".search-hit").first();
     await expect(hit).toBeVisible();
     expect(await hitHeight(hit)).toBeGreaterThanOrEqual(44);
+  });
+
+  test("tree rows and pane titles are 44px, and an empty Search gives way to Files", async ({ page, request }) => {
+    await boot(page, request);
+    await page.locator("#touch-tab-files").tap();
+    const row = treeRow(page, "README.md");
+    await expect(row).toBeVisible();
+    expect((await rect(row)).height).toBeGreaterThanOrEqual(44);
+    for (const title of await page.locator(".pane-toggle").filter({ visible: true }).all()) {
+      expect((await rect(title)).height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "Search in files", exact: true }).tap();
+    await expect(page.locator("#search-query")).toBeVisible();
+    await expect(row).toBeHidden();
+    await page.locator("#touch-tab-preview").tap();
+    await page.locator("#touch-tab-files").tap();
+    await expect(row).toBeVisible();
+    await row.tap();
+    await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
   });
 });

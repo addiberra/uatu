@@ -215,7 +215,9 @@ test("the build badge sits under the connection status in the sidebar header", a
   const badge = page.locator("#build-badge");
   await expect(badge).toBeVisible();
   await expect(badge).not.toBeEmpty();
-  const status = (await page.locator("#connection-state").boundingBox())!;
+  // The text's line: the control's own box reaches a few pixels past it.
+  const status = (await page.locator("#connection-state .connection-label").boundingBox())!;
+  const left = (await page.locator("#connection-state").boundingBox())!.x;
   const box = (await badge.boundingBox())!;
   const header = (await page.locator(".sidebar-header").boundingBox())!;
   const body = (await page.locator(".sidebar-body").boundingBox())!;
@@ -223,7 +225,7 @@ test("the build badge sits under the connection status in the sidebar header", a
   // above the pane stack: no footer row of its own.
   expect(box.y).toBeGreaterThanOrEqual(status.y + status.height - 1);
   expect(box.y).toBeLessThanOrEqual(status.y + status.height + 8);
-  expect(Math.abs(box.x - status.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(box.x - left)).toBeLessThanOrEqual(2);
   expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height + 1);
   expect(box.y + box.height).toBeLessThanOrEqual(body.y + 1);
 });

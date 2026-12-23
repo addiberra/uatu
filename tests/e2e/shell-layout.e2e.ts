@@ -393,4 +393,19 @@ test.describe("phone", () => {
       expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
     }
   });
+
+  test("the terminal's arrow keys are in the first view, and a cue leads to the keys after them", async ({ page }) => {
+    await page.locator("#touch-tab-terminal").tap();
+    await waitForTerminalReady(page);
+    for (const name of ["Arrow up", "Arrow down", "Arrow left", "Arrow right"]) {
+      await expect(page.locator(".terminal-keybar").getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    const more = page.getByRole("button", { name: "Show more keys", exact: true });
+    await expect(more).toBeVisible();
+    await expect.poll(async () => {
+      if (await more.isVisible()) await more.tap();
+      return more.isVisible();
+    }).toBe(false);
+    await expect(page.locator(".terminal-keybar-key").last()).toBeInViewport({ ratio: 1 });
+  });
 });

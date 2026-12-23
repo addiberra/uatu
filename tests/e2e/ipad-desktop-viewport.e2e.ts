@@ -226,15 +226,16 @@ for (const engine of ["chromium", "webkit"] as const) {
     try {
       const credential = await boot(page, request);
       test.skip(!credential.enabled, "terminal backend unavailable");
-      // A docked terminal, the keyboard's viewport and a multiline draft:
+      // A docked terminal gives Chat its room and shows its header only here.
+      // In a very short viewport with a multiline draft even that is not enough:
       // the header, the transcript's minimum and the composer no longer fit,
       // and unpanned the surface clips the input's lower lines.
       await page.locator("#terminal-toggle").click();
       await expect(page.locator(".terminal-pane-host .xterm-screen").first()).toBeVisible();
       await page.locator("#chat-input").fill(Array.from({ length: 8 }, (_, index) => `Draft line ${index}`).join("\n"));
       await page.locator("#chat-input").blur();
-      await viewport(page, { height: 520, offsetTop: 40 });
-      await expect(page.locator(".app-shell")).toHaveCSS("height", "520px");
+      await viewport(page, { height: 280, offsetTop: 40 });
+      await expect(page.locator(".app-shell")).toHaveCSS("height", "280px");
       const inputInView = () => page.evaluate(() => {
         const surface = document.querySelector<HTMLElement>("#chat-surface")!;
         const clip = surface.getBoundingClientRect();
@@ -265,14 +266,14 @@ for (const engine of ["chromium", "webkit"] as const) {
     try {
       const credential = await boot(page, request, [{ id: "part:code", type: "assistant_message", createdAt: 30, markdown: "```\nbun test\n```" }]);
       test.skip(!credential.enabled, "terminal backend unavailable");
-      // A docked terminal and a short keyboard viewport: the header and the
+      // A docked terminal's header and a very short viewport: the header and the
       // transcript's minimum alone outgrow the panel, so unpanned the surface
       // clips the timeline's lower edge.
       await page.locator("#terminal-toggle").click();
       await expect(page.locator(".terminal-pane-host .xterm-screen").first()).toBeVisible();
       await page.locator("#chat-input").blur();
-      await viewport(page, { height: 200, offsetTop: 40 });
-      await expect(page.locator(".app-shell")).toHaveCSS("height", "200px");
+      await viewport(page, { height: 90, offsetTop: 40 });
+      await expect(page.locator(".app-shell")).toHaveCSS("height", "90px");
       const timeline = page.locator("#chat-timeline");
       const timelineInView = () => timeline.evaluate(element => {
         const surface = document.querySelector<HTMLElement>("#chat-surface")!;

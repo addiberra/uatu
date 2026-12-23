@@ -376,3 +376,26 @@ test("enabling follow jumps to the most recently modified file", async ({ page }
   await expect(page.locator("#follow-toggle")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
 });
+
+test("Follow says what it follows, and says for a moment that choosing a file paused it", async ({ page }) => {
+  const chip = page.getByRole("button", { name: "Follow latest change", exact: true });
+  const label = page.locator(".follow-switch-label");
+  await expect(label).toHaveText("Follow latest change");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(chip).toHaveAttribute("title", /^On: /);
+
+  await openTreeFile(page, "README.md");
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(label).toHaveText("Follow paused");
+  await expect(page.locator("#follow-status")).toHaveText("Follow paused");
+  await expect(label).toHaveText("Follow latest change", { timeout: 8000 });
+  await expect(page.locator("#follow-status")).toHaveText("");
+
+  // The switch says for itself that it was pressed.
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(label).toHaveText("Follow latest change");
+});

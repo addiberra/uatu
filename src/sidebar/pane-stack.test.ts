@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { allocatePaneHeights, paneParticipatesInStack, requestsForFittedHeights, tradePaneHeight } from "./pane-stack";
+import { COMFORTABLE_CONTENT_PX, allocatePaneHeights, comfortableMinimum, paneParticipatesInStack, requestsForFittedHeights, tradePaneHeight } from "./pane-stack";
 
 describe("paneParticipatesInStack", () => {
   test("visible expanded panes participate", () => {
@@ -10,6 +10,17 @@ describe("paneParticipatesInStack", () => {
   test("hidden and collapsed panes do not", () => {
     expect(paneParticipatesInStack({ visible: false, collapsed: false })).toBe(false);
     expect(paneParticipatesInStack({ visible: true, collapsed: true })).toBe(false);
+  });
+});
+
+describe("comfortableMinimum", () => {
+  test("a comfortable height where the others keep their minimums", () => {
+    expect(comfortableMinimum(80, 150, 300, 900)).toBe(80 + COMFORTABLE_CONTENT_PX);
+  });
+
+  test("what the others leave when that is less, and never under the pane's own minimum", () => {
+    expect(comfortableMinimum(80, 150, 300, 500)).toBe(200);
+    expect(comfortableMinimum(80, 150, 300, 350)).toBe(150);
   });
 });
 

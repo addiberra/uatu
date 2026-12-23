@@ -222,6 +222,13 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect(page.locator(".terminal-pane-host").first()).toContainText("split-42");
     const control = page.locator("#split-toggle");
     await expect(control).toHaveAttribute("aria-pressed", "true");
+    // Beside a tab the split shows itself; on the Preview tab only the label can.
+    await expect(control).toHaveText("Split");
+    await page.locator("#touch-tab-preview").click();
+    await expect(control).toHaveText("Split on");
+    await expect(control).toHaveAccessibleName("Hide Preview beside the other tabs");
+    await page.locator("#touch-tab-terminal").click();
+    await expect(control).toHaveText("Split");
     const half = (await box(page, ".terminal-panel .xterm-screen")).width;
 
     await control.click();
