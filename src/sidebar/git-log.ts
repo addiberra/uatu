@@ -41,6 +41,14 @@ export function renderGitLog() {
   }
 
   gitLogElement.innerHTML = appState.repositories.map(repository => {
+    if (repository.metadata.noCommits) {
+      return `
+        <section class="git-log-group">
+          <h3>${escapeHtml(repository.label)}</h3>
+          <p class="pane-empty">No commits yet.</p>
+        </section>
+      `;
+    }
     if (repository.metadata.status !== "git") {
       return `
         <section class="git-log-group">

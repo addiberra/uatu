@@ -7,7 +7,7 @@
 import { appDocumentRelativePath, appUrl } from "../shared/app-url";
 import { findDocumentById, findDocumentByRelativePath, syncStateGeneration } from "./storage";
 import { loadDocument } from "../preview/mount";
-import { renderEmptyPreview } from "../preview/empty";
+import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setupTerminalPanel } from "../terminal/panel";
 import { initColorSchemeTracking } from "./theme";
@@ -209,6 +209,6 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
       }
     });
   } else {
-    renderEmptyPreview("No document selected", "Waiting for viewable files");
+    renderNoDocumentPreview();
   }
 }

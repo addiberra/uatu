@@ -41,8 +41,13 @@ const TARGETS: Record<string, () => void> = {
 };
 
 export function initSkipLinks(): void {
-  document.querySelector(".skip-links")?.addEventListener("click", event => {
+  const onClick = (event: Event) => {
     const target = (event.target as Element).closest<HTMLElement>("[data-skip-to]")?.dataset.skipTo;
     if (target) TARGETS[target]?.();
+  };
+  document.querySelector(".skip-links")?.addEventListener("click", onClick);
+  // An empty workspace's Preview offers Chat and Terminal (preview/empty.ts).
+  document.querySelector("#preview")?.addEventListener("click", event => {
+    if ((event.target as Element).closest(".new-workspace-actions")) onClick(event);
   });
 }

@@ -64,7 +64,7 @@ export function attachLineNumbers(container: HTMLElement) {
 
     // Reserve gutter width for the widest line number (in ch) plus padding.
     const digits = String(lines.length).length;
-    pre.style.setProperty("--uatu-ln-width", `calc(${digits}ch + 1.4rem)`);
+    pre.style.setProperty("--uatu-ln-width", `calc(${digits}ch + var(--uatu-ln-gap, 1.4rem))`);
     pre.classList.add("has-line-numbers");
   });
 }
@@ -107,6 +107,10 @@ export function attachCopyButtons(container: HTMLElement) {
       }
     });
 
+    // Whether the first line reaches under the button (styles.css). A tab
+    // counts as its widest, a wide character as the two columns it takes.
+    const firstLine = (code.textContent ?? "").split("\n", 1)[0]!.replace(/\t/g, "        ").replace(/[\u1100-\uffff]/g, "  ");
+    pre.style.setProperty("--first-line-length", String(firstLine.length));
     pre.appendChild(button);
   });
 }

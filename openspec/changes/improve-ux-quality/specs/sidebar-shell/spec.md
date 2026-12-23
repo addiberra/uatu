@@ -199,6 +199,110 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 - **AND** the column returns when Chat closes or the row grows
 - **AND** expanding the sidebar meanwhile shows it, until Chat is opened again
 
+### Requirement: Render repository change context in the Change Overview pane
+`Change Overview` SHALL render available repository/change-context data and MUST show Git membership, branch or detached commit, dirty status, and resolved compare anchor (base ref or fallback mode). It MUST show `.uatu.json` parsing warnings and SHALL show a clear unavailable/non-git message rather than fail when data is unavailable. Statistics and untracked presence SHALL follow the rules below.
+
+#### Scenario: Change Overview summarizes a workspace's changes
+- **WHEN** Change Overview is displayed, whether or not repository and changed-files data are available
+- **THEN** the sidebar MUST NOT list raw mechanical statistics such as changed-file count, touched-line count, diff-hunk count, or directory spread
+- **AND** the pane MUST NOT render a review-burden score, level, meter, or score explanation; no such concepts exist
+- **AND** when the workspace contains at least one untracked entry, the pane MUST render a count-free categorical presence indicator answering the workspace-state question "are there untracked files at all?" over the changed-files list
+- **AND** no untracked entries MUST mean no such indicator is rendered
+
+#### Scenario: Git-backed change has repository data
+- **WHEN** the browser receives repository metadata and a computed changed-files context
+- **THEN** the `Change Overview` pane shows the branch or detached commit, dirty status, and compare anchor
+- **AND** the pane does not show raw mechanical statistics such as `Changed files`, `Touched lines`, `Diff hunks`, or `Directory spread`
+- **AND** the pane renders no score, level pill, or meter
+
+#### Scenario: Watch root has no git repository
+- **WHEN** the browser receives a non-git repository state for the watched root
+- **THEN** the `Change Overview` pane states that no git repository is available
+- **AND** the document preview and `Files` pane remain usable
+
+#### Scenario: Configuration warnings are surfaced
+- **WHEN** `.uatu.json` parsing produces a warning such as an invalid value
+- **THEN** the `Change Overview` pane displays that warning
+- **AND** the pane still renders the available repository data
+
+#### Scenario: Untracked categorical indicator appears when untracked files are present
+- **WHEN** the changed-files list received by the browser contains at least one entry with the untracked status
+- **THEN** the `Change Overview` pane renders a categorical indicator that the change includes untracked files
+- **AND** the indicator does not display a count
+- **AND** the rest of the pane (branch, commit, dirty status, anchor) renders unchanged
+
+#### Scenario: Untracked categorical indicator is absent when no untracked files are present
+- **WHEN** the changed-files list received by the browser contains no entries with the untracked status
+- **THEN** the `Change Overview` pane does NOT render the untracked categorical indicator
+- **AND** the pane shows no placeholder, empty row, or "0 untracked" affordance for that category
+
+#### Scenario: Data on show is being read again
+- **WHEN** repository data is already shown and a refresh is slow or has failed
+- **THEN** the pane's header reads `Refreshing…` or `Refresh failed`, and the pane's height and content stay as they were
+
+#### Scenario: Repository without a commit
+- **WHEN** the watched repository has no commit yet
+- **THEN** the pane says that there are no commits yet and that changes and history appear after the first one, not that Git could not be read
+
+### Requirement: Render bounded commit history in the Git Log pane
+The `Git Log` pane SHALL render bounded history for the selected or only detected repository. Each visible row MUST show at least short SHA and subject, MUST be a same-origin commit-preview link, and SHALL show commit-time-derived age. The pane SHALL remain available at all times, not gated by Mode, with the history, freshness, and fallback behavior below.
+
+#### Scenario: A reader keeps a bounded Git Log open
+- **WHEN** the Git Log is displayed
+- **THEN** ages SHALL stay current while the page is open without new or refetched repository data, and row links MUST support standard browser link affordances
+- **AND** multiple repositories SHALL be clearly labelled or offer grouping/selection
+- **AND** a history-length control SHALL select visible row count from server-bounded data, and the body SHALL scroll internally when rows exceed its allocated height
+- **AND** an absent log SHALL produce an empty or unavailable state instead of render failure
+
+#### Scenario: Single repository has commits
+- **WHEN** the browser receives a commit log for one detected repository
+- **THEN** the `Git Log` pane lists recent commits for that repository
+- **AND** each row includes the commit short SHA and subject
+- **AND** each row links to a commit preview URL containing that repository id and commit sha
+
+#### Scenario: Commit ages stay current
+- **WHEN** the `Git Log` pane is visible and no repository change occurs for several minutes
+- **THEN** each row's age advances to reflect the elapsed time
+- **AND** keeping the ages current does not request repository data from the server
+
+#### Scenario: Commit history length can be changed
+- **WHEN** a user selects a different history length in the `Git Log` pane
+- **THEN** the pane updates the visible commit rows to that selected limit
+- **AND** the selected history length persists across reloads in the same browser for that origin
+
+#### Scenario: Git Log pane scrolls internally
+- **WHEN** the visible commit rows exceed the `Git Log` pane height
+- **THEN** the `Git Log` pane body scrolls
+- **AND** the pane stack remains within the expanded-sidebar height
+
+#### Scenario: Commit click renders full message in preview
+- **WHEN** a user clicks a commit row in the `Git Log` pane without a modifier key and without requesting a new browsing context
+- **THEN** the main preview renders that commit's full commit message
+- **AND** the preview shows the commit's age, derived from its commit time in the same way
+- **AND** Follow mode is disabled
+- **AND** the browser URL updates to the commit preview URL
+- **AND** a new entry is added to the browser history stack
+- **AND** no hover-only popover is required to read the full message
+
+#### Scenario: Commit row supports browser link affordances
+- **WHEN** a user uses a browser link affordance on a commit row such as copy link, open in new tab, or a modifier-click
+- **THEN** the commit row behaves as a normal same-origin link
+- **AND** the SPA click interception does not prevent the browser's requested link behavior
+
+#### Scenario: Multiple repositories have commits
+- **WHEN** the browser receives commit logs for multiple detected repositories
+- **THEN** the `Git Log` pane separates or labels commits by repository
+- **AND** the user can tell which repository a commit belongs to
+
+#### Scenario: Commit log is unavailable
+- **WHEN** no commit log is available for the watched repository context
+- **THEN** the `Git Log` pane displays an empty or unavailable state
+- **AND** the rest of the sidebar remains usable
+
+#### Scenario: Repository without a commit
+- **WHEN** the watched repository has no commit yet
+- **THEN** the pane reads `No commits yet.`
+
 ## REMOVED Requirements
 
 ### Requirement: File tree keeps a usable height in the stacked layout

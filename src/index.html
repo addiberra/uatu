@@ -348,6 +348,7 @@
           <section class="sidebar-pane" data-pane-id="change-overview">
             <header class="pane-header">
               <h2>Change Overview</h2>
+              <span id="change-overview-status" class="pane-status" role="status"></span>
               <div class="pane-actions">
                 <button class="pane-action" type="button" data-pane-collapse="change-overview" aria-label="Collapse Change Overview" title="Collapse pane">−</button>
                 <button class="pane-action" type="button" data-pane-hide="change-overview" aria-label="Hide Change Overview" title="Hide pane">×</button>
@@ -619,9 +620,10 @@
             <h2 id="preview-title">No document selected</h2>
             <div class="preview-meta">
               <span class="preview-file">
-                <code id="preview-path">Waiting for viewable files</code>
+                <code id="preview-path">Waiting for the file list</code>
                 <span id="preview-type" class="preview-type" hidden></span>
               </span>
+              <span id="preview-stale" class="preview-stale" role="status"></span>
               <span id="preview-updated" class="preview-updated" hidden>Updated</span>
               <span id="preview-reload-status" class="sr-only" role="status"></span>
               <span id="preview-reload-notice" class="preview-reload-notice" hidden>
@@ -676,6 +678,33 @@
                 aria-pressed="false"
                 title="Wrap long lines"
               >Wrap</button>
+            </div>
+            <div id="diff-navigation" class="preview-action-bar" role="group" aria-label="Changes" hidden>
+              <button
+                id="diff-previous-change"
+                class="action-icon"
+                type="button"
+                title="Previous change (Shift+F7)"
+                aria-label="Previous change"
+                aria-keyshortcuts="Shift+F7"
+              >
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 13V3M4 7l4-4 4 4" />
+                </svg>
+              </button>
+              <button
+                id="diff-next-change"
+                class="action-icon"
+                type="button"
+                title="Next change (F7)"
+                aria-label="Next change"
+                aria-keyshortcuts="F7"
+              >
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 3v10M4 9l4 4 4-4" />
+                </svg>
+              </button>
+              <span id="diff-change-status" class="sr-only" role="status"></span>
             </div>
             <div
               id="preview-action-bar"

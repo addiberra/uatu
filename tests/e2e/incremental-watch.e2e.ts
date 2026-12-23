@@ -123,7 +123,7 @@ test("held Git provenance does not block fresh content or overwrite a newer sele
     await openTreeFile(page, "guides/setup.md");
     await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
     await expect(page.locator("#file-facts-strip")).toContainText("Uatu Test");
-    await expect(page.locator("#file-facts-strip")).not.toContainText(/Git (pending|refreshing)/);
+    await expect(page.locator("#file-facts-strip")).not.toContainText(/(Reading|Refreshing) Git/);
     const facts = await page.locator("#file-facts-strip").textContent();
     release.resolve();
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));

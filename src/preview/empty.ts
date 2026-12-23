@@ -14,6 +14,7 @@ import { refreshOutline } from "./outline";
 import { cancelDiffPresentation } from "./diff";
 import { releaseMediaPreview } from "../media/preview";
 import { setReloadNotice } from "./presented-render";
+import { appState } from "../shell/state";
 import { leaveShownDocument } from "./scroll-memory";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -46,6 +47,31 @@ export function renderEmptyPreview(title: string, body: string) {
   previewElement.removeAttribute("data-auto-stack");
   previewElement.classList.add("empty");
   previewElement.innerHTML = `<p>${escapeHtml(body)}</p>`;
+  previewElement.classList.remove("is-new-workspace");
   // Any prior selection rooted in document content is now invalid and the
   // preview is no longer in document mode — clear the inspector pane.
+}
+
+// Nothing is selected: because nothing is there yet, which is no fault, or
+// because the reader has not chosen, or the list is still being read.
+export function renderNoDocumentPreview(): void {
+  if (appState.discovery.status !== "ready") {
+    renderEmptyPreview("No document selected", "Waiting for the file list");
+    return;
+  }
+  if (appState.roots.some(root => root.docs.length > 0)) {
+    renderEmptyPreview("No document selected", "Choose a file to open it here.");
+    return;
+  }
+  renderEmptyPreview("No files yet", "This workspace is ready");
+  previewElement.classList.add("is-new-workspace");
+  // The buttons are the skip links' own actions (shell/skip-links.ts).
+  const terminal = document.querySelector<HTMLElement>('.skip-links [data-skip-to="terminal"]')?.hidden === false;
+  previewElement.innerHTML = `<div class="new-workspace">
+    <p>New files appear here by themselves. Ask for one in Chat${terminal ? ", or create one in the terminal" : ""}.</p>
+    <div class="new-workspace-actions">
+      <button type="button" data-skip-to="chat">Open Chat</button>
+      ${terminal ? `<button type="button" data-skip-to="terminal">Open Terminal</button>` : ""}
+    </div>
+  </div>`;
 }

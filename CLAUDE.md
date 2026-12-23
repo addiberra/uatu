@@ -173,6 +173,9 @@ src/
 │                   diagrams, and the zoom session that carries them across
 │                   edits of the shown file),
 │                   scroll-memory (a document's reading position per session),
+│                   diff-rows (the +/- marks, line numbers and spoken text
+│                   added to a diff's rows), diff-changes (which rows make
+│                   one change), diff-navigation (previous and next change),
 │                   responsive-pick (a responsive image's source selection
 │                   and the pick the viewer waits for), anchors,
 │                   image/binary fallbacks,
@@ -314,6 +317,8 @@ src/
                     scale on the root, which the device insets are divided
                     by; inset-discipline.test.ts keeps `env()` insets to the
                     two `--device-safe-*` definitions),
+                    overflow-cue (marks a box whose content runs on
+                    sideways; `.overflow-cue` draws the edge),
                     radio-group (arrow-key and roving focus for the segmented
                     choices),
                     corner-allowance (the top allowance under a rounded

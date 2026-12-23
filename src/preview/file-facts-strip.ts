@@ -74,6 +74,15 @@ function freshnessSegment(facts: FileFacts, nowMs: number): string {
   );
 }
 
+// What Git is still working on. styles.css shows a pending or repeated read
+// only once it has taken a moment, so an ordinary save shows nothing.
+function gitStatusHtml(state: FileFacts["gitState"]): string {
+  const text = state === "pending" ? "Reading Git…" : state === "stale" ? "Refreshing Git…" : state === "unavailable" ? "Git unavailable" : "";
+  if (!text) return "";
+  const waiting = state === "unavailable" ? "" : " is-waiting";
+  return `<span class="file-facts-git-status${waiting}">${text}</span>`;
+}
+
 // Server-side facts strings (author, sha) arrive pre-escaped; everything
 // composed client-side (baseRef, numbers, formatted dates) is escaped or
 // numeric here.
@@ -97,8 +106,7 @@ export function renderFileFactsStripHtml(state: FactsStripState, nowMs: number):
       git?.shortSha ? segment(git.shortSha, "file-facts-sha") : "",
       lines ? segment(lines) : "",
       segment(size),
-      facts.gitState === "pending" ? segment("Git pending") : facts.gitState === "stale" ? segment("Git refreshing…") : facts.gitState === "unavailable" ? segment("Git unavailable") : "",
-    ]);
+    ]) + gitStatusHtml(facts.gitState);
   }
 
   const facts = state.facts;

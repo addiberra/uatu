@@ -39,7 +39,7 @@ The preview header SHALL display a small chip next to the document title indicat
 ## ADDED Requirements
 
 ### Requirement: Render GitHub alerts and task lists
-A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` SHALL render as that alert, with its title and colour and without the marker. A task-list item SHALL show its checkbox and no list bullet. Neither SHALL loosen the sanitizer.
+A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` SHALL render as that alert, with its title and colour and without the marker. A task-list item SHALL show its checkbox, named by the item's text, and no list bullet. Neither SHALL loosen the sanitizer.
 
 #### Scenario: Alert
 - **WHEN** a document contains `> [!WARNING]` followed by quoted text
@@ -53,6 +53,7 @@ A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTAN
 #### Scenario: Task list
 - **WHEN** a document contains `- [x] Done`
 - **THEN** the item shows one checked, read-only checkbox and no bullet
+- **AND** the checkbox's accessible name is `Done`, without the text of any task nested in it
 
 ### Requirement: Render AsciiDoc callouts as markers
 Callout numbers in an AsciiDoc listing SHALL render as markers after the code they annotate, in highlighted and plain listings. Their HTML MUST NOT appear as text. The sanitizer SHALL admit only the `conum` class on that element.
@@ -74,8 +75,137 @@ Syntax colours in code blocks SHALL have a contrast of at least 4.5:1 against ev
 - **THEN** the link has a solid outline at least 2 px wide
 
 ### Requirement: Copy leaves code uncovered where it always shows
-On a device without hover, where a preview code block's Copy control is always visible, the code SHALL start below the control.
+On a device without hover, where a preview code block's Copy control is always visible, the control SHALL cover no code, and the block SHALL NOT reserve a strip for it when the code's first line ends before it.
 
 #### Scenario: Long first line on a phone
 - **WHEN** a code block's first line spans the block's width on a touch device
 - **THEN** the Copy control covers none of it
+
+#### Scenario: Short first line on a phone
+- **WHEN** a code block's first line leaves room for the control on a touch device, however long the others are
+- **THEN** that line and the Copy control share a row, with no empty strip above the line
+
+### Requirement: The preview header stays pinned and opaque
+
+The preview header SHALL remain pinned to the top of the preview pane while the document scrolls beneath it, with the preview controls (view, wrap, actions) inside it. It SHALL be opaque with a hairline at its lower edge, so nothing that scrolls under it shows through. In touch mode a stacked header SHALL keep only its title and its toolbar on screen once scrolled.
+
+#### Scenario: Content passes under the pinned header
+- **WHEN** a document scrolls under the pinned header, in either theme
+- **THEN** the header covers it completely, up to a hairline border and with no fade below it
+- **AND** a keyboard focus ring on the preview pane stays complete along the header's edges
+
+#### Scenario: Header stays visible while the document scrolls
+- **WHEN** a user scrolls a long Markdown document in the preview
+- **THEN** the preview header with the document title and path stays pinned at the top of the preview pane
+
+#### Scenario: A phone reader scrolls down
+- **WHEN** a document on a phone is scrolled past the header's path and facts rows
+- **THEN** those rows pass under the title, and the title and the toolbar stay
+- **AND** the header's own box, the page's height and the document's position in it do not change
+- **WHEN** the reader returns to the top
+- **THEN** the rows are back
+
+#### Scenario: A notice stays in view
+- **WHEN** a reload notice or the out-of-date label shows in a stacked header
+- **THEN** the header keeps all its rows while the reader scrolls
+
+#### Scenario: Preview controls stay reachable while the sidebar is collapsed
+- **WHEN** the sidebar is collapsed
+- **THEN** the follow and pin controls remain visible in the preview header
+
+### Requirement: Anchors into the document clear the pinned preview header at every depth
+When a reader clicks any anchor whose target is anchored inside the current document, the scroll operation MUST land the visible target content below the bottom edge of the sticky preview header rather than behind it — regardless of the target element's type.
+
+#### Scenario: All target elements clear the header through both anchor paths
+- **WHEN** the in-page click handler directly scrolls a matching element or post-load scrolling resolves an inter-document cross-reference fragment
+- **THEN** clearance MUST hold for `<h1>`–`<h6>` headings, Asciidoctor section wrappers `<div class="sect1">` through `<div class="sect5">`, and explicitly identified non-heading blocks
+- **AND** non-heading examples include Asciidoctor `[#id]` anchors on tables or `[source]` listings and inline `[[id]]` anchors on paragraphs
+
+#### Scenario: Scroll-container inset covers the header uniformly
+- **WHEN** the preview stylesheet defines anchor clearance
+- **THEN** it MUST reserve a top inset sufficient to clear the sticky header on the preview scroll container, via `scroll-padding-top` on the scrolling element hosting the header, uniformly for every target it can reveal
+- **AND** it MUST NOT depend on an enumerated per-element-type `scroll-margin-top` list
+
+#### Scenario: Clicking a top-level TOC entry positions the heading clear of the sticky header
+- **WHEN** a reader clicks a TOC entry that targets a `==` (level 1) section in an AsciiDoc document
+- **THEN** after the scroll the corresponding `<h2>` element's top edge is at or below the bottom edge of the sticky preview header (plus a sub-pixel tolerance)
+- **AND** the heading text is fully readable, not covered by the header
+
+#### Scenario: Clicking a deep TOC entry positions the heading clear of the sticky header
+- **WHEN** a reader clicks a TOC entry that targets a `===`, `====`, or `=====` section in an AsciiDoc document
+- **THEN** after the scroll the corresponding heading element's top edge is at or below the bottom edge of the sticky preview header (plus a sub-pixel tolerance)
+- **AND** the heading text is fully readable
+
+#### Scenario: Clicking a Markdown heading anchor positions the heading clear of the sticky header
+- **WHEN** a reader clicks an `<a href="#section">` anchor that targets a Markdown heading rendered as `<h2 id="user-content-section">`
+- **THEN** the heading element's top edge is at or below the bottom edge of the sticky preview header
+
+#### Scenario: Clicking an intra-document cross-reference to a non-heading block clears the sticky header
+- **WHEN** a reader clicks an intra-document cross-reference (e.g. `<<id>>` / `xref:#id[…]`) whose target id sits on a non-heading block such as a table or `[source]` listing carrying an Asciidoctor `[#id]` anchor
+- **THEN** after the scroll the target block's top edge is at or below the bottom edge of the sticky preview header (plus a sub-pixel tolerance)
+- **AND** the target block's leading content is fully readable, not covered by the header
+
+#### Scenario: An inter-document cross-reference to a non-heading block clears the sticky header
+- **WHEN** a reader clicks an inter-document cross-reference into a sibling document at a fragment whose id sits on a non-heading block nested in a deep section (e.g. `xref:other.adoc#block-id[…]`) and the in-app document load completes
+- **THEN** after the post-load scroll the resolved target block's top edge is at or below the bottom edge of the sticky preview header (plus a sub-pixel tolerance)
+- **AND** the target block's leading content is fully readable, not covered by the header
+
+### Requirement: Running text keeps a readable measure
+Paragraphs, lists, quotes and alerts in a rendered document SHALL be no wider than about 90 characters, scaled with the reader's text size. Headings, tables, code, diagrams and pictures SHALL be able to use the preview's whole width.
+
+#### Scenario: A wide window
+- **WHEN** a document with text, a code block and a wide table is shown in a 1920 px wide window
+- **THEN** its paragraphs are at most 680 px wide at the default text size
+- **AND** the code block and the table are as wide as the card allows
+
+### Requirement: Content that goes on sideways says so
+A code block, a table or a Source view that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue MUST NOT take a pointer press or change what is copied.
+
+#### Scenario: Scrolling a long line
+- **WHEN** a code block's line is longer than the block
+- **THEN** its right edge shows that it goes on
+- **WHEN** the reader scrolls it to its end
+- **THEN** only its left edge does
+
+#### Scenario: Nothing hidden
+- **WHEN** a block's content fits, or Source wraps its lines
+- **THEN** neither edge shows a cue
+
+### Requirement: The preview's margins follow its own width
+The room around and inside the preview's card, and the width of its line-number columns, SHALL follow the width of the preview pane, not of the window. At 640 px of pane or less the preview SHALL have no card.
+
+#### Scenario: A narrow pane in a wide window
+- **WHEN** the sidebar, Chat or a docked terminal leaves the preview 600 px in a desktop window
+- **THEN** its content runs the pane's width without a card, as on a phone
+
+### Requirement: The preview tells apart why no document shows
+With no document shown, the preview SHALL say whether the file list is still being read, no file has been chosen, or the workspace has no files yet. For a workspace without files it SHALL say that new files appear by themselves, and SHALL offer Chat, and the terminal when there is one.
+
+#### Scenario: Empty workspace
+- **WHEN** a workspace without files opens
+- **THEN** the preview is titled `No files yet` and offers Open Chat and Open Terminal
+- **WHEN** a file is created in it
+- **THEN** the file appears in the tree and the message is gone
+
+### Requirement: A document kept through a lost connection is marked
+While the live connection has been down for more than two seconds, the preview header SHALL say that the document shown may be out of date, without moving the document. It SHALL stop saying so once connected again.
+
+#### Scenario: The connection drops
+- **WHEN** the live connection has been reconnecting for three seconds
+- **THEN** the header reads `May be out of date` beside the path and the document stays where it was
+- **WHEN** the connection is live again
+- **THEN** the label is gone
+
+## REMOVED Requirements
+
+### Requirement: Keep the preview header visible while scrolling
+
+**Reason**: Text smeared through the translucent header while scrolling, and a stacked header took much of a phone's screen.
+
+**Migration**: `The preview header stays pinned and opaque` replaces it.
+
+### Requirement: Anchors targeting in-document section ids clear the sticky preview header at every depth
+
+**Reason**: The header no longer has a blurred falloff zone to clear.
+
+**Migration**: `Anchors into the document clear the pinned preview header at every depth` replaces it.

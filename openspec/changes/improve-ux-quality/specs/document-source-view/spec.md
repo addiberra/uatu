@@ -2,7 +2,7 @@
 
 ### Requirement: Layout chooser in the preview header
 
-Markdown/AsciiDoc previews SHALL expose an inline layout chooser above the body as a sibling above `#preview` in the preview shell, not inside the pinned header pill. It MUST be a radio control labelled **Single**, **Side by side**, and **Stacked**, in the segmented-pill primitive the header view chooser and Diff toggle use. Side by side SHALL be hidden while two columns do not fit.
+Markdown/AsciiDoc previews SHALL expose an inline layout chooser above the body as a sibling above `#preview` in the preview shell, not inside the pinned header pill. It MUST be a radio control labelled **Single**, **Side by side**, and **Stacked**, in the header chooser's segmented-pill primitive. It SHALL say that the last two show Source and Rendered together. Side by side SHALL be hidden while two columns do not fit.
 
 #### Scenario: Preview kind or view mode determines layout-chooser visibility
 - **WHEN** a non-document preview (commit view, review-score view, empty state) or a text/source document with identical rendered/source views (such as `.ts`, `.py`, `.json`) is active
@@ -40,6 +40,11 @@ Markdown/AsciiDoc previews SHALL expose an inline layout chooser above the body 
 - **WHEN** the active view-mode changes from Diff to Rendered or Source
 - **AND** the active preview is a Markdown or AsciiDoc document
 - **THEN** the inline layout chooser is rendered above the document body
+
+#### Scenario: The chooser says what it splits
+- **WHEN** the chooser is shown
+- **THEN** `Source + Rendered:` stands before the split choices
+- **AND** their accessible names are `Side by side, Source and Rendered` and `Stacked, Source above Rendered`
 
 #### Scenario: Side by side does not fit
 - **WHEN** the preview is too narrow for two columns
@@ -85,3 +90,69 @@ The view chooser, the layout chooser and the Diff style toggle SHALL each have o
 #### Scenario: Focus survives the rerender
 - **WHEN** an arrow key changes the Diff style and the diff renders again
 - **THEN** the focus is on the newly selected style
+
+### Requirement: The preview header offers each document's views
+
+The preview header SHALL expose a per-document segmented radio chooser using the existing Mode toggle's visual language: Rendered/Source/Diff for Markdown and AsciiDoc, and Source/Diff only for text/source files. The chooser SHALL remain usable in split layouts and respect the preview-kind and preference-fallback rules below.
+
+#### Scenario: View segments reflect document kind and preview context
+- **WHEN** the active document is text/source (for example `.ts`, `.py`, `.json`)
+- **THEN** Rendered SHALL NOT appear because there is no separate rendered representation
+
+#### Scenario: Non-document and binary previews suppress view segments
+- **WHEN** a non-document commit view, review-score view, empty state, or binary "preview unavailable" preview is active
+- **THEN** the chooser SHALL NOT appear
+
+#### Scenario: An unavailable view preference falls back for any document kind
+- **WHEN** a document kind cannot provide the persisted preferred view
+- **THEN** it SHALL fall back to the first segment (Source for text/source, Rendered for Markdown/AsciiDoc) without overwriting the preference
+
+#### Scenario: A split view keeps every single view reachable
+- **WHEN** side-by-side or stacked layout is active
+- **THEN** the chooser SHALL remain visible so that Diff, Source or Rendered can replace both panes
+- **AND** Source and Rendered SHALL both be marked as shown, neither as the checked choice, and each SHALL explain that choosing it shows that view alone
+
+#### Scenario: Chooser appears with three segments for Markdown documents
+- **WHEN** the active preview is a Markdown document
+- **AND** the active layout is single
+- **THEN** the preview header displays the view chooser with Rendered, Source, and Diff segments
+
+#### Scenario: Chooser appears with three segments for AsciiDoc documents
+- **WHEN** the active preview is an AsciiDoc document
+- **AND** the active layout is single
+- **THEN** the preview header displays the view chooser with Rendered, Source, and Diff segments
+
+#### Scenario: Chooser appears with Source and Diff for text / source files
+- **WHEN** the active preview is a text or source file (for example `.ts`, `.py`, `.json`)
+- **THEN** the preview header displays the view chooser with Source and Diff segments only
+- **AND** the Rendered segment is not shown
+
+#### Scenario: Chooser is hidden for non-document previews
+- **WHEN** the active preview is a commit view, review-score view, or the empty state
+- **THEN** the view chooser is not rendered in the preview header
+
+#### Scenario: Chooser stays visible in split layouts so Diff remains reachable
+- **WHEN** the active layout is side-by-side or stacked
+- **AND** the active preview is a Markdown or AsciiDoc document
+- **THEN** the view chooser is rendered in the preview header with all three segments
+- **AND** the Diff segment is clickable
+
+#### Scenario: Clicking Source or Rendered while in split shows that view alone
+- **WHEN** the active layout is side-by-side or stacked
+- **AND** the user clicks the Source or Rendered segment in the view chooser
+- **THEN** the clicked view replaces the split and is the checked choice
+- **AND** the layout chooser shows Single
+
+#### Scenario: Persisted preference not available for kind falls back to first available segment
+- **WHEN** the persisted view preference is Rendered
+- **AND** the active document is a text / source file (no Rendered segment is shown)
+- **THEN** the chooser indicates Source is active
+- **AND** the persisted preference value is unchanged
+
+## REMOVED Requirements
+
+### Requirement: Per-document Source/Rendered view toggle in the preview header
+
+**Reason**: In a split, choosing Source or Rendered changed nothing on screen; it now shows that view alone.
+
+**Migration**: `The preview header offers each document's views` replaces it.

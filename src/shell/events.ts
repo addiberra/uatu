@@ -14,7 +14,7 @@ import { signalActiveDocumentUpdated } from "../preview/file-facts-strip";
 import { documentDiffCache, forgetDocumentCache, learnEmbeddedImages, loadDocument, refreshPreviewImages } from "../preview/mount";
 import { embeddedImageMembership, type EmbeddedImageMembership } from "../preview/embedded-images";
 import { applyDiffForActiveDocument, diffInputsMoved, dropStaleDiffs, forgetAllDiffs } from "../preview/diff";
-import { renderEmptyPreview } from "../preview/empty";
+import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar, renderSidebarPatch } from "../sidebar/shell";
 import { documentIndex, resetDocumentIndex, documentRevisionKey } from "./document-state";
 import { enrichDocumentFacts, forgetDocumentFacts } from "../preview/facts-enrichment";
@@ -384,7 +384,7 @@ async function applyDocumentPatch(patch: DocumentPatch, generation: number): Pro
     if (presented && next === selected && appState.selectedId === next && current) signalActiveDocumentUpdated();
   } else if (next && !mediaSelection(next) && appState.viewMode === "diff" && (attributesChanged || repositoryChanged && diffInputsMoved(next))) {
     await applyDiffForActiveDocument(next);
-  } else if (!next && !renderPendingDocument() && reload) renderEmptyPreview("No document selected", "Waiting for viewable files");
+  } else if (!next && !renderPendingDocument() && reload) renderNoDocumentPreview();
 }
 
 async function applyDocumentFrame(payload: StatePayload, generation: number): Promise<void> {
@@ -503,7 +503,7 @@ async function applyDocumentFrame(payload: StatePayload, generation: number): Pr
   } else if (appState.selectedId && !mediaSelection(appState.selectedId, previousDocument) && appState.viewMode === "diff" && (takeAttributesRefetch() || repositoryChanged && diffInputsMoved(appState.selectedId))) {
     await applyDiffForActiveDocument(appState.selectedId);
   } else if (!appState.selectedId) {
-    if (!renderPendingDocument()) renderEmptyPreview("No document selected", "Waiting for viewable files");
+    if (!renderPendingDocument()) renderNoDocumentPreview();
   }
 }
 
@@ -594,7 +594,7 @@ const stateReconciler = createStateReconciler<StatePayload>({
       });
     } else if (activeId && !mediaSelection(activeId, previousDocument) && appState.viewMode === "diff" && (takeAttributesRefetch() || repositoryChanged && diffInputsMoved(activeId))) {
       void applyDiffForActiveDocument(activeId);
-    } else if (!activeId && !renderPendingDocument() && reconcileFollow) renderEmptyPreview("No document selected", "Waiting for viewable files");
+    } else if (!activeId && !renderPendingDocument() && reconcileFollow) renderNoDocumentPreview();
   },
 });
 

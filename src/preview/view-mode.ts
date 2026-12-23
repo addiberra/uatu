@@ -10,9 +10,10 @@ import { findDocumentById } from "../shell/storage";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
 import { applySourceWrap } from "./code-block";
 import { applyDiffForActiveDocument } from "./diff";
+import { syncDiffNavigation } from "./diff-navigation";
 import { hideFileFactsStrip } from "./file-facts-strip";
 import { prewarmDiffView } from "./diff-view";
-import { mountLayoutToolbar } from "./layout";
+import { applyViewLayout, mountLayoutToolbar } from "./layout";
 import { applyDocumentPayload, documentViewCache, loadDocument } from "./mount";
 import { refreshOutline } from "./outline";
 
@@ -92,14 +93,11 @@ export function firstAvailableViewMode(payload: ViewChooserPayload): ViewMode | 
 export function syncViewToggle(payload: ViewChooserPayload): void {
   const available = availableViewModes(payload);
   // The view chooser stays visible whenever the document has at least one
-  // view to choose. In split layout Source and Rendered are both already
-  // visible — clicking them in that state only updates the persisted
-  // preference for when the user returns to single — but the Diff segment
-  // is the third option and MUST be reachable from split. Hiding the
-  // whole cluster to suppress a redundant Source / Rendered click would
-  // also bury Diff, which is worse than the redundancy.
+  // view to choose, in a split too: Diff replaces both panes from there, and
+  // Source or Rendered leaves the split for that view alone.
   const showToggle = available.size > 0;
   viewControlElement.hidden = !showToggle;
+  syncDiffNavigation(showToggle);
   if (!showToggle) {
     syncWrapToggle(null);
     return;
@@ -123,16 +121,32 @@ export function syncViewToggle(payload: ViewChooserPayload): void {
     { button: viewSourceButton, value: "source" },
     { button: viewDiffButton, value: "diff" },
   ];
+  // Both panes of a split are on screen, so neither is *the* view: the two
+  // segments are marked as shown and neither is checked.
+  const inSplit = effectiveMode !== "diff" && splitShown();
   for (const { button, value } of segments) {
-    const active = effectiveMode === value;
+    const active = effectiveMode === value && !inSplit;
+    const shown = inSplit && value !== "diff";
     button.setAttribute("aria-checked", String(active));
     button.classList.toggle("is-active", active);
+    button.classList.toggle("is-shown", shown);
+    button.title = shown ? `Shown in the split. Choose to show ${button.textContent} alone` : VIEW_TITLES[value];
   }
   syncRadioTabStop(viewControlElement);
 
   // A split shows Source whichever of the two the chooser names.
   const showsSource = appState.viewLayout !== "single" && available.has("rendered");
   syncWrapToggle(effectiveMode, showsSource);
+}
+
+const VIEW_TITLES: Record<ViewMode, string> = {
+  rendered: "Rendered view",
+  source: "Source view (raw text with line numbers)",
+  diff: "Diff view (changes against the compare base)",
+};
+
+function splitShown(): boolean {
+  return previewElement.classList.contains("is-split");
 }
 
 // Reflect the global wrap preference on the Wrap toggle, and show it only
@@ -155,6 +169,7 @@ function syncWrapToggle(effectiveMode: ViewMode | null, showsSource = false): vo
 // non-document content, and tear down the inline layout toolbar.
 export function hideViewToggle(): void {
   viewControlElement.hidden = true;
+  syncDiffNavigation(false);
   syncWrapToggle(null);
   // Non-document previews have no file behind them — no facts, no signal.
   hideFileFactsStrip();
@@ -167,11 +182,18 @@ export function hideViewToggle(): void {
 }
 
 export function applyViewMode(next: ViewMode): void {
-  if (appState.viewMode === next) {
+  const alone = next !== "diff" && splitShown() && appState.viewLayout !== "single";
+  if (appState.viewMode === next && !alone) {
     return;
   }
   steppedOutOfDiffFor = null;
   persistPersonalWorkspaceState({ previewMode: next });
+  if (alone) {
+    // Out of the split, to the chosen view alone.
+    appState.viewMode = next;
+    applyViewLayout("single");
+    return;
+  }
   switchView(next);
 }
 

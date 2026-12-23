@@ -407,6 +407,11 @@ describe("GitHub alerts and task lists", () => {
     expect(rendered).not.toContain("class=");
   });
 
+  test("a task's checkbox is named by its own text, without the tasks nested in it", () => {
+    const rendered = html('- [x] Ship **the** `gateway`\n  - [ ] Say "done"\n- [ ] Rest');
+    expect([...rendered.matchAll(/aria-label="([^"]*)"/g)].map(match => match[1])).toEqual(["Ship the gateway", "Say &#x22;done&#x22;", "Rest"]);
+  });
+
   test("task items carry the classes that replace the list marker, plain items do not", () => {
     const rendered = html("- [x] done\n- plain\n  1. [ ] nested\n\n     loose\n\ntext\n\n* a\n");
     expect(rendered.match(/class="contains-task-list"/g)).toHaveLength(2);

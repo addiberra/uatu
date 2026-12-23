@@ -39,7 +39,7 @@ cognitive debt.
 - Zoom and pan for images, SVGs, Mermaid diagrams and chat visuals: inline within the media's own box (toolbar and drag on desktop, pinch on touch), or in one shared fullscreen viewer; chat attachment thumbnails open that viewer directly, with no inline zoom
 - Syntax highlighting for source files, plus per-file copy-to-clipboard on every code block
 - Cross-document `.md`/`.adoc` link navigation; live reload over one server-sent-events stream per tab, however many panes are open
-- **Rendered / Source / Diff** view chooser per document; Diff renders only the active file's changes against the resolved compare base via [`@pierre/diffs`](https://diffs.com/)
+- **Rendered / Source / Diff** view chooser per document; Diff renders only the active file's changes against the resolved compare base via [`@pierre/diffs`](https://diffs.com/), and F7 / Shift+F7 step through them
 - **Follow switch** for the agent-collab workflow — on = auto-jump to the latest changed file, off = stay on the file you're reading (it still reloads in place when it changes on disk)
 - Side-by-side / stacked split layouts for Source + Rendered
 - Whole-repo browsing that follows VS Code: Gitignored files and folders show muted, big ignored folders such as `node_modules/` and `build/` are read when expanded, and `.uatu.json ignore.exclude` hides anything else

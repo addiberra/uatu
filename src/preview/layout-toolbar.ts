@@ -13,10 +13,10 @@
 import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
 import type { ViewLayout } from "../shared/types";
 
-export const LAYOUT_TOOLBAR_SEGMENTS: ReadonlyArray<{ value: ViewLayout; label: string; title: string }> = [
-  { value: "single", label: "Single", title: "Single pane" },
-  { value: "split-h", label: "Side by side", title: "Side-by-side split" },
-  { value: "split-v", label: "Stacked", title: "Stacked (top / bottom) split" },
+export const LAYOUT_TOOLBAR_SEGMENTS: ReadonlyArray<{ value: ViewLayout; label: string; name: string; title: string }> = [
+  { value: "single", label: "Single", name: "Single view", title: "Show one view, Rendered or Source" },
+  { value: "split-h", label: "Side by side", name: "Side by side, Source and Rendered", title: "Show Source and Rendered side by side" },
+  { value: "split-v", label: "Stacked", name: "Stacked, Source above Rendered", title: "Show Source above Rendered" },
 ];
 
 // Build the chooser: a small segmented pill with text labels and an
@@ -30,14 +30,24 @@ export function renderLayoutToolbar(
   const toolbar = doc.createElement("div");
   toolbar.className = "uatu-layout-toolbar";
   toolbar.setAttribute("role", "radiogroup");
-  toolbar.setAttribute("aria-label", "Layout");
+  toolbar.setAttribute("aria-label", "Show Source and Rendered");
 
   for (const segment of LAYOUT_TOOLBAR_SEGMENTS) {
+    if (segment.value === "split-h") {
+      // The two choices after it say how, this says what. Each radio's own
+      // name has it too, so it is not read out again.
+      const caption = doc.createElement("span");
+      caption.className = "uatu-layout-toolbar-caption";
+      caption.setAttribute("aria-hidden", "true");
+      caption.textContent = "Source + Rendered:";
+      toolbar.appendChild(caption);
+    }
     const button = doc.createElement("button");
     button.type = "button";
     button.className = "uatu-layout-toolbar-segment";
     button.setAttribute("role", "radio");
     button.setAttribute("data-layout-value", segment.value);
+    button.setAttribute("aria-label", segment.name);
     button.title = segment.title;
     button.textContent = segment.label;
     button.addEventListener("click", () => onSelect(segment.value));

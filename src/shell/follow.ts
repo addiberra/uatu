@@ -11,7 +11,7 @@
 import { chooseSelectionForFileEvent, selectionForChipTurnOn } from "./follow-rules";
 import { findDocumentById } from "./storage";
 import { loadDocument } from "../preview/mount";
-import { renderEmptyPreview } from "../preview/empty";
+import { renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { pushSelection, recordEmptySelection } from "./history";
 import { appState } from "./state";
@@ -191,7 +191,7 @@ export function applyUserAncestorCollapse(): void {
   recordEmptySelection();
   syncFollowToggle();
   renderSidebar();
-  renderEmptyPreview("No document selected", "Waiting for viewable files");
+  renderNoDocumentPreview();
 }
 
 

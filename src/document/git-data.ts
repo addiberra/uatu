@@ -233,6 +233,15 @@ async function collectMetadata(group: RepositoryGroup): Promise<RepositoryMetada
   ]);
 
   if (!commitResult.ok) {
+    // A branch Git names but holds no commit for: `git init` and nothing more.
+    const unborn = branchResult.ok ? branchResult.stdout.trim() : "";
+    if (unborn && dirtyResult.ok && !(await safeGit(group.rootPath, ["show-ref", "--verify", "--quiet", `refs/heads/${unborn}`])).ok) {
+      return {
+        ...unavailableMetadata(group, "unavailable", "No commits yet. Changes and history appear after the first commit."),
+        branch: unborn,
+        noCommits: true,
+      };
+    }
     return unavailableMetadata(group, "unavailable", "Git metadata could not be read.");
   }
 

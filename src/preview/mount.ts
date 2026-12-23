@@ -23,6 +23,7 @@ import {
   setPreviewBase,
   setPreviewType,
 } from "./header";
+import { attachOverflowCue } from "../shared/overflow-cue";
 import { applySourceWrap, attachCopyButtons, attachLineNumbers } from "./code-block";
 import {
   applyAutoStackIfNeeded,
@@ -50,7 +51,7 @@ import { resumeDiffFor, syncViewToggle } from "./view-mode";
 import { getSelectedDestination, getSelectionActivation, getSelectionGeneration, setPreviewMode } from "../shell/selection";
 import { createDocumentLoadGuard } from "./load-generation";
 import { documentRevisionKey } from "../shell/document-state";
-import { enrichDocumentFacts, forgetDocumentFacts } from "./facts-enrichment";
+import { enrichDocumentFacts, forgetDocumentFacts, keepShownGitFacts } from "./facts-enrichment";
 import {
   classifyDocumentResponse,
   createDocumentLoadRetry,
@@ -254,6 +255,7 @@ export async function applyDocumentPayload(
   // Rendered and Source share the repository/filesystem facts presentation;
   // Diff wires its comparison-specific variant in diff.ts. In split layouts
   // this shared chrome slot still renders exactly once above both panes.
+  keepShownGitFacts(payload);
   syncFileFactsStrip({ kind: "document", facts: payload.fileFacts });
   void enrichDocumentFacts(payload, isCurrent);
 
@@ -305,6 +307,10 @@ export function firstAvailableViewMode(payload: RenderedDocument | null): ViewMo
   return null;
 }
 
+// What scrolls sideways in a document: code inside its block, a bare literal
+// block, a table.
+const SIDEWAYS_SCROLLERS = "pre > code, pre:not(:has(> code)), table";
+
 // Render a single-pane layout for the given payload. This is the legacy
 // (pre-split) DOM shape: #preview itself carries the body content directly.
 export async function renderSinglePayload(
@@ -344,6 +350,7 @@ export async function renderSinglePayload(
     applySourceWrap(previewElement, appState.wrap);
   }
   attachCopyButtons(previewElement);
+  attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
   // Rebuild the outline + action bar from the freshly-mounted content. In
   // Source view this hides the outline (a `<pre>` has no heading elements);
   // in Rendered view it enumerates the headings under #preview.
@@ -471,6 +478,7 @@ export async function renderSplitPayloads(
   applySourceWrap(sourcePane, appState.wrap);
   attachCopyButtons(sourcePane);
   attachCopyButtons(renderedPane);
+  attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
 
   // Apply persisted ratio for the active orientation. The auto-stack
   // ResizeObserver may further override the orientation visually, but the

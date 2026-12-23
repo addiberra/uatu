@@ -154,7 +154,20 @@ export async function renderMermaidDiagrams(
     for (const node of nodes) {
       enqueueDiagram({ node, generation, themeInputs });
     }
+  } else {
+    warmMermaidRuntime();
   }
+}
+
+// Reading and starting the library is most of the first diagram's work, and it
+// used to land in the middle of the scroll that brought the diagram near. A
+// document with diagrams gets it over with while the reader is still at the
+// top. This draws nothing: far-off diagrams stay deferred.
+function warmMermaidRuntime(): void {
+  if (globalThis.mermaid || mermaidLoadPromise) return;
+  const load = () => void getMermaidRuntime().catch(() => {});
+  if (typeof globalThis.requestIdleCallback === "function") globalThis.requestIdleCallback(load, { timeout: 2_000 });
+  else setTimeout(load, 500);
 }
 
 // Build the observer over `nodes` against a freshly resolved root. Returns
