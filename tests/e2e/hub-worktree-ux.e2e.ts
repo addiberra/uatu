@@ -49,6 +49,5 @@ test("a folded repository offers Start beside its summary", async ({ hub, hubCon
   await expect(start).toBeVisible();
   await captureScreenshot(page, info, "dashboard-folded");
   await start.click();
-  await page.getByRole("dialog").getByRole("button", { name: "Start workspace", exact: true }).click();
   await expect(page).toHaveURL(/\/s\/mapper\/$/);
 });

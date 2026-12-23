@@ -1734,11 +1734,14 @@ export function createHubFetchHandler(deps: HubDeps) {
       const running = sessions.get(workspaceId);
       if (!running) {
         const registered = registry.byId(workspaceId);
+        const policyOwner = registry.policyWorkspaceId(workspaceId);
+        const assigned = deps.credentialApi?.metadata.snapshot().assignments.some(item => item.workspaceId === policyOwner);
         return htmlResponse(stoppedSessionPage(
           workspaceId,
           registered !== undefined,
           registered?.displayName,
           registered ? { user: session.user, path: registered.path } : undefined,
+          assigned ? undefined : policyOwner,
         ), 503);
       }
       if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {

@@ -13,11 +13,14 @@ const htmlFor = {
   settings: () => settingsPage("alice"),
 };
 
-test("standalone help distinguishes native/API facilities from absent chat automation and controls", () => {
-  const help = parseHTML(settingsPage("alice")).document.querySelector(".personal-chat-learn")!.textContent;
-  expect(help).toContain("Standalone has no Hub account automation or manual chat Continue control");
-  expect(help).toContain("native agent facilities and the background-work API remain available");
-  expect(help).not.toContain("Standalone keeps explicit Continue");
+test("the steering preference explains its two terms in plain words and saves without a button", () => {
+  const { document } = parseHTML(settingsPage("alice"));
+  const pane = document.querySelector("#personal-chat-preferences-pane")!;
+  const help = pane.querySelector("#personal-chat-preferences-help")!.textContent!;
+  expect(help).toContain("When you send a message while the agent is still replying,");
+  expect(help).toContain("subagents and shell commands");
+  expect(help).not.toMatch(/native|atomic|standalone/i);
+  expect(pane.querySelector("button, details")).toBeNull();
 });
 
 test("authenticated navigation lists its labelled actions; the Back control is keyed per user and absent on login", () => {
@@ -158,7 +161,7 @@ function settingsCredentialHarness(workspaces: unknown[], catalog: unknown[] = [
     },
   };
   const prelude = `const credentialCatalog = ${JSON.stringify(catalog)}; const dashboardWorkspaces = ${JSON.stringify(workspaces)};`
-    + ' const openCredentialIds = new Set(); const credentialPath = "/api/hub/credentials";';
+    + ' let assignTarget = null; const openCredentialIds = new Set(); const credentialPath = "/api/hub/credentials";';
   const page = new Function(...Object.keys(bindings), `${prelude} ${elSource} ${helpers} ${ownerSource} ${cardSource} ${assignmentSource} return { credentialCard, renderWorkspaceAssignments };`)(
     ...Object.values(bindings),
   ) as { credentialCard: (credential: unknown) => Element; renderWorkspaceAssignments: () => void };
@@ -563,19 +566,15 @@ describe("authenticated Hub pages", () => {
     }
   });
 
-  test("shows neutral credential summaries and confirms only an unassigned resume", () => {
+  test("shows neutral credential summaries and starts an unassigned workspace without asking", () => {
     const html = htmlFor.dashboard();
     const refreshBody = html.slice(html.indexOf("async function refresh(force)"), html.indexOf("async function loadDevices()"));
     expect(html).toContain('return parts.join(" · ") || "⊘ No credentials assigned"');
     expect(html).toContain('parts.push("🔑 Auth: " + authentication.join(", "))');
     expect(html).toContain('parts.push("✎ Signing: " + signing.join(", "))');
-    expect(html).toContain("if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments) && !(await askConfirm({");
-    expect(html).toContain("No credentials are assigned to it, so Git authentication and commit signing may not work.");
-    const startFlow = html.indexOf("async function startRegisteredWorkspace");
-    expect(startFlow).toBeGreaterThan(0);
-    const confirmCheck = html.indexOf("if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments)", startFlow);
-    expect(confirmCheck).toBeGreaterThan(-1);
-    expect(confirmCheck).toBeLessThan(html.indexOf("uiBusy += 1", startFlow));
+    const startFlow = html.slice(html.indexOf("async function startRegisteredWorkspace"), html.indexOf("// Rename workspace changes"));
+    expect(startFlow.length).toBeGreaterThan(0);
+    expect(startFlow).not.toContain("askConfirm");
     expect(html).toContain("prepareWorkspaceResume(w, target)");
     expect(html).toContain('label: "Start"');
     expect(html).toContain('label: "Rename workspace"');
@@ -986,7 +985,7 @@ describe("add workspace page", () => {
     const html = htmlFor.clone();
     expect(html).toContain("Add workspace</a>");
     expect(html).toContain("UatuCode Hub — Add workspace");
-    expect(html).toContain("<h2>Add workspace</h2>");
+    expect([...documentFor("clone").querySelectorAll("main .pane h2, .pane-header h2")].map(node => node.textContent)).toEqual(["Open an existing folder", "Create a workspace", "Clone a repository"]);
     expect(html).toContain("Open a folder that is already on this machine, create a new one, or clone a repository.");
     const document = documentFor("clone");
     expect(document.getElementById("create-workspace-open")).not.toBeNull();
@@ -1218,11 +1217,18 @@ describe("settings page", () => {
 });
 
 describe("stopped session page", () => {
-  test("titles by display name and offers Start and Configure for registered workspaces", () => {
+  test("titles by display name and offers Start, Dashboard and Settings for registered workspaces", () => {
     const html = stoppedSessionPage("payments-service", true, "Payments API");
     expect(html).toContain("<strong>Payments API</strong>");
     expect(html).toContain('id="stopped-start"');
-    expect(html).toContain(">Configure</a>");
+    const document = parseHTML(html).document;
+    expect([...document.querySelectorAll("a.button")].map(node => node.textContent)).toEqual(["Dashboard", "Settings"]);
+    expect(html).not.toContain("Assign credentials");
+    // Without credentials it says so, as the dashboard's row does, and links
+    // to the assignment form; starting asks nothing.
+    const unassigned = parseHTML(stoppedSessionPage("child", true, "Child", undefined, "parent")).document;
+    expect(unassigned.querySelector("p a")!.getAttribute("href")).toBe("/settings?assign=parent#workspace-assignments");
+    expect(unassigned.querySelector("#stopped-start")).not.toBeNull();
     expect(html).toContain('"/api/hub/sessions/payments-service/start"');
     expect(html).not.toContain("<strong>payments-service</strong>");
     // A locked-credential rejection routes to the dashboard's masked
