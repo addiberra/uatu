@@ -94,11 +94,22 @@ export function syncQuestionForm(form: HTMLFormElement): void {
   });
   const primary = form.querySelector<HTMLButtonElement>("[data-question-primary]");
   if (!primary) return;
-  // The primary button never disables: an unanswered step is caught by the
-  // submit path, which jumps to the missing panel and says what is still
-  // owed — a greyed button named nobody and could not even be asked why.
   const last = activeIndex === panels.length - 1;
   primary.textContent = last ? "Answer" : "Next";
+  // Unavailable until the step has its answer, and says why. It is marked, not
+  // disabled: pressed anyway, by Enter or a tap, the submit path still points
+  // at the options and says what is owed.
+  const step = panels[activeIndex]!;
+  const owed = !selections[activeIndex] && step.dataset.questionOptional !== "true";
+  primary.setAttribute("aria-disabled", String(owed));
+  const needs = form.querySelector<HTMLElement>("[data-question-needs]");
+  if (!needs) return;
+  const { toggle } = customControls(step);
+  const reason = toggle?.checked ? "Type your answer" : step.querySelector("[data-question-provider-option]") ? toggle ? "Choose or type an answer" : "Choose an answer" : "Type an answer";
+  if (needs.textContent !== reason) needs.textContent = reason;
+  needs.toggleAttribute("data-met", !owed);
+  if (owed) primary.setAttribute("aria-describedby", needs.id);
+  else primary.removeAttribute("aria-describedby");
 }
 
 export function showQuestionPanel(form: HTMLFormElement, index: number): void {

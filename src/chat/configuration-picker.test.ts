@@ -184,6 +184,7 @@ const readyState = (): ChatConfigurationPickerState => ({
   models,
   modes: [{ name: "build", description: "Build changes" }, { name: "plan", description: "Plan changes" }],
   configuration: { model: models[0]!.selection, mode: "build", variant: "deep" },
+  effective: { model: models[0]!.selection, mode: "build", variant: "deep" },
 });
 
 function setSelectValue(select: HTMLSelectElement, value: string): void {
@@ -359,6 +360,46 @@ describe("configuration picker controller", () => {
     haiku.dispatchEvent(event("keydown", "Enter"));
     expect(calls.models.at(-1)).toEqual(models[1]!.selection);
     expect(elements.variantSection!.hidden).toBe(true);
+    controller.destroy();
+  });
+});
+
+describe("choosing by keyboard and letting the agent choose", () => {
+  it("Enter in the search takes the first match and does nothing without one", () => {
+    const { elements, controller, calls, active, event, window } = fixture();
+    controller.update(readyState());
+    controller.open();
+    elements.search.dispatchEvent(event("keydown", "Enter"));
+    expect(calls.models).toEqual([]);
+    const type = (value: string) => { elements.search.value = value; elements.search.dispatchEvent(new window.Event("input", { bubbles: true })); };
+    type("no such model");
+    elements.search.dispatchEvent(event("keydown", "Enter"));
+    expect(calls.models).toEqual([]);
+    type("haiku");
+    elements.search.dispatchEvent(event("keydown", "Enter"));
+    expect(calls.models).toEqual([models[1]!.selection]);
+    // The rebuilt list keeps focus on the model just chosen.
+    expect((active() as HTMLElement).getAttribute("aria-pressed")).toBe("true");
+    expect((active() as HTMLElement).textContent).toContain("Haiku");
+    controller.destroy();
+  });
+
+  it("offers the agent's own choice until the conversation runs a model, then says why not", () => {
+    const { elements, controller, calls, window } = fixture();
+    const { effective: _effective, ...staged } = readyState();
+    controller.update(staged);
+    controller.open();
+    const row = elements.models.querySelector("button")!;
+    expect(row.textContent).toContain("Let OpenCode choose");
+    expect(row.getAttribute("aria-pressed")).toBe("false");
+    row.dispatchEvent(new window.Event("click", { bubbles: true }));
+    expect(calls.models).toEqual([undefined]);
+    expect(calls.variants).toEqual([undefined]);
+    expect(elements.models.querySelector("button")!.getAttribute("aria-pressed")).toBe("true");
+
+    controller.update(readyState());
+    expect(elements.models.textContent).not.toContain("Let OpenCode choose");
+    expect(elements.models.querySelector(".chat-configuration-note")!.textContent).toBe("To let OpenCode choose, start a new conversation.");
     controller.destroy();
   });
 });

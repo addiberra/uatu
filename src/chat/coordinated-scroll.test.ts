@@ -2396,6 +2396,16 @@ describe("coordinated scrolling", () => {
     f.event("scroll");
     expect(f.anchor.isPinned()).toBe(true);
   });
+  test("a resized box shows a following reader the end at once, and new content still eases", () => {
+    const f = fixture(() => "smooth");
+    f.owner.request(); f.flush(0);
+    f.resize(120);
+    f.owner.request(); f.flush(16);
+    expect(f.element.scrollTop).toBe(480);
+    f.grow(900);
+    f.owner.request(); f.flush(32);
+    expect(f.element.scrollTop).toBeLessThan(780);
+  });
   test("revealBy(0) preserves following when idle at the bottom with no catch-up, including fractional DPR", () => {
     const f = fixture(() => "smooth");
     f.owner.request(); f.flush(0);

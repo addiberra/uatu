@@ -272,7 +272,7 @@ export class TimelineRenderer {
         node.addEventListener("toggle", () => { if (node.hasAttribute("open")) materialize(); });
       }
       nameMessage(node, item, this.authors);
-      if (completedAssistant) decorateAssistantCopyActions(node);
+      if (item.type === "assistant_message") decorateCodeBlocks(node);
       // The entry rebuilt: its old node is discarded, with its visuals' zoom.
       if (entry) releaseChatVisuals(entry.node);
       entry?.node.remove();
@@ -1057,8 +1057,8 @@ function patchInPlace(entry: RenderedEntry, item: ConversationItem, completedAss
       if (focused && content.contains(focused)) focused.focus({ preventScroll: true });
     }
     entry.node.dataset.complete = String(completedAssistant);
-    if (completedAssistant) decorateAssistantCopyActions(entry.node);
-    else entry.node.querySelectorAll("[data-chat-copy]").forEach(control => control.remove());
+    if (!completedAssistant) entry.node.querySelectorAll("[data-chat-copy], [data-chat-wrap]").forEach(control => control.remove());
+    decorateCodeBlocks(entry.node);
     entry.item = item;
     return true;
   }
@@ -1176,9 +1176,12 @@ export function pendingSteerReplacementNote(queued: readonly QueuedMessage[]): s
   return `${steers.length} pending steer${steers.length === 1 ? "" : "s"} will be delivered together with your replacement.`;
 }
 
-function queuedTag(entry: QueuedMessage, heldAdmissionBlocked: boolean): string {
+// What a paused entry waits for. The next message wakes the queue: without
+// steering it joins the end, so the held messages go first; with steering the
+// order depends on how that message is delivered, so none is promised.
+function queuedTag(entry: QueuedMessage, context: QueueDockContext, heldAdmissionBlocked: boolean): string {
   if (entry.paused && heldAdmissionBlocked) return "Blocked by unconfirmed admission";
-  return entry.paused ? "Sends after your next message" : entry.delivery === "steer" ? "Next step" : "After this turn";
+  return entry.paused ? context.steering ? "Resumes when you send a message" : "Your next message sends this first" : entry.delivery === "steer" ? "Next step" : "After this turn";
 }
 
 // The entry's own actions, in rail order (switch or send first, then edit,
@@ -1211,7 +1214,7 @@ function renderQueued(entry: QueuedMessage, context: QueueDockContext, discrimin
       : entry.admissionUncertaintyId ? [["data-queue-discard", "Discard local record"]] : []
     : queuedActions(entry, context);
   const buttons = actions.map(([attribute, label]) => `<button type="button" class="chat-queued-action${attribute === "data-queue-remove" ? " chat-queued-remove" : ""}" aria-label="${escapeHtmlAttribute(`${label} “${message}”${discriminator === undefined ? "" : `, pending message ${discriminator}`}`)}" ${attribute}="${id}"${context.pendingActions?.has(entry.id) ? " disabled" : ""}>${escapeHtml(label)}</button>`).join("");
-  return `<article class="${classes}" role="listitem" data-chat-queued-id="${id}" data-delivery="${entry.delivery}"${entry.paused ? " data-paused" : ""}><div class="chat-queued-heading"><strong class="chat-queued-badge">${entry.delivery === "steer" ? "Steer" : "Queue"}</strong>${entry.unconfirmed ? '<span class="chat-queued-paused">Outcome unconfirmed</span>' : entry.paused ? '<span class="chat-queued-paused">Paused</span>' : ""}<small class="chat-queued-tag">${entry.unconfirmed ? "Do not repeat this pending message" : escapeHtml(queuedTag(entry, heldAdmissionBlocked))}</small></div>${renderMessageAttachments(entry.attachments)}${entry.text ? `<p>${escapeHtml(entry.text)}</p>` : ""}<footer class="chat-queued-row"><span class="chat-queued-actions">${buttons}</span></footer></article>`;
+  return `<article class="${classes}" role="listitem" data-chat-queued-id="${id}" data-delivery="${entry.delivery}"${entry.paused ? " data-paused" : ""}><div class="chat-queued-heading"><strong class="chat-queued-badge">${entry.delivery === "steer" ? "Steer" : "Queue"}</strong>${entry.unconfirmed ? '<span class="chat-queued-paused">Outcome unconfirmed</span>' : entry.paused ? '<span class="chat-queued-paused">Paused</span>' : ""}<small class="chat-queued-tag">${entry.unconfirmed ? "Do not repeat this pending message" : escapeHtml(queuedTag(entry, context, heldAdmissionBlocked))}</small></div>${renderMessageAttachments(entry.attachments)}${entry.text ? `<p>${escapeHtml(entry.text)}</p>` : ""}<footer class="chat-queued-row"><span class="chat-queued-actions">${buttons}</span></footer></article>`;
 }
 
 // Only pending-card shapes belong here. In particular, never move a live
@@ -1679,16 +1682,57 @@ function assistantMessageComplete(items: readonly ConversationItem[], index: num
   return !isLiveConversationStatus(status);
 }
 
-export function decorateAssistantCopyActions(container: HTMLElement): void {
+// The code blocks whose lines the reader wrapped, by message and position: a
+// rebuilt message keeps them.
+const wrappedCodeBlocks = new Set<string>();
+
+export function toggleCodeWrap(button: HTMLButtonElement): void {
+  const pre = button.closest("pre");
+  if (!pre) return;
+  const wrapped = !pre.hasAttribute("data-wrapped");
+  pre.toggleAttribute("data-wrapped", wrapped);
+  button.setAttribute("aria-pressed", String(wrapped));
+  const key = button.dataset.chatWrap!;
+  if (wrapped) wrappedCodeBlocks.add(key); else wrappedCodeBlocks.delete(key);
+}
+
+/**
+ * How many columns the first line of a code block takes, at most: a tab counts
+ * as 8 and a character outside Latin as 2. The styles compare it with the
+ * block's width to keep the line clear of the corner's buttons.
+ */
+export function firstLineColumns(code: string): number {
+  let columns = 0;
+  for (const character of code.slice(0, 500).split("\n", 1)[0]!) {
+    columns += character === "\t" ? 8 : character > "\u024f" ? 2 : 1;
+  }
+  return columns;
+}
+
+/** Keeps the corner of each code block clear, and adds Wrap and Copy once the message is complete. */
+export function decorateCodeBlocks(container: HTMLElement): void {
   const article = container.matches(".chat-assistant-message")
     ? container
     : container.querySelector<HTMLElement>(".chat-assistant-message");
-  if (!article || article.dataset.complete !== "true") return;
-  const content = article.querySelector<HTMLElement>(".chat-assistant-content");
-  if (!content) return;
-  for (const pre of content.querySelectorAll<HTMLPreElement>("pre")) {
+  const content = article?.querySelector<HTMLElement>(".chat-assistant-content");
+  if (!article || !content) return;
+  for (const [index, pre] of [...content.querySelectorAll<HTMLPreElement>("pre")].entries()) {
     if (pre.closest(".chat-visual")) continue;
-    if (!pre.querySelector(":scope > code") || pre.querySelector(":scope > [data-chat-copy='code']")) continue;
+    const code = pre.querySelector<HTMLElement>(":scope > code");
+    if (!code) continue;
+    // From the first streamed line on, so the buttons move nothing.
+    pre.style.setProperty("--chat-code-first-line", String(firstLineColumns(code.textContent ?? "")));
+    if (article.dataset.complete !== "true" || pre.querySelector(":scope > [data-chat-copy='code']")) continue;
+    const wrap = document.createElement("button");
+    wrap.type = "button";
+    wrap.className = "chat-copy-action chat-code-copy chat-code-wrap";
+    wrap.dataset.chatWrap = `${article.dataset.chatItemId ?? ""}:${index}`;
+    wrap.setAttribute("aria-label", "Wrap lines");
+    wrap.title = "Wrap long lines";
+    const wrapped = wrappedCodeBlocks.has(wrap.dataset.chatWrap);
+    wrap.setAttribute("aria-pressed", String(wrapped));
+    pre.toggleAttribute("data-wrapped", wrapped);
+    pre.append(wrap);
     const copy = document.createElement("button");
     copy.type = "button";
     copy.className = "chat-copy-action chat-code-copy";
@@ -2072,7 +2116,7 @@ function renderPermissionActions(item: Extract<ConversationItem, { type: "permis
     return `<div class="chat-request-actions">${item.choices.map(choice => `<button type="button" data-permission-choice="${escapeHtmlAttribute(choice.id)}"${choice.description ? ` title="${escapeHtmlAttribute(choice.description)}"` : ""}>${escapeHtml(choice.label)}</button>`).join("")}<button type="button" data-permission-outcome="rejected">Reject</button></div>`;
   }
   if (confirming) return renderAlwaysConfirmation(item, scope);
-  return `<div class="chat-request-actions"><button type="button" data-permission-outcome="approved-once">Allow once</button><button type="button" data-permission-outcome="approved-session">Allow always</button><button type="button" data-permission-outcome="rejected">Reject</button></div>${scope}`;
+  return `<div class="chat-request-actions"><button type="button" data-permission-outcome="approved-once" class="chat-primary-button">Allow once</button><button type="button" data-permission-outcome="rejected">Reject</button><button type="button" data-permission-outcome="approved-session">Allow always</button></div>${scope}`;
 }
 
 // The confirmation stage. What it lists is the agent's own future-approval
@@ -2186,7 +2230,7 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   const answers = item.outcome?.kind === "answered" ? item.outcome.answers : [];
   const answerText = (index: number) => answers[index]?.length ? answers[index]!.join(", ") : "No answer";
   const resolvedBody = item.questions.map((question, index) => `<p class="chat-request-asked">${escapeHtml(question.prompt)}${answers.length ? `<span class="chat-request-answer">${escapeHtml(answerText(index))}</span>` : ""}</p>`).join("");
-  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button></div></form>` : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the active request first.</p>` : resolvedBody;
+  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the active request first.</p>` : resolvedBody;
   const state = requestState(item.status, active);
   // What was chosen, not only that something was; a set of questions names each.
   const answered = answers.length === 0 ? "Answered"

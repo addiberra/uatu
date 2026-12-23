@@ -78,7 +78,17 @@ Focus SHALL NOT fall to the page body when Stop or a request's answer disables o
 
 ### Requirement: Request cards separate what is asked from how to answer
 
-A permission card SHALL show the command or resource in a padded code block, clear of its buttons. A question SHALL report a missing answer beside its options, and a finished question SHALL show the chosen answer.
+A permission card SHALL show the command or resource in a padded code block, clear of its buttons. Allow once SHALL be the primary button and Allow always SHALL stand apart from it. A question SHALL say what it still needs beside its unavailable Answer, and a finished one SHALL show the chosen answer.
+
+#### Scenario: A permission is asked
+- **WHEN** a permission card offers its choices
+- **THEN** Allow once comes first and is the only filled button, Reject follows it, and Allow always stands at the far side, on a row of its own where the card is narrow
+- **AND** in touch mode each is at least 44px high and wide
+
+#### Scenario: A question has no answer yet
+- **WHEN** the step on screen needs an answer and has none
+- **THEN** its Answer or Next button is marked unavailable, and a line beside it, which also describes the button, says what is missing
+- **AND** both change as soon as an option is chosen or text is typed, without moving the button
 
 #### Scenario: A question is submitted without a required answer
 - **WHEN** the user submits a question that still needs an answer
@@ -91,12 +101,20 @@ A permission card SHALL show the command or resource in a padded code block, cle
 
 ### Requirement: Chat text stays legible and its small controls reachable
 
-User and agent messages SHALL share one text family. Chat labels SHALL be at least 11px. Prompt-rail dots and step summaries SHALL be at least 24px high, and 44px in touch mode. The transcript SHALL have a short accessible name.
+User and agent messages SHALL share one text family. Chat labels SHALL be at least 11px. Prompt-rail dots and step summaries SHALL be at least 24px high, and 44px in touch mode; file names in text SHALL be at least 28px high there. The transcript SHALL have a short accessible name.
 
 #### Scenario: The prompt rail has less room than its dots need
 - **WHEN** the transcript is too short for the dots at their full height
 - **THEN** the dots close up and each stays its own target
 - **AND** the rail and its targets stay within the transcript, clear of the header and the message field
+
+#### Scenario: A rail dot is pointed at
+- **WHEN** the pointer rests on a dot or the keyboard focuses it
+- **THEN** a label beside it shows the beginning of the message without its markup
+
+#### Scenario: File names stand on neighboring lines
+- **WHEN** a reply in touch mode has file names on lines that follow each other
+- **THEN** each is its own target of at least 28px and none reaches into another
 
 #### Scenario: A narrow panel shows the configuration
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
@@ -136,7 +154,15 @@ A step's row SHALL name the command or file it acted on and carry an arrow that 
 
 #### Scenario: A line of code is wider than its block
 - **WHEN** a reply's code runs past the block's edge
-- **THEN** that edge is shaded until the reader has scrolled to the line's end
+- **THEN** the code fades out over the last 24px at that edge until the reader has scrolled to the line's end
+- **AND** the edge it was scrolled away from fades in the same way
+- **AND** a browser without scroll-driven animations shades the edge instead
+
+#### Scenario: The reader wraps a block's lines
+- **WHEN** the reader activates Wrap on a completed code block
+- **THEN** that block's long lines wrap, no other block changes, and the reading position stays
+- **AND** the control states that it is on, and activating it again restores the lines
+- **AND** Copy still writes the source line breaks
 
 ### Requirement: Streaming text does not repeat unrelated layout work
 
@@ -145,6 +171,21 @@ While reply text streams, Chat SHALL measure the work region and the prompt rail
 #### Scenario: Text streams under an unchanged work region
 - **WHEN** a reply grows and neither the work region's content nor its size changes
 - **THEN** the work region is not measured again
+
+### Requirement: An empty conversation says how to begin
+
+A conversation without messages SHALL name its agent, say what the agent can see, offer example prompts and name the main controls. An example SHALL fill the message field and MUST NOT send it.
+
+#### Scenario: The reader opens a conversation without messages
+- **WHEN** a conversation has no message, nothing pending and no error to report
+- **THEN** the transcript shows the introduction, starting at its first line however short the panel is
+- **AND** it names only controls and delivery that the agent and the UI mode have
+- **AND** it leaves with the first message
+
+#### Scenario: The reader picks an example
+- **WHEN** the reader activates an example
+- **THEN** its text is in the message field, after any draft that was there, with focus in the field
+- **AND** nothing is sent
 
 ## MODIFIED Requirements
 
@@ -282,9 +323,10 @@ Completed assistant code blocks SHALL offer safe, accessible, code-only copying 
 - **AND** no hover state is required to reveal it
 
 #### Scenario: The copy action covers no code
-- **WHEN** a code block shows its copy action, at any width and with any pointer
-- **THEN** the action has a row of its own above the first line of code, and every character of the code is visible or reachable by scrolling the block
-- **AND** the row is there while the block still streams, so completing the reply moves nothing
+- **WHEN** a code block shows its Wrap and Copy actions, at any width and with any pointer
+- **THEN** they lie in its top right corner, on the row of a first line that ends before them
+- **AND** a longer first line starts below them, so no character is covered at rest
+- **AND** the first line's place is the same while the block still streams, so completing the reply moves nothing
 
 #### Scenario: Copy feedback preserves geometry
 - **WHEN** a code-block copy succeeds or fails
@@ -467,6 +509,7 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 - **AND** Activating the relevant latest-content or latest-output control during streaming SHALL settle at the current bottom and continue following without oscillation between smooth movement and snapping.
 - **AND** Any upward manual scroll SHALL interrupt automatic movement immediately and pause following, even during movement initiated by a latest control.
 - **AND** Resize effects and programmatic scroll echoes MUST NOT change the reader's follow intent.
+- **AND** When the timeline itself is resized, by the split view, a panel or a rotation, a following reader SHALL see its end at once rather than an eased catch-up.
 - **AND** A shrinking layout or content extent MAY cause a legitimate position clamp without being treated as follow jitter or resuming paused following.
 
 #### Scenario: Paused reading or activated controls encounter layout changes
@@ -813,3 +856,273 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 - **WHEN** pending/worker details expand, collapse or settle while the reader is remotely scrolled or explicitly bottom-pinned
 - **THEN** the current reading anchor or explicit bottom-pin intention is preserved respectively
 - **AND** controls remain hit-testable after final layout reservation and reduced-motion handling
+
+### Requirement: Users can prompt, queue, and cancel the active conversation
+
+Users SHALL be able to submit content, queue follow-ups, edit or remove pending messages, and cancel active work without losing history or drafts. Pending input SHALL remain ordered beside the composer with frozen queued configuration; cancellation SHALL pause it, and fixed Send/Stop semantics SHALL prevent accidental delivery.
+
+#### Scenario: A user submits text or attachments while a conversation is running or its pending bound is reached
+- **WHEN** a user submits text or attachments to an idle or running conversation, including at its pending-message bound
+- **THEN** The Chat composer SHALL submit a message with content — non-empty text, at least one image attachment, or both — to the selected conversation and clearly distinguish ready, sending, running, interrupted, and failed states.
+- **AND** A prompt submitted while the conversation is running SHALL be held in a workspace-owned queue rather than delivered to the agent mid-turn.
+- **AND** The exception is a prompt the user explicitly submits as a steer to an agent that declares `steering`, which "OpenCode 2.x conversations can steer the running turn" governs.
+- **AND** Pending messages, steers and queued messages alike, SHALL be presented adjacent to the composer as one list in delivery order, with steers listed before queued messages.
+- **AND** Each SHALL be visibly labelled with its delivery and SHALL NOT appear as part of the running turn's timeline.
+- **AND** While the agent continues to stream output, pending messages SHALL remain adjacent to the composer rather than drifting into the transcript.
+- **AND** Pending messages SHALL be bounded per conversation, with steers and queued messages counted together.
+- **AND** A submission that would exceed the bound SHALL be refused without altering the pending messages, with the draft preserved.
+
+#### Scenario: A held prompt, skill, slash command, or /reload is delivered, edited, or removed
+- **WHEN** a held prompt, skill, slash command, or /reload is delivered, edited, or removed
+- **THEN** Every message held in the workspace's queue SHALL stay held until delivery, whatever its kind: prompts, skills, slash commands, and `/reload`.
+- **AND** When the running turn ends on its own, the workspace SHALL deliver held messages to the agent one at a time in submission order.
+- **AND** Each held message SHALL be delivered under the model, mode, and reasoning variant fixed at its submission.
+- **AND** A delivered message SHALL leave the dock and begin its own turn at the end of the timeline.
+- **AND** The user SHALL be able to remove any message that is still pending; a removed message is never delivered.
+- **AND** Removal of a message that has already been delivered SHALL be refused without altering the conversation.
+- **AND** The user SHALL be able to edit a pending message: the message leaves the dock under the same rules as removal, and the invoking client's composer receives its text and attachments.
+- **AND** A draft already in the composer SHALL NOT be mixed with the edited message; it is set aside as below.
+
+#### Scenario: The reader cancels work, later resumes a dormant queue, or encounters transport uncertainty
+- **WHEN** the reader cancels work, later resumes a dormant queue, or encounters transport uncertainty
+- **THEN** The user SHALL be able to cancel an active turn without deleting its completed history.
+- **AND** Cancellation SHALL NOT deliver pending messages.
+- **AND** They remain pending, removable, and visible, and are presented as paused.
+- **AND** The queue stays dormant until the user next submits a prompt, which joins the end of the queue and resumes delivery from its head.
+- **AND** The other ways out of the dormant state are switching an entry to steer and Send now.
+- **AND** Transport failure SHALL preserve the draft until acceptance is known; uncertain Hub steer actions follow the unconfirmed, no-automatic-replay contract below.
+
+#### Scenario: The reader uses Send, explicit Queue, Stop, or keyboard submission during cancellation
+- **WHEN** the reader uses Send, explicit Queue, Stop, or keyboard submission during cancellation
+- **THEN** Send SHALL remain visible while work runs and SHALL steer ordinary text on a steering agent, or queue when steering is unsupported.
+- **AND** Explicit Queue submission SHALL remain available through the existing hold and Alt/Option+Enter paths; commands and attachments SHALL retain mandatory queue semantics.
+- **AND** Send and explicit Queue remain usable without configuring a per-device default or using a delivery selector
+- **AND** A separate Stop button SHALL cancel active work without submitting or discarding an unsent draft.
+- **AND** Send SHALL be unavailable for an empty draft, during submission, or while a cancellation request is pending.
+- **AND** The shared submit path SHALL also refuse keyboard submission during cancellation, preserving the draft and discarding any one-shot delivery override from the refused attempt.
+
+#### Scenario: Visible Send works while busy for every agent
+- **WHEN** the user clicks or taps Send with a non-empty draft while work runs
+- **THEN** the draft is submitted with the selected delivery, or queued when the agent does not support steering
+- **AND** the running turn is not cancelled
+
+#### Scenario: Stop does not send the draft
+- **WHEN** the user activates Stop while work runs and an unsent draft exists
+- **THEN** only cancellation is requested and the draft remains intact
+
+#### Scenario: Keyboard submission cannot bypass pending cancellation
+- **WHEN** a cancellation request is pending and the user presses Enter or Option/Alt+Enter
+- **THEN** no prompt is sent and the draft remains intact
+- **AND** after cancellation settles, a normal submission uses fixed Steer rather than any Queue override from the refused attempt
+
+#### Scenario: Empty prompt is not submitted
+- **WHEN** the composer contains only whitespace and no pending attachments
+- **THEN** the send action is unavailable and no mutation is sent
+
+#### Scenario: An image-only message is submittable
+- **WHEN** the composer contains only whitespace but at least one pending attachment
+- **THEN** the send action is available and the message submits with empty text
+
+#### Scenario: Follow-up queues while the agent works
+- **WHEN** the user submits a prompt with queue delivery while the selected conversation is running
+- **THEN** the message is held by the workspace rather than delivered to the agent
+- **AND** it is presented adjacent to the composer, labelled as queued
+
+#### Scenario: Follow-up on an agent without steering always queues
+- **WHEN** the conversation's agent does not declare `steering` and the user submits a prompt while it is running
+- **THEN** the message is held and labelled as queued
+- **AND** no steer choice is offered
+
+#### Scenario: Commands always queue
+- **WHEN** the user submits a skill, a slash command, or `/reload` while the conversation is running, whatever the selected delivery
+- **THEN** it is held in the workspace's queue in submission order
+- **AND** it is not delivered to the agent mid-turn
+
+#### Scenario: Queued messages stay with the composer while output streams
+- **WHEN** the agent continues streaming output after messages were queued
+- **THEN** the pending messages remain adjacent to the composer
+- **AND** no pending message appears between items of the running turn
+
+#### Scenario: A queued message is delivered when the turn ends
+- **WHEN** the running turn completes on its own while messages are held
+- **THEN** the workspace delivers the oldest held message to the agent under its submission-time model, mode, and variant
+- **AND** it leaves the dock and starts its own turn at the end of the timeline
+
+#### Scenario: A queued message can be removed
+- **WHEN** the user removes a message that is still held
+- **THEN** it disappears from the dock on every client
+- **AND** it is never delivered to the agent
+
+#### Scenario: A full queue refuses further submissions
+- **WHEN** a conversation's pending steers and queued messages together are at the bound and the user submits another prompt while the agent works
+- **THEN** the submission is refused and the draft is preserved
+- **AND** the pending messages are unaffected
+
+#### Scenario: A queued message can be edited
+- **WHEN** the user edits a message that is still held
+- **THEN** it disappears from the dock on every client and is never delivered
+- **AND** the invoking client's composer receives its text and attachments
+
+#### Scenario: A message is edited while a draft is being written
+- **WHEN** the composer holds text or images and the user edits a pending message
+- **THEN** the composer holds the pending message alone, and a notice says that the other draft is kept and offers to switch to it
+- **AND** switching trades the two whole, as often as the user likes
+- **AND** the kept draft returns to the composer once the edited message is submitted, and its text survives a reload
+- **AND** a refused submission leaves both as they were
+
+#### Scenario: A third text would need a place
+- **WHEN** a draft is kept, the composer is not empty, and the user edits another pending message
+- **THEN** the message stays pending and Chat says that the current text has to be sent or cleared first
+
+#### Scenario: Removing an already-delivered message is refused
+- **WHEN** a removal arrives for a message the workspace has already delivered to the agent
+- **THEN** the removal is refused without altering the conversation
+- **AND** the client learns the message is no longer held
+
+#### Scenario: Cancellation preserves completed content
+- **WHEN** the user cancels a running turn
+- **THEN** OpenCode is asked to abort that turn without resuming
+- **AND** content and tool activity already received remain in the timeline with an interrupted outcome
+
+#### Scenario: Cancellation leaves the queue dormant
+- **WHEN** the user cancels a running turn while messages are pending
+- **THEN** the pending messages remain visible and removable, presented as paused
+- **AND** none of them is delivered as a consequence of the cancellation
+- **AND** each says that the user's next message resumes delivery, and for an agent without steering that it goes before that message
+
+#### Scenario: A new submission resumes a dormant queue
+- **WHEN** the user submits a prompt while the conversation is idle and messages are held from before a cancellation
+- **THEN** the new message joins the end of the queue
+- **AND** delivery resumes from the head of the queue in submission order
+
+#### Scenario: Submitting while idle sends at once
+- **WHEN** the conversation is idle and nothing is held
+- **THEN** a submitted prompt starts its turn immediately whatever the selected delivery
+
+#### Scenario: The surface names its agent
+- **WHEN** a conversation is open and the agent has reported its identity
+- **THEN** the surface names that agent
+- **AND** no user-visible text names a different agent
+- **AND** the name SHALL come from what the agent reports, and text presented to the user SHALL NOT assume a particular agent, so installing a different agent changes the name shown and nothing else
+
+#### Scenario: Ways of working are presented as modes
+- **WHEN** the agent offers more than one way of working, such as building and planning
+- **THEN** the user selects between them as modes
+- **AND** they are not labelled agents
+- **AND** "agent" SHALL name only the program Chat talks to
+
+#### Scenario: An undeclared proactive control leaves nothing behind
+- **WHEN** the agent does not declare the capability behind a control the surface offers the user to start an operation, such as a mode or model picker
+- **THEN** that control is absent from the surface
+- **AND** the controls for declared capabilities are unaffected
+- **AND** the control SHALL NOT be shown inert, empty or with an error in place of being absent
+- **AND** reactive interaction controls, which appear only in response to an agent-raised request, are governed by "Users can resolve agent interaction requests in context" instead
+
+### Requirement: Chat configuration uses one adaptive searchable picker
+
+Chat SHALL expose supported configuration through one adaptive searchable picker and summary trigger. Search SHALL use the available model inventory; staged values SHALL travel with the next prompt, and unknown or unavailable effective values MUST NOT become false selections.
+
+#### Scenario: The composer displays the active agent's supported configuration values
+- **WHEN** the composer displays the active agent's supported configuration values
+- **THEN** Chat SHALL expose model, mode, and reasoning configuration through one configuration trigger rather than separate composer controls.
+- **AND** The trigger SHALL summarize the displayed model when model selection is supported and SHALL have an accessible name that identifies every displayed configuration value.
+- **AND** A capability the active agent does not declare MUST be absent from both the trigger summary and picker.
+
+#### Scenario: The reader opens the configuration picker on desktop or touch
+- **WHEN** the reader opens the configuration picker on desktop or touch
+- **THEN** The picker SHALL use one interaction layer.
+- **AND** On desktop it SHALL remain constrained to the Chat panel and appear in relation to the trigger.
+- **AND** In touch mode it SHALL appear as a bottom sheet sized to the current visual viewport above global Chat navigation.
+- **AND** It MUST NOT open a second nested sheet for model selection.
+
+#### Scenario: The reader searches the available model inventory or receives no matching results
+- **WHEN** the reader searches the available model inventory or receives no matching results
+- **THEN** Model search SHALL operate on the already available model inventory and match case-insensitively across model name, provider name, provider identifier, and model identifier.
+- **AND** Results SHALL identify the human-readable model first, show provider and provider/model identifiers as secondary information, group available models by provider, expose a result count, and distinguish the displayed selection without relying on colour alone.
+- **AND** Empty groups SHALL disappear when filtering, and an empty result SHALL be stated explicitly.
+
+#### Scenario: The reader changes configuration or the effective model is unknown or unavailable
+- **WHEN** the reader changes configuration or the effective model is unknown or unavailable
+- **THEN** Choosing model, mode, or reasoning SHALL update the displayed staged configuration immediately and SHALL preserve the existing rule that staged values travel with the next prompt.
+- **AND** An unavailable effective value SHALL remain identifiable but MUST NOT be offered as a newly selectable value.
+- **AND** Where no explicit model override exists, the picker SHALL describe the agent-controlled choice without claiming a model Uatu does not know.
+
+#### Scenario: Desktop opens one anchored configuration panel
+- **WHEN** a desktop user activates the configuration trigger
+- **THEN** one configuration panel opens within the Chat panel's usable bounds
+- **AND** model search, mode, and applicable reasoning controls are available in that panel
+
+#### Scenario: Touch opens one viewport-aware bottom sheet
+- **WHEN** a touch user activates the configuration trigger
+- **THEN** one bottom sheet opens above Chat navigation within the current visual viewport
+- **AND** focusing model search keeps the sheet operable above the software keyboard
+
+#### Scenario: Search matches model identity fields
+- **WHEN** the user enters text matching a model name, provider name, provider id, or model id with different letter casing
+- **THEN** the corresponding model remains in the filtered result list
+- **AND** the result count reflects the filtered inventory
+
+#### Scenario: The search narrows the list
+- **WHEN** the user types in the model search
+- **THEN** the picker keeps its height, so the search field does not move
+- **AND** Enter chooses the first match and does nothing when there is none
+
+#### Scenario: A model is chosen
+- **WHEN** the user chooses a model
+- **THEN** focus stays on that model and the list does not scroll
+- **AND** the chosen model looks different from one the pointer rests on
+
+#### Scenario: The user leaves the choice to the agent
+- **WHEN** the conversation has no effective model and the user has staged one
+- **THEN** the agent-controlled choice can be chosen again
+- **WHEN** the conversation has an effective model, which a prompt without a model would keep
+- **THEN** the picker says that a new conversation lets the agent choose
+
+#### Scenario: Search has no matches
+- **WHEN** no model matches the search text
+- **THEN** the picker states that no models match
+- **AND** it does not show empty provider groups
+
+#### Scenario: Selection remains staged until the next prompt
+- **WHEN** the user changes the model, mode, or reasoning and closes the picker
+- **THEN** the composer trigger reflects the staged configuration
+- **AND** the next prompt carries that configuration under the existing conversation configuration rules
+
+#### Scenario: Current unavailable model remains honest
+- **WHEN** a conversation reports a current model that is absent from the available inventory
+- **THEN** the picker identifies that current model as unavailable
+- **AND** it does not allow the unavailable value to be selected as a new override
+
+#### Scenario: Undeclared configuration capability is absent
+- **WHEN** the active agent does not declare model, mode, or reasoning support
+- **THEN** the corresponding value and control are absent from the picker
+- **AND** other declared configuration capabilities remain usable
+
+#### Scenario: Picker focus is contained and restored
+- **WHEN** the user opens the picker, navigates results with the keyboard, and dismisses it
+- **THEN** focus remains within the open picker
+- **AND** dismissal returns focus to the configuration trigger
+
+### Requirement: Conversation file references navigate through UatuCode safely
+
+Workspace-relative file references in assistant content or normalized file-change activity SHALL offer Preview navigation for targets within watched roots and reveal supplied lines on activation. Desktop navigation MUST NOT hide, collapse or resize Chat; touch SHALL switch to Preview, and Back SHALL return to the conversation. Outside-root absolute paths, traversal attempts and unresolved targets MUST NOT become navigable workspace links.
+
+#### Scenario: A user activates a file reference in assistant content or normalized file-change activity
+- **WHEN** assistant content or normalized file-change activity displays a file reference, or the user activates it
+- **THEN** Workspace-relative file references in assistant content or normalized file-change activity SHALL offer navigation to the corresponding UatuCode document preview when the target is within the watched roots.
+- **AND** Activating such a reference SHALL open the document in Preview and reveal the referenced line when supplied; in desktop mode this MUST NOT hide, collapse, or resize the Chat panel, and in touch mode it SHALL switch to the Preview tab.
+- **AND** Absolute paths outside the watched roots, traversal attempts, and unresolved targets MUST NOT be exposed as navigable workspace links.
+
+#### Scenario: Assistant references a watched source line
+- **WHEN** assistant content references `src/app.ts:42` and that file is in the watched workspace
+- **THEN** activating the reference opens that document in Preview at line 42
+- **AND** in desktop mode the conversation remains visible beside it
+
+#### Scenario: Back from a file opened in touch mode
+- **WHEN** a reference opened in touch mode brought Preview forward and the reader goes back
+- **THEN** Chat is in front again at the conversation, also when the document was already the one shown
+- **AND** going forward again brings Preview with the file
+
+#### Scenario: Outside path is not navigable
+- **WHEN** provider output references an absolute path outside every watched root or contains traversal outside the workspace
+- **THEN** Chat renders it as inert text rather than a UatuCode navigation action

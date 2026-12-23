@@ -30,7 +30,7 @@ import { activeInteractionRequests } from "./interaction-order";
 import { insertCommand, localHistoryOperation, matchingCommands, parsePromptSlashCommand, sideQuestionOperation, slashCommandQuery, type LocalHistoryOperation } from "./slash-commands";
 import { LatestRefresh } from "./latest-refresh";
 import { navigateWorkspaceFileReference, resolveWorkspaceFileReference } from "./file-references";
-import { READER_CLOSED, QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, decorateAttachmentImages, decorateFileLinks, formatElapsed, latestTodoEntries, questionStepLabel, statusLabel, subagentEntries, workingLabel } from "./timeline-renderer";
+import { READER_CLOSED, QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, decorateAttachmentImages, decorateFileLinks, toggleCodeWrap, formatElapsed, latestTodoEntries, questionStepLabel, statusLabel, subagentEntries, workingLabel } from "./timeline-renderer";
 import { backgroundTasksByTool, runningBackgroundTasks } from "./background-tasks";
 import { pausedStatusLabel, pausedWakeups, pendingWakeups, scheduledStatusLabel, wakeupFireTime } from "./scheduled-wakeups";
 import { CompactDisclosure, compactWorkers, workerSummary, type CompactWorker } from "./compact-work";
@@ -66,6 +66,7 @@ import {
 } from "./projection";
 import type { AgentChatStatus, ChatAgent, ChatCapability, ChatMode, ChatAvailability, ChatCommand, ChatLoginState, ChatModel, ConversationConfiguration, ConversationItem, ConversationSnapshot, ConversationSummary, ContextReportItem, MessageDelivery, ModelSelection, PermissionOutcome, QuestionOutcome, SessionTotals } from "./types";
 import { formatDiagnostics } from "./diagnostics";
+import { promptSnippet } from "./prompt-snippet";
 import { markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
 import { agentControlledModelLabel, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController } from "./configuration-picker";
 import { loginActionElement, loginActionFor, type LoginAction } from "./login-action";
@@ -94,6 +95,8 @@ type StoredStage = { choice: ConversationConfiguration; over: ConversationConfig
 type Presentation = {
   selectedId?: string;
   drafts: Record<string, string>;
+  // Drafts set aside while a pending message is edited (Composer).
+  keptDrafts: Record<string, string>;
   expanded: string[];
   anchors: Record<string, TimelineAnchor | Extract<TimelinePosition, { kind: "paused" }>>;
   workingSince: Record<string, number>;
@@ -125,7 +128,7 @@ type Announcer = ((message: string, error?: boolean) => void) & {
   spoken: Set<() => void>;
 };
 
-const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {}, staged: {} };
+const EMPTY_PRESENTATION: Presentation = { drafts: {}, keptDrafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {}, staged: {} };
 
 export function initChat(api = new ChatApiClient()): void {
   let notificationTarget = notificationConversation(window.location?.search ?? "");
@@ -195,6 +198,7 @@ export function initChat(api = new ChatApiClient()): void {
   const configurationVariantSection = document.querySelector<HTMLElement>("#chat-configuration-variant-section");
   const configurationVariant = document.querySelector<HTMLSelectElement>("#chat-configuration-variant");
   const composerStatus = document.querySelector<HTMLElement>("#chat-composer-status");
+  const keptDraftNotice = document.querySelector<HTMLElement>("#chat-kept-draft");
   const loginNotice = document.querySelector<HTMLElement>("#chat-login-notice");
   const rateLimitLive = document.querySelector<HTMLElement>("#chat-rate-limit-live");
   const planUsage = document.querySelector<HTMLDetailsElement>("#chat-plan-usage");
@@ -1074,6 +1078,7 @@ export function initChat(api = new ChatApiClient()): void {
     // boot must not wipe every stored draft.
     if (conversations.length > 0) {
       for (const key of Object.keys(presentation.drafts)) if (!known.has(key)) delete presentation.drafts[key];
+      for (const key of Object.keys(presentation.keptDrafts)) if (!known.has(key)) delete presentation.keptDrafts[key];
       for (const key of Object.keys(presentation.anchors)) if (!known.has(key)) delete presentation.anchors[key];
       for (const key of Object.keys(presentation.workingSince)) if (!known.has(key)) delete presentation.workingSince[key];
       for (const key of Object.keys(presentation.dismissedSubagents)) if (!known.has(key)) delete presentation.dismissedSubagents[key];
@@ -1591,6 +1596,24 @@ export function initChat(api = new ChatApiClient()): void {
   let requestObserver: IntersectionObserver | null = null;
   let observedRequestCard: Element | null = null;
   let requestTargetVisible = false;
+  // Chat opening or placing its end moves the card within a few frames. The
+  // pill waits that out, so it does not flash over a request about to be shown.
+  let requestTargetAway = false;
+  let requestAwayTimer: ReturnType<typeof setTimeout> | null = null;
+  const settleRequestTarget = (visible: boolean) => {
+    requestTargetVisible = visible;
+    if (visible) {
+      requestTargetAway = false;
+      if (requestAwayTimer !== null) clearTimeout(requestAwayTimer);
+      requestAwayTimer = null;
+    } else if (!requestTargetAway) {
+      requestAwayTimer ??= setTimeout(() => {
+        requestAwayTimer = null;
+        requestTargetAway = true;
+        syncRequestsJumpVisibility();
+      }, 300);
+    }
+  };
   const syncRequestsJumpVisibility = () => {
     if (!requestsJump) return;
     // A parent card keeps intersecting the parent timeline while the
@@ -1601,7 +1624,7 @@ export function initChat(api = new ChatApiClient()): void {
     // observed in the drill-down's own timeline is the layer's own business
     // and is unaffected.
     const buried = Boolean(drilldown && !drilldown.hidden) && Boolean(observedRequestCard && items.contains(observedRequestCard));
-    requestsJump.hidden = outstandingCount === 0 || (requestTargetVisible && !buried);
+    requestsJump.hidden = outstandingCount === 0 || !buried && (requestTargetVisible || !requestTargetAway);
   };
   /**
    * One observer, on the card the pill currently points at. It is torn down
@@ -1618,19 +1641,26 @@ export function initChat(api = new ChatApiClient()): void {
     observedRequestCard = card;
     requestObserver?.disconnect();
     requestObserver = null;
+    if (requestAwayTimer !== null) clearTimeout(requestAwayTimer);
+    requestAwayTimer = null;
     requestTargetVisible = false;
-    if (!card || typeof IntersectionObserver !== "function") return;
+    requestTargetAway = false;
+    if (!card || typeof IntersectionObserver !== "function") {
+      requestTargetAway = true;
+      return;
+    }
     requestObserver = new IntersectionObserver(entries => {
       const entry = entries.at(-1);
-      if (!entry) return;
+      // A closed or hidden Chat shows nothing, which says nothing about the card.
+      if (!entry || entry.rootBounds?.height === 0) return;
       // Half the card, or half of what the timeline can show — a sliver of a
       // card crossing the edge leaves its answer field and its Answer/Reject
       // controls off screen, and the pill is the only way back to them. The
       // dense threshold list is what has the rule re-evaluated as the card
       // scrolls rather than only as it enters and leaves.
-      requestTargetVisible = entry.isIntersecting
+      settleRequestTarget(entry.isIntersecting
         && (entry.intersectionRatio >= 0.5
-          || (entry.rootBounds ? entry.intersectionRect.height >= entry.rootBounds.height / 2 : false));
+          || (entry.rootBounds ? entry.intersectionRect.height >= entry.rootBounds.height / 2 : false)));
       syncRequestsJumpVisibility();
     }, { root: timeline, threshold: Array.from({ length: 21 }, (_, index) => index / 20) });
     requestObserver.observe(card);
@@ -1806,6 +1836,36 @@ export function initChat(api = new ChatApiClient()): void {
     contextUsage.hidden = false;
   };
 
+  // What a conversation shows before its first message.
+  const emptyState = document.querySelector<HTMLElement>("#chat-empty");
+  const syncEmptyState = () => {
+    if (!emptyState) return;
+    emptyState.hidden = !projection || projection.items.length > 0 || projection.acceptedDrafts.length > 0 || projection.queued.length > 0
+      || projection.olderCursor !== undefined || isLiveConversationStatus(projection.status);
+    if (emptyState.hidden) return;
+    const name = displayAgentName() ?? "The agent";
+    setText(emptyState.querySelector(".chat-empty-title")!, `Ask ${displayAgentName() ?? "the agent"} about this workspace`);
+    setText(emptyState.querySelector(".chat-empty-scope")!, `${name} can read the files here. ${declares("modes") ? "Its mode decides" : "Its own settings decide"} when it may edit them or run commands.`);
+    const keys = [
+      steersWhileBusy(declares) ? "Send a message while it works to steer it, or queue one for the next turn." : "Send a message while it works and it waits its turn.",
+      "Stop ends the reply and keeps what is there.",
+      ...(declares("commands") ? ["Type / to see commands."] : []),
+    ];
+    const list = emptyState.querySelector(".chat-empty-keys")!;
+    if ([...list.children].map(line => line.textContent).join("\n") !== keys.join("\n")) {
+      list.replaceChildren(...keys.map(key => Object.assign(document.createElement("li"), { textContent: key })));
+    }
+  };
+  emptyState?.addEventListener("click", event => {
+    const example = (event.target as Element).closest("[data-chat-example]")?.textContent;
+    if (!example || !projection || input.disabled) return;
+    // An example never replaces words the user has written.
+    composer.edit(input.value.trim() ? `${input.value.trimEnd()}\n${example}` : example);
+    syncControls();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+
   const promptRail = document.querySelector<HTMLElement>("#chat-prompt-rail");
   // Built once the surfaces it watches are known; see "observer =" below.
   let observer: ResizeObserver | null = null;
@@ -1860,8 +1920,8 @@ export function initChat(api = new ChatApiClient()): void {
       dot.type = "button";
       dot.className = "chat-prompt-dot";
       dot.dataset.promptTarget = prompt.id;
-      const snippet = prompt.text.replace(/\s+/g, " ").trim().slice(0, 60);
-      dot.title = snippet;
+      const snippet = promptSnippet(prompt.text);
+      dot.dataset.prompt = snippet;
       dot.setAttribute("aria-label", `Jump to: ${snippet}`);
       return dot;
     }));
@@ -1899,8 +1959,7 @@ export function initChat(api = new ChatApiClient()): void {
 
   // The rail scrubs like an iOS scroll index: press anywhere on it to see
   // which prompt a dot is, slide to preview others (the timeline follows
-  // live), release to land. A floating label carries the prompt text, since
-  // a title tooltip is unreachable on touch.
+  // live), release to land. A floating label carries the prompt text.
   const railLabel = document.createElement("div");
   railLabel.id = "chat-prompt-rail-label";
   railLabel.className = "chat-prompt-rail-label";
@@ -1951,13 +2010,27 @@ export function initChat(api = new ChatApiClient()): void {
     node.classList.add("is-jump-target");
   };
 
+  const nameDot = (dot: HTMLElement) => {
+    const rect = dot.getBoundingClientRect();
+    railLabel.textContent = dot.dataset.prompt ?? "";
+    railLabel.style.top = `${(rect.top + rect.bottom) / 2 - surface.getBoundingClientRect().top}px`;
+    railLabel.hidden = false;
+  };
+  // The same label names a dot under the mouse or with keyboard focus.
+  const nameDotOf = (event: Event) => {
+    const dot = (event.target as Element).closest<HTMLElement>("[data-prompt-target]");
+    if (dot && !scrubbedDot) nameDot(dot);
+  };
+  const unnameDot = () => { if (!scrubbedDot) railLabel.hidden = true; };
+  promptRail?.addEventListener("pointerover", event => { if (event.pointerType === "mouse") nameDotOf(event); });
+  promptRail?.addEventListener("pointerleave", unnameDot);
+  promptRail?.addEventListener("focusin", event => { if ((event.target as Element).matches(":focus-visible")) nameDotOf(event); });
+  promptRail?.addEventListener("focusout", unnameDot);
+
   const scrubTo = (dot: HTMLElement) => {
     promptRail?.querySelector(".is-scrubbing")?.classList.remove("is-scrubbing");
     dot.classList.add("is-scrubbing");
-    const rect = dot.getBoundingClientRect();
-    railLabel.textContent = dot.title;
-    railLabel.style.top = `${(rect.top + rect.bottom) / 2 - surface.getBoundingClientRect().top}px`;
-    railLabel.hidden = false;
+    nameDot(dot);
     jumpToPrompt(dot.dataset.promptTarget!, false);
   };
 
@@ -2088,6 +2161,7 @@ export function initChat(api = new ChatApiClient()): void {
     syncOutstandingRequests();
     syncContextIndicator();
     syncPromptRail();
+    syncEmptyState();
     parentScroll.request(newContent);
     latestButton.hidden = !anchor.hasUnseen();
     syncControls();
@@ -2271,6 +2345,11 @@ export function initChat(api = new ChatApiClient()): void {
       if (activeConversationId() === id && input.value !== text) { input.value = text; slashQueryActive = false; autosize(input); }
       save();
     },
+    readKept: id => presentation.keptDrafts[id] ?? "",
+    writeKept: (id, text) => {
+      if (text) presentation.keptDrafts[id] = text; else delete presentation.keptDrafts[id];
+      save();
+    },
   }, {
     changed: (change, id) => {
       if (change === "draft") closeCommandMenu();
@@ -2290,6 +2369,9 @@ export function initChat(api = new ChatApiClient()): void {
     heldByHold: () => queueDiscovery.accepted(true),
     intoTranscript: () => parentScroll.latest(),
   });
+  const keptDraftSwap = keptDraftNotice?.querySelector("button");
+  keptDraftSwap?.addEventListener("mousedown", event => keepTouchComposerFocus(event));
+  keptDraftSwap?.addEventListener("click", () => composer.swapKeptDraft());
   const currentPendingAttachments = () => composer.pendingAttachments();
   const currentUnavailableAttachments = () => composer.unavailableAttachments();
   const noteAttachmentRefusal = (id: string, count = 1) => composer.noteAttachmentRefusal(id, count);
@@ -2924,6 +3006,7 @@ export function initChat(api = new ChatApiClient()): void {
       setText(stop, workers ? "Stop parent" : "Stop");
       stop.title = workers ? "Stop the parent and still-blocking work. Detached workers continue; their later notifications can wake the parent again." : "Stop";
     }
+    if (keptDraftNotice) keptDraftNotice.hidden = !composer.hasKeptDraft(activeId);
     if (actionFeedback) {
       const note = activeId ? composer.feedback(activeId) : "";
       actionFeedback.hidden = !note;
@@ -3072,12 +3155,14 @@ export function initChat(api = new ChatApiClient()): void {
       models,
       modes,
       configuration,
+      effective: projection?.configuration,
       // An empty list with no usable login says why, and how to fix it.
       ...(models.length === 0 && contextLoginState() === "missing" ? { emptyNotice: { message: "No provider is logged in.", action: contextLoginAction() } } : {}),
     });
     syncAttachControl();
     syncControls();
     syncOpeningLine();
+    syncEmptyState();
   };
 
   // The opening line of a conversation just created names what it runs, for as
@@ -4434,13 +4519,19 @@ export function initChat(api = new ChatApiClient()): void {
       event.preventDefault();
     });
     container.addEventListener("click", event => {
-      const target = (event.target as Element).closest<HTMLElement>("[data-file-ref], [data-permission-outcome], [data-permission-choice], [data-permission-confirm], [data-permission-cancel], [data-question-reject], [data-open-conversation], [data-chat-copy], [data-history-revert]");
+      const target = (event.target as Element).closest<HTMLElement>("[data-file-ref], [data-permission-outcome], [data-permission-choice], [data-permission-confirm], [data-permission-cancel], [data-question-reject], [data-open-conversation], [data-chat-copy], [data-chat-wrap], [data-history-revert]");
       if (!target) return;
       if (target instanceof HTMLButtonElement && target.dataset.chatCopy) {
         const pre = target.closest("pre");
         const code = pre?.querySelector(":scope > code");
         if (!pre || !code) return;
         void copyChatText(target, codeBlockCopyText(pre, code), message => { copyStatus.textContent = message; });
+        return;
+      }
+      if (target instanceof HTMLButtonElement && target.dataset.chatWrap) {
+        const itemId = target.closest<HTMLElement>("[data-chat-item-id]")?.dataset.chatItemId;
+        if (itemId !== undefined) scroll.beforeMutation(itemId);
+        toggleCodeWrap(target);
         return;
       }
       const source = sourceProjection();
@@ -6507,6 +6598,7 @@ function readPresentation(storage: Storage | null): Presentation {
       lastAgentId: typeof value.lastAgentId === "string" ? value.lastAgentId : undefined,
       receiptView: parseReceiptView(value.receiptView),
       drafts: value.drafts && typeof value.drafts === "object" ? value.drafts : {},
+      keptDrafts: value.keptDrafts && typeof value.keptDrafts === "object" ? value.keptDrafts : {},
       expanded: Array.isArray(value.expanded) ? value.expanded.filter(item => typeof item === "string") : [],
       anchors: parseStoredPositions(value.anchors),
       workingSince: parseStoredTimestamps(value.workingSince),

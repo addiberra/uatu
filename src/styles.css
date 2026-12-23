@@ -7674,7 +7674,13 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 
 /* The choices stand clear of what they decide about. */
 .chat-request-actions {
+  flex-wrap: wrap;
   margin-top: 0.75rem;
+}
+
+/* A standing permission stands apart from answering this one request. */
+.chat-request-actions > [data-permission-outcome="approved-session"] {
+  margin-left: auto;
 }
 
 .chat-conversation-unseen-count,
@@ -7699,6 +7705,7 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 .chat-conversation-waiting {
   display: flex;
   align-items: center;
+  justify-content: center;
   white-space: nowrap;
 }
 
@@ -7914,6 +7921,11 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 
 html[data-ui-mode="touch"] .chat-request[data-request-state="resolved"] {
   padding-block: 0;
+}
+
+html[data-ui-mode="touch"] :is(.chat-request-actions button, .chat-question-tab) {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 html[data-ui-mode="touch"] .chat-request > summary {
@@ -8502,38 +8514,88 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   position: relative;
 }
 
-/* The Copy button has a row of its own above the code, from the first
-   streamed line on, so it never covers a character and its arrival at the
-   end of the reply moves nothing. A visual's source has no button. */
+/* Wrap and Copy lie in the block's top right corner. A first line that ends
+   before them shares their row; when the block is too narrow for that, the
+   code starts below them, so no character is covered. The renderer states the
+   first line's columns from the first streamed line on. A visual's source has
+   neither button. */
 .chat-assistant-content pre:has(> code):not(.chat-visual *) {
   --chat-code-copy-size: 1.5rem;
-  padding: calc(var(--chat-code-copy-size) + 0.4rem) 0 0;
+  --chat-code-copy-width: 2.75rem;
+  container-type: inline-size;
+  padding: 0;
 }
 
 @media (hover: none), (pointer: coarse) {
   .chat-assistant-content pre:has(> code):not(.chat-visual *) {
-    --chat-code-copy-size: 2.5rem;
+    --chat-code-copy-size: 2.75rem;
+    min-height: var(--chat-code-copy-size);
   }
 }
 
-/* The code scrolls sideways under a button that stays. A shade at an edge
-   says that a line goes on past it: the shades stay put, and the covers over
-   them scroll with the code, so an edge the code ends at shows none. */
+@property --chat-code-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --chat-code-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes chat-code-fade-start {
+  from { --chat-code-fade-start: 0px; }
+  to { --chat-code-fade-start: 24px; }
+}
+
+@keyframes chat-code-fade-end {
+  from { --chat-code-fade-end: 24px; }
+  to { --chat-code-fade-end: 0px; }
+}
+
+/* The code scrolls sideways under buttons that stay. At an edge a line goes
+   on past, the code fades into the block over 24px; the block's own scroll
+   position drives it, so an edge the code ends at does not fade. */
 .chat-assistant-content pre:not(.chat-visual *) > code {
-  /* The block's own grey, from github-markdown-css. */
-  --chat-code-bg: light-dark(#f6f8fa, #151b23);
-  --chat-code-shade: light-dark(rgb(31 35 40 / 22%), rgb(0 0 0 / 70%));
+  --chat-code-first-line-overlap: calc(var(--chat-code-first-line, 0) * 1ch + 0.8rem + 0.4rem + 2 * var(--chat-code-copy-width) - 100cqw);
   display: block;
-  padding: 0.1rem 0.8rem 0.7rem;
+  padding: 0.55rem 0.8rem 0.7rem;
+  padding-top: clamp(0.55rem, var(--chat-code-first-line-overlap) * 999, 1.9rem);
   border-radius: 0;
   overflow-x: auto;
   scrollbar-width: thin;
-  background:
-    linear-gradient(to right, var(--chat-code-bg) 40%, transparent) left / 2.5rem 100% no-repeat local,
-    linear-gradient(to left, var(--chat-code-bg) 40%, transparent) right / 2.5rem 100% no-repeat local,
-    linear-gradient(to right, var(--chat-code-shade), transparent) left / 0.75rem 100% no-repeat scroll,
-    linear-gradient(to left, var(--chat-code-shade), transparent) right / 0.75rem 100% no-repeat scroll,
-    var(--chat-code-bg);
+}
+
+.chat-assistant-content pre[data-wrapped] > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  .chat-assistant-content pre:not([data-wrapped], .chat-visual *) > code {
+    mask-image: linear-gradient(to right, transparent, #000 var(--chat-code-fade-start), #000 calc(100% - var(--chat-code-fade-end)), transparent);
+    animation: chat-code-fade-start linear both, chat-code-fade-end linear both;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range: 0px 24px, calc(100% - 24px) 100%;
+  }
+}
+
+/* Without scroll-driven animations a light shade behind the code says the
+   same: the shades stay put, and the covers over them scroll with the code. */
+@supports not (animation-timeline: scroll(self inline)) {
+  .chat-assistant-content pre:not(.chat-visual *) > code {
+    /* The block's own grey, from github-markdown-css. */
+    --chat-code-bg: light-dark(#f6f8fa, #151b23);
+    --chat-code-shade: light-dark(rgb(31 35 40 / 12%), rgb(0 0 0 / 45%));
+    background:
+      linear-gradient(to right, var(--chat-code-bg) 40%, transparent) left / 3rem 100% no-repeat local,
+      linear-gradient(to left, var(--chat-code-bg) 40%, transparent) right / 3rem 100% no-repeat local,
+      linear-gradient(to right, var(--chat-code-shade), transparent) left / 24px 100% no-repeat scroll,
+      linear-gradient(to left, var(--chat-code-shade), transparent) right / 24px 100% no-repeat scroll,
+      var(--chat-code-bg);
+  }
 }
 
 .chat-copy-action {
@@ -8590,26 +8652,37 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   display: none;
 }
 
-/* The words and the look of a document's Copy button. A fixed width keeps
-   the block still while it reports. */
+/* The words of a document's Copy button. A fixed width keeps the block still
+   while it reports. */
 .chat-code-copy {
   position: absolute;
   z-index: 1;
-  top: 0.25rem;
+  top: 0.4rem;
   right: 0.4rem;
-  width: 4.25rem;
+  width: var(--chat-code-copy-width);
   height: var(--chat-code-copy-size);
   min-height: 0;
-  border-color: var(--border-soft);
+  border-color: transparent;
   border-radius: 0.3rem;
+  background: transparent;
   font-size: 0.7rem;
   font-weight: 500;
 }
 
+.chat-code-wrap {
+  right: calc(0.4rem + var(--chat-code-copy-width));
+}
+
+.chat-code-wrap[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+/* The target is taller than its line: the word stays on the first one. */
 @media (hover: none), (pointer: coarse) {
   .chat-code-copy {
-    border-color: transparent;
-    background: transparent;
+    place-items: start center;
+    top: 0;
+    padding-top: 0.75rem;
   }
 }
 
@@ -8621,6 +8694,10 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   border: 0;
   font: inherit;
   transform: none;
+}
+
+.chat-code-copy.chat-code-wrap::before {
+  content: "Wrap";
 }
 
 .chat-code-copy[data-state="copied"]::before {
@@ -8643,9 +8720,12 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   color: var(--danger, #cf4f57);
 }
 
-.chat-code-copy:hover {
-  color: var(--text-strong);
-  background: var(--surface-subtle);
+/* A tap leaves its hover behind, and the taller target reaches over code. */
+@media (hover: hover) and (pointer: fine) {
+  .chat-code-copy:hover {
+    color: var(--text-strong);
+    background: var(--surface-subtle);
+  }
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -8654,6 +8734,70 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
     height: 2.5rem;
     min-height: 2.5rem;
   }
+}
+
+/* Before the first message. */
+.chat-empty {
+  max-width: 28rem;
+  /* It scrolls itself: the timeline stays at its end, which would hide the
+     beginning of this in a short panel. */
+  max-height: 100%;
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 1.5rem 0 0;
+  color: var(--text-subtle);
+  font-size: 0.9em;
+  line-height: 1.5;
+}
+
+.chat-empty[hidden] {
+  display: none;
+}
+
+.chat-empty p {
+  margin: 0 0 0.35rem;
+}
+
+.chat-empty .chat-empty-title {
+  color: var(--text-strong);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.chat-empty ul {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-empty-examples {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.chat-empty-examples button {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.55rem;
+  color: var(--text-strong);
+  background: var(--surface-raised);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-empty-examples button:hover {
+  background: var(--surface-muted);
+}
+
+html[data-ui-mode="touch"] .chat-empty-examples button {
+  min-height: 44px;
+}
+
+.chat-empty-keys li + li {
+  margin-top: 0.2rem;
 }
 
 .chat-load-older {
@@ -8999,12 +9143,14 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 /* The row opens: the same arrow as a group's line. */
 .chat-activity > summary::before {
   content: "▸";
+  content: "▸" / "";
   flex: 0 0 auto;
   font-size: 0.8em;
 }
 
 .chat-activity[open] > summary::before {
   content: "▾";
+  content: "▾" / "";
 }
 
 /* Absence of a status IS "completed". Only work still running or actually
@@ -9020,10 +9166,11 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 
 .chat-request summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-height: 24px;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.25rem 1rem;
   cursor: pointer;
   color: var(--text-strong);
 }
@@ -10571,6 +10718,8 @@ html[data-ui-mode="touch"] .plan-meter {
   display: flex;
   flex-direction: column;
   max-height: var(--chat-configuration-max-height);
+  /* The height it had when a search began, so the field stays put. */
+  min-height: min(var(--chat-configuration-held-height, 0px), var(--chat-configuration-max-height));
 }
 
 .chat-configuration-header {
@@ -10650,10 +10799,20 @@ html[data-ui-mode="touch"] .plan-meter {
   cursor: pointer;
 }
 
-.chat-configuration-model:hover,
-.chat-configuration-model:focus-visible,
-.chat-configuration-model[aria-pressed="true"] {
+.chat-configuration-model:hover:not(:disabled) {
+  background: var(--surface-muted);
+}
+
+/* Blue says chosen, and only that. */
+.chat-configuration-model[aria-pressed="true"],
+.chat-configuration-model[aria-pressed="true"]:hover:not(:disabled) {
   background: var(--accent-soft);
+}
+
+.chat-configuration-note {
+  margin: 0.5rem 0 0;
+  color: var(--text-subtle);
+  font-size: 0.75rem;
 }
 
 .chat-configuration-model:disabled {
@@ -10707,6 +10866,23 @@ html[data-ui-mode="touch"] .plan-meter {
   text-align: left;
   overflow-wrap: anywhere;
   font: inherit;
+}
+
+/* A file named in a sentence takes a finger: its target grows past its line,
+   and lines that hold one stand far enough apart for two targets to meet
+   without overlapping. The words keep their place and look. */
+html[data-ui-mode="touch"] :is(.markdown-body :is(p, li, td, th, dd, h1, h2, h3, h4, h5, h6), .chat-file-change):has(:is(.chat-inline-file-ref, a[data-file-ref], button)) {
+  line-height: 30px;
+}
+
+html[data-ui-mode="touch"] :is(.chat-inline-file-ref, .chat-file-change button) {
+  min-height: 30px;
+  margin-block: -8px;
+  line-height: inherit;
+}
+
+html[data-ui-mode="touch"] .chat-surface a[data-file-ref] {
+  padding-block: 6px;
 }
 
 .sr-only {
@@ -11509,9 +11685,10 @@ html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar {
   }
 
   /* The surface itself, not only its descendants: the answering state gives
-     it a height transition, and that is motion like any other. */
+     it a height transition, and that is motion like any other. The code's fade
+     is not: only the reader's own scrolling changes it. */
   .chat-surface,
-  .chat-surface *,
+  .chat-surface :not(.chat-assistant-content pre > code),
   .touch-tab { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
 
   .chat-composer-status[data-state="working"]::before {
@@ -11996,6 +12173,34 @@ html[data-ui-mode="touch"] .chat-work-dock.has-more-below::after { display: bloc
   color: var(--danger);
 }
 
+/* The draft set aside while a pending message is edited. */
+.chat-kept-draft {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin: 0.5rem max(1rem, calc((100% - 52rem) / 2)) 0;
+  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 0.55rem;
+  color: var(--text-subtle);
+  background: var(--surface-raised);
+  font-size: 0.85em;
+}
+
+.chat-kept-draft[hidden] {
+  display: none;
+}
+
+.chat-kept-draft button {
+  flex: 0 0 auto;
+}
+
+html[data-ui-mode="touch"] .chat-kept-draft button {
+  min-height: 44px;
+}
+
 /* A turn that failed on the login: the agent's own words under a plain
    heading, and the way to log in. */
 .chat-notice.chat-login-failed {
@@ -12194,6 +12399,21 @@ html[data-ui-mode="touch"] .chat-queued-action {
   color: var(--text-subtle);
   font-size: 0.78em;
   font-weight: 400;
+}
+
+.chat-request-actions > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Why Answer is unavailable. It keeps its place once met. */
+.chat-question-needs {
+  color: var(--text-subtle);
+  font-size: 0.8em;
+}
+
+.chat-question-needs[data-met] {
+  visibility: hidden;
 }
 
 /* An unanswered question after a submit attempt. */
@@ -12896,6 +13116,7 @@ html[data-ui-mode="touch"] .chat-header {
 .chat-activity-group > summary::before,
 .chat-activity-group > .chat-group-line::before {
   content: "▸";
+  content: "▸" / "";
   flex: 0 0 auto;
   font-size: 0.8em;
 }
@@ -12908,6 +13129,7 @@ html[data-ui-mode="touch"] .chat-header {
 
 .chat-activity-group[open] > summary::before {
   content: "▾";
+  content: "▾" / "";
 }
 
 /* The status dot: what the line's steps came to, readable without opening it.
@@ -13071,7 +13293,12 @@ html[data-ui-mode="touch"] .chat-group-dot {
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 999px;
-  background: var(--border-medium);
+  background: color-mix(in srgb, var(--text-subtle) 65%, transparent);
+}
+
+.chat-prompt-dot:is(:hover, :focus-visible)::before {
+  background: var(--accent);
+  transform: scale(1.7);
 }
 
 .chat-prompt-dot.is-active::before {
