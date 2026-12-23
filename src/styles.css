@@ -906,6 +906,7 @@ html.uatu-desktop-host
 }
 
 .switcher-chip {
+  container: switcher-chip / inline-size;
   border: 1px solid var(--border-soft);
   border-radius: 6px;
   overflow: hidden;
@@ -1059,6 +1060,13 @@ html.uatu-desktop-host
 
 :is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished)::after {
   content: "\00a0" attr(data-scope);
+}
+
+/* In a narrow or large-text sidebar the workspace's name needs the room. */
+@container switcher-chip (max-width: 13rem) {
+  .hub-toggle-button .hub-activity-badge::after {
+    content: none !important;
+  }
 }
 
 /* The finished pill shares the awaiting pill's box, so the chip does not
@@ -1821,6 +1829,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   top: 0.25rem;
   right: 0.3rem;
   margin: 0;
+  font-size: min(0.6875rem, 13px);
 }
 
 /* A phone's button has no room for the count beside a centred glyph: the
@@ -2035,7 +2044,8 @@ html[data-ui-mode="touch"] .panels-toggle-label {
   display: none;
 }
 
-@media (pointer: coarse), (max-width: 900px) {
+/* In rem too: with larger text the app's name needs the room. */
+@media (pointer: coarse), (max-width: 900px), (max-width: 56.25rem) {
   .panels-toggle-label {
     display: none;
   }
@@ -11046,8 +11056,8 @@ html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) > .pane-header { bac
    `Paused` for a moment, where the desktop row has room for the whole label
    (shell/follow.ts); its accessible name is the same in both. */
 .sidebar-quick { display: contents; }
-html[data-ui-mode="touch"] .sidebar-quick { display: flex; gap: 0.5rem; padding-top: 0.4rem; }
-html[data-ui-mode="touch"] .sidebar-quick > * { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; }
+html[data-ui-mode="touch"] .sidebar-quick { display: flex; flex-wrap: wrap; gap: 0.5rem; padding-top: 0.4rem; }
+html[data-ui-mode="touch"] .sidebar-quick > * { flex: 1 1 8.5rem; min-width: 0; margin: 0; padding: 0; }
 html[data-ui-mode="touch"] .follow-switch-label { font-size: 0; }
 html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: 0.82rem; }
 html[data-ui-mode="touch"] .follow-switch { min-height: 44px; }
