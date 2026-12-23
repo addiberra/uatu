@@ -23,6 +23,7 @@ function fixture(overrides: Partial<ComposerTransport> = {}) {
   let projection: ChatProjection = { conversationId: "one", generation: "g", sequence: 0, cursor: "", status: "running", items: [], queued: [], acceptedDrafts: [], queueRevision: 0, configurationRevision: 0 };
   const texts = new Map<string, string>();
   const steering = new Map<string, boolean>();
+  const kept = new Map<string, string>();
   const released: string[] = [], created: string[] = [], prompts: Parameters<ComposerTransport["prompt"]>[] = [];
   const errors: Array<[string | null, string | undefined]> = [], notes: Array<string | null> = [];
   let refresh: ComposerConversation["refresh"] = async () => true;
@@ -50,11 +51,11 @@ function fixture(overrides: Partial<ComposerTransport> = {}) {
     changed: () => {}, error: (text, id) => { errors.push([text, id]); }, note: text => { notes.push(text); },
     announce: () => {}, accepted: () => {}, heldByHold: () => {}, intoTranscript: () => {},
   };
-  const composer = new Composer(context, transport, { read: id => texts.get(id) ?? "", write: (id, text) => { texts.set(id, text); } }, presentation, {
+  const composer = new Composer(context, transport, { read: id => texts.get(id) ?? "", write: (id, text) => { texts.set(id, text); }, readKept: id => kept.get(id) ?? "", writeKept: (id, text) => { kept.set(id, text); } }, presentation, {
     create: () => { const url = `blob:preview-${created.length}`; created.push(url); return url; },
     release: url => { released.push(url); }, id: () => `request-${++count}`,
   });
-  return { composer, context, transport, presentation, texts, prompts, errors, notes, released, created, steering,
+  return { composer, context, transport, presentation, texts, kept, prompts, errors, notes, released, created, steering,
     projection: () => projection,
     setProjection: (value: Partial<ChatProjection>) => { projection = { ...projection, ...value }; },
     select: (id: string) => { selected = id; projection = { ...projection, conversationId: id }; },
@@ -386,31 +387,50 @@ test("fresh receipt cannot resurrect a queue entry after the stream or projectio
   }
 });
 
-test("pending Edit waits for withdrawal then merges latest originating text and attachments", async () => {
+test("pending Edit waits for withdrawal, then sets the latest draft aside whole", async () => {
   const removed = deferred<{ removed: boolean }>(); const f = fixture({ removeQueued: () => removed.promise });
   f.setProjection({ queued: [entry({ attachments: [{ id: "stored", name: "old.png", mimeType: "image/png" }] })] });
   f.composer.edit("Draft"); const edited = f.composer.pending("native-original", "edit");
   expect(f.texts.get("one")).toBe("Draft"); f.composer.edit("Newer"); removed.resolve({ removed: true }); await edited;
-  expect(f.texts.get("one")).toBe("Pending\nNewer"); expect(f.composer.pendingAttachments()[0]?.previewUrl).toBe("/attachment/stored");
+  expect(f.texts.get("one")).toBe("Pending"); expect(f.kept.get("one")).toBe("Newer"); expect(f.composer.pendingAttachments()[0]?.previewUrl).toBe("/attachment/stored");
   f.composer.removeAttachment(f.composer.pendingAttachments()[0]!); expect(f.released).toEqual([]);
 });
 
-test("pending Edit appends available references and unavailable placeholders in their original order without owning stored URLs", async () => {
+test("pending Edit loads available references and unavailable placeholders in their original order without owning stored URLs", async () => {
   const f = fixture(); await f.composer.attach([image("draft.png")]); f.composer.edit("Draft");
-  const previousMissing: MessageAttachment = { name: "previous-missing.png", mimeType: "image/png" };
-  f.setProjection({ queued: [entry({ text: "Previous", attachments: [previousMissing] })] }); await f.composer.pending("native-original", "edit");
   const first = { id: "first", name: "first.png", mimeType: "image/png" };
   const missing: MessageAttachment = { name: "missing.png", mimeType: "image/png" };
   const second = { id: "second", name: "second.png", mimeType: "image/png" };
   f.setProjection({ queued: [entry({ attachments: [first, missing, second] })] }); await f.composer.pending("native-original", "edit");
-  expect(f.texts.get("one")).toBe("Pending\nPrevious\nDraft");
-  expect(f.composer.pendingAttachments()).toEqual([
-    { id: "upload-1", name: "draft.png", mimeType: "image/png", previewUrl: "blob:preview-0" },
-    { ...first, previewUrl: "/attachment/first" }, { ...second, previewUrl: "/attachment/second" },
-  ]);
-  expect(f.composer.unavailableAttachments()).toEqual([previousMissing, missing]); expect(f.released).toEqual([]);
+  expect(f.texts.get("one")).toBe("Pending");
+  expect(f.composer.pendingAttachments()).toEqual([{ ...first, previewUrl: "/attachment/first" }, { ...second, previewUrl: "/attachment/second" }]);
+  expect(f.composer.unavailableAttachments()).toEqual([missing]); expect(f.released).toEqual([]);
   f.composer.removeAttachment(f.composer.pendingAttachments()[1]!); expect(f.released).toEqual([]);
+  f.composer.swapKeptDraft();
+  expect(f.texts.get("one")).toBe("Draft"); expect(f.composer.pendingAttachments().map(item => item.name)).toEqual(["draft.png"]);
   f.composer.dispose(); expect(f.released).toEqual(["blob:preview-0"]);
+});
+
+test("the draft set aside for an edited message returns once that message is sent, and never on a refusal", async () => {
+  const f = fixture(); f.composer.edit("My draft");
+  f.setProjection({ queued: [entry()] }); await f.composer.pending("native-original", "edit");
+  expect(f.composer.hasKeptDraft()).toBe(true);
+  const accept = f.transport.prompt; f.transport.prompt = async () => { throw new ChatTransportError("Refused", 409); };
+  await f.composer.submit();
+  expect(f.texts.get("one")).toBe("Pending"); expect(f.composer.hasKeptDraft()).toBe(true);
+  f.transport.prompt = accept; await f.composer.submit();
+  expect(f.prompts[0]![2]).toBe("Pending"); expect(f.texts.get("one")).toBe("My draft"); expect(f.composer.hasKeptDraft()).toBe(false);
+});
+
+test("an empty composer keeps no draft, and a third text is refused before anything leaves the queue", async () => {
+  const removed: string[] = []; const f = fixture({ removeQueued: async (_id, messageId) => { removed.push(messageId); return { removed: true }; } });
+  f.setProjection({ queued: [entry()] }); await f.composer.pending("native-original", "edit");
+  expect(f.composer.hasKeptDraft()).toBe(false); expect(f.texts.get("one")).toBe("Pending");
+  f.setProjection({ queued: [entry({ text: "Second" })] }); await f.composer.pending("native-original", "edit");
+  expect(f.texts.get("one")).toBe("Second"); expect(f.kept.get("one")).toBe("Pending");
+  f.setProjection({ queued: [entry({ text: "Third" })] });
+  expect(f.composer.pending("native-original", "edit")).toBeUndefined();
+  expect(removed).toHaveLength(2); expect(f.errors.at(-1)![0]).toContain("already kept"); expect(f.texts.get("one")).toBe("Second");
 });
 
 test("explicit terminal evidence before unknown withdrawal prevents recreating uncertain ownership", async () => {
@@ -592,9 +612,9 @@ test("history result survives failed refresh; retry refreshes without another mu
 });
 
 test("history replaces available references and unavailable placeholders while releasing only replaced owned previews", async () => {
-  const f = fixture(); await f.composer.attach([image("draft.png")]);
+  const f = fixture();
   f.setProjection({ queued: [entry({ attachments: [{ id: "old", name: "old.png", mimeType: "image/png" }, { name: "old-missing.png", mimeType: "image/png" }] })] });
-  await f.composer.pending("native-original", "edit");
+  await f.composer.pending("native-original", "edit"); await f.composer.attach([image("draft.png")]);
   const first = { id: "first", name: "first.png", mimeType: "image/png" };
   const missing: MessageAttachment = { name: "missing.png", mimeType: "image/png" };
   const second = { id: "second", name: "second.png", mimeType: "image/png" };

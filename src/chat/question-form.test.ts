@@ -50,9 +50,30 @@ function renderForm(questions: StructuredQuestion[] = [choice()], owner = "paren
 }
 
 describe("question form interactions", () => {
-  // The primary button stays enabled: an unanswered or blank step is caught
-  // by the submit path, which jumps to the missing panel and says what is
-  // still owed (GitHub #520 critique — a greyed button named nobody).
+  // The primary button is marked unavailable, never disabled: pressed anyway,
+  // the submit path jumps to the missing panel and says what is still owed
+  // (GitHub #520 critique — a greyed button named nobody).
+  test("the primary action is unavailable, with its reason, until the step is answered", () => {
+    const form = renderForm([choice(), choice({ allowFreeForm: false })]);
+    const primary = form.querySelector<HTMLButtonElement>("[data-question-primary]")!;
+    const needs = form.querySelector<HTMLElement>("[data-question-needs]")!;
+    const owed = () => [primary.getAttribute("aria-disabled"), needs.textContent, needs.hasAttribute("data-met"), primary.getAttribute("aria-describedby") === needs.id];
+    expect(needs.id).not.toBe("");
+    expect(owed()).toEqual(["true", "Choose or type an answer", false, true]);
+    const toggle = form.querySelector<HTMLInputElement>("[data-question-custom-toggle]")!;
+    toggle.checked = true;
+    syncQuestionControl(toggle);
+    expect(owed()).toEqual(["true", "Type your answer", false, true]);
+    const provider = form.querySelector<HTMLInputElement>('[data-question-provider-option][value="A"]')!;
+    provider.checked = true;
+    syncQuestionControl(provider, true);
+    expect(owed()).toEqual(["false", "Choose or type an answer", true, false]);
+    // The next step owes its own answer.
+    showQuestionPanel(form, 1);
+    expect(owed()).toEqual(["true", "Choose an answer", false, true]);
+    expect(primary.disabled).toBe(false);
+  });
+
   test("reveals and focuses custom text and trims its draft", () => {
     const form = renderForm();
     const toggle = form.querySelector<HTMLInputElement>("[data-question-custom-toggle]")!;

@@ -11,7 +11,7 @@ import type { AutomaticBackgroundFeedback, ChatCapability, ChatCommand, ChatEven
 export type PendingAttachment = MessageAttachment & { id: string; previewUrl: string };
 export type PendingAction = "remove" | "edit" | "queue" | "steer" | "send-now" | "discard";
 export type HistoryOperation = "undo" | "redo" | "revert" | "restore";
-export type PendingQueueAction = { terminal?: boolean };
+export type PendingQueueAction = { terminal?: boolean; edit?: true };
 const TOO_LATE = "Too late — already delivered";
 
 /** Whether busy ordinary text steers: held by the agent until a step boundary
@@ -57,6 +57,9 @@ export interface ComposerConversation {
 export interface ComposerDrafts {
   read(id: string): string;
   write(id: string, text: string): void;
+  /** The text of a draft set aside while a pending message is edited. */
+  readKept(id: string): string;
+  writeKept(id: string, text: string): void;
 }
 
 export type ComposerChange = "state" | "attachments" | "pending" | "projection" | "accepted" | "restored" | "draft" | "submit" | "edit" | "history";
@@ -85,6 +88,7 @@ export class Composer {
   // timeline, configuration revisions and history truth remain in the projection.
   private readonly attachments = new Map<string, PendingAttachment[]>();
   private readonly unavailable = new Map<string, MessageAttachment[]>();
+  private readonly keptAttachments = new Map<string, { pending: PendingAttachment[]; unavailable: MessageAttachment[] }>();
   private readonly staging = new Map<string, Promise<void>>();
   private readonly generations = new Map<string, number>();
   private readonly reserves = new Map<string, number>();
@@ -207,6 +211,29 @@ export class Composer {
     if (reload.messageId !== undefined) reloads.splice(index, 1);
     if (!reloads.length) this.reloads.delete(id);
     if (status === "completed") this.conversation.refreshCommands(reload.agentId);
+  }
+  /** Whether another draft waits behind the one being written. */
+  hasKeptDraft(id = this.conversation.selected()): boolean { return id !== null && (this.drafts.readKept(id).trim() !== "" || this.keptAttachments.has(id)); }
+  private blank(id: string): boolean { return !this.drafts.read(id).trim() && !this.pendingAttachments(id).length && !this.unavailableAttachments(id).length; }
+  /** Trades the draft being written for the kept one; either may be empty. */
+  swapKeptDraft(id = this.conversation.selected()): void {
+    if (!id || !this.hasKeptDraft(id)) return;
+    this.exchangeKept(id);
+    this.changed("edit", id);
+  }
+  private exchangeKept(id: string): void {
+    const text = this.drafts.read(id), kept = this.keptAttachments.get(id);
+    const pending = [...this.pendingAttachments(id)], unavailable = [...this.unavailableAttachments(id)];
+    this.drafts.write(id, this.drafts.readKept(id));
+    this.drafts.writeKept(id, text.trim() ? text : "");
+    this.putAttachments(id, kept?.pending ?? []); this.putUnavailable(id, kept?.unavailable ?? []);
+    if (pending.length || unavailable.length) this.keptAttachments.set(id, { pending, unavailable }); else this.keptAttachments.delete(id);
+  }
+  /** Once the message is on its way, the kept draft has the composer again. */
+  private returnKeptDraft(id: string): void {
+    if (!this.hasKeptDraft(id) || !this.blank(id)) return;
+    this.exchangeKept(id);
+    this.changed("restored", id);
   }
   private converted(current: ChatProjection, entry: QueuedMessage): boolean {
     return !!entry.submissionId && !current.queued.some(candidate => candidate.id === entry.id)
@@ -379,7 +406,7 @@ export class Composer {
       const support = this.conversation.imageSupport();
       if (!support.supported && this.pendingAttachments(id).length) { this.merge(id, text); this.presentation.error(`${support.modelName} cannot see images. Remove them or pick a model with image support.`); return; }
       await this.dispatch(id, text, options);
-    } finally { this.busy = false; this.changed(); }
+    } finally { this.busy = false; this.returnKeptDraft(id); this.changed(); }
   }
   private async dispatch(id: string, text: string, options: { delivery?: MessageDelivery; byHold?: boolean }): Promise<void> {
     const staged = [...this.pendingAttachments(id)], missing = [...this.unavailableAttachments(id)];
@@ -507,6 +534,16 @@ export class Composer {
     const id = current.conversationId;
     const entry = current.queued.find(entry => entry.id === messageId);
     if (!entry || !this.eligible(id, entry, action)) return;
+    if (action === "edit") {
+      if ([...this.actions.get(id)?.values() ?? []].some(pending => pending.edit)) return;
+      // One draft can be set aside. A third text, or an image still on its way
+      // into the draft, has nowhere of its own to go.
+      if (this.staging.has(id) || !this.blank(id) && this.hasKeptDraft(id)) {
+        this.presentation.error(this.staging.has(id) ? "Wait for the images to upload, then edit the pending message."
+          : "Send or clear the message you are writing first. Another draft is already kept.", id);
+        return;
+      }
+    }
     const token = entry.admissionUncertaintyId;
     const paused = current.queued.filter(entry => entry.delivery === "steer" && entry.paused).length;
     const question = action === "discard" ? {
@@ -549,7 +586,7 @@ export class Composer {
       : this.conversation.declares("steering") && (action === "steer" || action === "send-now") ? "steer" : undefined;
     // A terminal fence belongs to this outstanding action. Never evict it or
     // replace it with a historical cache while its transport/read is pending.
-    const inFlight = this.actions.get(id) ?? new Map<string, PendingQueueAction>(), pending: PendingQueueAction = {};
+    const inFlight = this.actions.get(id) ?? new Map<string, PendingQueueAction>(), pending: PendingQueueAction = action === "edit" ? { edit: true } : {};
     inFlight.set(messageId, pending);
     this.actions.set(id, inFlight);
     this.changed("pending", id);
@@ -604,6 +641,9 @@ export class Composer {
   }
   private loadPending(id: string, entry: QueuedMessage): void {
     const { available, unavailable } = this.convertStoredAttachments(entry.attachments ?? []);
+    // The message being edited gets the composer to itself. The draft there is
+    // kept whole and comes back after the send.
+    if (!this.blank(id) && !this.hasKeptDraft(id)) this.exchangeKept(id);
     this.putAttachments(id, [...this.pendingAttachments(id), ...available]); this.putUnavailable(id, [...this.unavailableAttachments(id), ...unavailable]);
     if (entry.text) { const newer = this.drafts.read(id); this.drafts.write(id, newer.trim() ? `${entry.text}\n${newer}` : entry.text); }
     this.changed("edit", id);

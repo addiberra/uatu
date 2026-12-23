@@ -7951,6 +7951,7 @@ describe("chat outstanding-request pill", () => {
     // supplied: a 600px band, and a card of `cardHeight` with `visible` of it
     // on screen.
     const fire = (visible: number, cardHeight = 200) => latest().callback([seen(visible, cardHeight)]);
+    const shown = () => waitUntil(() => !pill.hidden, () => "pill hidden");
     try {
       const { initChat } = await import(`./ui.ts?requests-pill-ui-test=${Date.now()}`);
       initChat(api);
@@ -7961,7 +7962,12 @@ describe("chat outstanding-request pill", () => {
       // Dense thresholds: the rule is re-evaluated as the card scrolls, not
       // only as it enters and leaves.
       expect(latest().options.threshold).toEqual(Array.from({ length: 21 }, (_, index) => index / 20));
-      expect(pill.hidden).toBe(false);
+      // Not before the timeline has said where the card is, and not for a card
+      // that only passes out of view while a tab changes or an answer lands.
+      expect(pill.hidden).toBe(true);
+      fire(40);
+      expect(pill.hidden).toBe(true);
+      await shown();
 
       // Half the card showing is enough to yield to it.
       fire(200);
@@ -7971,7 +7977,7 @@ describe("chat outstanding-request pill", () => {
       // A sliver is not: the field and the controls are still off screen, and
       // the pill is the way back to them.
       fire(40);
-      expect(pill.hidden).toBe(false);
+      await shown();
       fire(0);
       expect(pill.hidden).toBe(false);
       // A card taller than the band can never show half of itself, so half
@@ -7979,7 +7985,7 @@ describe("chat outstanding-request pill", () => {
       fire(300, 2_000);
       expect(pill.hidden).toBe(true);
       fire(200, 2_000);
-      expect(pill.hidden).toBe(false);
+      await shown();
       expect(pill.textContent).toBe("1 request needs your answer");
 
       items = [...items, later];
@@ -8000,7 +8006,7 @@ describe("chat outstanding-request pill", () => {
       window.dispatchEvent(new Event("pagehide"));
       expect(retainedObserver.disconnected).toBe(false);
       fire(0);
-      expect(pill.hidden).toBe(false);
+      await shown();
 
       // No outstanding request means there is no node left to observe, even
       // though the chat surface itself continues to live with the document.

@@ -138,6 +138,9 @@ export type ChatConfigurationPickerState = {
   models: ChatModel[];
   modes: ChatMode[];
   configuration: ConversationConfiguration;
+  // What the conversation already runs. Such a value stays with it: a prompt
+  // that names none keeps it, so the agent cannot be left to choose again.
+  effective?: ConversationConfiguration;
   // What an empty model list says instead of "No models are available":
   // why it is empty, and how to fix it.
   emptyNotice?: { message: string; action?: LoginAction };
@@ -357,7 +360,7 @@ export function createChatConfigurationPicker(
       elements.modeSelect.replaceChildren();
       if (modeAvailable) {
         const defaultMode = state.modes.find(mode => mode.default);
-        if (!state.configuration.mode && !defaultMode) addOption(elements.modeSelect, AGENT_DECIDES, "");
+        if (!defaultMode && (!state.configuration.mode || !state.effective?.mode)) addOption(elements.modeSelect, AGENT_DECIDES, "");
         for (const mode of state.modes) {
           const option = addOption(elements.modeSelect, configurationOptionLabel(mode.name), mode.name);
           if (mode.description) option.title = mode.description;
@@ -381,7 +384,8 @@ export function createChatConfigurationPicker(
     if (elements.variantSelect) {
       elements.variantSelect.replaceChildren();
       if (variantAvailable) {
-        if (!state.configuration.variant) addOption(elements.variantSelect, AGENT_DECIDES, "");
+        const kept = state.effective?.variant && sameModel(state.configuration.model, state.effective.model);
+        if (!state.configuration.variant || !kept) addOption(elements.variantSelect, AGENT_DECIDES, "");
         for (const variant of variants) addOption(elements.variantSelect, configurationOptionLabel(variant), variant);
         const selectedVariant = state.configuration.variant;
         if (selectedVariant && !variants.includes(selectedVariant)) {
@@ -392,7 +396,22 @@ export function createChatConfigurationPicker(
     }
   };
 
+  // Rows are rebuilt on every change; the one that held focus gets it back.
   const renderModels = (): void => {
+    const active = elements.dialog.ownerDocument.activeElement as HTMLElement | null;
+    const focused = active && elements.models.contains(active) ? active.dataset.modelValue : undefined;
+    const top = elements.models.scrollTop;
+    renderModelRows();
+    if (focused === undefined) return;
+    elements.models.scrollTop = top;
+    const row = selectableRows().find(candidate => candidate.dataset.modelValue === focused);
+    if (!row) return;
+    for (const candidate of selectableRows()) candidate.tabIndex = candidate === row ? 0 : -1;
+    activeModelValue = focused;
+    row.focus({ preventScroll: true });
+  };
+
+  const renderModelRows = (): void => {
     const modelAvailable = declares(state, "models");
     setSectionVisible(elements.modelsSection, modelAvailable);
     elements.models.replaceChildren();
@@ -423,14 +442,27 @@ export function createChatConfigurationPicker(
             renderModels();
           },
         ));
-      } else if (!selected) {
+      } else if (!state.effective?.model || !selected) {
         elements.models.append(makeModelRow(
           agentControlledModelLabel(state.agent?.name),
           "Agent-controlled model",
           "",
-          true,
+          !selected,
           false,
+          () => {
+            const hadVariant = state.configuration.variant !== undefined;
+            state = { ...state, configuration: { ...state.configuration, model: undefined, variant: undefined } };
+            callbacks.onModel(undefined);
+            if (hadVariant) callbacks.onVariant(undefined);
+            renderModels();
+          },
         ));
+      } else if (state.models.length > 0) {
+        // Where the row would be: why it is not offered.
+        const note = elements.dialog.ownerDocument.createElement("p");
+        note.className = "chat-configuration-note";
+        note.textContent = `To let ${state.agent?.name ?? "the agent"} choose, start a new conversation.`;
+        elements.models.append(note);
       }
     }
 
@@ -554,6 +586,7 @@ export function createChatConfigurationPicker(
     open = false;
     elements.search.value = "";
     activeModelValue = "";
+    elements.dialog.style.removeProperty("--chat-configuration-held-height");
     elements.trigger.setAttribute("aria-expanded", "false");
     renderModels();
     // Focus goes back to the trigger only if it has nowhere else to be. The
@@ -603,6 +636,11 @@ export function createChatConfigurationPicker(
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       focusRow(event.key === "ArrowDown" ? 0 : selectableRows().length - 1);
+    } else if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      if (!elements.search.value.trim() || selectableRows().length === 0) return;
+      focusRow(0);
+      selectableRows()[0]!.click();
     }
   };
 
@@ -627,7 +665,15 @@ export function createChatConfigurationPicker(
   const onBackdropClick = (event: MouseEvent): void => {
     if (event.target === elements.dialog) close();
   };
-  const onSearch = (): void => { activeModelValue = ""; renderModels(); };
+  const onSearch = (): void => {
+    // The dialog stands on its bottom edge: fewer matches must not move the
+    // field being typed in, so it keeps the height it had.
+    if (!elements.dialog.style.getPropertyValue("--chat-configuration-held-height")) {
+      elements.dialog.style.setProperty("--chat-configuration-held-height", `${elements.dialog.clientHeight}px`);
+    }
+    activeModelValue = "";
+    renderModels();
+  };
   const onMode = (): void => {
     const mode = selectedValue(elements.modeSelect);
     if (mode && !state.modes.some(candidate => candidate.name === mode)) return;

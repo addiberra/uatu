@@ -1654,7 +1654,7 @@ describe("presentation details", () => {
       const tag = (id: string) => host.querySelector(`[data-chat-queued-id="${id}"] .chat-queued-tag`)!.textContent;
       dock.render(host, [native, before, head, behind], steering);
       const follower = host.querySelector('[data-chat-queued-id="behind"]');
-      expect(tag("before")).toBe("Sends after your next message");
+      expect(tag("before")).toBe("Resumes when you send a message");
       expect(tag("head")).toBe("Do not repeat this pending message");
       expect(tag("behind")).toBe("Blocked by unconfirmed admission");
       expect(follower?.querySelector(".chat-queued-paused")?.textContent).toBe("Paused");
@@ -1677,8 +1677,8 @@ describe("presentation details", () => {
       expect(entries.map(entry => entry.classList.contains("is-steer"))).toEqual([true, false, true]);
       expect(entries.map(entry => entry.querySelector(".chat-queued-tag")?.textContent)).toEqual([
         "Next step",
-        "Sends after your next message",
-        "Sends after your next message",
+        "Resumes when you send a message",
+        "Resumes when you send a message",
       ]);
       expect(entries.map(entry => entry.hasAttribute("data-paused"))).toEqual([false, true, true]);
       expect(note.hidden).toBe(false);
@@ -2635,7 +2635,7 @@ describe("permission choices state the authority they grant", () => {
     const host = renderPending();
     const outcomes = [...host.querySelectorAll("[data-permission-outcome]")]
       .map(node => (node as HTMLElement).dataset.permissionOutcome);
-    expect(outcomes).toEqual(["approved-once", "approved-session", "rejected"]);
+    expect(outcomes).toEqual(["approved-once", "rejected", "approved-session"]);
 
     // The transported value is unchanged — only the human-facing text moved.
     const persistent = host.querySelector('[data-permission-outcome="approved-session"]') as HTMLElement;
