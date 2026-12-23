@@ -20,6 +20,7 @@ const READING_DOC = [
   "# Reading", "", "Some running text that goes on for longer than a comfortable line. ".repeat(12), "",
   "```sh", `echo ${LONG}`, "```", "",
   "```sh", "echo short", "```", "",
+  "```sh", "echo first", `echo ${LONG}`, "```", "",
   "- [x] Ship the gateway", "- [ ] Write the notes", "",
   `| ${Array.from({ length: 14 }, (_, i) => `Heading_number_${i}`).join(" | ")} |`,
   `|${" --- |".repeat(14)}`,
@@ -221,7 +222,7 @@ test("code, tables and Source show on which side they go on", async ({ page, req
     start: element.hasAttribute("data-overflow-start"), end: element.hasAttribute("data-overflow-end"),
   }));
   const scroll = (selector: string, left: number) => page.locator(selector).evaluate((element, to) => { element.scrollLeft = to; }, left);
-  for (const selector of ["#preview pre:has-text('goes_on') > code", "#preview table"]) {
+  for (const selector of ["#preview pre:has-text('goes_on') >> nth=0 >> code", "#preview table"]) {
     await expect.poll(() => sides(selector), selector).toEqual({ start: false, end: true });
     await scroll(selector, 40);
     await expect.poll(() => sides(selector), selector).toEqual({ start: true, end: true });
@@ -362,7 +363,7 @@ for (const width of [390, 320]) {
 
     test("Copy stays clear of the code without a strip above it", async ({ page, request }) => {
       await openReading(page, request);
-      const block = page.locator("#preview pre:has-text('goes_on')");
+      const block = page.locator("#preview pre:has-text('goes_on')").first();
       const clear = await block.evaluate(pre => {
         const button = pre.querySelector(".code-copy")!.getBoundingClientRect();
         const range = document.createRange();
@@ -375,6 +376,12 @@ for (const width of [390, 320]) {
         height: pre.getBoundingClientRect().height,
       }));
       expect(short.height).toBeLessThan(60);
+      // A long line further down is no reason for a strip above the first.
+      const padding = () => page.locator("#preview pre:has-text('echo first') > code").evaluate(code => parseFloat(getComputedStyle(code).paddingTop));
+      expect(await padding()).toBeLessThan(16);
+      // Source: its first line, `# Reading`, is short too.
+      await page.locator("#view-source").tap();
+      await expect(page.locator("#preview pre.uatu-source-pre > code")).toHaveCSS("padding-top", /^12\./);
     });
   });
 }

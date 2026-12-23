@@ -5039,24 +5039,16 @@ html[data-ui-mode="touch"] .tree-empty-action {
     opacity: 1;
   }
 
-  /* Code that leaves room for the button stays beside it; wider code starts
-     below it. That is what a float does to a box of its own, as a scroller is. */
-  .preview pre:not(.has-line-numbers):has(> .code-copy)::before {
-    content: "";
-    float: right;
-    width: 3.6rem;
-    height: 1.4rem;
-  }
-
-  .preview pre:not(.has-line-numbers):has(> .code-copy) > code {
-    width: max-content;
-    max-width: 100%;
-    box-sizing: border-box;
-  }
-
-  /* A numbered line must stay beside its number. */
-  .preview pre.has-line-numbers:has(> .code-copy) > code {
-    padding-top: 2.4rem;
+  /* A first line that ends before the button stays beside it; a longer one
+     starts below. The product is a switch: how far the line would reach under
+     the button, times enough to pass either bound. code-block.ts counts the
+     line's characters; a percentage here is of the block's width. */
+  .preview pre:has(> .code-copy) > code {
+    padding-top: clamp(
+      0.8rem,
+      (var(--first-line-length, 0) * 1ch + var(--uatu-ln-width, 1rem) + 3.6rem - 100%) * 1000,
+      2.4rem
+    );
   }
 
   .preview .code-copy::after {
@@ -11138,7 +11130,7 @@ html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar {
    the header — the bug — while too large only lands it slightly lower,
    so the error is taken in the safe direction. */
 html[data-ui-mode="touch"] {
-  --preview-scroll-inset: 11.5rem;
+  --preview-scroll-inset: calc(11.5rem - var(--preview-header-collapse, 0px));
   scroll-padding-top: calc(var(--preview-scroll-inset) + var(--surface-top));
 }
 

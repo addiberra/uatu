@@ -146,7 +146,9 @@ test("Switching to single layout preserves the Source / Rendered preference", as
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
   await expect(page.locator("#view-control")).toBeVisible();
-  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
+  // Both views are on screen, so neither is the choice.
+  await expect(page.locator("#view-source")).toHaveClass(/is-shown/);
+  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "false");
 
   // Return to single — the preference must still be Source.
   await page.locator(".uatu-layout-toolbar [data-layout-value='single']").click();

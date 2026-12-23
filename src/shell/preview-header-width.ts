@@ -32,11 +32,14 @@ export function syncPreviewHeaderWidth(): void {
   const width = header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
   stamp(header, "width", width >= NARROW_WIDTH ? null : width >= TIGHT_WIDTH ? "narrow" : "tight");
   // How much of a stacked header may scroll away under its title: the rows
-  // between the title and the toolbar (styles.css, .preview-heading).
+  // between the title and the toolbar (styles.css, .preview-heading). On the
+  // root, whose scroll padding clears the header.
   const heading = header.querySelector<HTMLElement>(".preview-heading");
   const title = header.querySelector<HTMLElement>("#preview-title");
   if (heading && title) {
-    header.style.setProperty("--preview-header-collapse", `${Math.max(0, heading.offsetHeight - title.offsetHeight)}px`);
+    const collapse = header.dataset.width ? `${Math.max(0, heading.offsetHeight - title.offsetHeight)}px` : "0px";
+    const root = document.documentElement.style;
+    if (root.getPropertyValue("--preview-header-collapse") !== collapse) root.setProperty("--preview-header-collapse", collapse);
   }
 }
 

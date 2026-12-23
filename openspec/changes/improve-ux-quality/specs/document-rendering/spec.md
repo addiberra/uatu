@@ -75,15 +75,15 @@ Syntax colours in code blocks SHALL have a contrast of at least 4.5:1 against ev
 - **THEN** the link has a solid outline at least 2 px wide
 
 ### Requirement: Copy leaves code uncovered where it always shows
-On a device without hover, where a preview code block's Copy control is always visible, the control SHALL cover no code, and the block SHALL NOT reserve a strip for it where the code leaves room beside it. A block with line numbers MAY start below the control.
+On a device without hover, where a preview code block's Copy control is always visible, the control SHALL cover no code, and the block SHALL NOT reserve a strip for it when the code's first line ends before it.
 
 #### Scenario: Long first line on a phone
 - **WHEN** a code block's first line spans the block's width on a touch device
 - **THEN** the Copy control covers none of it
 
-#### Scenario: Short lines on a phone
-- **WHEN** every line of a code block without line numbers leaves room for the control on a touch device
-- **THEN** its first line and the Copy control share a row, with no empty strip above the line
+#### Scenario: Short first line on a phone
+- **WHEN** a code block's first line leaves room for the control on a touch device, however long the others are
+- **THEN** that line and the Copy control share a row, with no empty strip above the line
 
 ### Requirement: The preview header stays pinned and opaque
 
