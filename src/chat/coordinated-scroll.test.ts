@@ -137,6 +137,30 @@ describe("coordinated scrolling", () => {
     expect(f.anchor.isPinned()).toBe(false);
   });
 
+  for (const saved of [{ kind: "following" as const }, { kind: "anchor" as const, anchor: { itemId: "line", offset: -100 } }]) {
+    test(`the outgoing end's clamp during a layout change does not replace a staged ${saved.kind} position`, () => {
+      const f = fixture();
+      Object.defineProperty(f.document, "defaultView", { configurable: true, value: { innerHeight: 500 } });
+      f.grow(900); f.owner.request(); f.flush(1);
+      f.owner.restorePosition(saved);
+      f.owner.layoutChanged();
+      f.move(580); f.event("scroll");
+      expect(f.owner.capturePosition()).toEqual(saved);
+      // Further from the end than the scrollport can have grown: the reader's.
+      f.move(390); f.event("scroll");
+      expect(f.owner.capturePosition()).toEqual({ kind: "paused", top: 390 });
+    });
+  }
+
+  test("a reader's input during staging still wins over a layout change", () => {
+    const f = fixture();
+    f.grow(900); f.owner.request(); f.flush(1);
+    f.owner.restorePosition({ kind: "anchor", anchor: { itemId: "line", offset: -100 } });
+    f.owner.layoutChanged();
+    f.event("wheel", { deltaY: -20 }); f.move(580); f.event("scroll");
+    expect(f.owner.capturePosition()).toEqual({ kind: "paused", top: 580 });
+  });
+
   test("pending position capture survives empty layout, cancellation and hide until an actual render", () => {
     const f = fixture();
     const saved = { kind: "anchor" as const, anchor: { itemId: "line", offset: -100 } };

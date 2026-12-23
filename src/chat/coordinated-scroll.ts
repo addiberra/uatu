@@ -165,10 +165,11 @@ export class CoordinatedScrollOwner {
   /**
    * The surface around the scroller is being laid out again: the tab bar or
    * the composer changed state, a panel opened. Such a change can pass through
-   * a taller scrollport and back within one task, which clamps a following
-   * reader short of the end and leaves no difference in extent to show for it.
-   * Until the correction asked for here has run, an upward scroll without
-   * reader input is that clamp.
+   * a taller scrollport and back within one task, which clamps a scroller at
+   * its end short of it and leaves no difference in extent to show for it.
+   * Until the correction asked for here has run, an upward scroll of a
+   * following reader without input is that clamp. So is one that ends beside
+   * the outgoing view's end while an incoming position is staged.
    */
   layoutChanged(): void {
     if (!this.active()) return;
@@ -180,7 +181,8 @@ export class CoordinatedScrollOwner {
    * Whether an upward movement can be the clamp of `layoutChanged`. The
    * scrollport grows by no more than the window has beside it, so a longer way
    * is a reader's; and with focus on a control in the transcript the movement
-   * is its native reveal.
+   * is its native reveal. `distance` is the way moved, or, with a position
+   * staged over a view that may not have been at its end, the way left to it.
    */
   private surroundingsExplain(distance: number): boolean {
     if (!this.surroundingsChanged) return false;
@@ -676,6 +678,7 @@ export class CoordinatedScrollOwner {
       this.previous = geometry;
       return;
     }
+    const staged = this.pendingPosition?.reader === false;
     // A shrinking extent can leave WebKit beyond its new bottom until native
     // rebound finishes. Keep existing follow intent; explicit upward input has
     // already paused the anchor before this event.
@@ -692,8 +695,12 @@ export class CoordinatedScrollOwner {
       this.upwardPending = false;
       this.options.anchor.pause(this.options.measure(!this.pendingPosition, false));
       this.readerChose();
-    } else if ((geometry.clientHeight !== previous.clientHeight || (movement === "up" && this.surroundingsExplain(previousTop - currentTop)))
-      && this.options.anchor.isPinned()) {
+    } else if ((geometry.clientHeight !== previous.clientHeight && this.options.anchor.isPinned())
+      || (movement === "up" && (staged || this.options.anchor.isPinned())
+        && this.surroundingsExplain((staged ? bottom : previousTop) - currentTop))) {
+      // Leaving a running conversation takes its composer row away, and a fast
+      // snapshot brings it back before this event. The clamp of the outgoing
+      // view must not replace the position staged for the incoming one.
       // Native caret positioning can move a pinned transcript upward when
       // composer/dock chrome resizes its viewport. That is layout, not reader
       // intent. Explicit upward input was handled above; intrinsic content
