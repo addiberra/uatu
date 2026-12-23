@@ -49,6 +49,7 @@ const SHARED_STYLE = `
     --border-soft: light-dark(#e6eaef, #21262d);
     --border-medium: light-dark(#d0d7de, #30363d);
     --text-subtle: light-dark(#57606a, #8b949e);
+    --placeholder-text: var(--text-subtle);
     --text-strong: light-dark(#1f2328, #e6edf3);
     --accent: light-dark(#0969da, #4493f8);
     --accent-soft: light-dark(#ddf4ff, #121d2f);
@@ -340,7 +341,7 @@ const SHARED_STYLE = `
     :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="image"], [type="hidden"]), textarea, select, [contenteditable]:not([contenteditable="false"])) { font-size: var(--zoom-free-text, 16px); }
     input[type="text"], input[type="password"], textarea, select { font-size: max(var(--zoom-free-text, 16px), 0.85rem); }
   }
-  ::placeholder { color: var(--text-subtle); opacity: 1; font-style: italic; }
+  ::placeholder { color: var(--placeholder-text); opacity: 1; font-style: italic; }
   input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin: 0; flex-shrink: 0; }
   input[type="file"] { min-height: 1.75rem; font-weight: 400; }
   textarea { min-height: 6rem; resize: vertical; font-family: var(--mono-font-family); }

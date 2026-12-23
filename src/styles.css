@@ -122,6 +122,8 @@
   --border-soft: light-dark(#e6eaef, #21262d);
   --border-medium: light-dark(#d0d7de, #30363d);
   --text-subtle: light-dark(#57606a, #8b949e);
+  /* Every field's placeholder: at least 4.5:1 on every surface a field has. */
+  --placeholder-text: var(--text-subtle);
   /* The chat's activity chrome — working line, group summaries, member rows.
      Between subtle and strong: strong enough to tell steps apart from each
      other and from the prose (8.7:1 light and 9.6:1 dark on --surface,
@@ -266,6 +268,11 @@
    specificity: any rule that names a control still decides for it. */
 :where(button, input, select, textarea) {
   font-family: inherit;
+}
+
+::placeholder {
+  color: var(--placeholder-text);
+  opacity: 1;
 }
 
 /* One focus ring for the whole app: this colour, width and distance. A control

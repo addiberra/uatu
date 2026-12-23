@@ -31,6 +31,14 @@ Every filled primary button in Chat, the workspace and the Hub pages SHALL take 
 - **THEN** their enabled backgrounds are the same colour
 - **AND** white text on it reaches 4.5:1 under the light and the dark scheme
 
+### Requirement: Placeholder text is readable in every field
+
+Every text field of the workspace and the Hub pages SHALL draw its placeholder in the one `--placeholder-text` colour, fully opaque, with a contrast of at least 4.5:1 against the field in both schemes.
+
+#### Scenario: Placeholders are compared across surfaces
+- **WHEN** Chat's message field, a search field and a Hub form's field show their placeholder under the light or the dark scheme
+- **THEN** each placeholder has the same colour and reaches 4.5:1 against its field
+
 ## REMOVED Requirements
 
 ### Requirement: Themed surfaces read from the token palette
