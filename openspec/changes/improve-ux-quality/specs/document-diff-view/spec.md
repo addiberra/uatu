@@ -95,3 +95,32 @@ The preview header SHALL be the one place that names the diffed file and shows i
 #### Scenario: Renamed file
 - **WHEN** a renamed file is shown in Diff
 - **THEN** the diff body names both paths
+
+### Requirement: Diff rows state their change without colour
+Every added row SHALL carry a plus and every removed row a minus beside its code. In Unified, a file with both versions SHALL show the old and the new line number in columns of their own. The marks and numbers MUST NOT become part of the code that is selected, copied or found.
+
+#### Scenario: Unchanged row below an insertion
+- **WHEN** a line was inserted above an unchanged one in Unified
+- **THEN** the unchanged row shows its old number and its new number, one higher
+
+#### Scenario: New file
+- **WHEN** a file without an old version is shown in Unified
+- **THEN** there is one column of numbers
+
+### Requirement: Diff rows read in order to assistive technology
+Each diff row SHALL be read as its change, its line number and its code, in the order of the file. The number columns SHALL be hidden from assistive technology. In Split, each side SHALL be a group named for its version.
+
+#### Scenario: Reading a changed line
+- **WHEN** a screen reader reads a replaced line 3
+- **THEN** it meets `Removed, old line 3:` with the old code, then `Added, line 3:` with the new code
+
+### Requirement: Diff offers previous and next change
+While a diff with changed rows is shown, the preview toolbar SHALL offer Previous change and Next change, also on Shift+F7 and F7. Each SHALL scroll the next group of adjacent changed rows into view below the header, continue from the other end past the last one, and announce its place among the changes. A terminal in focus SHALL keep F7.
+
+#### Scenario: Stepping past the last change
+- **WHEN** the last of three changes is shown and the reader chooses Next change
+- **THEN** the first change is in view and `Change 1 of 3` is announced
+
+#### Scenario: No rows to step through
+- **WHEN** Rendered, Source, an explanatory card or the plain large-diff fallback is shown
+- **THEN** neither control is shown

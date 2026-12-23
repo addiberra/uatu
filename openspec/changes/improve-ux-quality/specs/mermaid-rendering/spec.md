@@ -45,6 +45,11 @@ Mermaid diagram rendering SHALL be deferred until a diagram approaches the viewp
 - **THEN** that diagram renders without being scrolled to, and the viewer shows its re-render
 - **AND** the other far-off-screen diagrams remain pending placeholders
 
+#### Scenario: The renderer is ready before the first diagram is near
+- **WHEN** a document whose diagrams are all far below the viewport is mounted and the browser is idle
+- **THEN** the mermaid library MAY be loaded ahead of the first diagram
+- **AND** no diagram renders until it approaches the viewport
+
 #### Scenario: Off-screen diagrams stay deferred in touch mode
 - **WHEN** a document containing many Mermaid diagrams is mounted with `data-ui-mode="touch"` on the document element, where the preview shell does not scroll and the page does
 - **THEN** diagrams far below the visible screen, other than one an open fullscreen viewer shows, remain pending placeholders

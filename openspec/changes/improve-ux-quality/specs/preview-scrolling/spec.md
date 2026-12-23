@@ -71,6 +71,29 @@ Preview visibility observation SHALL obtain its container from the shared resolv
 - **THEN** it obtains the answer from the shared resolver rather than inspecting computed styles itself
 - **AND** a layout that hands scrolling to a different element requires no change at that call site
 
+### Requirement: Sticky-header clearance SHALL apply to the element that scrolls
+
+The top inset that keeps a revealed target clear of the sticky preview header SHALL be reserved on whichever element is the
+effective scroll container, so that browser-driven scrolling (`scrollIntoView`,
+fragment navigation) and the find reveal's own offset math both honour it in
+every layout and UI mode. Where a host adds a further inset — the desktop
+titlebar inset — the reservation SHALL continue to include it.
+
+#### Scenario: An outline jump clears the sticky header in touch mode
+
+- **WHEN** the user taps an outline entry in touch mode
+- **THEN** the heading is scrolled fully into view below the sticky preview header, not underneath it
+
+#### Scenario: An in-page anchor click clears the sticky header in touch mode
+
+- **WHEN** the user taps an in-page anchor in touch mode
+- **THEN** the target element is scrolled fully into view below the sticky preview header
+
+#### Scenario: The desktop titlebar inset is still included
+
+- **WHEN** a target is revealed in the desktop host, where the titlebar inset adds to the reservation
+- **THEN** the target clears both the titlebar inset and the sticky header, as it did before
+
 ## REMOVED Requirements
 
 ### Requirement: The preview's effective scroll container is resolved per use
