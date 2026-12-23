@@ -8402,6 +8402,17 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
   flex: 0 0 auto;
 }
 
+/* The row opens: the same arrow as a group's line. */
+.chat-activity > summary::before {
+  content: "▸";
+  flex: 0 0 auto;
+  font-size: 0.8em;
+}
+
+.chat-activity[open] > summary::before {
+  content: "▾";
+}
+
 /* Absence of a status IS "completed". Only work still running or actually
    failed earns a word — labelling every finished step doubled the row's
    length and drew the eye to the least interesting thing on it. */
