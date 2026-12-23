@@ -4,6 +4,7 @@ import { workspacePath } from "./config";
 import { recordDocumentFrames, waitForAppliedDocumentFrame } from "./sync-helpers";
 import { captureScreenshot, saveEvidence } from "./evidence";
 import { openTreeFile, revealTreeRow } from "./tree-helpers";
+import { chooseLayout } from "./view-helpers";
 
 test.afterEach(async ({ page, request }) => { await page.close(); await request.post("/__e2e/reset"); });
 
@@ -149,7 +150,7 @@ test("a late split-pane response cannot restore the previous file revision", asy
   try {
     await page.goto("/README.md");
     await expect(page.locator("#preview")).toContainText("OLD-SPLIT-MARKER");
-    await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+    await chooseLayout(page, "split-h");
     await expect.poll(() => held).toBe(true);
     await fs.writeFile(workspacePath("README.md"), "# After\n\nNEW-SPLIT-MARKER\n");
     await expect.poll(() => page.locator("#preview").textContent().then(text => text?.split("NEW-SPLIT-MARKER").length)).toBe(3);

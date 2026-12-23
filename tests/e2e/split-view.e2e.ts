@@ -17,6 +17,7 @@ import { checkerboardPng, expectViewerClosed, expectViewerOpen } from "./media-v
 import { afterAnimationFrames } from "./sync-helpers";
 import { typeInTerminal, waitForShell, waitForTerminalReady } from "./terminal-helpers";
 import { revealTreeRow, treeRow } from "./tree-helpers";
+import { chooseLayout } from "./view-helpers";
 
 const LONG = `# Long\n\n${Array.from({ length: 80 }, (_, index) => `## Section ${index}\n\nParagraph ${index} of a document long enough to scroll in any pane.`).join("\n\n")}\n`;
 
@@ -1835,8 +1836,8 @@ test.describe("unfolded iPhone Duo in portrait: working in the stacked split", (
     await page.locator("#touch-tab-chat").click();
     await page.locator("#split-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "stacked");
-    await page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click();
-    await expect(page.locator("#preview.is-split-v")).toBeVisible();
+    await chooseLayout(page, "split-v");
+    await expect(page.locator("#preview.is-split")).toBeVisible();
     await page.locator("#split-divider").focus();
     await page.keyboard.press("Home");
     await expect.poll(async () => (await box(page, ".preview-shell")).height).toBeCloseTo(320, 0);
@@ -2386,7 +2387,7 @@ test.describe("a band beside a status cluster on a window wider than it is tall 
 });
 
 test.describe("Preview alone with Source and Rendered both open", () => {
-  /** The document shows in two panes that scroll, under a layout chooser a tap reaches, and the page behind does not scroll. */
+  /** The document shows in two panes that scroll, under a view chooser a tap reaches, and the page behind does not scroll. */
   const shows = async (page: Page) => {
     const tabBar = await box(page, "#touch-tab-bar");
     const preview = await box(page, "#preview");
@@ -2397,7 +2398,7 @@ test.describe("Preview alone with Source and Rendered both open", () => {
     await expect(page.locator("#preview .preview-pane-rendered h1")).toBeVisible();
     await expect(page.locator("#preview .preview-pane-source pre")).toBeVisible();
     // Nothing of the header is over the chooser.
-    expect(await page.locator(".uatu-layout-toolbar [data-layout-value='single']").evaluate(button => {
+    expect(await page.locator("#view-both").evaluate(button => {
       const rect = button.getBoundingClientRect();
       return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
     })).toBe(true);
@@ -2411,7 +2412,7 @@ test.describe("Preview alone with Source and Rendered both open", () => {
     await openLong(page);
     await page.locator("#touch-tab-chat").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "side");
-    await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+    await chooseLayout(page, "split-h");
     await expect(page.locator("#preview.is-split-h")).toBeVisible();
     await page.locator("#preview .preview-pane-rendered").evaluate(pane => { pane.scrollTop = 2000; });
     // The first section heading at or below the Rendered pane's top.
@@ -2437,14 +2438,17 @@ test.describe("Preview alone with Source and Rendered both open", () => {
     await openLong(page);
     await page.locator("#touch-tab-chat").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "side");
-    // Wrap is chosen in Source view and holds for the Source pane.
+    // Wrap is on for prose in a pane this narrow, and chosen, so that it also
+    // holds on the wider tab.
     await page.locator("#view-source").click();
+    await expect(page.locator("#wrap-toggle")).toHaveAttribute("aria-pressed", "true");
+    await page.locator("#wrap-toggle").click();
     await page.locator("#wrap-toggle").click();
     await expect(page.locator("#wrap-toggle")).toHaveAttribute("aria-pressed", "true");
-    await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+    await chooseLayout(page, "split-h");
     await expect(page.locator("#preview.is-split-h")).toBeVisible();
     // Wrapped in a narrow pane and read to its end: on the wider Preview tab
-    // its lines unwrap, it is shorter, and its scroll position falls back.
+    // its lines take fewer rows, it is shorter, and its scroll position falls back.
     const source = page.locator("#preview .preview-pane-source");
     await source.evaluate(pane => { pane.scrollTop = pane.scrollHeight; });
     const sourceBefore = await source.evaluate(pane => pane.scrollTop);
@@ -2470,7 +2474,7 @@ test.describe("Preview alone with Source and Rendered both open", () => {
       await boot(page, request, display);
       await openLong(page);
       await page.locator("#touch-tab-preview").click();
-      await page.locator(`.uatu-layout-toolbar [data-layout-value='${layout}']`).click();
+      await chooseLayout(page, layout);
       await expect(page.locator("#preview.is-split")).toBeVisible();
       const { preview, tabBar } = await shows(page);
       // Down to a bottom bar, or to the bottom inset beside a rail.
@@ -2478,7 +2482,7 @@ test.describe("Preview alone with Source and Rendered both open", () => {
       expect(preview.bottom).toBeLessThanOrEqual(floor + 0.5);
       expect(preview.bottom).toBeGreaterThan(floor - 40);
       // Back to one pane, the page scrolls again.
-      await page.locator(".uatu-layout-toolbar [data-layout-value='single']").click();
+      await chooseLayout(page, "single");
       await expect(page.locator("#preview.is-split")).toHaveCount(0);
       expect(await page.evaluate(() => Math.max(document.documentElement.scrollHeight - document.documentElement.clientHeight, document.body.scrollHeight - document.body.clientHeight))).toBeGreaterThan(1000);
     });
