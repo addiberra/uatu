@@ -218,7 +218,7 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await boot(page, request, DUO.unfoldedPortrait);
     await page.locator("#touch-tab-preview").click();
     const control = page.locator("#split-toggle");
-    await expect(control).toHaveAccessibleName("Split: Preview beside Chat");
+    await expect(control).toHaveAccessibleName("Split: Preview above Chat");
     await expect(control).toHaveAttribute("aria-pressed", "false");
     await control.click();
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "chat");
