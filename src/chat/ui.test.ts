@@ -4715,6 +4715,8 @@ describe("chat reversible-history composer", () => {
   for (const scenario of ["mode", "reasoning", "unknown", "idle", "unsupported"] as const) test(`configuration scope explains ${scenario} without inventing active settings`, async () => {
     const { document, window } = parseHTML(html);
     installDomGlobals(document, window);
+    // A staged choice is stored: each scenario starts without another's.
+    Reflect.deleteProperty(window, "localStorage");
     document.documentElement.setAttribute("data-ui-mode", "desktop");
     document.documentElement.setAttribute("data-chat-panel", "open");
     stubConversationSelect(document);

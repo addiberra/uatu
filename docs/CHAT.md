@@ -252,6 +252,9 @@ new turns; steers retain the active turn's settings. Differing staged choices
 show this distinction before submission and describe it to assistive technology.
 The pill does not invent the active turn's configuration from later queue
 admissions, and the extra explanation is absent for idle or unchanged settings.
+A choice not yet sent is kept with the draft over a reload, on that device. It is
+dropped when the conversation's configuration has changed since, or when the agent
+no longer offers the model.
 
 Touch keeps Attach and a two-line **agent · mode · model · effort** pill inline.
 Only declared/selected values appear; long names truncate with the full identity

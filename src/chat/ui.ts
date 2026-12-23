@@ -88,6 +88,8 @@ const REFRESH_RETRY_INITIAL_MS = 100;
 // events up to its newest read before it gives the read up for a retry.
 const RANGE_CATCH_UP_WAIT_MS = 1_000;
 const REFRESH_RETRY_MAX_MS = 5_000;
+type StoredStage = { choice: ConversationConfiguration; over: ConversationConfiguration };
+
 type Presentation = {
   selectedId?: string;
   drafts: Record<string, string>;
@@ -100,6 +102,9 @@ type Presentation = {
   // The user messages whose replies this device saw stopped, by conversation:
   // the status that says so lasts only until the next turn.
   stoppedTurns: Record<string, string[]>;
+  // The model, mode and effort chosen for the next message, by conversation,
+  // with the configuration they were chosen over.
+  staged: Record<string, StoredStage>;
   // The agent the user last conversed with; the default for the next
   // creation (spec: last used, then the server default).
   lastAgentId?: string;
@@ -119,7 +124,7 @@ type Announcer = ((message: string, error?: boolean) => void) & {
   spoken: Set<() => void>;
 };
 
-const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {} };
+const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {}, staged: {} };
 
 export function initChat(api = new ChatApiClient()): void {
   let notificationTarget = notificationConversation(window.location?.search ?? "");
@@ -1072,6 +1077,7 @@ export function initChat(api = new ChatApiClient()): void {
       for (const key of Object.keys(presentation.workingSince)) if (!known.has(key)) delete presentation.workingSince[key];
       for (const key of Object.keys(presentation.dismissedSubagents)) if (!known.has(key)) delete presentation.dismissedSubagents[key];
       for (const key of Object.keys(presentation.stoppedTurns)) if (!known.has(key)) delete presentation.stoppedTurns[key];
+      for (const key of Object.keys(presentation.staged)) if (!known.has(key)) delete presentation.staged[key];
     }
     while (expanded.size > MAX_EXPANDED_ENTRIES) {
       const oldest = expanded.values().next().value;
@@ -2238,7 +2244,10 @@ export function initChat(api = new ChatApiClient()): void {
       return { value: { model, mode, variant }, stage: stagedConfigurations.get(activeConversationId()!) };
     },
     consumeConfiguration: (id, stage) => {
-      if (stagedConfigurations.get(id) === stage) stagedConfigurations.delete(id);
+      if (stagedConfigurations.get(id) !== stage) return;
+      stagedConfigurations.delete(id);
+      delete presentation.staged[id];
+      save();
     },
     imageSupport: () => attachmentModelSupport(),
     refresh: (id, entry) => refreshSelectedConversation(id, entry),
@@ -2973,8 +2982,24 @@ export function initChat(api = new ChatApiClient()): void {
   };
 
   const setStagedConfiguration = (conversationId: string, configuration: ConversationConfiguration) => {
-    if (configuration.model || configuration.mode || configuration.variant) stagedConfigurations.set(conversationId, configuration);
-    else stagedConfigurations.delete(conversationId);
+    if (configuration.model || configuration.mode || configuration.variant) {
+      stagedConfigurations.set(conversationId, configuration);
+      presentation.staged[conversationId] = { choice: configuration, over: projection?.configuration ?? {} };
+    } else {
+      stagedConfigurations.delete(conversationId);
+      delete presentation.staged[conversationId];
+    }
+    save();
+  };
+
+  // A choice kept with the draft over a reload. It was made over a known
+  // configuration: one the agent has since changed is newer, and wins.
+  const restoreStagedConfiguration = (snapshot: ConversationSnapshot) => {
+    const id = snapshot.conversation.id;
+    const stored = presentation.staged[id];
+    if (!stored || stagedConfigurations.has(id)) return;
+    if (sameConfiguration(stored.over, snapshot.configuration ?? {})) stagedConfigurations.set(id, stored.choice);
+    else delete presentation.staged[id];
   };
 
   // A default entry is named by what it runs: "Default · Opus (1M context)"
@@ -2988,7 +3013,19 @@ export function initChat(api = new ChatApiClient()): void {
     return model.name;
   };
 
+  // A choice kept over a reload can name a model its agent no longer offers.
+  const dropUnofferedStage = () => {
+    const id = projection?.conversationId;
+    const model = id ? stagedConfigurations.get(id)?.model : undefined;
+    if (!id || !model || catalogLoading || !models.length || contextAgentId !== conversationAgentId(id) || declares("custom-model-id")
+      || models.some(candidate => sameModel(candidate.selection, model))) return;
+    stagedConfigurations.delete(id);
+    delete presentation.staged[id];
+    save();
+  };
+
   const renderConfiguration = () => {
+    dropUnofferedStage();
     const configuration = displayedConfiguration();
     // An agent may declare its own recommended defaults; while nothing is
     // chosen they ARE the active choice, exactly as the agent presents it.
@@ -3182,6 +3219,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (carried) projection = { ...projection, removedIds: carried };
     noteStoppedTurn();
     projectionEpoch += 1;
+    restoreStagedConfiguration(snapshot);
     conversations = conversations.map(item => item.id === snapshot.conversation.id ? snapshot.conversation : item);
     renderConfiguration();
     renderAttachments();
@@ -6454,6 +6492,7 @@ function readPresentation(storage: Storage | null): Presentation {
       workingSince: parseStoredTimestamps(value.workingSince),
       dismissedSubagents: parseStoredIdLists(value.dismissedSubagents),
       stoppedTurns: parseStoredIdLists(value.stoppedTurns),
+      staged: parseStoredStages(value.staged),
     };
   } catch { return structuredClone(EMPTY_PRESENTATION); }
 }
@@ -6463,6 +6502,34 @@ function parseStoredIdLists(value: unknown): Record<string, string[]> {
   return Object.fromEntries(Object.entries(value)
     .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
     .map(([key, list]) => [key, list.filter((item): item is string => typeof item === "string")]));
+}
+
+function parseStoredConfiguration(value: unknown): ConversationConfiguration | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { model, mode, variant } = value as Record<string, unknown>;
+  const parsed: ConversationConfiguration = {};
+  if (model !== undefined) {
+    const { providerId, modelId } = (model ?? {}) as Record<string, unknown>;
+    if (typeof providerId !== "string" || typeof modelId !== "string") return null;
+    parsed.model = { providerId, modelId };
+  }
+  if (typeof mode === "string") parsed.mode = mode;
+  if (typeof variant === "string") parsed.variant = variant;
+  return parsed;
+}
+
+function parseStoredStages(value: unknown): Record<string, StoredStage> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([id, entry]) => {
+    const choice = parseStoredConfiguration(entry?.choice);
+    const over = parseStoredConfiguration(entry?.over);
+    return choice && over ? [[id, { choice, over }]] : [];
+  }));
+}
+
+function sameConfiguration(left: ConversationConfiguration, right: ConversationConfiguration): boolean {
+  return left.mode === right.mode && left.variant === right.variant
+    && (left.model && right.model ? sameModel(left.model, right.model) : left.model === right.model);
 }
 
 function parseStoredTimestamps(value: unknown): Record<string, number> {
