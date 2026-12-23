@@ -119,6 +119,8 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`critique re
     await page.goto(`/?t=${encodeURIComponent(token)}`); await page.locator("#touch-tab-chat").click();
     await page.addStyleTag({ content: "html { font-size:200% !important }" });
     const option = page.locator(".chat-question-option").first();
+    // The larger text is laid out, and the reader at the end is there again.
+    await expect.poll(() => page.locator("#chat-timeline").evaluate(e => e.scrollTop > 0 && e.scrollHeight - e.clientHeight - e.scrollTop <= 2)).toBe(true);
     await option.locator("input").focus();
     await expect(option).toBeInViewport();
     await option.evaluate(e => {

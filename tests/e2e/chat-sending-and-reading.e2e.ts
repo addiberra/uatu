@@ -259,27 +259,6 @@ for (const colorScheme of ["light", "dark"] as const) test(`filled buttons share
   expect([...fills]).toHaveLength(1);
 });
 
-test("prose ends at about 80 characters in a wide Chat, and a table may be wider", async ({ page, request }) => {
-  await page.setViewportSize({ width: 1024, height: 1366 });
-  const wide = `| ${Array.from({ length: 9 }, (_, index) => `Column ${index} of the table`).join(" | ")} |`;
-  await page.addInitScript(() => localStorage.setItem("uatu:presentation:v1:%2F:uatu:ui-mode", "touch"));
-  await boot(page, request, [exchange(0)[0], { id: "part:w", type: "assistant_message", createdAt: at(1), completedAt: at(1), markdown: `${"An even line of plain words that goes on. ".repeat(12)}\n\n${wide}\n|${"---|".repeat(9)}\n${wide}` }]);
-  const reply = page.locator('[data-chat-item-id="part:w"]');
-  const longest = await reply.locator("p").first().evaluate(element => {
-    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!, range = document.createRange(), lines = new Map<number, number>();
-    for (let index = 0; index < text.textContent!.length; index++) {
-      range.setStart(text, index); range.setEnd(text, index + 1);
-      const top = Math.round(range.getBoundingClientRect().top);
-      lines.set(top, (lines.get(top) ?? 0) + 1);
-    }
-    return Math.max(...lines.values());
-  });
-  expect(longest).toBeGreaterThan(60);
-  expect(longest).toBeLessThanOrEqual(88);
-  const [prose, table] = await Promise.all([reply.locator("p").first(), reply.locator("table").first()].map(async part => (await part.boundingBox())!.width));
-  expect(table!).toBeGreaterThan(prose!);
-});
-
 for (const hybrid of [false, true]) test(`a narrow Chat keeps model, mode and effort readable (${hybrid ? "touch-first" : "mouse"} desktop)`, async ({ browser, baseURL, request }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 800, height: 700 }, hasTouch: hybrid });
   const page = await context.newPage();
@@ -355,6 +334,26 @@ test.describe("touch", () => {
 
 test.describe("touch on a tablet", () => {
   test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  test("prose ends at about 80 characters in a wide Chat, and a table may be wider", async ({ page, request }) => {
+    await page.setViewportSize({ width: 1024, height: 1366 });
+    const wide = `| ${Array.from({ length: 9 }, (_, index) => `Column ${index} of the table`).join(" | ")} |`;
+    await boot(page, request, [exchange(0)[0], { id: "part:w", type: "assistant_message", createdAt: at(1), completedAt: at(1), markdown: `${"An even line of plain words that goes on. ".repeat(12)}\n\n${wide}\n|${"---|".repeat(9)}\n${wide}` }]);
+    const reply = page.locator('[data-chat-item-id="part:w"]');
+    const longest = await reply.locator("p").first().evaluate(element => {
+      const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!, range = document.createRange(), lines = new Map<number, number>();
+      for (let index = 0; index < text.textContent!.length; index++) {
+        range.setStart(text, index); range.setEnd(text, index + 1);
+        const top = Math.round(range.getBoundingClientRect().top);
+        lines.set(top, (lines.get(top) ?? 0) + 1);
+      }
+      return Math.max(...lines.values());
+    });
+    expect(longest).toBeGreaterThan(60);
+    expect(longest).toBeLessThanOrEqual(88);
+    const [prose, table] = await Promise.all([reply.locator("p").first(), reply.locator("table").first()].map(async part => (await part.boundingBox())!.width));
+    expect(table!).toBeGreaterThan(prose!);
+  });
 
   test("a conversation read at its end is at its end from the first frame of the split", async ({ page, request }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });

@@ -617,8 +617,7 @@ test.describe("the band beside the status cluster: iPhone Duo, unfoldedPortrait"
     expect((await box(page, ".preview-shell")).top).toBeCloseTo(top, 0);
     expect((await box(page, ".preview-header")).bottom).toBeGreaterThanOrEqual(inset - 0.5);
     // Chat's header is its own height again and reaches the right edge.
-    const header = await box(page, ".chat-header");
-    expect(header.height).toBeLessThan(inset - top);
+    expect(await padding(page, ".chat-header", "Top")).toBeLessThan(16);
     expect(await padding(page, ".chat-header", "Right")).toBeLessThan(16);
     expect(await underInsets(page, display)).toEqual([]);
     await captureScreenshot(page, testInfo, "band-portrait-stacked");

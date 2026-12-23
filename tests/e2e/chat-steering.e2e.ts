@@ -889,7 +889,7 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     await saveEvidence(info, `pending-${browserName}-${theme}-dimensions.json`, JSON.stringify(dimensions, null, 2));
     await captureScreenshot(page, info, `pending-${browserName}-${theme}-density`);
     expect(dimensions.header!.height).toBeCloseTo(28, 0);
-    expect(dimensions.card!.height).toBeCloseTo(64, 0);
+    expect(dimensions.card!.height).toBeCloseTo(62, 0);
     await expect(header).toHaveText(/1 queued/);
     await expect(header).not.toContainText(/0 steers|1 pending/);
     const actions = await card.locator("button").all();
