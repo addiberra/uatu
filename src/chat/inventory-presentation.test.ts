@@ -4,6 +4,7 @@ import { parseHTML } from "linkedom";
 import {
   announceConversationInventory,
   conversationMark,
+  markedTitle,
   renderConversationInventoryAwareness,
   renderSelectedConversationDeleted,
   renderWaitingElsewhere,
@@ -61,10 +62,16 @@ describe("conversation inventory presentation", () => {
   });
 
   test("marks say what a conversation is doing, waiting first", () => {
-    expect(conversationMark(conversation("a", "running"), true)).toBe("Needs your answer · ");
-    expect(conversationMark(conversation("a", "running"), false)).toBe("Working · ");
-    expect(conversationMark(conversation("a", "background"), false)).toBe("Working · ");
+    expect(conversationMark(conversation("a", "running"), true)).toBe(" · Needs your answer");
+    expect(conversationMark(conversation("a", "running"), false)).toBe(" · Working");
+    expect(conversationMark(conversation("a", "background"), false)).toBe(" · Working");
     expect(conversationMark(conversation("a", "interrupted"), false)).toBe("");
+  });
+
+  test("a mark follows a title shortened enough to keep it in view", () => {
+    expect(markedTitle("Audit", " · Working")).toBe("Audit · Working");
+    expect(markedTitle("a".repeat(80), "")).toBe("a".repeat(80));
+    expect(markedTitle("a".repeat(80), " · Working")).toBe(`${"a".repeat(59)}… · Working`);
   });
 
   test("a fresh opening leads to the most recent waiting conversation unless the remembered one waits", () => {

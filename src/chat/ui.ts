@@ -72,7 +72,7 @@ import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
 import { StoppedTurns, turnInProgress } from "./stopped-turns";
 import { onOwnWorkspaceAwaiting } from "../shell/attention-notice";
-import { announceConversationInventory, conversationMark, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
+import { announceConversationInventory, conversationMark, markedTitle, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
 import { ConversationInventoryTracker, SerializedInventoryReconciler, conversationActivitySuffix, conversationDayGroup, dedupeConversationInventory, isConversationChooserActivationKey, patchConversationOptions, retainedPresentationConversationIds } from "./inventory-reconciler";
 import { dateTime, nextLocalMidnight } from "./dates";
 import { watchPinnedDayLabels } from "./pinned-day";
@@ -3531,7 +3531,7 @@ export function initChat(api = new ChatApiClient()): void {
     // The shown conversation states its own condition below; its title keeps
     // the closed chooser's width.
     const mark = conversation.id === presentation.selectedId ? "" : conversationMark(conversation, isAwaiting(conversation));
-    return `${mark}${title}${conversationActivitySuffix(conversation)}`;
+    return `${markedTitle(title, mark)}${conversationActivitySuffix(conversation)}`;
   };
   const relabelConversationOption = (conversation: ConversationSummary) => {
     const option = Array.from(select.options).find(candidate => candidate.value === conversation.id);

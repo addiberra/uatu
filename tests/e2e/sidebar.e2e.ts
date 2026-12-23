@@ -122,7 +122,8 @@ test("after a shrink, a resizer drag moves only its boundary, stops at the minim
   await expect(page.locator('[data-pane-id="git-log"]')).toBeVisible();
   // A taller Change Overview than the short window can give it.
   const resizer = page.locator('[data-pane-resizer="change-overview"]');
-  await (await startDrag(page, resizer, 80)).release();
+  await (await startDrag(page, resizer, 160)).release();
+  expect((await measurePanes(page))["change-overview"]!.height).toBeGreaterThan(250);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect.poll(sidebarPanesFitVisibleHeight(page)).toBe(true);
   await expect.poll(async () => (await measurePanes(page))["change-overview"]!.height).toBeLessThan(250);

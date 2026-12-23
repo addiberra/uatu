@@ -15,7 +15,8 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 
 #### Scenario: The chooser marks what other conversations are doing
 - **WHEN** the user opens the conversation chooser
-- **THEN** every other conversation with a waiting request starts with "Needs your answer", and every other one that is working starts with "Working"
+- **THEN** every other conversation with a waiting request says "Needs your answer" after its title, and every other one that is working says "Working"
+- **AND** a long title is shortened so that the mark stays in view, and typing a title's first letters still finds it
 
 #### Scenario: A request arrives in another conversation
 - **WHEN** a request is raised in a conversation other than the one shown
@@ -95,10 +96,6 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 #### Scenario: A narrow panel shows the configuration
 - **WHEN** the configuration control is too narrow for the model, mode and reasoning level
 - **THEN** the reasoning level is left out first and the mode stays visible
-
-#### Scenario: A worker's figures are unknown
-- **WHEN** the agent does not report a worker's model, usage or cost
-- **THEN** its cell is empty and its accessible description says that it was not reported
 
 #### Scenario: A new conversation's model changes before the first message
 - **WHEN** the opening line is shown and the user picks another model or mode
@@ -261,3 +258,66 @@ Completed assistant code blocks SHALL offer safe, accessible, code-only copying 
 - **WHEN** clipboard access is unavailable or rejects the write
 - **THEN** conversation content remains unchanged
 - **AND** Chat reports failure without an uncaught error
+
+### Requirement: Background work is a distinct conversation state
+
+Subagent worker rows SHALL report truthful latest execution model and effort, cumulative tokens, and authoritative cumulative child-session USD cost. Missing values SHALL remain unreported, aliases MUST NOT duplicate receipt spend, and existing recovery SHALL refresh metadata without per-render polling.
+
+#### Scenario: Worker execution metadata or authoritative child-session totals arrive, change, or are recovered
+- **WHEN** worker execution metadata or authoritative child-session totals arrive, change, or are recovered
+- **THEN** Subagent worker rows on desktop and touch SHALL show the latest child-execution model and reasoning effort together, cumulative tokens, and cumulative child-session cost in source-reported USD.
+- **AND** Effort SHALL come only from assistant execution metadata, never the parent/configured selection or model-name inference.
+- **AND** A newer execution without effort SHALL clear the older effort.
+- **AND** Execution reports SHALL NOT claim independent downstream-provider confirmation.
+- **AND** Cost SHALL use authoritative cumulative session snapshots, including compaction and reverted spend, exclude parent/descendant spend, and repeat one session snapshot across aliases/reused-child occurrences without adding those snapshots to receipts.
+- **AND** An unreported model, effort, usage or cost SHALL leave its cell empty and SHALL say "not reported" in its accessible description; reported zero SHALL remain zero.
+- **AND** Shell work SHALL NOT claim subagent effort or session cost.
+- **AND** Sub-cent costs SHALL retain useful precision.
+- **AND** Existing child-history recovery/inspection reads SHALL refresh this metadata without adding per-render history polling.
+- **AND** Wide desktop rows SHALL remain aligned single lines; touch SHALL retain 44px Stop targets and use minimal metadata wrapping on very narrow screens without hiding tokens/model.
+
+#### Scenario: Latest effort and cumulative session cost remain truthful
+- **WHEN** a child runs high then medium and produces multiple priced assistant calls
+- **THEN** medium is shown with the latest model and cost uses the authoritative cumulative session snapshot
+- **AND** a later model lacking effort clears medium rather than inheriting it
+- **AND** missing cost shows not reported while explicit reported zero shows zero
+- **AND** history recovery/inspection retains the same model/effort and cost semantics
+
+#### Scenario: Latest execution changes effort or model
+- **WHEN** a child runs high then medium, followed by another model with no reported effort
+- **THEN** its row shows medium after the second execution and not-reported effort with the new model after the third
+- **AND** the parent's configured effort never substitutes for missing child effort
+
+#### Scenario: Session cost is not a partial message sum or duplicated task cost
+- **WHEN** native cumulative session totals arrive, including compaction and reverted spend
+- **THEN** each snapshot replaces the prior total rather than adding to it
+- **AND** launcher aliases/repeated child occurrences do not add another cost to receipts
+- **AND** a provider without an authoritative aggregate remains not reported even when message prices are available, while explicit reported zero remains zero
+
+Where an agent declares that it can run work in the background, Chat SHALL present live background tasks as a state of the conversation distinct from working and idle: the composer status SHALL name how many tasks run, a list SHALL name each task with its description and progress where reported, each confirmed running and controllable task SHALL offer a stop action, and a settled task SHALL appear in the timeline as a row with its outcome and summary. The state SHALL be populated when an existing conversation with live background work is opened, and SHALL clear when the agent authoritatively reports no live tasks. An agent that does not declare the capability SHALL show none of it.
+
+Background tasks SHALL remain visible while the parent also has a foreground turn, subject to the compact touch visibility rules in "Background inspection and controls remain accessible and workspace-confined". When only background work remains, the parent composer SHALL remain usable without requiring those workers to finish. If recovery cannot establish current task state, Chat SHALL distinguish last-known state from current evidence, show that status is unavailable, and withhold controls whose target cannot be verified. Missing or failed reads alone MUST NOT be reported as successful completion or cancellation. A later successful reconciliation SHALL clear the uncertainty.
+
+#### Scenario: Background tasks are listed while they run
+- **WHEN** a conversation's agent reports one or more live background tasks
+- **THEN** the composer status names the count
+- **AND** each confirmed running and controllable task is listed with a stop action
+
+#### Scenario: A settled task lands in the timeline
+- **WHEN** a background task completes, fails, or is stopped
+- **THEN** a timeline row records the outcome and the agent's summary
+- **AND** the task leaves the live list
+
+#### Scenario: A reopened conversation shows its live work
+- **WHEN** the user opens a conversation whose agent still reports live background tasks
+- **THEN** the background-work state is shown from that report
+
+#### Scenario: Foreground and background coexist
+- **WHEN** the parent is generating a response while two detached workers run
+- **THEN** the parent reads as working and both workers remain listed
+- **AND** when the parent ends, its background-work summary still names two live workers and its composer accepts new input
+
+#### Scenario: Recovery cannot establish liveness
+- **WHEN** a previously running task cannot be reconciled because provider reads fail or evidence is incomplete
+- **THEN** Chat labels its state as unavailable rather than asserting a terminal outcome
+- **AND** it preserves inspectable known content and offers recovery feedback without an unverified stop action

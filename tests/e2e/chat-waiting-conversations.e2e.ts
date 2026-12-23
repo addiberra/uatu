@@ -43,7 +43,7 @@ test.describe("a conversation that waits on the reader", () => {
     await page.locator("#chat-conversation-select").selectOption(newer);
     await expect(page.locator("#chat-items")).toContainText("Notes");
     const option = page.locator(`#chat-conversation-select option[value="${waiting}"]`);
-    await expect(option).toHaveText(/^Needs your answer · Choose release cadence/);
+    await expect(option).toHaveText(/^Choose release cadence.* · Needs your answer/);
     const shortcut = page.locator("#chat-conversation-waiting");
     await expect(shortcut).toHaveAccessibleName("Choose release cadence needs your answer. Open it");
     await captureScreenshot(page, testInfo, "chat-waiting-elsewhere");
@@ -66,9 +66,9 @@ test.describe("a conversation that waits on the reader", () => {
     await control(request, { action: "status", conversationId: other, status: "running" });
     await page.locator("#chat-conversation-select").hover();
     const option = page.locator(`#chat-conversation-select option[value="${other}"]`);
-    await expect(option).toHaveText(/^Working · Audit keyboard navigation/);
+    await expect(option).toHaveText(/^Audit keyboard navigation.* · Working/);
     await control(request, { action: "item", conversationId: other, item: { ...permission, createdAt: Date.now() } });
-    await expect(option).toHaveText(/^Needs your answer · Audit keyboard navigation/);
+    await expect(option).toHaveText(/^Audit keyboard navigation.* · Needs your answer/);
     await expect(page.locator("#chat-conversation-waiting")).toBeVisible();
     await expect(page.locator("#chat-conversation-select")).toHaveValue(reading);
     await expect(input).toHaveValue("half a thought");

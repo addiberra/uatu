@@ -45,10 +45,20 @@ function markRenameUnavailable(button: HTMLButtonElement | null, unavailable: bo
   button.removeAttribute(PREVIOUS_DISABLED_ATTRIBUTE);
 }
 
-/** What the chooser says about a conversation the reader is not looking at, before its title so a long title cannot cut it off. */
+/** What the chooser says about a conversation the reader is not looking at. It follows the title, so typing a title's first letters still finds it. */
 export function conversationMark(conversation: ConversationSummary, awaiting: boolean): string {
-  if (awaiting) return "Needs your answer · ";
-  return isLiveConversationStatus(conversation.status) || conversation.status === "background" ? "Working · " : "";
+  if (awaiting) return " · Needs your answer";
+  return isLiveConversationStatus(conversation.status) || conversation.status === "background" ? " · Working" : "";
+}
+
+const MARKED_TITLE_LENGTH = 60;
+
+/** A marked conversation's title, shortened so the mark after it stays in view. */
+export function markedTitle(title: string, mark: string): string {
+  const characters = Array.from(title);
+  const short = mark && characters.length > MARKED_TITLE_LENGTH
+    ? `${characters.slice(0, MARKED_TITLE_LENGTH - 1).join("").trimEnd()}…` : title;
+  return `${short}${mark}`;
 }
 
 /**
