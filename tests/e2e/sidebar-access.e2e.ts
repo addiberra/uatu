@@ -97,6 +97,131 @@ test("Changed counts changed files only, and an empty filter says so and offers 
   await expect(page.locator("#tree-empty-message")).toHaveText("No files match “no such file”.");
 });
 
+for (const view of ["all", "recent"] as const) {
+  test(`ArrowDown in an empty filename filter enters the ${view} list at the open file`, async ({ page, request }) => {
+    await boot(page, request);
+    await page.locator(`#files-pane-filter-${view}`).click();
+    await page.locator("#files-query").press("ArrowDown");
+    await expect(view === "all" ? treeRow(page, "README.md") : page.locator('#recent-files button[data-path="README.md"]')).toBeFocused();
+  });
+}
+
+test("the changed-files count opens the changed files in Files, and the details stay a control of their own", async ({ page, request }) => {
+  await boot(page, request, { git: true, dirty: { "src/auth/session.ts": "export const changed = true;\n" } });
+  await page.locator("#files-query").fill("setup");
+  await page.locator('[data-pane-collapse="files"]').click();
+  const count = page.getByRole("button", { name: /^\d+ changed files$/ });
+  const changed = Number.parseInt((await count.textContent())!, 10);
+  await count.click();
+  await expect(page.locator("#files-pane-filter-changed")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#files-query")).toHaveValue("");
+  await expect(page.locator("#document-count")).toHaveText(String(changed));
+  await expect(page.locator("#change-overview .repo-facts")).toBeHidden();
+  // The keyboard goes with it.
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("tree");
+});
+
+test("the Panes menu lists the keyboard shortcuts", async ({ page, request }) => {
+  await boot(page, request);
+  await expect(page.locator("#panels-toggle")).toHaveAttribute("title", /keyboard shortcuts/);
+  await page.locator("#panels-toggle").click();
+  const list = page.getByRole("region", { name: "Keyboard shortcuts" });
+  await expect(list).toContainText(/Search in files\s*(⇧⌘F|Ctrl\+Shift\+F)/);
+  await expect(list).toContainText("Leave the terminal");
+  const [menu, sidebar] = [await rect(page.locator("#panels-menu")), await rect(page.locator(".sidebar"))];
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(sidebar.x + sidebar.width);
+});
+
+const shownMatches = (page: Page) => page.evaluate(() => {
+  let ranges = 0;
+  CSS.highlights.forEach(highlight => { ranges += highlight.size; });
+  return ranges;
+});
+
+test("clearing Search and hiding it take its mark off the Preview; find's own stay", async ({ page, request }) => {
+  await boot(page, request, { extras: { "probe.md": "# Probe\n\nneedle here\n" } });
+  await page.locator("#sidebar-search").click();
+  const query = page.locator("#search-query");
+  const clear = page.getByRole("button", { name: "Clear search" });
+  await expect(clear).toBeHidden();
+  await query.fill("needle");
+  await page.locator(".search-hit").first().click();
+  await expect.poll(() => shownMatches(page)).toBeGreaterThan(0);
+  await clear.click();
+  await expect(query).toHaveValue("");
+  await expect(query).toBeFocused();
+  await expect(page.locator(".search-hit")).toHaveCount(0);
+  await expect.poll(() => shownMatches(page)).toBe(0);
+
+  await query.fill("needle");
+  await page.locator(".search-hit").first().click();
+  await expect.poll(() => shownMatches(page)).toBeGreaterThan(0);
+  await page.locator('[data-pane-hide="search"]').click();
+  await expect.poll(() => shownMatches(page)).toBe(0);
+
+  // Find marked these, and hiding Search is not about them.
+  await page.locator("#sidebar-search").click();
+  await page.locator(".preview-shell").click({ position: { x: 300, y: 300 } });
+  await page.keyboard.press("ControlOrMeta+f");
+  await page.keyboard.type("here");
+  await expect.poll(() => shownMatches(page)).toBeGreaterThan(0);
+  await page.locator('[data-pane-hide="search"]').click();
+  expect(await shownMatches(page)).toBeGreaterThan(0);
+});
+
+test("the search, its opened result and the open folders are there again after the page was left", async ({ page, request }) => {
+  await boot(page, request, { extras: { "deep/er/probe.md": "# Probe\n\nneedle here\n", "deep/other.md": "# Other\n" } });
+  await treeRow(page, "guides/").click();
+  await expect(treeRow(page, "guides/setup.md")).toBeVisible();
+  await page.locator("#sidebar-search").click();
+  await page.locator("#search-word").click();
+  await page.locator("#search-query").fill("needle");
+  await page.locator(".search-hit").first().click();
+  await expect(page.locator('.search-hit[aria-selected="true"]')).toHaveCount(1);
+  await page.goto("about:blank");
+  await page.goto("/");
+  await expect(page.locator("#search-query")).toHaveValue("needle");
+  await expect(page.locator("#search-word")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('.search-hit[aria-selected="true"]')).toHaveCount(1);
+  await revealTreeRow(page, "guides/setup.md");
+  await expect(treeRow(page, "guides/setup.md")).toBeVisible();
+  // The question is stored, never the text it found.
+  const stored = await page.evaluate(() => JSON.stringify({ ...sessionStorage }));
+  expect(stored).toContain("needle");
+  expect(stored).not.toContain("needle here");
+});
+
+test("at 1024 the Chat the sidebar displaced returns once a result or a file is opened", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await boot(page, request);
+  await page.locator("#chat-expand").click();
+  const chat = page.locator("html");
+  const collapsed = page.locator(".app-shell.is-sidebar-collapsed");
+  await expect(chat).toHaveAttribute("data-chat-panel", "open");
+  await expect(collapsed).toHaveCount(1);
+  await page.locator("#rail-search").click();
+  await expect(collapsed).toHaveCount(0);
+  await expect(chat).toHaveAttribute("data-chat-panel", "collapsed");
+  await page.locator("#search-query").fill("setup");
+  await page.locator(".search-hit").first().click();
+  await expect(chat).toHaveAttribute("data-chat-panel", "open");
+  await expect(collapsed).toHaveCount(1);
+  await expect(page.locator(".preview-shell")).toBeFocused();
+
+  await page.locator("#sidebar-expand").click();
+  await expect(chat).toHaveAttribute("data-chat-panel", "collapsed");
+  await treeRow(page, "README.md").click();
+  await expect(page.locator("#preview-path")).toHaveText("README.md");
+  await expect(chat).toHaveAttribute("data-chat-panel", "open");
+  await expect(collapsed).toHaveCount(1);
+  // Without a Chat to bring back, the sidebar stays.
+  await page.locator("#chat-collapse").click();
+  await expect(collapsed).toHaveCount(0);
+  await treeRow(page, "README.md").click();
+  await expect(collapsed).toHaveCount(0);
+});
+
 test("search result headings line up with their hits, and each hit names its file", async ({ page, request }) => {
   await boot(page, request);
   await page.locator("#sidebar-search").click();

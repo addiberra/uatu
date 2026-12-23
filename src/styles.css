@@ -2040,10 +2040,14 @@ html[data-ui-mode="touch"] .panel-option {
   min-height: 44px;
 }
 
+/* As wide as the header may be: from the button's own edge, it would leave
+   the sidebar where more controls stand beside it. */
+html:not([data-ui-mode="touch"]) .sidebar-header { position: relative; }
+html:not([data-ui-mode="touch"]) .panels-control { position: static; }
 html:not([data-ui-mode="touch"]) .panels-menu {
   box-sizing: border-box;
   width: 17rem;
-  max-width: 270px;
+  max-width: 100%;
   max-height: calc(100dvh - 5rem);
   overflow: auto;
 }

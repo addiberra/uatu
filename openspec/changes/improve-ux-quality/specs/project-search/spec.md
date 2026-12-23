@@ -25,6 +25,24 @@ While the results list continues below its pane's edge, its last lines SHALL fad
 - **WHEN** more results are listed than the pane shows
 - **THEN** the lines at the bottom edge fade until the user has scrolled to the last one
 
+### Requirement: A search can be cleared and takes its mark with it
+With text in the query field, a `Clear search` control SHALL empty the query and the results and keep focus in the field. Clearing the search or hiding the Search pane SHALL remove the match it marked in the Preview, and SHALL leave the find bar's matches alone.
+
+#### Scenario: Clearing after opening a result
+- **WHEN** a result has been opened and the user activates `Clear search`
+- **THEN** the field is empty and focused, no result is listed, and the Preview marks no match
+
+#### Scenario: Hiding the pane
+- **WHEN** a result has been opened and the user hides the Search pane
+- **THEN** the Preview marks no match, and the query is there again when the pane is
+
+### Requirement: A search survives leaving the workspace
+The query, its match options and scope, and which result was opened SHALL be kept for the browser tab's session, per workspace. On return the pane SHALL search again once the files are indexed and the pane is shown. No matched text or file content SHALL be stored.
+
+#### Scenario: To another workspace and back
+- **WHEN** the user searches in one workspace, opens another in the same tab, and returns
+- **THEN** the query and options are as they were, fresh results are listed and the opened one is marked
+
 ## MODIFIED Requirements
 
 ### Requirement: Activating a result opens the document at the match

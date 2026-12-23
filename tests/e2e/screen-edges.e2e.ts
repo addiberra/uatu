@@ -477,7 +477,7 @@ test.describe("a rounded corner no inset covers", () => {
     expect((await shown(".sidebar")).top).toBe(0);
     // Files keeps its own 12 px gutter above its header and nothing more.
     expect(await padding(page, ".sidebar", "Top")).toBe(12);
-    await expectAtTop(".sidebar-header", ".brand-wordmark", "#ui-mode-toggle", 12);
+    await expectAtTop(".sidebar-top", ".brand-logo", "#ui-mode-toggle", 12);
     expect(await underInsets(page, tab), "Files").toEqual([]);
 
     await page.locator("#touch-tab-terminal").click();

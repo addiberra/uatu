@@ -38,3 +38,13 @@ On a roomy viewport the tab bar SHALL hold one split control after the four tabs
 #### Scenario: What the control says
 - **WHEN** the control is shown, on any tab and in either state
 - **THEN** its label reads `Split`, its accessible name starts with `Split` and names the two surfaces, like `Split: Preview beside Chat`, or `above` where the panes stack, and it is pressed exactly while two panes show
+
+## ADDED Requirements
+
+### Requirement: Dragging the divider stays light
+While the split's divider is dragged, the panes SHALL follow it at most once per frame, without restyling the rest of the page. A terminal in the split SHALL keep its grid and be fitted once, when the drag ends or is cancelled.
+
+#### Scenario: Terminal beside a diff
+- **WHEN** the user drags the divider in many steps with Terminal and a diff showing
+- **THEN** both panes follow the pointer, the terminal's columns stay as they were and its program is sent no resize
+- **AND** on release the terminal is fitted to its new width once
