@@ -163,7 +163,7 @@ Parent and subagent timelines SHALL show sticky reader-local day separators from
 - **AND** when the next day's separator reaches the top, only one day's label is visible, never one behind the other
 
 #### Scenario: Expanded pending work leaves the transcript a few lines
-- **WHEN** the reader expands the pending-work dock over a conversation with day separators
+- **WHEN** the reader expands the pending-work dock in touch mode over a conversation with day separators
 - **THEN** the separators scroll with their content instead of staying pinned, so the messages and their actions stay reachable in the remaining space
 
 #### Scenario: Separators follow the reader's time zone

@@ -7996,7 +7996,8 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 
 .chat-day-separator {
   position: sticky;
-  top: calc(-1 * var(--chat-timeline-inset-top, 0px));
+  /* One pixel past the edge, so a fractional scroll leaves no seam above it. */
+  top: calc(-1 * var(--chat-timeline-inset-top, 0px) - 1px);
   z-index: 2;
   box-sizing: border-box;
   display: flex;
@@ -8006,9 +8007,6 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   margin: 0 0 0.75rem;
   padding-top: var(--chat-timeline-inset-top, 0px);
   background: var(--surface);
-  /* Closes the fraction of a pixel a scroll can leave above the stuck row; in
-     flow it falls in the margin of the row before it. */
-  box-shadow: 0 -2px 0 var(--surface);
 }
 
 /* The pinned label covers the top of the scroller, so anything scrolled to —
@@ -8019,11 +8017,11 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   scroll-padding-top: calc(var(--chat-timeline-inset-top, 0px) + var(--chat-day-separator-block) + 0.5rem);
 }
 
-/* Expanded pending work leaves the transcript a few lines (less than the label's
+/* In touch mode, expanded pending work leaves the transcript a few lines (less than the label's
    own row and a message action at enlarged text), so the label scrolls with its
    day there instead of staying pinned. */
-.chat-surface:has(.chat-work-dock[data-work-content-expanded]) .chat-day-separator { position: relative; top: 0; }
-.chat-surface:has(.chat-work-dock[data-work-content-expanded]) .chat-timeline { scroll-padding-top: 1rem; }
+html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-expanded]) .chat-day-separator { position: relative; top: 0; }
+html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-expanded]) .chat-timeline { scroll-padding-top: 1rem; }
 
 .chat-day-separator time {
   padding: 0.12rem 0.65rem;
