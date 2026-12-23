@@ -214,7 +214,13 @@ The Send target never moves. Idle held
 sends dispatch normally, rather than inventing a pending queue entry.
 There is no Send dropdown. Keyboard users can hold Space on Send for the same
 2.5-second Queue action; Enter activates Send immediately. Escape cancels the
-hold and preserves focus. Send's accessible description explains these keys.
+hold and preserves focus. Send's accessible description says what the button does
+with the current draft (send, steer, queue or ask) and explains these keys.
+
+A message you send while reading further up brings you to it, and following resumes.
+A message held in the dock leaves your place alone, as do replies and tool output
+that arrive while you read.
+
 A compact “Tap to steer · hold to queue” hint appears only with an eligible
 ordinary-text draft while work is running. An accepted held queue submission
 retires it for this browser/base path, not the account. Cancellation, refusal,
@@ -249,12 +255,16 @@ new turns; steers retain the active turn's settings. Differing staged choices
 show this distinction before submission and describe it to assistive technology.
 The pill does not invent the active turn's configuration from later queue
 admissions, and the extra explanation is absent for idle or unchanged settings.
+A choice not yet sent is kept with the draft over a reload, on that device. It is
+dropped when the conversation's configuration has changed since, or when the agent
+no longer offers the model.
 
 Touch keeps Attach and a two-line **agent · mode · model · effort** pill inline.
 Only declared/selected values appear; long names truncate with the full identity
 available to assistive technology and the familiar model chooser on activation.
-The second line shows actual context occupancy and known used/limit, or states
-what is unreported; it never substitutes cumulative worker/session usage.
+The second line shows actual context occupancy and known used/limit. It says
+nothing until the agent reports occupancy, and never substitutes cumulative
+worker/session usage.
 
 ### Side questions with /btw
 

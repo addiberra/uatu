@@ -5,7 +5,8 @@
 // that fits, or is scrolled to that end, has no cue on that side.
 //
 // For any element that is its own horizontal scroller: preview code blocks and
-// tables, whole-file Source, code blocks in Chat.
+// tables, whole-file Source. Chat's code blocks show it with CSS alone, since a
+// measurement per streamed update would cost a layout each time.
 
 export const OVERFLOW_CUE_CLASS = "overflow-cue";
 

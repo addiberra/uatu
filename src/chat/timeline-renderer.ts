@@ -17,7 +17,7 @@ import { commandSubject, describeToolDetail, deriveTodoActivities, patchDiffLine
 import type { AcceptedDraft, ChatProjection } from "./projection";
 import { formatUsd } from "./usage";
 import { wakeupRowLabel } from "./scheduled-wakeups";
-import { dateTime, dayLabel, fullDate, knownTime, localDayKey, localDaysBetween, nextLocalMidnight, weekdayClock } from "./dates";
+import { clockTime, dateTime, dayLabel, fullDate, knownTime, localDayKey, localDaysBetween, nextLocalMidnight, weekdayClock } from "./dates";
 import { LOGIN_FAILED_NOTICE_CODE, isLiveConversationStatus, isRateLimitStanding, type ActivityStatus, type ConversationItem, type ConversationStatus, type MessageAttachment, type PermissionOutcome, type QueuedMessage, type QuestionRequest, type RevertedUserMessage, type StructuredQuestion, type TokenUsage, type ToolItem } from "./types";
 
 type RenderedEntry = { node: HTMLElement; item: ConversationItem; active: boolean; variant: string; shellVariant?: string };
@@ -93,6 +93,15 @@ export class TimelineRenderer {
   // this and consumes it after the paint.
   focusAfterPaint: string | undefined;
   deferClosedActivity = false;
+
+  /** Who wrote the messages, for their accessible names. A subagent's
+   *  transcript has other authors than the user's own. */
+  private authors: MessageAuthors = { user: "You", assistant: "Agent" };
+  setAuthors(user: string, assistant: string): void {
+    if (this.authors.user === user && this.authors.assistant === assistant) return;
+    this.authors = { user, assistant };
+    for (const entry of this.entries.values()) nameMessage(entry.node, entry.item, this.authors);
+  }
 
   // `turnStartedAt` is when the running turn began (the surface's per-
   // conversation clock): the working line states the elapsed time from it,
@@ -262,6 +271,7 @@ export class TimelineRenderer {
         deferredBodies.set(node, materialize);
         node.addEventListener("toggle", () => { if (node.hasAttribute("open")) materialize(); });
       }
+      nameMessage(node, item, this.authors);
       if (completedAssistant) decorateAssistantCopyActions(node);
       // The entry rebuilt: its old node is discarded, with its visuals' zoom.
       if (entry) releaseChatVisuals(entry.node);
@@ -371,6 +381,7 @@ export class TimelineRenderer {
         continue;
       }
       const node = buildNode(renderDraft(draft));
+      node.setAttribute("aria-label", messageName(this.authors.user, renderNow));
       entry?.node.remove();
       this.draftEntries.set(draft.requestId, { node, draft });
       place(node, renderNow);
@@ -573,6 +584,19 @@ export class TimelineRenderer {
     this.focusAfterPaint = undefined;
     this.conversationId = null;
   }
+}
+
+type MessageAuthors = { user: string; assistant: string };
+
+/** "You, 07:47": the day is on the separator above and in the full title. */
+function messageName(author: string, at: number): string {
+  return knownTime(at) ? `${author}, ${clockTime(at)}` : author;
+}
+
+function nameMessage(node: HTMLElement, item: ConversationItem, authors: MessageAuthors): void {
+  if (!node.matches("article")) return;
+  if (item.type === "user_message") node.setAttribute("aria-label", messageName(authors.user, item.createdAt));
+  else if (item.type === "assistant_message") node.setAttribute("aria-label", messageName(authors.assistant, item.createdAt));
 }
 
 function shellMetadata(item: ConversationItem, conversation: string): ShellOutputMetadata | null {
@@ -2179,7 +2203,33 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}${item.source ? ` data-question-source="${escapeHtmlAttribute(item.source)}"` : ""}><summary>${heading}${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${intro}${link}${body}${raw}</details>`;
 }
 
+/** A path written as inline code. Read only once a reply is complete: its
+ *  code is rebuilt with every streamed token. */
+function decorateCodeFileLinks(container: HTMLElement): void {
+  if (container.matches('[data-complete="false"]')) return;
+  for (const code of container.querySelectorAll<HTMLElement>(".markdown-body code")) {
+    if (code.childElementCount > 0 || code.closest("a, button, pre, .chat-visual")) continue;
+    const candidate = code.textContent ?? "";
+    if (candidate.length > 512 || !/^[^\s]*[./][^\s]*$/.test(candidate) || !resolveWorkspaceFileReference(candidate, appState.roots)) continue;
+    code.replaceChildren(fileReferenceButton(candidate));
+  }
+}
+
+function fileReferenceButton(reference: string): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chat-inline-file-ref";
+  button.dataset.fileRef = reference;
+  // Label with the workspace-relative path (the reference keeps the
+  // absolute form so navigation still resolves), matching fileButton.
+  // An absolute path as link text overruns a phone-width line on its own.
+  button.textContent = workspaceRelative(reference);
+  button.title = `Open ${reference} in Preview`;
+  return button;
+}
+
 export function decorateFileLinks(container: HTMLElement): void {
+  decorateCodeFileLinks(container);
   for (const anchor of container.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     let candidate: string;
     try { candidate = decodeURIComponent(anchor.getAttribute("href") ?? "").replace(/^\.\//, ""); }
@@ -2197,7 +2247,8 @@ export function decorateFileLinks(container: HTMLElement): void {
   const textNodes: Text[] = [];
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
-    if (!node.parentElement?.closest("a, button, code, pre, textarea")) textNodes.push(node);
+    // A summary is one target already: it opens the row that holds the link.
+    if (!node.parentElement?.closest("a, button, code, pre, summary, textarea")) textNodes.push(node);
   }
   const pattern = /(?:\/|\.\/)?[A-Za-z0-9_@.-]+(?:\/[A-Za-z0-9_@.-]+)+(?::\d+)?/g;
   for (const node of textNodes) {
@@ -2208,16 +2259,7 @@ export function decorateFileLinks(container: HTMLElement): void {
     let offset = 0;
     for (const match of matches) {
       fragment.append(text.slice(offset, match.index));
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "chat-inline-file-ref";
-      button.dataset.fileRef = match[0];
-      // Label with the workspace-relative path (the reference keeps the
-      // absolute form so navigation still resolves), matching fileButton.
-      // An absolute path as link text overruns a phone-width line on its own.
-      button.textContent = workspaceRelative(match[0]);
-      button.title = match[0];
-      fragment.append(button);
+      fragment.append(fileReferenceButton(match[0]));
       offset = match.index! + match[0].length;
     }
     fragment.append(text.slice(offset));

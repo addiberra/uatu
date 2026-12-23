@@ -7738,10 +7738,17 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   border: 0;
 }
 
-/* The way back on an interruption report: inline with the message, not a
-   second row, so the line reads as one sentence with its action. */
+/* The way back on an interruption report stands beside the message, however
+   many lines the message takes. */
+.chat-state:not([hidden]):has(> .chat-reconnect-button) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
 .chat-reconnect-button {
-  margin-inline-start: 0.6rem;
+  flex: 0 0 auto;
   min-height: 1.6rem;
   padding: 0.15rem 0.6rem;
   font: inherit;
@@ -7891,8 +7898,8 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   overflow-x: hidden;
   overscroll-behavior: contain;
   padding: 1rem max(1rem, calc((100% - 52rem) / 2));
-  /* The top padding, named for the pinned day separator (which reaches up
-     over it); kept equal to padding-top wherever that is overridden. */
+  /* The top padding, named for the pinned day separator (which takes it
+     back to meet the header); kept equal to padding-top wherever that is overridden. */
   --chat-timeline-inset-top: 1rem;
   scroll-padding-block: 1rem;
 }
@@ -8152,8 +8159,8 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
    streamed line on, so it never covers a character and its arrival at the
    end of the reply moves nothing. A visual's source has no button. */
 .chat-assistant-content pre:has(> code):not(.chat-visual *) {
-  --chat-code-copy-size: 2rem;
-  padding-top: calc(var(--chat-code-copy-size) + 0.35rem);
+  --chat-code-copy-size: 1.5rem;
+  padding: calc(var(--chat-code-copy-size) + 0.4rem) 0 0;
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -8162,8 +8169,24 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   }
 }
 
+/* The code scrolls sideways under a button that stays. A shade at an edge
+   says that a line goes on past it: the shades stay put, and the covers over
+   them scroll with the code, so an edge the code ends at shows none. */
 .chat-assistant-content pre:not(.chat-visual *) > code {
-  padding-top: 0;
+  /* The block's own grey, from github-markdown-css. */
+  --chat-code-bg: light-dark(#f6f8fa, #151b23);
+  --chat-code-shade: light-dark(rgb(31 35 40 / 22%), rgb(0 0 0 / 70%));
+  display: block;
+  padding: 0.1rem 0.8rem 0.7rem;
+  border-radius: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--chat-code-bg) 40%, transparent) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, var(--chat-code-bg) 40%, transparent) right / 2.5rem 100% no-repeat local,
+    linear-gradient(to right, var(--chat-code-shade), transparent) left / 0.75rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--chat-code-shade), transparent) right / 0.75rem 100% no-repeat scroll,
+    var(--chat-code-bg);
 }
 
 .chat-copy-action {
@@ -8220,20 +8243,49 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   display: none;
 }
 
+/* The words and the look of a document's Copy button. A fixed width keeps
+   the block still while it reports. */
 .chat-code-copy {
   position: absolute;
   z-index: 1;
   top: 0.25rem;
   right: 0.4rem;
-  width: var(--chat-code-copy-size);
+  width: 4.25rem;
   height: var(--chat-code-copy-size);
   min-height: 0;
-  border-color: transparent;
-  background: transparent;
+  border-color: var(--border-soft);
+  border-radius: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .chat-code-copy {
+    border-color: transparent;
+    background: transparent;
+  }
+}
+
+.chat-code-copy::before,
+.chat-code-copy[data-state]::before {
+  content: "Copy";
+  width: auto;
+  height: auto;
+  border: 0;
+  font: inherit;
+  transform: none;
+}
+
+.chat-code-copy[data-state="copied"]::before {
+  content: "Copied!";
+}
+
+.chat-code-copy[data-state="failed"]::before {
+  content: "Failed";
 }
 
 .chat-code-copy::after {
-  background: var(--bgColor-muted, var(--surface-raised));
+  display: none;
 }
 
 .chat-copy-action[data-state="copied"] {
@@ -8245,7 +8297,8 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 }
 
 .chat-code-copy:hover {
-  border-color: var(--border-medium);
+  color: var(--text-strong);
+  background: var(--surface-subtle);
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -8480,22 +8533,20 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   font-size: 0.9em;
 }
 
-/* A day separator: where a local day's run of the conversation begins.
-   Sticky in the timeline scroller, so the day being read stays named while
-   scrolling back through it. The row is an opaque strip of the surface, so
-   the transcript ends at its lower edge and no line of text runs behind or
-   beside the label. Every separator shares one
+/* Day separators: a reader-local day before the content that happened on it,
+   sticky in the scroller, so the day being read stays named while scrolling
+   back through it. The row is an opaque strip that meets the header and ends
+   in a line across the whole transcript: text leaves under that edge, as it
+   does under the header, and never runs behind or beside the label. Strip
+   and line are one border image, whose outset reaches the transcript's sides
+   without adding anything to scroll to. Every separator shares one
    containing block, so the ones already passed stay pinned too, stacked at
    the top; the watcher in chat/pinned-day.ts marks a label superseded once
    the next day's label reaches it, and a superseded label is hidden, so a
    wider older label never shows around a narrower newer one. A sticky box
-   pins at the scroller's padding edge; the row instead pins that far higher
-   (negative top) and carries the same padding itself, so the pill sits where
-   it sits in flow, and scroll-padding-top below stays one fixed band. The
-   row paints only its own box — no shadow or negative margin reaching
-   outside it — so an unstuck separator never covers the end of the previous
-   day's last row. Not an item: it carries no data-chat-item-id, so
-   anchoring and item actions pass over it. */
+   pins at the scroller's padding edge, so the offset takes the timeline's own
+   inset back. Not an item: it carries no data-chat-item-id, so anchoring and
+   item actions pass over it. */
 .chat-timeline {
   --chat-day-separator-block: 1.75rem;
 }
@@ -8509,10 +8560,10 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   display: flex;
   align-items: center;
   justify-content: center;
-  height: calc(var(--chat-timeline-inset-top, 0px) + var(--chat-day-separator-block));
+  height: var(--chat-day-separator-block);
   margin: 0 0 0.75rem;
-  padding-top: var(--chat-timeline-inset-top, 0px);
   background: var(--surface);
+  border-image: linear-gradient(to top, var(--border-soft) 1px, var(--surface) 1px) fill 0 / 0 / 0 100vmax;
 }
 
 /* The pinned label covers the top of the scroller, so anything scrolled to —
@@ -8520,7 +8571,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
    those honour the scroller's scroll-padding-top, which is measured from
    the scroller's top edge, where the stuck row begins. */
 .chat-timeline:has(.chat-day-separator) {
-  scroll-padding-top: calc(var(--chat-timeline-inset-top, 0px) + var(--chat-day-separator-block) + 0.5rem);
+  scroll-padding-top: calc(var(--chat-day-separator-block) + 0.5rem);
 }
 
 /* In touch mode, expanded pending work leaves the transcript a few lines (less than the label's
@@ -8530,10 +8581,6 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-expanded]) .chat-timeline { scroll-padding-top: 1rem; }
 
 .chat-day-separator time {
-  padding: 0.12rem 0.65rem;
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
-  background: var(--surface-raised);
   color: var(--text-subtle);
   font-size: max(0.78em, 11px);
   font-weight: 600;
@@ -8600,6 +8647,17 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 
 .chat-activity summary > span:first-child {
   flex: 0 0 auto;
+}
+
+/* The row opens: the same arrow as a group's line. */
+.chat-activity > summary::before {
+  content: "▸";
+  flex: 0 0 auto;
+  font-size: 0.8em;
+}
+
+.chat-activity[open] > summary::before {
+  content: "▾";
 }
 
 /* Absence of a status IS "completed". Only work still running or actually
@@ -9535,6 +9593,22 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .chat-composer {
   }
 }
 
+/* A chooser, not a field that happens to name a model. */
+.chat-configuration-trigger::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.4em;
+  height: 0.4em;
+  margin: 0 0.15em 0.2em auto;
+  border: solid var(--text-subtle);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.chat-configuration-trigger:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
 .chat-configuration-trigger:disabled {
   opacity: 0.55;
   cursor: default;
@@ -10186,6 +10260,7 @@ html[data-ui-mode="touch"] .plan-meter {
   width: 100%;
   margin-top: 0.3rem;
   padding: 0.5rem 0.6rem;
+  font-weight: 400;
 }
 
 .chat-configuration-result-status {
@@ -12628,11 +12703,24 @@ html[data-ui-mode="touch"] .chat-group-dot {
 .chat-prompt-rail {
   position: absolute;
   right: 0;
-  top: 50%;
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
   z-index: 3;
+  /* Centred on the surface, a long rail on a short transcript, as with a tall
+     terminal or a keyboard up, reached over the header or the composer. It
+     stays on the transcript: chat/ui.ts gives the transcript's edges from the
+     surface's top and the number of dots. With less room than the dots need
+     they close up, each still its own target, and under their least height
+     the oldest are cut off at the top. */
+  --chat-rail-dot: 1.5rem;
+  --chat-rail-top: max(var(--usable-top), var(--chat-rail-ceiling, 0px));
+  --chat-rail-room: max(0px, calc(var(--chat-rail-floor, 100%) - var(--chat-rail-top)));
+  --chat-rail-height: min(calc(var(--chat-rail-dots, 0) * var(--chat-rail-dot)), var(--chat-rail-room));
+  top: clamp(calc(var(--chat-rail-top) + var(--chat-rail-height) / 2), 50%, calc(var(--chat-rail-floor, 100%) - var(--chat-rail-height) / 2));
+  max-height: var(--chat-rail-height);
+  justify-content: flex-end;
+  overflow: hidden;
 }
 
 .chat-prompt-rail[hidden] {
@@ -12643,8 +12731,8 @@ html[data-ui-mode="touch"] .chat-group-dot {
   display: grid;
   place-items: center;
   width: 1.5rem;
-  height: 1.5rem;
-  min-height: 0;
+  height: var(--chat-rail-dot);
+  min-height: 0.6rem;
   border: 0;
   padding: 0;
   background: transparent;
@@ -12743,25 +12831,7 @@ html[data-ui-mode="touch"][data-split="side"] .chat-surface {
    from the surface's edge, so it steps in by the same amount. */
 html[data-ui-mode="touch"] .chat-prompt-rail {
   right: calc(var(--usable-right) + var(--chat-rail-clear, 0px));
-  /* Centred on the surface, a long rail on a short one, as with a keyboard
-     up, reached over the header or the composer, and under the clock where
-     the status cluster has the corner. It stays on the transcript and below
-     the top inset: chat/ui.ts gives the transcript's edges from the surface's
-     top and the number of dots, 44px each. With less
-     room than that its dots close up, each still its own target, and under
-     their least height the oldest are cut off at the top. */
-  --chat-rail-top: max(var(--usable-top), var(--chat-rail-ceiling, 0px));
-  --chat-rail-room: calc(var(--chat-rail-floor, 100%) - var(--chat-rail-top));
-  --chat-rail-height: min(calc(var(--chat-rail-dots, 0) * 44px), var(--chat-rail-room));
-  top: clamp(calc(var(--chat-rail-top) + var(--chat-rail-height) / 2), 50%, calc(var(--chat-rail-floor, 100%) - var(--chat-rail-height) / 2));
-  max-height: var(--chat-rail-height);
-  justify-content: flex-end;
-  overflow: hidden;
-}
-
-html[data-ui-mode="touch"] .chat-prompt-rail .chat-prompt-dot {
-  height: 44px;
-  min-height: 0.6rem;
+  --chat-rail-dot: 44px;
 }
 
 html[data-ui-mode="touch"] .chat-prompt-rail-label {
@@ -13335,7 +13405,8 @@ html[data-ui-mode="touch"] .chat-composer textarea { grid-area: input; width: 10
 html[data-ui-mode="touch"] .chat-composer-notices { grid-area: notices; min-width: 0; }
 html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-width: 0; min-height: 44px; gap: 8px; margin-top: 0.25rem; }
 html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; }
-html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: 44px; min-height: 44px; padding: 3px 6px; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: 44px; min-height: 44px; padding: 3px 18px 3px 6px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
 html[data-ui-mode="touch"] #chat-configuration-done { min-width: 44px; min-height: 44px; }
 html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
 html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 16px; text-align: left; }
@@ -13603,7 +13674,19 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
   max-height: max(0px, min(68dvh, calc(var(--chat-aside-window-height, calc(100dvh - 72px)) - var(--usable-bottom))));
   box-shadow: 0 12px 36px rgb(0 0 0 / 22%);
 }
-.chat-keyboard-hint { display: none; margin: 0; color: var(--text-subtle); font-size: 0.75rem; line-height: 1rem; }
+.chat-keyboard-hint { display: none; margin: 0.25rem 0 0; color: var(--text-subtle); font-size: 0.75rem; line-height: 1rem; }
+
+/* A pane too narrow for one row gives the model, mode and effort a row of
+   their own beside Attach, whatever the pointer. By id, to outrank the
+   one-rail columns of an agent that cannot steer. */
+@container chat-composer (max-width: 34rem) {
+  html[data-ui-mode="desktop"] .chat-composer-actions:has(> #chat-attach) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-attach { grid-column: 1; grid-row: 1; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-configuration-trigger { grid-column: 2 / -1; grid-row: 1; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-context-usage { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-composer-status { grid-column: 2; grid-row: 2; justify-self: end; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-send-group { grid-column: 3; grid-row: 2; }
+}
 
 /* Density requires BOTH the chosen desktop mode and primary pointer/hover
    capability. Explicit comfortable/touch mode and touch-first hybrids keep
@@ -13618,7 +13701,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
     gap: 8px;
   }
   html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop, #chat-attach, #chat-configuration-trigger, .chat-context-usage > summary) {
-    box-sizing: border-box; min-height: 32px; height: 32px; padding-block: 4px;
+    box-sizing: border-box; min-height: 2rem; height: 2rem; padding-block: 4px;
   }
   html[data-ui-mode="desktop"] #chat-attach { width: 32px; min-width: 32px; border-radius: 6px; }
   html[data-ui-mode="desktop"] .chat-send-group { min-height: 32px; gap: 8px; flex-wrap: nowrap; }
@@ -13634,15 +13717,6 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
   html[data-ui-mode="desktop"] .chat-queued-actions { gap: 8px; }
   html[data-ui-mode="desktop"] .chat-queued-action { box-sizing: border-box; min-height: 32px; min-width: 32px; padding: 4px 8px; white-space: normal; overflow-wrap: anywhere; }
   html[data-ui-mode="desktop"] .chat-queue-batch .chat-queued-action { min-height: 32px; }
-  @container chat-composer (max-width: 34rem) {
-    /* By id, to outrank the one-rail columns of an agent that cannot steer. */
-    html[data-ui-mode="desktop"] .chat-composer-actions:has(> #chat-attach) { grid-template-columns: 32px minmax(0, 1fr) auto; }
-    html[data-ui-mode="desktop"] .chat-composer-actions > #chat-attach { grid-column: 1; grid-row: 1; }
-    html[data-ui-mode="desktop"] .chat-composer-actions > #chat-configuration-trigger { grid-column: 2 / -1; grid-row: 1; }
-    html[data-ui-mode="desktop"] .chat-composer-actions > #chat-context-usage { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
-    html[data-ui-mode="desktop"] .chat-composer-actions > #chat-composer-status { grid-column: 2; grid-row: 2; justify-self: end; }
-    html[data-ui-mode="desktop"] .chat-composer-actions > #chat-send-group { grid-column: 3; grid-row: 2; }
-  }
   @container chat-work (max-width: 34rem) {
     html[data-ui-mode="desktop"] .chat-queued-row { flex-basis: 100%; }
   }
@@ -14208,15 +14282,15 @@ html[data-ui-mode="touch"][data-chat-typing-room]:not([data-status-corner]) .cha
 }
 /* Only text scrolled past goes under the inset (#735). The conversation
    starts below it, as it did below the header, and the day's label, which
-   pins at the timeline's padding edge, pins below it too: it reaches up
-   over the timeline's own inset only. Whatever is scrolled to lands below
+   pins at the timeline's padding edge, pins below it too: it takes back
+   the timeline's own inset only. Whatever is scrolled to lands below
    both. */
 html[data-ui-mode="touch"][data-chat-typing-room]:not([data-status-corner]) #chat-timeline {
   padding-top: calc(var(--chat-timeline-inset-top, 0px) + var(--surface-top));
   scroll-padding-top: calc(var(--surface-top) + 1rem);
 }
 html[data-ui-mode="touch"][data-chat-typing-room]:not([data-status-corner]) #chat-timeline:has(.chat-day-separator) {
-  scroll-padding-top: calc(var(--surface-top) + var(--chat-timeline-inset-top, 0px) + var(--chat-day-separator-block) + 0.5rem);
+  scroll-padding-top: calc(var(--surface-top) + var(--chat-day-separator-block) + 0.5rem);
 }
 /* Beside a status cluster the surface already starts in the band, so there
    is no row to run under: the transcript takes the header's place and fades

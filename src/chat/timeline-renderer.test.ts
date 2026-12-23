@@ -12,7 +12,7 @@ beforeAll(() => {
 // ordering tests around drafts look past it.
 const withoutDays = (host: Element) => Array.from(host.children).filter(child => !child.classList.contains("chat-day-separator"));
 
-const { QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, materializeChatActivity, awaitingFirstResponse, formatElapsed, permissionCallArguments, subagentEntries, subagentLabel, workingLabel } = await import("./timeline-renderer");
+const { QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, decorateFileLinks, materializeChatActivity, awaitingFirstResponse, formatElapsed, permissionCallArguments, subagentEntries, subagentLabel, workingLabel } = await import("./timeline-renderer");
 // The track's one-line summary reads the same entries, so what the entries
 // say about a running run is checked where the entries are built.
 const { subagentTrackSummary } = await import("./receipt-view");
@@ -54,6 +54,46 @@ test("closed activity defers its body and find materializes current sanitized co
   materializeChatActivity(target);
   expect(target.innerHTML).toBe(before);
   } finally { Reflect.set(globalThis, "NodeFilter", previousFilter); }
+});
+
+test("each message is named by its author and time, and follows a renamed author", () => {
+  const host = dom.document.createElement("div") as unknown as HTMLElement;
+  const renderer = new TimelineRenderer();
+  const at = new Date(2026, 0, 5, 7, 47).getTime();
+  const items: ConversationItem[] = [
+    { id: "mine", type: "user_message", createdAt: at, text: "Hello" },
+    { id: "reply", type: "assistant_message", createdAt: at, markdown: "Hi" },
+  ];
+  const names = () => Array.from(host.querySelectorAll("article")).map(node => node.getAttribute("aria-label"));
+  renderer.setAuthors("You", "Agent");
+  renderer.render(host, projectionWith(items), new Set());
+  expect(names()).toEqual(["You, 07:47", "Agent, 07:47"]);
+  renderer.setAuthors("You", "Claude Code");
+  expect(names()).toEqual(["You, 07:47", "Claude Code, 07:47"]);
+});
+
+test("a path written as inline code opens the file once the reply is complete", async () => {
+  const { appState } = await import("../shell/state");
+  const roots = appState.roots;
+  const previousFilter = Reflect.get(globalThis, "NodeFilter");
+  Reflect.set(globalThis, "NodeFilter", { SHOW_TEXT: 4 });
+  appState.roots = [{ id: "/w", label: "w", path: "/w", docs: [{ id: "/w/src/server.ts", rootId: "/w", relativePath: "src/server.ts", name: "server.ts", mtimeMs: 1, kind: "text" }], hiddenCount: 0 }] as unknown as typeof roots;
+  try {
+    const markup = '<div class="markdown-body"><p><code>src/server.ts</code> <code>src/absent.ts</code> <code>run src/server.ts</code></p><pre><code>src/server.ts</code></pre></div><details><summary>src/server.ts</summary></details>';
+    const node = dom.document.createElement("article") as unknown as HTMLElement;
+    node.dataset.complete = "false";
+    node.innerHTML = markup;
+    decorateFileLinks(node);
+    expect(node.querySelectorAll("[data-file-ref]")).toHaveLength(0);
+    node.dataset.complete = "true";
+    decorateFileLinks(node);
+    decorateFileLinks(node);
+    const links = Array.from(node.querySelectorAll<HTMLElement>("[data-file-ref]"));
+    expect(links.map(link => [link.dataset.fileRef, link.closest("p > code") !== null])).toEqual([["src/server.ts", true]]);
+  } finally {
+    appState.roots = roots;
+    Reflect.set(globalThis, "NodeFilter", previousFilter);
+  }
 });
 
 function projectionWith(items: ConversationItem[], overrides: Partial<ChatProjection> = {}): ChatProjection {

@@ -104,7 +104,7 @@ test.describe("desktop OpenCode chat", () => {
     await page.getByRole("button", { name: "New conversation" }).click();
     await openChatConfiguration(page);
     const modeSelect = page.locator("#chat-configuration-mode");
-    await expect(modeSelect.locator("option")).toHaveText(["Let Fixture Agent choose", "Build", "Plan"]);
+    await expect(modeSelect.locator("option")).toHaveText(["Agent decides", "Build", "Plan"]);
     await expect(modeSelect).toHaveValue("");
     await page.locator("#chat-configuration-done").click();
 
@@ -146,7 +146,7 @@ test.describe("desktop OpenCode chat", () => {
     // explicitly reveals its high/xhigh variants; GPT-5 advertises none.
     await chooseChatModel(page, "Claude Sonnet");
     await expect(variantSelect).toBeVisible();
-    await expect(variantSelect.locator("option")).toHaveText(["Let Fixture Agent choose reasoning", "High", "Extra high"]);
+    await expect(variantSelect.locator("option")).toHaveText(["Agent decides", "High", "Extra high"]);
     await page.locator(".chat-configuration-model", { hasText: "GPT-5" }).click();
     await expect(variantSelect).toBeHidden();
     await page.locator(".chat-configuration-model", { hasText: "Claude Sonnet" }).click();
@@ -986,17 +986,17 @@ test.describe("timeline reading position", () => {
     await expect(page.locator("#chat-latest")).toBeVisible();
   });
 
-  test("sending a message preserves a paused reading position", async ({ page, request }) => {
+  test("sending a message ends a paused reading position and shows the message", async ({ page, request }) => {
     await seedLong(page, request);
     const timeline = page.locator("#chat-timeline");
     await timeline.evaluate(el => { el.scrollTop = el.scrollHeight - el.clientHeight - 150; el.dispatchEvent(new Event("scroll")); });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const readingTop = await timeline.evaluate(el => el.scrollTop);
     await page.locator("#chat-input").fill("hello there");
     await page.locator("#chat-input").press("Enter");
     await expect(page.locator("#chat-items")).toContainText("hello there");
-    await expect(page.locator("#chat-latest")).toBeVisible();
-    await expect.poll(() => timeline.evaluate((el, top) => Math.abs(el.scrollTop - top), readingTop)).toBeLessThan(2);
+    await expect(page.locator("#chat-items").getByText("hello there")).toBeInViewport();
+    await expect.poll(() => timeline.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    await expect(page.locator("#chat-latest")).toBeHidden();
   });
 
   test("a reading position saved just above the end survives a reload and the next update", async ({ page, request }) => {

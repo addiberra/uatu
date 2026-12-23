@@ -4,6 +4,7 @@ import { escapeHtml } from "../shared/html";
 import { screenViewport } from "../shared/visual-viewport";
 import { createLoadingSignal } from "../preview/loading-signal";
 import { appState } from "../shell/state";
+import { INDEX_READY_EVENT } from "../shell/index-status";
 import { presentationLocalStorage } from "../shell/presentation-storage";
 import { onUiModeChange } from "../shell/ui-mode";
 import { registerBackInterceptor } from "../shell/history";
@@ -88,6 +89,8 @@ const REFRESH_RETRY_INITIAL_MS = 100;
 // events up to its newest read before it gives the read up for a retry.
 const RANGE_CATCH_UP_WAIT_MS = 1_000;
 const REFRESH_RETRY_MAX_MS = 5_000;
+type StoredStage = { choice: ConversationConfiguration; over: ConversationConfiguration };
+
 type Presentation = {
   selectedId?: string;
   drafts: Record<string, string>;
@@ -100,6 +103,9 @@ type Presentation = {
   // The user messages whose replies this device saw stopped, by conversation:
   // the status that says so lasts only until the next turn.
   stoppedTurns: Record<string, string[]>;
+  // The model, mode and effort chosen for the next message, by conversation,
+  // with the configuration they were chosen over.
+  staged: Record<string, StoredStage>;
   // The agent the user last conversed with; the default for the next
   // creation (spec: last used, then the server default).
   lastAgentId?: string;
@@ -119,7 +125,7 @@ type Announcer = ((message: string, error?: boolean) => void) & {
   spoken: Set<() => void>;
 };
 
-const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {} };
+const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {}, staged: {} };
 
 export function initChat(api = new ChatApiClient()): void {
   let notificationTarget = notificationConversation(window.location?.search ?? "");
@@ -1072,6 +1078,7 @@ export function initChat(api = new ChatApiClient()): void {
       for (const key of Object.keys(presentation.workingSince)) if (!known.has(key)) delete presentation.workingSince[key];
       for (const key of Object.keys(presentation.dismissedSubagents)) if (!known.has(key)) delete presentation.dismissedSubagents[key];
       for (const key of Object.keys(presentation.stoppedTurns)) if (!known.has(key)) delete presentation.stoppedTurns[key];
+      for (const key of Object.keys(presentation.staged)) if (!known.has(key)) delete presentation.staged[key];
     }
     while (expanded.size > MAX_EXPANDED_ENTRIES) {
       const oldest = expanded.values().next().value;
@@ -1739,11 +1746,13 @@ export function initChat(api = new ChatApiClient()): void {
     if (inlineContext) {
       const qualifier = readout?.window?.source === "estimate" ? "~" : "";
       const unknownLimit = `${limitLabel.toLowerCase()} unknown`;
-      setText(inlineContext, !readout || !declares("context") ? "Context not reported"
-        : readout.limit === undefined ? `${formatTokens(readout.used)} context · ${unknownLimit}`
-        : `${qualifier}${Math.round((readout.fraction ?? 0) * 100)}% · ${formatTokens(readout.used)}/${formatTokens(readout.limit)} context`);
-      inlineContext.title = !readout || !declares("context") ? "Context occupancy has not been reported"
-        : `${readout.used.toLocaleString()} tokens in context; ${readout.limit === undefined ? unknownLimit : `${readout.limit.toLocaleString()} ${readout.window?.source ?? "reported"} limit`}${readout.window?.freshness === "cached" ? " (cached)" : ""}`;
+      const reported = declares("context") ? readout : undefined;
+      inlineContext.hidden = !reported;
+      setText(inlineContext, !reported ? ""
+        : reported.limit === undefined ? `${formatTokens(reported.used)} context · ${unknownLimit}`
+        : `${qualifier}${Math.round((reported.fraction ?? 0) * 100)}% · ${formatTokens(reported.used)}/${formatTokens(reported.limit)} context`);
+      inlineContext.title = !reported ? ""
+        : `${reported.used.toLocaleString()} tokens in context; ${reported.limit === undefined ? unknownLimit : `${reported.limit.toLocaleString()} ${reported.window?.source ?? "reported"} limit`}${reported.window?.freshness === "cached" ? " (cached)" : ""}`;
     }
     const reportingModel = readout?.model ? modelValue(readout.model) : "";
     const windowKey = JSON.stringify([meter, readout?.limit, readout?.window]);
@@ -2026,6 +2035,7 @@ export function initChat(api = new ChatApiClient()): void {
     // The card states the owning agent's own persistent-approval reach.
     renderer.permissionScopeNote = agent?.permissionScopeNote;
     renderer.loginAction = contextLoginAction();
+    renderer.setAuthors("You", displayAgentName() ?? "Agent");
     const conversation = conversations.find(value => value.id === projection?.conversationId);
     renderer.conversationTitle = conversation ? displayConversationTitle(conversation) : chatHeading();
     const focusedBeforeRender = document.activeElement;
@@ -2238,7 +2248,10 @@ export function initChat(api = new ChatApiClient()): void {
       return { value: { model, mode, variant }, stage: stagedConfigurations.get(activeConversationId()!) };
     },
     consumeConfiguration: (id, stage) => {
-      if (stagedConfigurations.get(id) === stage) stagedConfigurations.delete(id);
+      if (stagedConfigurations.get(id) !== stage) return;
+      stagedConfigurations.delete(id);
+      delete presentation.staged[id];
+      save();
     },
     imageSupport: () => attachmentModelSupport(),
     refresh: (id, entry) => refreshSelectedConversation(id, entry),
@@ -2275,6 +2288,7 @@ export function initChat(api = new ChatApiClient()): void {
       if (chatTitle) chatTitle.textContent = displayConversationTitle(accepted.conversation);
     },
     heldByHold: () => queueDiscovery.accepted(true),
+    intoTranscript: () => parentScroll.latest(),
   });
   const currentPendingAttachments = () => composer.pendingAttachments();
   const currentUnavailableAttachments = () => composer.unavailableAttachments();
@@ -2962,6 +2976,9 @@ export function initChat(api = new ChatApiClient()): void {
       setText(inline, prefix + configurationLabels.inline);
       inline.title = [agent?.name, inline.textContent].filter(Boolean).join(" · ");
     }
+    const choices = [["models", "model"], ["modes", "mode"], ["variants", "reasoning effort"]] as const;
+    const offered = choices.filter(([capability]) => declares(capability)).map(([, name]) => name);
+    configurationTrigger.title = offered.length ? `Choose ${new Intl.ListFormat("en").format(offered)}` : "Chat settings";
     configurationTrigger.setAttribute("aria-label", configurationLabels.accessible.length
       ? `Chat configuration. ${nextTurn ? "Next turn. " : ""}${configurationLabels.accessible.join(". ")}`
       : "Chat settings");
@@ -2972,8 +2989,24 @@ export function initChat(api = new ChatApiClient()): void {
   };
 
   const setStagedConfiguration = (conversationId: string, configuration: ConversationConfiguration) => {
-    if (configuration.model || configuration.mode || configuration.variant) stagedConfigurations.set(conversationId, configuration);
-    else stagedConfigurations.delete(conversationId);
+    if (configuration.model || configuration.mode || configuration.variant) {
+      stagedConfigurations.set(conversationId, configuration);
+      presentation.staged[conversationId] = { choice: configuration, over: projection?.configuration ?? {} };
+    } else {
+      stagedConfigurations.delete(conversationId);
+      delete presentation.staged[conversationId];
+    }
+    save();
+  };
+
+  // A choice kept with the draft over a reload. It was made over a known
+  // configuration: one the agent has since changed is newer, and wins.
+  const restoreStagedConfiguration = (snapshot: ConversationSnapshot) => {
+    const id = snapshot.conversation.id;
+    const stored = presentation.staged[id];
+    if (!stored || stagedConfigurations.has(id)) return;
+    if (sameConfiguration(stored.over, snapshot.configuration ?? {})) stagedConfigurations.set(id, stored.choice);
+    else delete presentation.staged[id];
   };
 
   // A default entry is named by what it runs: "Default · Opus (1M context)"
@@ -2987,7 +3020,19 @@ export function initChat(api = new ChatApiClient()): void {
     return model.name;
   };
 
+  // A choice kept over a reload can name a model its agent no longer offers.
+  const dropUnofferedStage = () => {
+    const id = projection?.conversationId;
+    const model = id ? stagedConfigurations.get(id)?.model : undefined;
+    if (!id || !model || catalogLoading || !models.length || contextAgentId !== conversationAgentId(id) || declares("custom-model-id")
+      || models.some(candidate => sameModel(candidate.selection, model))) return;
+    stagedConfigurations.delete(id);
+    delete presentation.staged[id];
+    save();
+  };
+
   const renderConfiguration = () => {
+    dropUnofferedStage();
     const configuration = displayedConfiguration();
     // An agent may declare its own recommended defaults; while nothing is
     // chosen they ARE the active choice, exactly as the agent presents it.
@@ -3181,6 +3226,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (carried) projection = { ...projection, removedIds: carried };
     noteStoppedTurn();
     projectionEpoch += 1;
+    restoreStagedConfiguration(snapshot);
     conversations = conversations.map(item => item.id === snapshot.conversation.id ? snapshot.conversation : item);
     renderConfiguration();
     renderAttachments();
@@ -4163,7 +4209,7 @@ export function initChat(api = new ChatApiClient()): void {
     const plain = !isListedCommand(draft) && currentPendingAttachments().length === 0;
     const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && plain;
     // One decision for the button's word, its accessible name and the hint.
-    const [verb, sendAction] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
+    const [verb, sendAction]: ["Ask" | "Send" | "Steer" | "Queue", string] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
       : localHistoryOperation(draft, commands, declares("reversible-history")) ? ["Send", "Send message"]
       : live && steersWhileBusy(declares) && plain || keyboardChoice ? ["Steer", "Send as steer; hold 2.5 seconds to queue"]
       : live ? ["Queue", steersWhileBusy(declares) ? "Send to queue" : "Queue message"]
@@ -4183,8 +4229,15 @@ export function initChat(api = new ChatApiClient()): void {
       && !composer.uploading(activeConversationId() ?? "") && Boolean(input?.value.trim()));
     const keys = sendSupportsHold() && !isListedCommand(input?.value ?? "") && currentPendingAttachments().length === 0
       ? `${touch ? "Ctrl+Enter" : "Enter"}: Steer; Alt+Enter: Queue while working`
-      : `${touch ? "Ctrl+Enter" : "Enter"} sends`;
-    if (help) setText(help, `${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}Enter activates Send immediately. In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`);
+      : `${touch ? "Ctrl+Enter" : "Enter"} ${verb.toLowerCase()}s`;
+    // What activating the button does with this draft, in the state it is in.
+    const outcome = {
+      Ask: "Asks the side question now.",
+      Steer: "Steers the running turn with this message.",
+      Queue: "Queues this message until the current turn ends.",
+      Send: "Sends this message now.",
+    }[verb];
+    if (help) setText(help, `${outcome} ${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`);
   }
 
   revertedItems?.addEventListener("pointerdown", event => {
@@ -4744,6 +4797,7 @@ export function initChat(api = new ChatApiClient()): void {
     childScroll?.beforeMutation();
     childRenderer.permissionScopeNote = agent?.permissionScopeNote;
     childRenderer.loginAction = contextLoginAction();
+    childRenderer.setAuthors(displayAgentName() ?? "Agent", "Subagent");
     childRenderer.conversationTitle = child?.label;
     const dirty = childRenderer.render(drilldownItems, presentedProjection(child?.projection ?? null, childStoppedTurns), expanded, declares("subagents"), false, turnStartedAt(child?.projection));
     childRenderer.setShellOutputsHidden(false);
@@ -6262,6 +6316,11 @@ export function initChat(api = new ChatApiClient()): void {
     childScroll?.request();
   };
   document.addEventListener("uatu:before-surface-change", captureSurfaceAnchors);
+  // Messages drawn before the file index was complete could not tell which
+  // paths name a workspace file.
+  document.addEventListener(INDEX_READY_EVENT, () => {
+    for (const container of [items, drilldownItems]) if (container) decorateFileLinks(container);
+  });
   const handleChatSurfaceState = () => {
     const active = chatSurfaceActive();
     const becameActive = active && !chatWasActive;
@@ -6453,6 +6512,7 @@ function readPresentation(storage: Storage | null): Presentation {
       workingSince: parseStoredTimestamps(value.workingSince),
       dismissedSubagents: parseStoredIdLists(value.dismissedSubagents),
       stoppedTurns: parseStoredIdLists(value.stoppedTurns),
+      staged: parseStoredStages(value.staged),
     };
   } catch { return structuredClone(EMPTY_PRESENTATION); }
 }
@@ -6462,6 +6522,34 @@ function parseStoredIdLists(value: unknown): Record<string, string[]> {
   return Object.fromEntries(Object.entries(value)
     .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
     .map(([key, list]) => [key, list.filter((item): item is string => typeof item === "string")]));
+}
+
+function parseStoredConfiguration(value: unknown): ConversationConfiguration | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { model, mode, variant } = value as Record<string, unknown>;
+  const parsed: ConversationConfiguration = {};
+  if (model !== undefined) {
+    const { providerId, modelId } = (model ?? {}) as Record<string, unknown>;
+    if (typeof providerId !== "string" || typeof modelId !== "string") return null;
+    parsed.model = { providerId, modelId };
+  }
+  if (typeof mode === "string") parsed.mode = mode;
+  if (typeof variant === "string") parsed.variant = variant;
+  return parsed;
+}
+
+function parseStoredStages(value: unknown): Record<string, StoredStage> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([id, entry]) => {
+    const choice = parseStoredConfiguration(entry?.choice);
+    const over = parseStoredConfiguration(entry?.over);
+    return choice && over ? [[id, { choice, over }]] : [];
+  }));
+}
+
+function sameConfiguration(left: ConversationConfiguration, right: ConversationConfiguration): boolean {
+  return left.mode === right.mode && left.variant === right.variant
+    && (left.model && right.model ? sameModel(left.model, right.model) : left.model === right.model);
 }
 
 function parseStoredTimestamps(value: unknown): Record<string, number> {

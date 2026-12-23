@@ -48,7 +48,7 @@ function fixture(overrides: Partial<ComposerTransport> = {}) {
   };
   const presentation: ComposerPresentation = {
     changed: () => {}, error: (text, id) => { errors.push([text, id]); }, note: text => { notes.push(text); },
-    announce: () => {}, accepted: () => {}, heldByHold: () => {},
+    announce: () => {}, accepted: () => {}, heldByHold: () => {}, intoTranscript: () => {},
   };
   const composer = new Composer(context, transport, { read: id => texts.get(id) ?? "", write: (id, text) => { texts.set(id, text); } }, presentation, {
     create: () => { const url = `blob:preview-${created.length}`; created.push(url); return url; },
