@@ -263,7 +263,7 @@ test.describe("desktop", () => {
     // Each step down keeps Send whole: the transcript gives way, then the strip.
     for (const height of [600, 520, 460, 420, 380, 350]) {
       await page.setViewportSize({ width: 640, height });
-      await expect.poll(async () => { await whole(); return true; }).toBe(true);
+      await expect(whole).toPass({ timeout: 10_000 });
     }
     await expect(panel).toBeHidden();
     const toggle = page.locator("#rail-terminal-toggle");
