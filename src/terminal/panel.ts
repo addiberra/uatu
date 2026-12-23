@@ -117,10 +117,6 @@ function clampTerminalWidth(value: number): number {
   return clampTerminalWidthShared(value, window.innerWidth, room);
 }
 
-// Touch-mode terminal surface: the panel renders fullscreen whenever the
-// Terminal tab is active — the UI mode (not viewport width) is the layout
-// gate, so iPads get the same behavior as phones and the desktop escape
-// restores the stored dock/display.
 // index.html names the panel's shortcuts as Linux and Windows write them.
 function showMacShortcuts(): void {
   const badge = document.querySelector(".terminal-toggle-kbd");
@@ -130,6 +126,10 @@ function showMacShortcuts(): void {
   }
 }
 
+// Touch-mode terminal surface: the panel renders fullscreen whenever the
+// Terminal tab is active — the UI mode (not viewport width) is the layout
+// gate, so iPads get the same behavior as phones and the desktop escape
+// restores the stored dock/display.
 function touchModeNow(): boolean {
   return uiMode() === "touch";
 }
@@ -459,7 +459,8 @@ export function setupTerminalPanel(
 
   // The size shown: the stored one within what the window and the surfaces
   // beside the panel leave it. The stored one is untouched, so the user's size
-  // comes back with the room.
+  // comes back with the room. Written only when it changes.
+  const shownSize: Record<string, string> = {};
   function writePanelSize(): boolean {
     const style = document.documentElement.style;
     let changed = false;
@@ -467,7 +468,8 @@ export function setupTerminalPanel(
       ["--terminal-panel-height", `${clampTerminalHeight(state.bottomHeight)}px`],
       ["--terminal-panel-width", `${clampTerminalWidth(state.rightWidth)}px`],
     ] as const) {
-      if (style.getPropertyValue(name) === value) continue;
+      if (shownSize[name] === value) continue;
+      shownSize[name] = value;
       style.setProperty(name, value);
       changed = true;
     }
@@ -2108,17 +2110,17 @@ export function setupTerminalPanel(
     const rect = panel!.getBoundingClientRect();
     const startHeight = rect.height;
     const startWidth = rect.width;
+    const before = state;
 
     function onMove(ev: PointerEvent) {
       if (dock === "bottom") {
         const delta = startY - ev.clientY;
-        const next = clampTerminalHeight(startHeight + delta);
-        document.documentElement.style.setProperty("--terminal-panel-height", `${next}px`);
+        state = { ...state, bottomHeight: Math.round(clampTerminalHeight(startHeight + delta)) };
       } else {
         const delta = startX - ev.clientX;
-        const next = clampTerminalWidth(startWidth + delta);
-        document.documentElement.style.setProperty("--terminal-panel-width", `${next}px`);
+        state = { ...state, rightWidth: Math.round(clampTerminalWidth(startWidth + delta)) };
       }
+      writePanelSize();
       fitAll();
     }
 
@@ -2131,18 +2133,10 @@ export function setupTerminalPanel(
       document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerup", onUp);
       document.body.classList.remove("is-resizing-terminal");
-      const finalRect = panel!.getBoundingClientRect();
-      if (finalRect.width === startWidth && finalRect.height === startHeight) {
-        // A press without a move keeps the stored size, which may be larger
-        // than this window has room for.
-        return;
-      }
-      if (dock === "bottom") {
-        state = { ...state, bottomHeight: Math.round(finalRect.height) };
-      } else {
-        state = { ...state, rightWidth: Math.round(finalRect.width) };
-      }
-      persistState();
+      // A press without a move keeps the stored size, which may be larger than
+      // this window has room for.
+      const { bottomHeight, rightWidth } = state;
+      if (bottomHeight !== before.bottomHeight || rightWidth !== before.rightWidth) persistState();
     }
 
     document.addEventListener("pointermove", onMove);
@@ -2165,11 +2159,10 @@ export function setupTerminalPanel(
     resizeTo: value => {
       if (effectiveDock() === "bottom") {
         state = { ...state, bottomHeight: clampTerminalHeight(value) };
-        document.documentElement.style.setProperty("--terminal-panel-height", `${state.bottomHeight}px`);
       } else {
         state = { ...state, rightWidth: clampTerminalWidth(value) };
-        document.documentElement.style.setProperty("--terminal-panel-width", `${state.rightWidth}px`);
       }
+      writePanelSize();
       persistState();
       fitAll();
     },

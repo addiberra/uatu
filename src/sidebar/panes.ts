@@ -602,7 +602,7 @@ function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | u
   if (id === "search") return { id, requested: available * UNSIZED_PANE_SHARE.search!, minimum };
   const content = paneContentHeight(element);
   const limit = available * (UNSIZED_PANE_SHARE[id] ?? 1);
-  return { id, requested: Math.min(content, limit), minimum: Math.min(minimum, content) };
+  return { id, requested: Math.min(content, limit), minimum };
 }
 
 function normalizePaneHeightsToStack() {
