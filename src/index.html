@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="stylesheet" href="./styles.css" />
     <!-- Pre-paint stamp: restates resolveUiMode (shell/ui-mode.ts) and
-         readActiveTabPreference (shell/state.ts) because only a classic
+         readBootTab (shell/state.ts) because only a classic
          inline script runs before body parse. Rationale and the equivalence
          tests that keep it from drifting: shell/boot-stamp.test.ts. -->
     <script>
@@ -40,7 +40,23 @@
           "data-ui-mode",
           mode === "touch" || mode === "desktop" ? mode : coarse ? "touch" : "desktop",
         );
-        const tab = read("uatu:active-tab");
+        // A document's address shows Preview (shell/state.ts,
+        // opensDocumentAddress); anything else shows the last tab.
+        let opensDocument = false;
+        try {
+          const load = performance.getEntriesByType("navigation")[0]?.type;
+          const url = new URL(window.location.href);
+          const from = document.referrer ? new URL(document.referrer) : null;
+          opensDocument =
+            load !== "reload" &&
+            load !== "back_forward" &&
+            url.pathname.startsWith(base) &&
+            url.pathname.length > base.length &&
+            (!from || from.origin !== url.origin || from.pathname.startsWith(base) || from.pathname === "/login");
+        } catch {
+          /* no address to read: the last tab */
+        }
+        const tab = opensDocument ? "preview" : read("uatu:active-tab");
         el.setAttribute(
           "data-active-tab",
           tab === "files" || tab === "preview" || tab === "chat" || tab === "terminal" ? tab : "preview",

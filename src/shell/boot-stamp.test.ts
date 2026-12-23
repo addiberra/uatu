@@ -16,7 +16,7 @@ import { describe, expect, test } from "bun:test";
 import { presentationStorage } from "./presentation-storage";
 import { tabBarPlacement } from "./screen-edges";
 import { resolveUiMode, UI_MODE_KEY } from "./ui-mode";
-import { ACTIVE_TAB_KEY, readActiveTabPreference, type TouchTab } from "./state";
+import { ACTIVE_TAB_KEY, opensDocumentAddress, readActiveTabPreference, type TouchTab } from "./state";
 import { CHAT_PANEL_KEY, readChatPanelPreference } from "../chat/surface";
 
 const html = await Bun.file(`${import.meta.dir}/../index.html`).text();
@@ -72,6 +72,8 @@ type StampOptions = {
   throwOnRead?: boolean;
   /** The side insets the stylesheet's probe resolves to, in points. Absent: the page cannot measure yet. */
   insets?: { left: number; right: number };
+  /** The page load: its address, the page it came from, and its kind. */
+  load?: { url: string; referrer?: string; type?: string };
 };
 
 /** Runs the real inline script and returns everything it stamped: attributes
@@ -82,6 +84,7 @@ function runBootStamp(options: StampOptions = {}): Record<string, string> {
   const attributes: Record<string, string> = {};
   const probes: { className: string }[] = [];
   const documentStub = {
+    referrer: options.load?.referrer ?? "",
     documentElement: {
       setAttribute: (name: string, value: string) => {
         attributes[name] = value;
@@ -105,6 +108,7 @@ function runBootStamp(options: StampOptions = {}): Record<string, string> {
         : null,
   };
   const windowStub = {
+    location: { href: options.load?.url ?? "http://localhost/" },
     localStorage: {
       getItem: (key: string) => {
         if (options.throwOnRead) throw new Error("denied");
@@ -118,7 +122,8 @@ function runBootStamp(options: StampOptions = {}): Record<string, string> {
       return { paddingLeft: `${resolved ? options.insets?.left ?? 0 : 0}px`, paddingRight: `${resolved ? options.insets?.right ?? 0 : 0}px` };
     },
   };
-  new Function("document", "window", bootStampSource)(documentStub, windowStub);
+  const performanceStub = { getEntriesByType: () => [{ type: options.load?.type ?? "navigate" }] };
+  new Function("document", "window", "performance", bootStampSource)(documentStub, windowStub, performanceStub);
   if (probes.length > 0) throw new Error("the boot stamp left its probe in the document");
   return attributes;
 }
@@ -187,6 +192,29 @@ describe("boot stamp — data-active-tab", () => {
     const store = new Map<string, string>();
     seed(store, ACTIVE_TAB_KEY, "settings");
     expect(runBootStamp({ store })["data-active-tab"]).toBe("preview");
+  });
+
+  test("a document's address shows Preview; the root, a reload and a way back keep the last tab", () => {
+    const basePath = "/s/uatu/";
+    const at = (path: string) => `https://hub.example${path}`;
+    const cases: { load: NonNullable<StampOptions["load"]>; preview: boolean }[] = [
+      { load: { url: at("/s/uatu/docs/setup.md") }, preview: true },
+      { load: { url: at("/s/uatu/docs/setup.md"), referrer: "https://chat.example/" }, preview: true },
+      { load: { url: at("/s/uatu/docs/setup.md"), referrer: at("/login?next=%2Fs%2Fuatu%2Fdocs%2Fsetup.md") }, preview: true },
+      { load: { url: at("/s/uatu/docs/setup.md"), referrer: at("/s/uatu/README.md") }, preview: true },
+      { load: { url: at("/s/uatu/docs/setup.md"), referrer: at("/settings") }, preview: false },
+      { load: { url: at("/s/uatu/docs/setup.md"), type: "reload" }, preview: false },
+      { load: { url: at("/s/uatu/docs/setup.md"), type: "back_forward" }, preview: false },
+      { load: { url: at("/s/uatu/") }, preview: false },
+      { load: { url: at("/s/uatu") }, preview: false },
+    ];
+    for (const { load, preview } of cases) {
+      const store = new Map<string, string>();
+      seed(store, ACTIVE_TAB_KEY, "chat", basePath);
+      const stamped = runBootStamp({ basePath, store, load })["data-active-tab"];
+      expect(stamped, JSON.stringify(load)).toBe(preview ? "preview" : "chat");
+      expect(opensDocumentAddress({ url: load.url, basePath, referrer: load.referrer ?? "", navigationType: load.type ?? "navigate" }), JSON.stringify(load)).toBe(preview);
+    }
   });
 });
 

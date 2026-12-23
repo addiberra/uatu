@@ -25,6 +25,7 @@ import {
   type ViewLayout,
   type ViewMode,
 } from "../shared/types";
+import { appBasePath } from "../shared/app-url";
 import { presentationLocalStorage } from "./presentation-storage";
 import { readSplitChoice, readSplitRatios } from "./split-layout";
 import type { DiscoveryState, RepositoryFreshness } from "../shared/document-updates";
@@ -152,6 +153,41 @@ export function readActiveTabPreference(
   return "preview";
 }
 
+/** Whether this page load asks for a document, so touch mode shows Preview
+ *  rather than the last tab: a new visit to an address below the workspace's
+ *  root. A reload and a step through the history keep the tab, and so does a
+ *  Hub page's link back to where the user was (but not the Hub's login page,
+ *  which only stands in the way of the address). Restated by the pre-paint
+ *  script in index.html; boot-stamp.test.ts keeps the two in step. */
+export function opensDocumentAddress(load: {
+  url: string;
+  basePath: string;
+  referrer: string;
+  navigationType: string | undefined;
+}): boolean {
+  if (load.navigationType === "reload" || load.navigationType === "back_forward") return false;
+  try {
+    const url = new URL(load.url);
+    if (!url.pathname.startsWith(load.basePath) || url.pathname.length <= load.basePath.length) return false;
+    if (!load.referrer) return true;
+    const from = new URL(load.referrer);
+    return from.origin !== url.origin || from.pathname.startsWith(load.basePath) || from.pathname === "/login";
+  } catch {
+    return false;
+  }
+}
+
+/** The tab this page load starts on. */
+function readBootTab(): TouchTab {
+  if (typeof document !== "undefined" && typeof location !== "undefined" && opensDocumentAddress({
+    url: location.href,
+    basePath: appBasePath(),
+    referrer: document.referrer,
+    navigationType: (performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined)?.type,
+  })) return "preview";
+  return readActiveTabPreference();
+}
+
 function readStoredSplit<T>(key: string, read: (raw: string | null) => T): T {
   try {
     return read(safeLocalStorage()?.getItem(key) ?? null);
@@ -225,7 +261,7 @@ export const appState = {
   // Touch mode's active tab surface. Meaningful only while the UI mode is
   // `touch`; desktop mode ignores it (and CSS keys every surface rule on
   // the mode attribute). Owned by shell/tab-bar.ts.
-  activeTab: readActiveTabPreference() as TouchTab,
+  activeTab: readBootTab(),
   // Touch mode's split view (shell/split.ts): the user's choice and divider
   // ratio for each arrangement, per device.
   touchSplitChoice: readStoredSplit(TOUCH_SPLIT_CHOICE_KEY, readSplitChoice),
