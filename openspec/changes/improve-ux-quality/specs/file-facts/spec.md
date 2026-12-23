@@ -14,3 +14,10 @@ The facts strip SHALL be one line of constant height whatever it holds, shorteni
 #### Scenario: A slow read
 - **WHEN** Git has not answered a second after a save
 - **THEN** the strip reads `Refreshing Git…` after the facts it already showed
+
+### Requirement: A file's age is the same everywhere
+The relative modification time in the facts strip and the file's age in the Files pane SHALL be reckoned from the same write time and the same clock reading, and SHALL advance together, at least every minute and when the page is shown again, without a server request.
+
+#### Scenario: A file stays open
+- **WHEN** an uncommitted file is open for several minutes without being written
+- **THEN** the strip's `modified 5m ago` and the tree row's `5m` advance together

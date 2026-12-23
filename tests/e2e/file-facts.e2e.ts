@@ -132,3 +132,19 @@ test("Rendered view refreshes and pulses its facts strip when the active file ch
   await expect(chip).toBeHidden();
   await expect(strip(page)).not.toHaveClass(/is-updated/, { timeout: 10_000 });
 });
+
+test("the header's age and the tree's age of one file advance together", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { git: true, dirty: { "links-demo.md": "# Changed\n" } } });
+  await page.clock.install();
+  await page.goto("/links-demo.md");
+  await expect(page.locator("#preview-path")).toHaveText("links-demo.md");
+  const age = strip(page).locator(".file-facts-age");
+  const row = treeRow(page, "links-demo.md");
+  await expect(age).toHaveText("modified just now");
+  await expect(row).toContainText("now");
+
+  // Nothing is written and nothing is fetched: only time passes.
+  await page.clock.fastForward(5 * 60_000 + 40_000);
+  await expect(age).toHaveText("modified 5m ago");
+  await expect(row).toContainText("5m");
+});
