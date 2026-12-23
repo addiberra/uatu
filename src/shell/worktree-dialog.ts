@@ -338,7 +338,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
   function worktreeRowPrimary(row: WorktreeDialogRow): string {
     const h = worktreeEscape;
     if (row.availability) {
-      return `<p role="alert">${h(worktreeRowState(row))}. Restore the original folder outside Uatu, then retry refresh. Nothing will be recreated.</p>`
+      return `<p role="alert">${h(worktreeRowState(row))}. Restore the original folder outside UatuCode, then retry refresh. Nothing will be recreated.</p>`
         + `<button data-action="refresh">Retry refresh</button>`;
     }
     if (!row.registered) {
@@ -388,7 +388,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       // general inventory view, no Refresh/Create toolbar and no main row.
       const unregistered = m.rows.filter(row => !row.registered && !row.main);
       body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Register worktree</h2>`
-        + `<p class="wt-lead">Worktrees of <strong>${h(m.source.name)}</strong> that Git lists and Uatu has not registered. Registering never moves files, transfers cleanup ownership or copies conversations.</p>`;
+        + `<p class="wt-lead">Worktrees of <strong>${h(m.source.name)}</strong> that Git lists and UatuCode has not registered. Registering never moves files, transfers cleanup ownership or copies conversations.</p>`;
       body += m.loading
         ? pendingWith("Loading worktree inventory…")
         : unregistered.length === 0
@@ -457,8 +457,8 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
         + `</ul></div><label class="check"><input type="checkbox" name="acknowledge" required>Permanently delete these files with the worktree.</label>`;
       body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Delete worktree?</h2>${identity}`
         + (m.loading ? pendingWith("Checking worktree…") : m.blocked
-          ? `<p role="alert" tabindex="-1">${h(m.message ?? "Only a verified Uatu-created checkout can be deleted. Restore or verify it outside Uatu.")}</p><div class="wt-actions" style="justify-content:flex-end">${cancel}</div>`
-          : `<form class="wt-form" data-operation="delete" data-pending="Rechecking worktree safety…" novalidate><p>${running ? "Its Uatu terminal and agent sessions will stop, then the worktree’s files will be removed. The Git branch will be kept." : "The worktree’s files will be removed. The Git branch will be kept."}</p>${warning}${notice}<div class="wt-actions" style="justify-content:flex-end">${cancel}<button class="danger">${running ? "Stop and delete" : "Delete"}</button></div></form>`)
+          ? `<p role="alert" tabindex="-1">${h(m.message ?? "Only a verified UatuCode-created checkout can be deleted. Restore or verify it outside UatuCode.")}</p><div class="wt-actions" style="justify-content:flex-end">${cancel}</div>`
+          : `<form class="wt-form" data-operation="delete" data-pending="Rechecking worktree safety…" novalidate><p>${running ? "Its UatuCode terminal and agent sessions will stop, then the worktree’s files will be removed. The Git branch will be kept." : "The worktree’s files will be removed. The Git branch will be kept."}</p>${warning}${notice}<div class="wt-actions" style="justify-content:flex-end">${cancel}<button class="danger">${running ? "Stop and delete" : "Delete"}</button></div></form>`)
         + `</section>`;
     } else if (m.view === "register") {
       const retry = m.selected?.ownership === "uatu";
@@ -476,7 +476,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       // ("Missing checkout" / "Missing folder"): the Hub's reason cannot say
       // whether a folder that is gone held a repository. A listed row is a
       // checkout by definition. Removal stops a running workspace first.
-      const removal = "This stops the workspace and removes it from Uatu, together with its credential assignments and your saved view of it.";
+      const removal = "This stops the workspace and removes it from UatuCode, together with its credential assignments and your saved view of it.";
       const gone = m.selected?.availability === "missing"
         ? `This ${m.unreadable !== undefined && m.checkout !== true ? "workspace" : "checkout"}'s folder is already gone.`
         : undefined;
@@ -489,12 +489,12 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       // The Hub refuses to remove a main workspace while worktrees inherit
       // its settings; say so before offering a confirmation it would refuse.
       const blocker = dependents === 1
-        ? "This repository still has 1 worktree registered in Uatu. Remove it from Uatu first; it inherits this repository's settings."
-        : `This repository still has ${dependents} worktrees registered in Uatu. Remove them from Uatu first; they inherit this repository's settings.`;
-      body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Remove from Uatu</h2>${identity}`
+        ? "This repository still has 1 worktree registered in UatuCode. Remove it from UatuCode first; it inherits this repository's settings."
+        : `This repository still has ${dependents} worktrees registered in UatuCode. Remove them from UatuCode first; they inherit this repository's settings.`;
+      body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Remove from UatuCode</h2>${identity}`
         + (m.loading ? pendingWith("Loading checkout…") : !m.selected ? notFound("That workspace could not be found. Close and try again.")
           : dependents > 0 ? `<p role="alert" tabindex="-1">${h(blocker)}</p><div class="wt-actions" style="justify-content:flex-end">${cancel}</div>`
-          : `<form class="wt-form" data-operation="forget" data-pending="Stopping and removing the workspace…"><p>${consequence}</p>${notice}<div class="wt-actions" style="justify-content:flex-end">${cancel}<button>Remove from Uatu</button></div></form>`)
+          : `<form class="wt-form" data-operation="forget" data-pending="Stopping and removing the workspace…"><p>${consequence}</p>${notice}<div class="wt-actions" style="justify-content:flex-end">${cancel}<button>Remove from UatuCode</button></div></form>`)
         + `</section>`;
     } else {
       body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Open worktree</h2>${identity}`
@@ -1339,10 +1339,10 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       if (!row) return;
       // Said as it was shown: a folder already gone was not "kept".
       const outcomeText = row.availability === "missing"
-        ? "Removed from Uatu. Its folder was already gone; nothing on disk was changed."
+        ? "Removed from UatuCode. Its folder was already gone; nothing on disk was changed."
         : model().unreadable !== undefined
-          ? "Removed from Uatu. No files were changed."
-          : "Removed from Uatu. Your files and branch stay on disk.";
+          ? "Removed from UatuCode. No files were changed."
+          : "Removed from UatuCode. Your files and branch stay on disk.";
       const status = startBusy(form.dataset.pending ?? "Working…");
       try {
         const outcome = await request(`${api}/forget`, value => parsers.parseWorktreeEndpointResult(value, "forget"), { reference: row.id });
