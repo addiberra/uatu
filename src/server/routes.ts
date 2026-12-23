@@ -368,7 +368,7 @@ export function buildRoutes(deps: BuildRoutesDeps): Serve.Routes<unknown, string
         if (!pending) {
           pending = collectFileFacts({ absolutePath: id, rootPath: roots[0]!.path }).then(facts => ({
             revision, generation, git: facts?.git,
-            gitState: facts?.git ? "ready" : session.getRepositories(context).some(repo => repo.status === "non-git" && repo.watchedRootIds.includes(doc.rootId)) ? "non-git" : "unavailable",
+            gitState: facts?.git ? "ready" : session.getRepositories(context).some(repo => (repo.status === "non-git" || repo.metadata?.noCommits) && repo.watchedRootIds.includes(doc.rootId)) ? "non-git" : "unavailable",
           }));
           provenance.set(key, pending);
           while (provenance.size > 128) provenance.delete(provenance.keys().next().value!);

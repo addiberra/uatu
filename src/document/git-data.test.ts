@@ -51,6 +51,21 @@ describe("repository snapshots", () => {
     expect(snapshots[0]?.status).toBe("non-git");
   });
 
+  test("a repository without a commit says so, and is no failure to read", async () => {
+    const repo = await mkdtemp(path.join(os.tmpdir(), "uatu-git-data-unborn-"));
+    tempDirectories.push(repo);
+    await safeGit(repo, ["init", "--initial-branch=trunk"]);
+
+    const [snapshot] = await collectRepositorySnapshots(
+      [{ kind: "dir", absolutePath: repo }],
+      [{ id: repo, label: "root", path: repo, docs: [], hiddenCount: 0 }],
+    );
+
+    expect(snapshot?.metadata.noCommits).toBe(true);
+    expect(snapshot?.metadata.branch).toBe("trunk");
+    expect(snapshot?.metadata.message).toStartWith("No commits yet.");
+  });
+
   test("groups multiple watched roots by detected repository", async () => {
     const repo = await createRepo();
     await mkdir(path.join(repo, "docs"), { recursive: true });

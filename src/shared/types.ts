@@ -101,6 +101,8 @@ export type RepositoryMetadata = {
   commitShort: string | null;
   dirty: boolean;
   message: string | null;
+  // The repository's branch has no commit yet; `status` is "unavailable".
+  noCommits?: boolean;
 };
 
 export type CompareBaseMode =
