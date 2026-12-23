@@ -48,6 +48,46 @@
   font-family: var(--mono-font-family);
 }
 
+/* The syntax colors of the vendored highlight.js themes that read below 4.5:1
+   on a code block's grey background, in the values GitHub uses now. Every
+   other token keeps the theme's. The rules sit after the @imports and match
+   their specificity. preview/syntax-contrast.test.ts holds both themes. */
+.hljs-doctag,
+.hljs-keyword,
+.hljs-meta .hljs-keyword,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_ {
+  color: light-dark(#cf222e, #ff7b72);
+}
+
+.hljs-built_in,
+.hljs-symbol {
+  color: light-dark(#953800, #ffa657);
+}
+
+.hljs-comment,
+.hljs-code,
+.hljs-formula {
+  color: light-dark(#59636e, #9198a1);
+}
+
+.hljs-name,
+.hljs-quote,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: light-dark(#116329, #7ee787);
+}
+
+.hljs-section {
+  color: light-dark(#0550ae, #79c0ff);
+}
+
+.hljs-addition {
+  color: light-dark(#116329, #aff5b4);
+}
+
 /* github-markdown-css reads these and defines them nowhere, so its focus ring
    on links, among others, was no ring at all. */
 .markdown-body {
@@ -139,6 +179,12 @@
      sites; defining them here makes every usage scheme-aware at once. */
   --diff-added-bg: light-dark(#e6ffec, #12261e);
   --diff-deleted-bg: light-dark(#ffebe9, #2d1214);
+  /* The changed words on those lines, and a diff's unchanged lines. Opaque, so
+     preview/syntax-contrast.test.ts can hold every syntax colour at 4.5:1 on
+     each of them. */
+  --diff-added-word-bg: light-dark(#b8f5c8, #043719);
+  --diff-deleted-word-bg: light-dark(#ffd7d5, #4f1b1e);
+  --diff-context-bg: light-dark(#fafbfc, #161b22);
   --hunk-header-fg: light-dark(#57606a, #8b949e);
 
   /* Shared monospace face for every mono surface in the app — code blocks,
@@ -164,6 +210,11 @@
   /* Line numbers of added and removed lines: Pierre's defaults sit near 3:1
      on their tinted rows (2.9:1 green in light, 3.3:1 red in dark); these
      reach 4.5:1. */
+  --diffs-bg-addition-override: var(--diff-added-bg);
+  --diffs-bg-deletion-override: var(--diff-deleted-bg);
+  --diffs-bg-addition-emphasis-override: var(--diff-added-word-bg);
+  --diffs-bg-deletion-emphasis-override: var(--diff-deleted-word-bg);
+  --diffs-bg-context-override: var(--diff-context-bg);
   --diffs-fg-number-addition-override: light-dark(#1a7f37, #5ecc71);
   --diffs-fg-number-deletion-override: light-dark(#cf222e, #ff8182);
 
@@ -3354,7 +3405,6 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 }
 
 .file-facts-sep {
-  opacity: 0.55;
   user-select: none;
 }
 
@@ -3364,7 +3414,7 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 }
 
 .file-facts-added {
-  color: var(--success);
+  color: var(--success-strong);
   font-weight: 600;
 }
 
@@ -3413,7 +3463,7 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   font-size: 0.7rem;
   font-weight: 500;
   letter-spacing: 0.04em;
-  color: var(--success);
+  color: var(--success-strong);
   border: 1px solid var(--success);
   background: var(--diff-added-bg, #e6ffec);
   padding: 0.1rem 0.5rem;
@@ -4485,8 +4535,8 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
 }
 
 .code-copy.is-copied {
-  color: var(--success);
-  border-color: var(--success);
+  color: var(--success-strong);
+  border-color: var(--success-strong);
 }
 
 .code-copy.is-failed {
@@ -6188,19 +6238,12 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
 /* Diff view: host element for the @pierre/diffs FileDiff component, the
    muted state cards (no-git / unchanged / binary), and the lightweight
    fallback for very large diffs. Pierre writes into Shadow DOM under
-   .uatu-diff-host; the CSS variables below are forwarded to its host so
-   the diff matches the existing GitHub-light visual language. */
+   .uatu-diff-host and takes its colors from the --diffs-* properties on
+   :root. */
 
 .uatu-diff-host {
   display: block;
   width: 100%;
-  /* Map our existing diff tokens onto Pierre's documented CSS variables so
-     additions/deletions/hunk-header colors line up with the rest of the
-     UI. Pierre owns the precise variable names; mismatches are corrected
-     against the current Pierre release as needed. */
-  --diff-addition-bg: var(--diff-added-bg, #e6ffec);
-  --diff-deletion-bg: var(--diff-deleted-bg, #ffebe9);
-  --diff-hunk-header-fg: var(--hunk-header-fg, #57606a);
 }
 
 /* In-body content toolbars share the *exact* visual treatment as the

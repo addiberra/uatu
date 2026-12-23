@@ -74,6 +74,12 @@ const PRELOADED_LANGS = [
 
 type PierreModule = typeof import("@pierre/diffs");
 
+// GitHub's palettes chosen for the diff's tints: with the backgrounds
+// styles.css sets (--diffs-bg-*-override), every token colour reads at 4.5:1
+// or better on context, added, removed and changed-word backgrounds.
+// syntax-contrast.test.ts computes it.
+export const DIFF_THEMES = { light: "github-light-high-contrast", dark: "github-dark-default" } as const;
+
 let pierreModulePromise: Promise<PierreModule> | null = null;
 let highlighterPromise: Promise<void> | null = null;
 const loadedLangs = new Set<string>(PRELOADED_LANGS);
@@ -89,7 +95,7 @@ async function ensureHighlighter(): Promise<void> {
     // Cast: Pierre types `langs` as a tightened BundledLanguage union;
     // our allowlist matches at runtime but uses plain string literals.
     await pierre.preloadHighlighter({
-      themes: ["github-light", "github-dark"],
+      themes: Object.values(DIFF_THEMES),
       langs: PRELOADED_LANGS as unknown as Parameters<typeof pierre.preloadHighlighter>[0]["langs"],
     });
   })();
@@ -101,7 +107,7 @@ async function loadLanguage(lang: string): Promise<void> {
   loadedLangs.add(lang);
   const pierre = await getPierre();
   await pierre.preloadHighlighter({
-    themes: ["github-light", "github-dark"],
+    themes: Object.values(DIFF_THEMES),
     langs: [lang] as unknown as Parameters<typeof pierre.preloadHighlighter>[0]["langs"],
   });
 }
@@ -270,7 +276,7 @@ async function renderWithPierre(
       // Dual theme + system themeType: Pierre emits both palettes and
       // switches on `prefers-color-scheme` itself, so an OS scheme flip
       // restyles an already-rendered diff without a re-render.
-      theme: { light: "github-light", dark: "github-dark" },
+      theme: DIFF_THEMES,
       themeType: "system",
       diffStyle,
       // "wrap" soft-wraps long lines; "scroll" (Pierre's default) keeps
