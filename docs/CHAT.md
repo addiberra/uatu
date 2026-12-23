@@ -193,8 +193,10 @@ A send shortcut during draft-only recovery reports that nothing was sent and
 keeps the draft. Loading never submits input automatically. Once loaded, you can
 keep drafting while an earlier submission or cancellation is in flight.
 
-**Send** taps steer ordinary text while OpenCode V2 is busy; the separate
-**Stop** cancels the current response. Hold Send continuously for **2.5 seconds**
+The send button says what it will do: **Send**, **Queue** or **Steer** while a
+response runs, **Ask** for a side question. The keyboard hint says the same.
+**Steer** taps steer ordinary text while OpenCode V2 is busy; the separate
+**Stop** cancels the current response, which keeps a "Stopped" marker. Hold Send continuously for **2.5 seconds**
 to queue automatically, exactly once without releasing: a silent **500ms arming
 delay** precedes the **2-second countdown**. Release before 500ms steers once.
 Releasing during the countdown (500ms–2499ms), dragging outside the original button, Escape, lost capture,
@@ -497,6 +499,8 @@ The warning's reading allocation includes the actual bottom fade height, so
 the scroll signal does not paint over its last line.
 The native conversation picker ellipsizes long selected titles within its own
 control; its option list retains the full titles and normal keyboard navigation.
+Other conversations in the list start with "Needs your answer" or "Working"
+when that is so, and "N waiting" beside the picker opens the one that waits.
 A shrinkable, paint-contained wrapper isolates native selected-value painting
 from the surrounding layout instead of relying on native control overflow rules.
 On touch, Rename and New conversation stay beside the picker on the same row,

@@ -210,10 +210,16 @@ out the broker's placeholder for a workspace it has not read yet) to awaiting.
 The page's first report per workspace is its baseline, and reconnects keep what
 the page knew. Open goes to `/s/<ws>/?awaiting=1`. Chat asks its own workspace
 through the internal `GET /api/chat/awaiting`, which returns the newest
-unanswered request's conversation id or null, then continues as for
+unanswered request's conversation id or null (`conversationId`) and every
+waiting conversation (`conversationIds`), then continues as for
 `?conversation=`, with the URL rewritten to that id. On null it shows the list
 with an "already answered" note. The `activity` summary itself stays four
-booleans.
+booleans. The same class passes the page's own workspace on to Chat, whose
+collapsed strip and touch tab say that a conversation waits before Chat has
+opened. Once it has, `conversationIds` is read with every inventory: a request
+raised or answered ticks the inventory stream, and the chooser marks those
+conversations. The first opening of Chat goes to a waiting one, except on a
+reload; later requests only mark.
 
 The hub serves `pwa/push-worker.js` at origin scope. It handles push and clicks,
 with no fetch handler or offline content cache. `notification-client.js` is a
