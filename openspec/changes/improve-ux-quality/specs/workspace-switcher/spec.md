@@ -23,7 +23,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: A long workspace name
 - **WHEN** the workspace name is longer than the chip
-- **THEN** the name is cut with an ellipsis only where the chip ends, never for the branch or a badge, the branch stays visible below it (large text gives the branch's place to an attention badge), and the chip's tooltip carries both in full
+- **THEN** the name is cut with an ellipsis only where the chip ends, never for the branch or a badge, the branch, cut in its middle when long, stays visible below it (large text gives the branch's place to an attention badge), and the chip's tooltip carries both in full
 
 #### Scenario: A linked worktree
 - **WHEN** the page works in a linked worktree on `feature/alpha` of repository `atlas`
@@ -32,6 +32,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 #### Scenario: The collapsed sidebar's rail
 - **WHEN** the same workspace is shown in desktop mode with the sidebar collapsed to its rail
 - **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention badge's number at the glyph's shoulder, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
+- **AND** its label is the workspace's name, on two lines at most, where the rail shows labels
 
 #### Scenario: A first Hub read that fails
 - **WHEN** a Hub-served page's first read of the Hub's state gets no answer, or a busy or failing Hub's
@@ -106,7 +107,7 @@ Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a 
 - **THEN** the card reads `Working in uatu · feat/switcher`
 - **AND** while the current session is stopped the card reads `Working in … · Stopped` with Start, which starts the session in place without navigating, reads `Starting…` until the session reports running (or the live-channel confirmation wait times out so recovery stays possible), and starts nothing more when pressed again meanwhile
 - **AND** when the current checkout is missing or replaced, the card names that in place of `Stopped` (`Missing checkout`, `Missing folder` or `Identity conflict`) and offers no Start
-- **AND** on a phone a repository name too long for the card is cut on its own, and the branch and that state stay whole
+- **AND** where the two do not fit, the branch gives way before the repository's name and is cut in its middle, keeping its start and its last characters; the state stays whole and the tooltip has both names in full
 
 #### Scenario: One search
 - **WHEN** the user types `feat` in the search field

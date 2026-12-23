@@ -172,7 +172,8 @@ Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-
 
 #### Scenario: The keybar's look and paging
 - **WHEN** the keybar shows in either theme
-- **THEN** it has the terminal's dark colours, its page keys read `pgup` and `pgdn`, and its keys are at least 40px tall, or 32px on a screen at most 500px high
+- **THEN** it has the terminal's dark colours, its page keys read `pgup` and `pgdn`, and its keys are at least 36 points wide and 44 tall, or 36 tall on a screen at most 500px high
+- **AND** a key that the row's edge cuts fades there
 - **AND** when the keys do not fit, a paging control has a place of its own beside them, never over a key and at least 44px wide, and moves by whole keys; at the end it leads back to the first keys
 
 #### Scenario: Sticky Ctrl exposes and consumes its single-shot latch

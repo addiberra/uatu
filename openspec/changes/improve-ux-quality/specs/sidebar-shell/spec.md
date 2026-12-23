@@ -8,15 +8,46 @@ The sidebar SHALL show a control labelled `Search in files`, in desktop and touc
 - **THEN** the Search pane appears and its query field has focus
 
 ### Requirement: The panes menu can be dismissed
-The sidebar panes menu SHALL close on Escape, returning focus to its button, and on a press outside it. In an expanded desktop sidebar with room, its button SHALL read `Panes`. In desktop mode the menu SHALL end with a short list of the app's keyboard shortcuts, in the platform's notation.
+The sidebar panes menu SHALL close on Escape, returning focus to its button, and on a press outside it. In an expanded desktop sidebar with room, its button SHALL read `Panes`.
 
 #### Scenario: Escape and outside press
 - **WHEN** the panes menu is open and the user presses Escape, or presses elsewhere
 - **THEN** the menu closes, and after Escape its button has focus
 
+### Requirement: The sidebar lists the keyboard shortcuts
+In desktop mode the sidebar's header SHALL hold a `Keyboard shortcuts` button beside the panes menu's. It SHALL open a short list of the app's shortcuts in the platform's notation, what each does in one column and its keys, never broken over lines, in another. It SHALL close as the panes menu does.
+
 #### Scenario: Looking up a shortcut
-- **WHEN** a desktop user opens the panes menu, whose button's tooltip mentions the shortcuts
-- **THEN** the list under the panes names the keys for project search, find, moving between changes, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
+- **WHEN** a desktop user activates `Keyboard shortcuts`
+- **THEN** the list names the keys for project search, find, moving between changes, sending or steering, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
+- **AND** touch mode, which has no keyboard to speak of, does not show the button
+
+### Requirement: Chat has an entry beside the terminal's
+In desktop mode the sidebar and its rail SHALL each hold a `Chat` toggle beside the Terminal's, as a second way to the panel that the strip at the work row's edge opens. It SHALL say through `aria-pressed` whether Chat shows, and carry the strip's waiting mark.
+
+#### Scenario: Opening Chat from the sidebar
+- **WHEN** the user activates the sidebar's or the rail's `Chat` with the panel collapsed
+- **THEN** the panel opens and has focus, an open drawer closes, and both toggles read as pressed
+- **AND** activating it again collapses the panel
+
+#### Scenario: A conversation waits
+- **WHEN** a conversation in this workspace needs an answer
+- **THEN** both toggles show the amber mark, and their names and tooltips say what waits
+
+### Requirement: A hidden Files pane says how it comes back
+While the Files pane is hidden, the pane stack SHALL hold a `Files is hidden.` row with `Show files`, in desktop and touch mode.
+
+#### Scenario: Showing files again
+- **WHEN** the user has hidden Files, on a phone too, and activates `Show files`
+- **THEN** Files is shown and expanded, with focus in it, and the row is gone
+
+### Requirement: The first paint has the sidebar's layout
+The page SHALL first paint the sidebar with its stored or default width, collapse choice and panes, and SHALL keep the places of the workspace switcher and the terminal's buttons until the server has answered.
+
+#### Scenario: Loading a workspace
+- **WHEN** a Hub's workspace page loads, with the sidebar open, collapsed or narrowed to its rail
+- **THEN** no control above the panes, and no pane header, moves or resizes between the first paint and the finished page
+- **AND** a workspace that had no terminal at the last load keeps no place for its buttons
 
 ### Requirement: A hidden pane can be brought back at once
 Hiding a pane with its own control SHALL show a notice in the sidebar for about eight seconds, naming the pane and offering Undo. Undo SHALL show the pane again and put focus on its hide control.
@@ -75,11 +106,19 @@ A Change Overview pane the user has not resized SHALL take the height its conten
 - **THEN** the pane takes the new height of its content
 
 ### Requirement: Sidebar controls and text stay usable
-Sidebar pane actions, filter segments, search hits and the connection control SHALL have a hit area at least 24px in desktop mode and 44px in touch mode. Sidebar text SHALL be at least 11px.
+Sidebar pane actions, filter segments, search hits and the connection control SHALL have a hit area at least 24px in desktop mode and 44 points in touch mode. Sidebar text SHALL be at least 11 points. Everything in the sidebar SHALL start on one inset.
 
 #### Scenario: Touch targets
 - **WHEN** the Files tab is shown in touch mode
 - **THEN** those controls and the search control answer a tap over at least 44px of height
+
+#### Scenario: A page that rests below scale 1
+- **WHEN** the Files tab or the switcher is shown on an iPhone Duo, whose pages rest at 0.75
+- **THEN** rows, controls and text are larger in CSS pixels by the same share, so they keep their size in points
+
+#### Scenario: One inset
+- **WHEN** the sidebar is shown with every pane open
+- **THEN** the header, the Follow and tools rows, each pane's title, its controls and its rows' text start at the same distance from the edge; a row's highlight may run past it
 
 ### Requirement: The sidebar is a drawer in a narrow desktop window
 In desktop mode at 900 CSS pixels and below, Preview SHALL be visible and fill the window's height, and the sidebar SHALL show as its rail. The rail's expand control SHALL open the sidebar as a drawer over the work area, which does not move. Opening and closing the drawer SHALL NOT change the stored collapse preference.
@@ -103,7 +142,7 @@ In desktop mode at 900 CSS pixels and below, Preview SHALL be visible and fill t
 
 #### Scenario: A short or zoomed window
 - **WHEN** the drawer is taller than the window
-- **THEN** the drawer scrolls, and the Files pane keeps several rows
+- **THEN** the drawer scrolls as one, and every open pane keeps its minimum
 
 #### Scenario: Widening the window
 - **WHEN** the window grows past 900 pixels
@@ -198,9 +237,10 @@ The sidebar connection indicator SHALL communicate the current live-channel stat
 #### Scenario: Indicator hides when the sidebar is collapsed
 - **WHEN** a user collapses the sidebar
 - **THEN** the connection indicator is no longer visible (it lives inside the sidebar chrome that the collapse hides)
+- **AND** the rail shows its dot under the expand control, in the same colour for each state (amber while reconnecting), with the same tooltip, accessible name and action
 
 ### Requirement: Collapse and expand the sidebar
-The browser UI SHALL provide a control to collapse the sidebar to a narrow rail and a control (or the same toggled control) to restore full width. The preference SHALL persist across reloads in the same browser for that origin; the preview MUST use freed width. The rail SHALL expose Files, Search, Follow and Terminal with the state and access behavior below.
+The browser UI SHALL provide a control to collapse the sidebar to a narrow rail and a control (or the same toggled control) to restore full width. The preference SHALL persist across reloads in the same browser for that origin; the preview MUST use freed width. The rail SHALL expose Files, Search, Follow, Terminal and Chat with the state and access behavior below.
 
 #### Scenario: Collapsed-sidebar controls are used by pointer or keyboard
 - **WHEN** the sidebar is collapsed
@@ -219,7 +259,7 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 
 #### Scenario: Collapsing hides the document list
 - **WHEN** a user clicks the sidebar collapse control
-- **THEN** the sidebar shrinks to a narrow rail showing the expand control, then Files and Search, the workspace switcher in a Hub, and the Follow and Terminal toggles
+- **THEN** the sidebar shrinks to a narrow rail showing the expand control and the connection dot, then Files and Search, the workspace switcher in a Hub, and the Follow, Terminal and Chat toggles
 - **AND** the preview pane grows to fill the freed width
 
 #### Scenario: Toggling the terminal from the rail
@@ -368,7 +408,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 #### Scenario: Requests that do not fit shrink toward the minimums
 - **WHEN** the expanded panes' stored heights exceed the stack
 - **THEN** each pane keeps at least its minimum and the space above the minimums is shared in proportion to the stored heights
-- **AND** when even the minimums do not fit, the panes split the stack in proportion to their minimums
+- **AND** when even the minimums do not fit, each pane keeps its own and the sidebar scrolls, its header included
 
 #### Scenario: Requests that fit
 - **WHEN** the expanded panes' stored heights fit the stack
@@ -396,7 +436,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 
 #### Scenario: Files comes first in a stack nobody has sized
 - **WHEN** Change Overview, Files and Git Log or Usage are shown and the user has resized none of them
-- **THEN** Files gets a comfortable height, about seven rows, before the panes beside it get more than their minimum
+- **THEN** Files gets a comfortable height, about seven rows, before the panes beside it get more than their minimum, also where that makes the sidebar scroll
 - **AND** the minimum of a Change Overview nobody has resized is the height of its content
 
 #### Scenario: Search without a query
@@ -404,6 +444,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 - **THEN** it takes its header and input only, and has no divider of its own
 - **WHEN** a query shows results
 - **THEN** Search and Files keep usable heights and the other panes, except Change Overview, give way, until the user resizes them
+- **AND** Search's results have a comfortable height, about seven rows, also in a short window, where the sidebar scrolls
 - **AND** Search takes the height Files has no rows for, which depends on Files' rows alone, so it does not change with the results
 
 #### Scenario: The last pane shown
