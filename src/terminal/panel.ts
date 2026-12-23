@@ -4,6 +4,7 @@
 // owns the closure that mutates panel state — every UI handler funnels
 // through its named methods so persistence and refit happen consistently.
 
+import { CHAT_PREVIEW_MIN_WIDTH, chatPanelMinimumHeight, onChatPanelMinimumChange } from "../chat/surface";
 import { initSeparator } from "../shared/separator";
 import { appUrl } from "../shared/app-url";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
@@ -14,7 +15,7 @@ import { pasteToActiveTerminal } from "./panel-paste";
 import { refreshFindTarget } from "../find/find-bar";
 import { registerTerminalFind } from "../find/shortcut";
 import { createTerminalEngine, type TerminalSearchTarget } from "../find/terminal-engine";
-import type { Osc52Notice } from "./clipboard";
+import { detectIsMac, type Osc52Notice } from "./clipboard";
 import {
   buildSwitcherRows,
   formatSessionAge,
@@ -27,6 +28,7 @@ import {
 } from "./picker";
 import type { TerminalSessionInfo } from "./server";
 import {
+  TERMINAL_HEIGHT_MIN,
   TERMINAL_MAX_PANES,
   TERMINAL_RIGHT_DOCK_VIEWPORT_MIN,
   clampTerminalFontSize,
@@ -92,12 +94,36 @@ function writeTerminalVisiblePreference(visible: boolean): void {
   writeTerminalVisiblePreferenceShared(sessionStorageRef, visible);
 }
 
+// The room the surfaces beside the panel leave it: Chat keeps its composer
+// and part of its transcript above a bottom dock, and one readable column
+// stays beside a right dock. The line itself takes a few pixels.
+const RESIZER_THICKNESS = 4;
+// Preview's title and a few lines under it, where Chat asks for less.
+const PREVIEW_MIN_HEIGHT = 200;
+
+function bottomDockRoom(): number {
+  const stack = document.querySelector<HTMLElement>(".main-stack");
+  if (!stack || !(stack.clientHeight > 0)) return Infinity;
+  return stack.clientHeight - RESIZER_THICKNESS - Math.max(PREVIEW_MIN_HEIGHT, chatPanelMinimumHeight());
+}
+
 function clampTerminalHeight(value: number): number {
-  return clampTerminalHeightShared(value, window.innerHeight);
+  return clampTerminalHeightShared(value, window.innerHeight, bottomDockRoom());
 }
 
 function clampTerminalWidth(value: number): number {
-  return clampTerminalWidthShared(value, window.innerWidth);
+  const stack = document.querySelector<HTMLElement>(".main-stack");
+  const room = stack && stack.clientWidth > 0 ? stack.clientWidth - RESIZER_THICKNESS - CHAT_PREVIEW_MIN_WIDTH : Infinity;
+  return clampTerminalWidthShared(value, window.innerWidth, room);
+}
+
+// index.html names the panel's shortcuts as Linux and Windows write them.
+function showMacShortcuts(): void {
+  const badge = document.querySelector(".terminal-toggle-kbd");
+  if (badge) badge.textContent = "⌃`";
+  for (const button of document.querySelectorAll<HTMLElement>("#terminal-toggle, #rail-terminal-toggle, #terminal-split")) {
+    button.title = button.title.replace("Ctrl+Shift+`", "⌃⇧`").replace("Ctrl+`", "⌃`");
+  }
 }
 
 // Touch-mode terminal surface: the panel renders fullscreen whenever the
@@ -274,6 +300,7 @@ export function setupTerminalPanel(
   sidebarRow.removeAttribute("hidden");
   const railTerminalToggle = document.getElementById("rail-terminal-toggle");
   railTerminalToggle?.removeAttribute("hidden");
+  if (detectIsMac()) showMacShortcuts();
 
   const panes = new Map<string, TerminalPaneEntry>();
   let lastPtyId = initialLastPtyId;
@@ -430,16 +457,48 @@ export function setupTerminalPanel(
   const bootRecords = resolveBootPaneRecords(sessionStorageRef, state);
   state = { ...state, panes: bootRecords.panes };
 
-  // Height/width restore: write the persisted value to the CSS var so the
-  // first paint matches the user's last layout.
-  document.documentElement.style.setProperty(
-    "--terminal-panel-height",
-    `${clampTerminalHeight(state.bottomHeight)}px`,
-  );
-  document.documentElement.style.setProperty(
-    "--terminal-panel-width",
-    `${clampTerminalWidth(state.rightWidth)}px`,
-  );
+  // The size shown: the stored one within what the window and the surfaces
+  // beside the panel leave it. The stored one is untouched, so the user's size
+  // comes back with the room. Written only when it changes.
+  const shownSize: Record<string, string> = {};
+  function writePanelSize(): boolean {
+    const style = document.documentElement.style;
+    let changed = false;
+    for (const [name, value] of [
+      ["--terminal-panel-height", `${clampTerminalHeight(state.bottomHeight)}px`],
+      ["--terminal-panel-width", `${clampTerminalWidth(state.rightWidth)}px`],
+    ] as const) {
+      if (shownSize[name] === value) continue;
+      shownSize[name] = value;
+      style.setProperty(name, value);
+      changed = true;
+    }
+    return changed;
+  }
+  writePanelSize();
+
+  // Where even the smallest bottom dock would hide Chat's composer, the window
+  // shows one of the two: the one the user worked in when the room ran out,
+  // then the one asked for with the terminal's own controls.
+  let crowdedFront: "terminal" | "work" | null = null;
+  function syncCrowded(): void {
+    const crowded = !touchModeNow() && !panel!.hasAttribute("hidden") && effectiveDock() === "bottom"
+      && chatPanelMinimumHeight() > 0 && bottomDockRoom() < TERMINAL_HEIGHT_MIN;
+    if (!crowded) crowdedFront = null;
+    else crowdedFront ??= panel!.contains(document.activeElement) ? "terminal" : "work";
+  }
+
+  function syncPanelLayout(): void {
+    if (panel!.hasAttribute("hidden") || touchModeNow()) return;
+    const resized = writePanelSize();
+    const front = crowdedFront;
+    syncCrowded();
+    if (front !== crowdedFront) {
+      applyDisplayModeToDom();
+      if (effectiveDisplayMode() === "minimized") dismissSwitcher();
+    }
+    if (resized || front !== crowdedFront) requestAnimationFrame(() => fitAll());
+  }
 
   function persistState() {
     state = {
@@ -496,7 +555,7 @@ export function setupTerminalPanel(
   // preference survives for desktop mode — same pattern as the right-dock
   // fallback in effectiveDock().
   function effectiveDisplayMode(): TerminalDisplayMode {
-    return resolveEffectiveDisplayMode(state.displayMode, touchTerminalActive());
+    return resolveEffectiveDisplayMode(state.displayMode, touchTerminalActive(), crowdedFront);
   }
 
   // Visible-viewport sizing: while touch-fullscreen the panel tracks
@@ -1729,6 +1788,9 @@ export function setupTerminalPanel(
       railTerminalToggle?.setAttribute("aria-pressed", "true");
       // Restore display mode and dock from persisted state on each show.
       applyDockToDom();
+      writePanelSize();
+      syncCrowded();
+      if (crowdedFront && focusOnShow) crowdedFront = "terminal";
       applyDisplayModeToDom();
       // First show with no panes: spawn one. If the persisted pane list has
       // entries (reload / browser-restart restore path), reuse those
@@ -1760,6 +1822,7 @@ export function setupTerminalPanel(
     } else {
       panel!.setAttribute("hidden", "");
       resizer!.setAttribute("hidden", "");
+      crowdedFront = null;
       toggle!.setAttribute("aria-pressed", "false");
       railTerminalToggle?.setAttribute("aria-pressed", "false");
       syncViewportSizer();
@@ -1817,6 +1880,7 @@ export function setupTerminalPanel(
     state = { ...state, dock: next };
     persistState();
     applyDockToDom();
+    syncPanelLayout();
     // Reset any per-pane flex inline style from a previous split so panes
     // share equally after re-orientation — pixel widths set against the
     // horizontal axis don't translate to the vertical axis (and vice
@@ -1829,10 +1893,13 @@ export function setupTerminalPanel(
   }
 
   function setDisplayMode(next: TerminalDisplayMode) {
+    // Asked for the normal size where it does not fit: restoring the header
+    // shows the terminal, leaving fullscreen shows the work again.
+    if (crowdedFront) crowdedFront = effectiveDisplayMode() === "minimized" ? "terminal" : "work";
     state = { ...state, displayMode: next };
     persistState();
     applyDisplayModeToDom();
-    if (next === "minimized") {
+    if (effectiveDisplayMode() === "minimized") {
       // Minimized is a header strip; the sheet has no surface left to cover.
       // CSS hides it, but the state has to follow or Escape would keep
       // consuming keys on behalf of a sheet nobody can see.
@@ -1990,7 +2057,7 @@ export function setupTerminalPanel(
           switcherOpen: isSwitcherOpen(),
           selectionSheetOpen: activeEntry?.handle.isSelectionSheetOpen() ?? false,
           confirmModalOpen: !modal!.hasAttribute("hidden"),
-          storedDisplayMode: state.displayMode,
+          storedDisplayMode: touchModeNow() ? state.displayMode : effectiveDisplayMode(),
           touchMode: touchModeNow(),
           terminalTabActive: activeTab() === "terminal",
         });
@@ -2043,17 +2110,17 @@ export function setupTerminalPanel(
     const rect = panel!.getBoundingClientRect();
     const startHeight = rect.height;
     const startWidth = rect.width;
+    const before = state;
 
     function onMove(ev: PointerEvent) {
       if (dock === "bottom") {
         const delta = startY - ev.clientY;
-        const next = clampTerminalHeight(startHeight + delta);
-        document.documentElement.style.setProperty("--terminal-panel-height", `${next}px`);
+        state = { ...state, bottomHeight: Math.round(clampTerminalHeight(startHeight + delta)) };
       } else {
         const delta = startX - ev.clientX;
-        const next = clampTerminalWidth(startWidth + delta);
-        document.documentElement.style.setProperty("--terminal-panel-width", `${next}px`);
+        state = { ...state, rightWidth: Math.round(clampTerminalWidth(startWidth + delta)) };
       }
+      writePanelSize();
       fitAll();
     }
 
@@ -2066,13 +2133,10 @@ export function setupTerminalPanel(
       document.removeEventListener("pointermove", onMove);
       document.removeEventListener("pointerup", onUp);
       document.body.classList.remove("is-resizing-terminal");
-      const finalRect = panel!.getBoundingClientRect();
-      if (dock === "bottom") {
-        state = { ...state, bottomHeight: Math.round(finalRect.height) };
-      } else {
-        state = { ...state, rightWidth: Math.round(finalRect.width) };
-      }
-      persistState();
+      // A press without a move keeps the stored size, which may be larger than
+      // this window has room for.
+      const { bottomHeight, rightWidth } = state;
+      if (bottomHeight !== before.bottomHeight || rightWidth !== before.rightWidth) persistState();
     }
 
     document.addEventListener("pointermove", onMove);
@@ -2095,11 +2159,10 @@ export function setupTerminalPanel(
     resizeTo: value => {
       if (effectiveDock() === "bottom") {
         state = { ...state, bottomHeight: clampTerminalHeight(value) };
-        document.documentElement.style.setProperty("--terminal-panel-height", `${state.bottomHeight}px`);
       } else {
         state = { ...state, rightWidth: clampTerminalWidth(value) };
-        document.documentElement.style.setProperty("--terminal-panel-width", `${state.rightWidth}px`);
       }
+      writePanelSize();
       persistState();
       fitAll();
     },
@@ -2110,6 +2173,7 @@ export function setupTerminalPanel(
   // get stuck with an unusable layout.
   window.addEventListener("resize", () => {
     applyDockToDom();
+    syncPanelLayout();
     applyDisplayModeToDom();
     syncResizer();
     // The split announces a resize from inside the viewport's own event when
@@ -2119,6 +2183,14 @@ export function setupTerminalPanel(
     viewportSizer.measure();
     fitAll();
   });
+
+  // The room also changes with no window event: Chat opening or its composer
+  // growing, the sidebar taking its column, a keyboard over a desktop layout.
+  const stopChatMinimum = onChatPanelMinimumChange(() => { syncPanelLayout(); syncResizer(); });
+  const stack = document.querySelector<HTMLElement>(".main-stack");
+  const stackObserver = stack && typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => { syncPanelLayout(); syncResizer(); }) : null;
+  if (stack) stackObserver?.observe(stack);
 
   // Touch tab switching (touch-tab-navigation). The PTY-preserving contract
   // lives in terminalActionForTabChange (unit-pinned): leaving the Terminal
@@ -2180,6 +2252,8 @@ export function setupTerminalPanel(
     // the Terminal tab.
     if (!terminalSurfaceShowing(panel!)) dismissSwitcher();
     applyDockToDom();
+    if (!touchModeNow()) writePanelSize();
+    syncCrowded();
     applyDisplayModeToDom();
     requestAnimationFrame(() => fitAll());
   });
@@ -2232,6 +2306,8 @@ export function setupTerminalPanel(
 
   return () => {
     document.removeEventListener(MEDIA_LAYOUT_EVENT, mediaLayoutChanged);
+    stopChatMinimum();
+    stackObserver?.disconnect();
     stopTabChanges();
     stopModeChanges();
     registerTerminalFind(null);

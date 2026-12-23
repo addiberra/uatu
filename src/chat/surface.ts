@@ -45,6 +45,19 @@ export const CHAT_ROW_COMFORTABLE_WIDTH = 770;
 const FRACTION_FLOOR = 0.15;
 const FRACTION_CEIL = 0.85;
 
+// The transcript keeps at least this much height, and at least the share of
+// the panel its own minimum takes (styles.css, `.chat-transcript-area`).
+const CHAT_TRANSCRIPT_MIN_HEIGHT = 96;
+const CHAT_TRANSCRIPT_MIN_SHARE = 0.35;
+const CHAT_TRANSCRIPT_MIN_CAP_REM = 12;
+
+/** The height at which Chat shows its header, its whole composer and a usable
+ *  piece of the transcript. `fixed` is everything but the transcript. */
+export function chatMinimumHeight(fixed: number, rootFontSize = 16): number {
+  const share = fixed * CHAT_TRANSCRIPT_MIN_SHARE / (1 - CHAT_TRANSCRIPT_MIN_SHARE);
+  return Math.ceil(fixed + Math.min(CHAT_TRANSCRIPT_MIN_CAP_REM * rootFontSize, Math.max(CHAT_TRANSCRIPT_MIN_HEIGHT, share)));
+}
+
 export type ChatPanelPreference = { open: boolean; fraction: number };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -136,6 +149,32 @@ let sidebarRequested = false;
 
 export function isChatPanelOpen(): boolean {
   return layout.chat !== "collapsed";
+}
+
+/** What the desktop panel needs now, 0 while it is collapsed. The work dock is
+ *  left out: it folds behind its own button where room is short. */
+export function chatPanelMinimumHeight(): number {
+  const surface = document.getElementById("chat-surface");
+  if (!surface || !isChatPanelOpen() || uiMode() === "touch") return 0;
+  let fixed = 0;
+  for (const child of surface.children) {
+    if (child.matches(".chat-transcript-area, .chat-work-dock")) continue;
+    const style = getComputedStyle(child);
+    if (style.display === "none" || style.position === "absolute" || style.position === "fixed") continue;
+    fixed += child.getBoundingClientRect().height;
+  }
+  return chatMinimumHeight(fixed, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+}
+
+/** Calls back whenever chatPanelMinimumHeight may have changed. */
+export function onChatPanelMinimumChange(listener: () => void): () => void {
+  const surface = document.getElementById("chat-surface");
+  if (!surface || typeof ResizeObserver !== "function") return () => {};
+  const observer = new ResizeObserver(listener);
+  for (const child of surface.children) {
+    if (!child.matches(".chat-transcript-area, .chat-work-dock")) observer.observe(child);
+  }
+  return () => observer.disconnect();
 }
 
 function applyChatPanelDom(): void {

@@ -6,6 +6,7 @@ import {
   CHAT_PANEL_MIN_WIDTH,
   CHAT_PREVIEW_MIN_WIDTH,
   CHAT_ROW_COMFORTABLE_WIDTH,
+  chatMinimumHeight,
   chatViewportFits,
   clampChatFraction,
   readChatPanelPreference,
@@ -185,5 +186,15 @@ describe("panel state transitions", () => {
       Reflect.set(globalThis, "document", savedDocument);
       Reflect.set(globalThis, "window", savedWindow);
     }
+  });
+});
+
+describe("chatMinimumHeight", () => {
+  test("adds a usable transcript that still satisfies the transcript's own minimum share", () => {
+    expect(chatMinimumHeight(120)).toBe(216);
+    const height = chatMinimumHeight(260);
+    expect(height - 260).toBeGreaterThanOrEqual(Math.floor(height * 0.35));
+    // The share is capped at 12rem.
+    expect(chatMinimumHeight(500)).toBe(692);
   });
 });

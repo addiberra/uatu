@@ -121,17 +121,18 @@ export function writeTerminalHeightPreference(storage: StorageLike, height: numb
 // Clamp a candidate panel height against the floor (`TERMINAL_HEIGHT_MIN`)
 // and a ceiling derived from the viewport (`TERMINAL_HEIGHT_MAX_FRACTION`
 // of the available height). The viewport height is passed in so tests
-// don't need a real `window`.
-export function clampTerminalHeight(value: number, viewportHeight: number): number {
-  const max = Math.max(TERMINAL_HEIGHT_MIN, Math.floor(viewportHeight * TERMINAL_HEIGHT_MAX_FRACTION));
+// don't need a real `window`. `room` is the height the surfaces above leave
+// the panel (terminalRoom), when that is less.
+export function clampTerminalHeight(value: number, viewportHeight: number, room = Infinity): number {
+  const max = Math.max(TERMINAL_HEIGHT_MIN, Math.min(Math.floor(viewportHeight * TERMINAL_HEIGHT_MAX_FRACTION), Math.floor(room)));
   return Math.max(TERMINAL_HEIGHT_MIN, Math.min(max, Math.round(value)));
 }
 
 // Right-dock width clamp; analogous to clampTerminalHeight but on the
 // horizontal axis with its own floor/ceiling derived from the viewport
 // width.
-export function clampTerminalWidth(value: number, viewportWidth: number): number {
-  const max = Math.max(TERMINAL_WIDTH_MIN, Math.floor(viewportWidth * TERMINAL_WIDTH_MAX_FRACTION));
+export function clampTerminalWidth(value: number, viewportWidth: number, room = Infinity): number {
+  const max = Math.max(TERMINAL_WIDTH_MIN, Math.min(Math.floor(viewportWidth * TERMINAL_WIDTH_MAX_FRACTION), Math.floor(room)));
   return Math.max(TERMINAL_WIDTH_MIN, Math.min(max, Math.round(value)));
 }
 
@@ -140,12 +141,16 @@ export function clampTerminalWidth(value: number, viewportWidth: number): number
 // nor the minimized header strip ever renders in touch mode — WITHOUT
 // overwriting the stored preference, mirroring the right-dock →
 // bottom-dock fallback. Outside touch-terminal the stored mode passes
-// through untouched (that's what desktop mode renders).
+// through untouched (that's what desktop mode renders), except where the
+// normal size and Chat do not both fit: there `crowded` says which of the two
+// the window shows, the terminal filling it or folded to its header.
 export function resolveEffectiveDisplayMode(
   stored: TerminalDisplayMode,
   touchTerminalActive: boolean,
+  crowded: "terminal" | "work" | null = null,
 ): TerminalDisplayMode {
   if (touchTerminalActive) return "fullscreen";
+  if (stored === "normal" && crowded) return crowded === "terminal" ? "fullscreen" : "minimized";
   return stored;
 }
 

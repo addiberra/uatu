@@ -59,18 +59,18 @@ test.describe("desktop", () => {
     await expect(menu(page)).toHaveAttribute("role", "dialog");
     await expect(page.locator("#switcher-status")).toHaveText(/Working in\s*atlas\s*·\s*main/);
 
-    // Checkouts: one labelled group per repository, this one first; the
-    // checkout you are in is the status card, not a row.
+    // Checkouts: one labelled group per repository, the one with a
+    // running checkout first; the checkout you are in is the status card, not a row.
     const groups = page.locator("#switcher-checkouts > .switcher-repo-group");
     await expect(groups).toHaveCount(2);
-    await expect(groups.locator(".switcher-repo-heading")).toHaveText(["atlas", "beacon"]);
+    await expect(groups.locator(".switcher-repo-heading")).toHaveText(["beacon", "atlas"]);
     for (const group of await groups.all()) {
       await expect(group).toHaveAttribute("role", "group");
       await expect(group).toHaveAttribute("aria-label", (await group.locator(".switcher-repo-heading").innerText()).trim());
     }
-    expect(await lineOne(groups.nth(0).locator("[role=option]"))).toEqual(["feature/alpha", "fix/pane-heights"]);
-    expect(await lineOne(groups.nth(1).locator("[role=option]"))).toEqual(["beacon", "feat/search"]);
-    await expect(groups.nth(0).locator('[data-workspace-id="feature-alpha"]')).toHaveAccessibleName("feature/alpha, Stopped. Start and go to checkout");
+    expect(await lineOne(groups.nth(0).locator("[role=option]"))).toEqual(["beacon", "feat/search"]);
+    expect(await lineOne(groups.nth(1).locator("[role=option]"))).toEqual(["feature/alpha", "fix/pane-heights"]);
+    await expect(groups.nth(1).locator('[data-workspace-id="feature-alpha"]')).toHaveAccessibleName("feature/alpha, Stopped. Start and go to checkout");
     // + New belongs to this repository.
     await expect(page.locator("#switcher-new-slot").getByRole("button", { name: "New worktree in atlas" })).toBeVisible();
 
@@ -195,12 +195,12 @@ test.describe("desktop", () => {
     expect(await lineOne(checkoutRows(page))).toEqual(["beacon", "feat/search"]);
 
     await search(page).fill("feat");
-    expect(await lineOne(checkoutRows(page))).toEqual(["feature/alpha", "feat/search"]);
+    expect(await lineOne(checkoutRows(page))).toEqual(["feat/search", "feature/alpha"]);
 
     // A state word: the stopped worktrees, each under its heading.
     await search(page).fill("stopped");
-    await expect(page.locator("#switcher-checkouts .switcher-repo-heading")).toHaveText(["atlas", "beacon"]);
-    expect(await lineOne(checkoutRows(page))).toEqual(["feature/alpha", "fix/pane-heights", "feat/search"]);
+    await expect(page.locator("#switcher-checkouts .switcher-repo-heading")).toHaveText(["beacon", "atlas"]);
+    expect(await lineOne(checkoutRows(page))).toEqual(["feat/search", "feature/alpha", "fix/pane-heights"]);
 
     await expect(search(page)).toHaveAttribute("aria-expanded", "true");
 
@@ -234,7 +234,7 @@ test.describe("desktop", () => {
     // More actions button is a control outside it, still in the dialog.
     expect(await expectListboxOwnsOnlyOptions(page.getByRole("listbox", { name: "Checkouts" }))).toContain("group");
     await expect(menu(page).getByRole("button", { name: /^More actions for / })).toHaveCount(3);
-    const expected = ["switcher-checkout-feature-alpha", "switcher-checkout-fix-pane-heights", "switcher-checkout-beacon", "switcher-checkout-feat-search"];
+    const expected = ["switcher-checkout-beacon", "switcher-checkout-feat-search", "switcher-checkout-feature-alpha", "switcher-checkout-fix-pane-heights"];
     for (const id of expected) {
       await page.keyboard.press("ArrowDown");
       await expect(search(page)).toHaveAttribute("aria-activedescendant", id);
@@ -256,8 +256,8 @@ test.describe("desktop", () => {
     await openAtlas(hub, page);
     await openSwitcher(page);
     await expect(search(page)).toBeFocused();
-    // feature/alpha, fix/pane-heights, then beacon (running).
-    for (let presses = 0; presses < 3; presses += 1) await page.keyboard.press("ArrowDown");
+    // beacon runs, so it comes first.
+    await page.keyboard.press("ArrowDown");
     await expect(search(page)).toHaveAttribute("aria-activedescendant", "switcher-checkout-beacon");
     await page.keyboard.press("Enter");
     await page.waitForURL(`${hub.origin}/s/beacon/`);
@@ -274,7 +274,7 @@ test.describe("desktop", () => {
       await rm(path.join(folder, ".git"), { recursive: true, force: true });
       await openWorkspaceSwitcher(page);
       const headings = page.locator("#switcher-checkouts > .switcher-repo-group > .switcher-repo-heading");
-      await expect(headings).toHaveText(["atlas", "beacon", "Other folders"]);
+      await expect(headings).toHaveText(["beacon", "atlas", "Other folders"]);
       await expect(page.locator("#switcher-checkouts > .switcher-repo-group").last().locator(`[data-workspace-id="${id}"]`)).toHaveCount(1);
     } finally {
       await forgetHubWorkspace(page, id);
@@ -317,7 +317,8 @@ test.describe("desktop", () => {
       await route.fulfill({ response: answer, json: state });
     });
     await openSwitcher(page);
-    await page.keyboard.press("ArrowDown");
+    // After beacon and its feat/search.
+    for (let presses = 0; presses < 3; presses += 1) await page.keyboard.press("ArrowDown");
     const active = page.locator("#switcher-checkout-feature-alpha");
     await expect(search(page)).toHaveAttribute("aria-activedescendant", "switcher-checkout-feature-alpha");
     await active.evaluate(element => { (element as HTMLElement & { marked?: boolean }).marked = true; });
@@ -661,9 +662,9 @@ test.describe("desktop", () => {
       const groups = page.locator("#switcher-checkouts > .switcher-repo-group");
       // The heading shows the shortest tail of the path that tells them
       // apart; the group's accessible name, the whole path.
-      await expect(groups.locator(".switcher-repo-heading")).toHaveText(["atlas · …/atlas", "atlas · …/beacon"]);
-      await expect(groups.nth(0)).toHaveAccessibleName(/^atlas, \/.*atlas$/);
-      await expect(groups.nth(1)).toHaveAccessibleName(/^atlas, \/.*beacon$/);
+      await expect(groups.locator(".switcher-repo-heading")).toHaveText(["atlas · …/beacon", "atlas · …/atlas"]);
+      await expect(groups.nth(0)).toHaveAccessibleName(/^atlas, \/.*beacon$/);
+      await expect(groups.nth(1)).toHaveAccessibleName(/^atlas, \/.*atlas$/);
       // + New is this repository's alone, told apart by its id, never by the
       // name both share, and never taking a row's identity.
       const fork = menu(page).locator("[data-fork-for]");
@@ -1091,7 +1092,7 @@ test.describe("touch", () => {
     try {
       await openSwitcher(page, { tap: true });
       const headings = page.locator("#switcher-checkouts > .switcher-repo-group > .switcher-repo-heading");
-      await expect(headings).toHaveText(["atlas · …/atlas", "atlas · …/beacon"]);
+      await expect(headings).toHaveText(["atlas · …/beacon", "atlas · …/atlas"]);
       const shown = await headings.evaluateAll(elements => elements.map(element => ({
         clipped: element.scrollWidth > element.clientWidth + 1,
         title: element.getAttribute("title") ?? "",
@@ -1120,7 +1121,7 @@ test.describe("touch", () => {
     try {
       await openSwitcher(page, { tap: true });
       const headings = page.locator("#switcher-checkouts > .switcher-repo-group > .switcher-repo-heading");
-      await expect(headings).toHaveText([`${long} · …/atlas`, `${long} · …/beacon`]);
+      await expect(headings).toHaveText([`${long} · …/beacon`, `${long} · …/atlas`]);
       const shown = await headings.evaluateAll(elements => elements.map(element => {
         const box = element.getBoundingClientRect();
         const detail = element.querySelector<HTMLElement>(".switcher-repo-detail")!;

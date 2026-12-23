@@ -4,13 +4,16 @@
 
 import {
   MIN_PANE_CONTENT_PX,
+  YIELDING_PANE_CONTENT_PX,
   allocatePaneHeights,
+  comfortableMinimum,
   paneParticipatesInStack,
   requestsForFittedHeights,
   tradePaneHeight,
   type PaneHeightRequest,
 } from "./pane-stack";
 import { renderSidebar } from "./shell";
+import { syncTreeRowHeight } from "./tree-mount";
 import { onRevealUsagePane } from "../chat/usage-pane";
 import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import { initSeparator } from "../shared/separator";
@@ -22,6 +25,7 @@ import {
   type PaneState,
 } from "../shell/state";
 import { presentationLocalStorage } from "../shell/presentation-storage";
+import { onActiveTabChange } from "../shell/tab-bar";
 import { onUiModeChange, uiMode } from "../shell/ui-mode";
 
 const panelsToggleElementMaybe = document.querySelector<HTMLButtonElement>("#panels-toggle");
@@ -74,6 +78,19 @@ function touchAccordion(): boolean {
 function touchExpandedShown(): PaneId | null {
   if (touchExpandedPane === null || appState.panes[touchExpandedPane].visible) return touchExpandedPane;
   return ALL_PANE_DEFS.find(pane => appState.panes[pane.id].visible)?.id ?? null;
+}
+
+// A Search pane without results takes only its field and has no height to
+// drag. The Search pane says so on its element (search-pane.ts).
+function paneCompact(id: PaneId): boolean {
+  return id === "search" && document.querySelector("#search-results")?.closest("[data-pane-id]")?.hasAttribute("data-compact") === true;
+}
+
+// In touch mode an empty Search pane shows nothing worth coming back to:
+// the Files tab, entered anew, opens on Files instead.
+function leaveEmptySearch(): void {
+  if (touchExpandedPane !== "search" || document.querySelector<HTMLInputElement>("#search-query")?.value) return;
+  touchExpandedPane = DEFAULT_TOUCH_EXPANDED_PANE;
 }
 
 // Whether a pane is folded to its header in the current mode.
@@ -178,8 +195,14 @@ export function initSidebarPanes() {
     renderSidebar();
   });
   onUiModeChange(() => {
+    syncTreeRowHeight();
+    renderSidebar();
+  });
+  leaveEmptySearch();
+  onActiveTabChange(tab => {
+    if (tab !== "files" || touchExpandedPane !== "search") return;
+    leaveEmptySearch();
     syncPaneDom();
-    schedulePaneHeightNormalization();
   });
 
   document.querySelectorAll<HTMLElement>("[data-pane-resizer]").forEach(resizer => {
@@ -189,9 +212,7 @@ export function initSidebarPanes() {
       if (!paneId || !isPaneId(paneId) || !pane || paneCollapsed(paneId)) {
         return;
       }
-      // The last visible pane has no pane below it: it trades with the pane
-      // that grows to fill the stack.
-      const partner = nextVisiblePane(paneId) ?? growPaneElement(paneId);
+      const partner = nextVisiblePane(paneId);
       if (!partner) {
         return;
       }
@@ -379,7 +400,7 @@ function nextVisiblePane(paneId: PaneId): HTMLElement | null {
   const index = ALL_PANE_DEFS.findIndex(pane => pane.id === paneId);
   for (const candidate of ALL_PANE_DEFS.slice(index + 1)) {
     const state = appState.panes[candidate.id];
-    if (!state.visible || paneCollapsed(candidate.id)) {
+    if (!state.visible || paneCollapsed(candidate.id) || paneCompact(candidate.id)) {
       continue;
     }
     return document.querySelector<HTMLElement>(`[data-pane-id="${candidate.id}"]`);
@@ -391,18 +412,12 @@ function previousVisiblePane(paneId: PaneId): HTMLElement | null {
   const index = ALL_PANE_DEFS.findIndex(pane => pane.id === paneId);
   for (const candidate of ALL_PANE_DEFS.slice(0, Math.max(0, index)).reverse()) {
     const state = appState.panes[candidate.id];
-    if (!state.visible || paneCollapsed(candidate.id)) {
+    if (!state.visible || paneCollapsed(candidate.id) || paneCompact(candidate.id)) {
       continue;
     }
     return document.querySelector<HTMLElement>(`[data-pane-id="${candidate.id}"]`);
   }
   return null;
-}
-
-// The pane that grows to fill the stack, unless it is `paneId` itself.
-function growPaneElement(paneId: PaneId): HTMLElement | null {
-  const growId = paneIdToGrow();
-  return growId && growId !== paneId ? document.querySelector<HTMLElement>(`[data-pane-id="${growId}"]`) : null;
 }
 
 // Exported so the Search pane can reveal itself from ⇧⌘F and have that
@@ -431,13 +446,16 @@ export function syncPaneDom() {
       // The accordion's one expanded pane takes the rest of the stack.
       element.style.flex = "1 1 0px";
       delete element.dataset.paneFitted;
-    } else if (!touch && state.height && !collapsed) {
+    } else if (!touch && state.height && !collapsed && !paneCompact(pane.id)) {
       element.style.flex = `${pane.id === growPaneId ? 1 : 0} 1 ${state.height}px`;
       element.dataset.paneFitted = "true";
     } else {
       element.style.removeProperty("flex");
       delete element.dataset.paneFitted;
     }
+    // A line needs a pane on either side of it to divide.
+    const resizer = element.querySelector<HTMLElement>(":scope > .pane-resizer");
+    if (resizer) resizer.hidden = paneCompact(pane.id) || nextVisiblePane(pane.id) === null;
     syncPaneTitle(element, pane, touch, collapsed);
     const button = element.querySelector<HTMLButtonElement>("[data-pane-collapse]");
     if (button) {
@@ -501,6 +519,8 @@ type StackFit = {
   panes: { id: PaneId; element: HTMLElement; request: PaneHeightRequest }[];
   available: number;
   growId: PaneId;
+  // The user has sized no pane, so the one in use has its comfortable minimum.
+  comfortable: boolean;
 };
 
 function measureStackFit(): StackFit | null {
@@ -543,25 +563,46 @@ function measureStackFit(): StackFit | null {
   }
 
   const growId = paneIdToGrow() ?? visibleExpanded.at(-1)!.id;
-  return {
-    panes: visibleExpanded.map(pane => ({
-      id: pane.id,
-      element: pane.element,
-      request: {
-        id: pane.id,
-        // A pane the reader has not sized asks for what its content needs
-        // (Change Overview), or, for the pane that grows, only its minimum:
-        // the spare height is its own anyway.
-        requested: pane.state.height
-          ?? (pane.id === growId ? 0
-            : pane.id === "change-overview" ? paneContentHeight(pane.element)
-            : pane.element.getBoundingClientRect().height),
-        minimum: paneMinimumHeight(pane.element),
-      },
-    })),
-    available,
-    growId,
-  };
+  const panes = visibleExpanded.map(pane => ({
+    id: pane.id,
+    element: pane.element,
+    request: paneRequest(pane.id, pane.element, pane.state.height, growId, available),
+  }));
+  const searching = panes.some(pane => pane.id === "search") && !paneCompact("search");
+  const front = panes.find(pane => pane.id === (searching ? "search" : "files"));
+  const comfortable = front !== undefined && growId === "files"
+    && visibleExpanded.every(pane => !pane.state.height || paneCompact(pane.id));
+  if (front && comfortable) {
+    if (searching) {
+      for (const pane of panes) {
+        if (pane.id === "search" || pane.id === "files") continue;
+        pane.request.minimum = Math.min(pane.request.minimum, paneChromeHeight(pane.element) + YIELDING_PANE_CONTENT_PX);
+      }
+    }
+    const others = panes.reduce((sum, pane) => pane === front ? sum : sum + pane.request.minimum, 0);
+    front.request.minimum = comfortableMinimum(paneChromeHeight(front.element), front.request.minimum, others, available);
+  }
+  return { panes, available, growId, comfortable };
+}
+
+// The share of the stack a pane whose content can run long asks for, until
+// the user sizes it. Change Overview asks for all of its rows.
+const UNSIZED_PANE_SHARE: Partial<Record<PaneId, number>> = { search: 0.4, "git-log": 0.3, usage: 0.3 };
+
+function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | undefined, growId: PaneId, available: number): PaneHeightRequest {
+  const minimum = paneMinimumHeight(element);
+  // The spare height is the growing pane's own anyway.
+  if (id === growId) return { id, requested: stored ?? 0, minimum };
+  if (paneCompact(id)) {
+    const height = paneContentHeight(element);
+    return { id, requested: height, minimum: height };
+  }
+  if (stored) return { id, requested: stored, minimum };
+  // Results come and go while the user types: a steady height, not theirs.
+  if (id === "search") return { id, requested: available * UNSIZED_PANE_SHARE.search!, minimum };
+  const content = paneContentHeight(element);
+  const limit = available * (UNSIZED_PANE_SHARE[id] ?? 1);
+  return { id, requested: Math.min(content, limit), minimum };
 }
 
 function normalizePaneHeightsToStack() {
@@ -594,6 +635,12 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
     partner: { height: partner.getBoundingClientRect().height, minimum: paneMinimumHeight(partner) },
   };
   let moved = false;
+  // The first size the user sets ends the comfortable minimum: the panes
+  // beside the pair keep the heights they have now.
+  const others = fit?.comfortable
+    ? fit.panes.filter(pane => pane.id !== grownId && pane.id !== partnerId && !paneCompact(pane.id))
+      .map(pane => [pane.id, Math.round(pane.element.getBoundingClientRect().height)] as const)
+    : [];
   return {
     move(delta) {
       const next = tradePaneHeight(start.grown, start.partner, Math.round(delta));
@@ -605,7 +652,8 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
       grown.dataset.paneFitted = "true";
       partner.dataset.paneFitted = "true";
       const fitted = new Map([[grownId, next.grown], [partnerId, next.partner]]);
-      const requests = fit
+      for (const [id, height] of others) appState.panes[id].height = height;
+      const requests = fit && !fit.comfortable
         ? requestsForFittedHeights(fit.panes.map(pane => pane.request), fit.available, fitted)
         : fitted;
       for (const [id, height] of requests) {
@@ -643,9 +691,12 @@ function paneContentHeight(pane: HTMLElement): number {
 // and any toolbar) plus a few rows of content. Every pane follows the same
 // rule, for the stack allocation and for both resize gestures.
 function paneMinimumHeight(pane: HTMLElement): number {
-  const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, .pane-toolbar"))
-    .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0);
-  return Math.ceil(chrome) + MIN_PANE_CONTENT_PX;
+  return paneChromeHeight(pane) + MIN_PANE_CONTENT_PX;
+}
+
+function paneChromeHeight(pane: HTMLElement): number {
+  return Math.ceil(Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, .pane-toolbar"))
+    .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0));
 }
 
 export function renderPanelsMenu() {

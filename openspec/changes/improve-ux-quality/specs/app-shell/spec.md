@@ -41,3 +41,10 @@ Every divider that resizes panels (sidebar width, sidebar panes, Chat, the termi
 #### Scenario: A press beside the line
 - **WHEN** the user presses within the 12-pixel band around a thinner line
 - **THEN** the drag starts
+
+### Requirement: The selected segment stands out in both themes
+Every segmented choice in the app SHALL mark its selected option with the same fill, clearly lighter than the control's track in the dark theme as in the light one, so the selection does not rest on text colour alone.
+
+#### Scenario: A chooser in the dark theme
+- **WHEN** the Files filter, the view chooser or a layout chooser is shown in the dark theme
+- **THEN** the selected segment's fill is lighter than the track around it and has an outline

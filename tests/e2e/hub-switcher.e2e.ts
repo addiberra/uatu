@@ -248,6 +248,24 @@ test.describe("desktop", () => {
     await expect(rail).toHaveAccessibleName(/Agents working in 1 workspace/);
   });
 
+  test("the chip's dot does not claim a running session while the page is disconnected", async ({ hub, hubContext }) => {
+    const page = await openSessionTab(hubContext, hub.workspaces[0]!);
+    const colour = () => page.locator("#hub-toggle .indicator-dot").evaluate(dot => getComputedStyle(dot).backgroundColor);
+    const connected = page.locator("#connection-state .connection-label");
+    await expect(connected).toHaveText("Connected");
+    await expect(page.locator("#hub-toggle .indicator-dot")).toHaveClass(/is-live/);
+    const running = await colour();
+    // A bfcache-style freeze ends the stream without reaching the Hub.
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+    await hubContext.setOffline(true);
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    await expect(connected).toHaveText("Reconnecting", { timeout: 15_000 });
+    expect(await colour()).not.toBe(running);
+    await hubContext.setOffline(false);
+    await expect(connected).toHaveText("Connected", { timeout: 30_000 });
+    expect(await colour()).toBe(running);
+  });
+
   test("a workspace holding only a backgrounded task still reads working, and reads finished once it is gone", async ({ hub, hubContext }, testInfo) => {
     const staged = await stageActivity(hub, hubContext);
     const page = await openSessionTab(hubContext, hub.workspaces[0]!);

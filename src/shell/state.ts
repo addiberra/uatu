@@ -71,23 +71,25 @@ export type PaneState = Record<PaneId, { visible: boolean; collapsed: boolean; h
 
 function defaultPaneState(): PaneState {
   return {
-    // No fixed height: the pane takes what its content needs.
+    // No fixed heights: until the user sizes a pane, the stack gives it what
+    // its content needs and Files the rest (sidebar/panes.ts).
     "change-overview": { visible: true, collapsed: false, height: null },
     // Hidden by default: search is opened on demand by ⇧⌘F, and a pane that
     // is empty until you ask it something should not take room from the tree.
-    search: { visible: false, collapsed: false, height: 260 },
+    search: { visible: false, collapsed: false, height: null },
     files: { visible: true, collapsed: false, height: null },
     // Hidden by default: the commit log is a sometimes-tool, not a
     // first-screen need — one toggle away in the panes menu. Stored pane
     // state always wins, so existing arrangements are untouched.
-    "git-log": { visible: false, collapsed: false, height: 120 },
+    "git-log": { visible: false, collapsed: false, height: null },
     // Hidden by default: plan usage already has the composer chip, and the
     // pane is the stay-on view for the reader who pins it from the readout.
-    // Tall enough for the plan line and the two base windows uncut; the
-    // per-model rows scroll.
-    usage: { visible: false, collapsed: false, height: 200 },
+    usage: { visible: false, collapsed: false, height: null },
   };
 }
+
+// Heights earlier versions stored as defaults, not as the user's choice.
+const FORMER_DEFAULT_HEIGHTS: Partial<Record<PaneId, number>> = { search: 260, "git-log": 120, usage: 200 };
 
 // Reads the persisted pane layout, merging stored values over defaults.
 // Stored entries for pane ids that no longer exist (e.g. the retired
@@ -112,7 +114,8 @@ export function readPaneState(
       fallback[pane.id] = {
         visible: typeof value.visible === "boolean" ? value.visible : fallback[pane.id].visible,
         collapsed: typeof value.collapsed === "boolean" ? value.collapsed : fallback[pane.id].collapsed,
-        height: typeof value.height === "number" && Number.isFinite(value.height) ? value.height : null,
+        height: typeof value.height === "number" && Number.isFinite(value.height)
+          && value.height !== FORMER_DEFAULT_HEIGHTS[pane.id] ? value.height : null,
       };
     }
   } catch {

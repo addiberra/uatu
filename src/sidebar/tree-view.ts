@@ -64,6 +64,8 @@ export type TreeViewOptions = {
   // Lists one level of a Git-ignored folder. "missing" means the folder is
   // gone; "failed" leaves it expandable so the user can try again.
   onListFolder?: (folder: { rootId: string; relativePath: string }) => Promise<FolderListingOutcome>;
+  // Height of one row; the library's own when absent.
+  rowHeight?: number;
 };
 export type FolderListingOutcome = "listed" | "missing" | "failed";
 
@@ -192,6 +194,14 @@ export class TreeView {
   // shadow boundary, so a global rule in styles.css would be silently dead.
   private revealCueStyleElement: HTMLStyleElement | null = null;
   private unsubscribeColorScheme: (() => void) | null = null;
+  // The library takes its row height at construction, so a change of it
+  // rebuilds the tree on the next update, with these folders open again.
+  private rowHeight: number | undefined;
+  private reopenedFolders: string[] = [];
+  // A freshly built tree shows the open file's row, and keeps it in view while
+  // the pane settles on its height, until the user works in the tree.
+  private keepSelectionInView = false;
+  private containerObserver: ResizeObserver | null = null;
 
   constructor(options: TreeViewOptions) {
     this.container = options.container;
@@ -199,6 +209,16 @@ export class TreeView {
     this.onDeselectDocument = options.onDeselectDocument;
     this.onPlayDocument = options.onPlayDocument;
     this.onListFolder = options.onListFolder;
+    this.rowHeight = options.rowHeight;
+    const release = () => { this.keepSelectionInView = false; };
+    for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) this.container.addEventListener(type, release, { passive: true });
+    if (typeof ResizeObserver === "function") {
+      this.containerObserver = new ResizeObserver(() => {
+        // After the library has taken the new height for its own viewport.
+        requestAnimationFrame(() => requestAnimationFrame(() => this.showSelectedRow()));
+      });
+      this.containerObserver.observe(this.container);
+    }
     this.unsubscribeColorScheme = onColorSchemeChange(scheme => {
       this.applyTreeTheme(scheme);
     });
@@ -213,6 +233,22 @@ export class TreeView {
     // The row's Options button is as wide as its lane; 18px is the default.
     this.container.style.setProperty("--trees-action-lane-width-override", "24px");
     for (const [name, value] of Object.entries(TREE_TEXT_COLORS[scheme])) this.container.style.setProperty(name, value);
+  }
+
+  // Takes effect with the next update(), which the caller owes.
+  setRowHeight(rowHeight: number | undefined): void {
+    if (rowHeight === this.rowHeight) return;
+    this.rowHeight = rowHeight;
+    if (this.tree === null) return;
+    this.reopenedFolders = this.readExpandedPaths();
+    this.unmountTree();
+    this.lastPathsKey = "";
+  }
+
+  private showSelectedRow(): void {
+    const path = this.currentSelectedPath;
+    if (!this.keepSelectionInView || !this.tree || path === null || this.container.clientHeight === 0) return;
+    this.tree.scrollToPath(path, { offset: "nearest" });
   }
 
   // Replace the visible tree with the given roots. Safe to call repeatedly;
@@ -370,10 +406,11 @@ export class TreeView {
         this.tree = new FileTree({
           paths: libraryPaths,
           initialExpansion: "closed",
-          initialExpandedPaths: autoExpanded,
+          initialExpandedPaths: mergeUnique(autoExpanded, this.reopenedFolders),
           initialSelectedPaths: initialSelectedPath ? [initialSelectedPath] : [],
           icons: { set: "standard", colored: true },
           search: false,
+          itemHeight: this.rowHeight,
           composition: this.onPlayDocument ? this.composition : undefined,
           fileTreeSearchMode: "hide-non-matches",
           renderRowDecoration: ({ row }) => {
@@ -412,6 +449,10 @@ export class TreeView {
         this.syncFollowOverrideObserver();
         this.applyFollowOverrideAttribute();
         this.syncDocumentSelection(selectedDocumentId, initialSelectedPath, revealSelection);
+        this.reopenedFolders = [];
+        if (this.query) this.tree.setSearch(this.query);
+        this.keepSelectionInView = true;
+        requestAnimationFrame(() => this.showSelectedRow());
         this.refreshRecency();
         this.ageTimer = setInterval(() => {
           if (!this.container.hidden && document.visibilityState !== "hidden") this.refreshRecency();
@@ -813,16 +854,12 @@ export class TreeView {
     return this.renderedBinaryLeafCount;
   }
 
-  dispose(): void {
+  private unmountTree(): void {
     this.repositoryStatusByPath.clear();
     if (this.ageTimer !== null) clearInterval(this.ageTimer);
     this.ageTimer = null;
     this.removeActivationBridge?.();
     this.removeActivationBridge = null;
-    if (this.unsubscribeColorScheme !== null) {
-      this.unsubscribeColorScheme();
-      this.unsubscribeColorScheme = null;
-    }
     if (this.followOverrideObserver !== null) {
       this.followOverrideObserver.disconnect();
       this.followOverrideObserver = null;
@@ -835,6 +872,16 @@ export class TreeView {
       this.tree = null;
     }
     delete (this.container as unknown as { __pierreFileTree?: FileTree }).__pierreFileTree;
+  }
+
+  dispose(): void {
+    this.unmountTree();
+    this.containerObserver?.disconnect();
+    this.containerObserver = null;
+    if (this.unsubscribeColorScheme !== null) {
+      this.unsubscribeColorScheme();
+      this.unsubscribeColorScheme = null;
+    }
     this.pathToDocumentId.clear();
     this.rootPrefixById.clear();
     this.foldersByPath.clear();

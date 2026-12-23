@@ -17,6 +17,21 @@ export function paneParticipatesInStack(options: {
 // in touch mode.
 export const MIN_PANE_CONTENT_PX = 120;
 
+// While search results are shown, the panes that are neither Search nor Files
+// go down to this much, until the user sizes them.
+export const YIELDING_PANE_CONTENT_PX = 72;
+
+// What the pane the user works in, Files or Search with results, keeps before
+// the panes beside it get more than their minimum, as long as the user has
+// sized none of them: about seven rows.
+export const COMFORTABLE_CONTENT_PX = 210;
+
+// That pane's minimum in a stack the user has not sized: its comfortable
+// height, or what the other panes' minimums leave of it.
+export function comfortableMinimum(chrome: number, minimum: number, otherMinimums: number, available: number): number {
+  return Math.max(minimum, Math.min(chrome + COMFORTABLE_CONTENT_PX, available - otherMinimums));
+}
+
 export type PaneHeightRequest = {
   id: string;
   // Stored or measured height the pane would like.

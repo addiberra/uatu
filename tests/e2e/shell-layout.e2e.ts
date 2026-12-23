@@ -15,6 +15,12 @@ async function boot(page: Page, request: APIRequestContext): Promise<void> {
   await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
 }
 
+async function openConversation(page: Page, request: APIRequestContext): Promise<void> {
+  await request.post("/__e2e/chat", { data: { action: "seed", title: "Panel sizes", items: [] } });
+  await openChatPanel(page);
+  await expect(page.locator("#chat-composer")).toBeVisible();
+}
+
 async function box(locator: Locator) {
   const rect = await locator.boundingBox();
   if (!rect) throw new Error("no box");
@@ -174,6 +180,71 @@ test.describe("desktop", () => {
     await expect.poll(async () => Math.round((await box(sidebar(page))).width)).toBe(Number(width));
   });
 
+  test("the terminal never covers Chat's composer: dragged, restored, or in a shrunk window", async ({ page, request }) => {
+    await page.setViewportSize({ width: 800, height: 700 });
+    await openConversation(page, request);
+    await page.locator("#chat-input").fill("Verify status");
+    await page.locator("#rail-terminal-toggle").click();
+    await waitForTerminalReady(page);
+    const panel = page.locator("#terminal-panel");
+    const composerClear = async () => {
+      const [composer, transcript, terminal] = [await box(page.locator("#chat-composer")), await box(page.locator(".chat-transcript-area")), await box(panel)];
+      expect(composer.y + composer.height).toBeLessThanOrEqual(terminal.y + 1);
+      expect(transcript.height).toBeGreaterThanOrEqual(90);
+      await page.locator("#chat-send").click({ trial: true });
+    };
+    const line = await box(page.locator("#terminal-resizer"));
+    await page.mouse.move(line.x + line.width / 2, line.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(line.x + line.width / 2, 5, { steps: 6 });
+    await page.mouse.up();
+    await composerClear();
+    const dragged = (await box(panel)).height;
+    expect(dragged).toBeGreaterThan(200);
+
+    // A larger size kept from a larger window is fitted, and comes back.
+    await page.setViewportSize({ width: 800, height: 620 });
+    await expect.poll(async () => (await box(panel)).height).toBeLessThan(dragged);
+    await composerClear();
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect.poll(async () => Math.abs((await box(panel)).height - dragged)).toBeLessThanOrEqual(1);
+
+    // The keyboard stops at the same limit.
+    await page.locator("#terminal-resizer").focus();
+    await page.keyboard.press("End");
+    await composerClear();
+
+    // A draft that grows takes its room from the terminal.
+    await page.locator("#chat-input").fill("one\ntwo\nthree\nfour\nfive\nsix");
+    await composerClear();
+  });
+
+  test("where the terminal and Chat do not both fit, the window shows the one the user chose", async ({ page, request }) => {
+    await page.setViewportSize({ width: 800, height: 700 });
+    await openConversation(page, request);
+    await page.locator("#rail-terminal-toggle").click();
+    await waitForTerminalReady(page);
+    const panel = page.locator("#terminal-panel");
+    await page.locator("#chat-input").click();
+    await page.setViewportSize({ width: 800, height: 340 });
+    await expect(panel).toHaveAttribute("data-display", "minimized");
+    await page.locator("#chat-input").fill("still here");
+    await page.locator("#chat-send").click({ trial: true });
+
+    await page.getByRole("button", { name: "Restore terminal" }).click();
+    await expect(panel).toHaveAttribute("data-display", "fullscreen");
+    await page.getByRole("button", { name: "Exit fullscreen" }).click();
+    await expect(panel).toHaveAttribute("data-display", "minimized");
+    await expect(page.locator("#chat-input")).toHaveValue("still here");
+
+    await page.keyboard.press("Control+`");
+    await expect(panel).toHaveAttribute("data-display", "fullscreen");
+    // Room again: the panel is docked as before, and stays so for a reload.
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect(panel).toHaveAttribute("data-display", "normal");
+    expect(JSON.parse((await stored(page, "uatu:terminal-state"))!).displayMode).toBe("normal");
+  });
+
   test("skip links are the first Tab stops, shown on focus, and lead to each surface", async ({ page }) => {
     const links = page.locator(".skip-links");
     const focusLink = async (name: string) => {
@@ -321,5 +392,20 @@ test.describe("phone", () => {
       const size = await box(control);
       expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
     }
+  });
+
+  test("the terminal's arrow keys are in the first view, and a cue leads to the keys after them", async ({ page }) => {
+    await page.locator("#touch-tab-terminal").tap();
+    await waitForTerminalReady(page);
+    for (const name of ["Arrow up", "Arrow down", "Arrow left", "Arrow right"]) {
+      await expect(page.locator(".terminal-keybar").getByRole("button", { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    const more = page.getByRole("button", { name: "Show more keys", exact: true });
+    await expect(more).toBeVisible();
+    await expect.poll(async () => {
+      if (await more.isVisible()) await more.tap();
+      return more.isVisible();
+    }).toBe(false);
+    await expect(page.locator(".terminal-keybar-key").last()).toBeInViewport({ ratio: 1 });
   });
 });

@@ -148,6 +148,12 @@
   --surface: light-dark(#ffffff, #0d1117);
   --surface-raised: light-dark(#ffffff, #161b22);
   --surface-subtle: light-dark(#f6f8fa, #161b22);
+  /* The selected choice of every segmented control (All/Recent/Changed,
+     Rendered/Source/Diff, the layouts, Since base). In dark the raised surface
+     is the track's own colour, so the pill has a lighter fill and an edge. */
+  --segment-selected-bg: light-dark(#ffffff, #30363d);
+  --segment-selected-fg: light-dark(#0969da, #79c0ff);
+  --segment-selected-shadow: 0 0 0 1px light-dark(transparent, #6e7681), 0 1px 2px rgba(36, 41, 47, 0.08);
   /* The pinned chat progress tracks (todo list, subagents) sit against this
      rather than --surface-raised. It has to differ from --surface-raised in
      BOTH schemes so the tracks read as their own tier: in dark, the three
@@ -993,6 +999,13 @@ html.uatu-desktop-host
   animation: uatu-pulse 1.8s ease-in-out infinite;
 }
 
+/* Running is only known while the page is connected: the Hub's last word on
+   it is out of date otherwise, and the connection indicator says why. */
+:root:has(#connection-state:not(.is-live)) .hub-toggle-button .indicator-dot.is-live {
+  background: var(--border-medium);
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hub-toggle-button .indicator-dot.is-live,
   .switcher .indicator-dot.is-live {
@@ -1368,6 +1381,15 @@ html[data-ui-mode="touch"] .switcher-start {
 
 .switcher-repo-group + .switcher-repo-group {
   margin-top: 0.35rem;
+}
+
+/* A repository that is one row, which names it: apart from the group above. */
+.switcher-repo-heading[hidden] {
+  display: none;
+}
+
+.switcher-repo-group + .switcher-repo-group:has(> .switcher-repo-heading[hidden]) {
+  margin-top: 0.75rem;
 }
 
 /* The name truncates; a path tail that tells two same-named repositories
@@ -1814,11 +1836,12 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 .terminal-keybar {
   display: none;
   flex-shrink: 0;
-  gap: 0.35rem;
-  padding: 0.35rem 0.5rem;
+  gap: 0.25rem;
+  padding: 0.35rem 0.4rem;
   border-bottom: 1px solid var(--border-soft);
   background: var(--surface-subtle);
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 @media (pointer: coarse) {
@@ -1827,11 +1850,38 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
 }
 
+/* More keys to the right (terminal/keybar.ts): the row fades out under an
+   arrow that stays at its edge until the last key is in view. */
+.terminal-keybar-more {
+  position: sticky;
+  right: -0.4rem;
+  z-index: 2;
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: grid;
+  place-items: center end;
+  width: 1.75rem;
+  margin: -0.35rem -0.4rem -0.35rem -2rem;
+  padding: 0 0.3rem 0 0;
+  border: 0;
+  background: linear-gradient(to right, transparent, var(--surface-subtle) 55%);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.terminal-keybar-more[hidden] {
+  display: none;
+}
+
 .terminal-keybar-key {
   appearance: none;
   flex-shrink: 0;
-  min-width: 2.4rem;
-  padding: 0.3rem 0.55rem;
+  min-width: 2.1rem;
+  min-height: 30px;
+  padding: 0.3rem 0.35rem;
   font-family: var(--mono-font-family);
   font-size: 0.8rem;
   color: var(--text-strong);
@@ -1925,7 +1975,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   color: var(--text-subtle);
   letter-spacing: 0.01em;
   position: relative;
-  margin: 0;
+  /* 24px to hit, in the space of its one line of text. */
+  min-height: 24px;
+  max-width: 100%;
+  margin: -5px 0;
   padding: 0;
   border: 0;
   background: none;
@@ -1942,20 +1995,9 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   cursor: default;
 }
 
-/* A 24px hit area around the small status line, drawn over the header so it
-   grows no layout; touch pointers get 44px below. */
-.connection-state::after {
-  content: "";
-  position: absolute;
-  left: -4px;
-  right: -4px;
-  top: 50%;
-  height: 24px;
-  transform: translateY(-50%);
-}
-
-html[data-ui-mode="touch"] .connection-state::after {
-  height: 44px;
+html[data-ui-mode="touch"] .connection-state {
+  min-height: 44px;
+  margin: -15px 0;
 }
 
 .connection-state:focus-visible {
@@ -1964,6 +2006,14 @@ html[data-ui-mode="touch"] .connection-state::after {
 
 .connection-state[hidden] {
   display: none;
+}
+
+/* Cut at a large text size rather than run under the header's buttons. */
+.connection-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .connection-state.is-live {
@@ -2489,10 +2539,6 @@ html[data-ui-mode="touch"] .find-slot {
 .preview-shell {
   /* What the pane stands on, for the header that covers its content. */
   --preview-surface: light-dark(#ffffff, #0d1117);
-  /* The chosen segment of the preview's choosers: a raised pill in both
-     themes, not a colour alone. */
-  --segment-active-bg: light-dark(#ffffff, #30363d);
-  --segment-active-shadow: 0 0 0 1px light-dark(rgba(36, 41, 47, 0.12), #484f58), 0 1px 2px rgba(36, 41, 47, 0.08);
   flex: 1 1 auto;
   padding: 0 1.75rem 1.5rem;
   overflow: auto;
@@ -3058,18 +3104,30 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
    same padding scaffolding so the controls align as siblings. */
 .sidebar-tools-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   padding: 0 0.25rem 0.5rem;
   flex-shrink: 0;
 }
 
+/* A large text size puts them on a line each rather than cutting a label. */
 .sidebar-tools-row > * {
-  flex: 1 1 0;
+  flex: 1 1 7.25rem;
   min-width: 0;
 }
 
+.sidebar-terminal-row {
+  container-type: inline-size;
+}
+
+/* The shortcut goes before the label is cut; the tooltip keeps it. */
+@container (max-width: 10rem) {
+  .sidebar-terminal-row .terminal-toggle-kbd {
+    display: none;
+  }
+}
+
 .sidebar-tools-row .terminal-toggle-button {
-  height: 100%;
   gap: 0.35rem;
   padding-inline: 0.5rem;
   white-space: nowrap;
@@ -4004,6 +4062,11 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   letter-spacing: 0.01em;
 }
 
+.follow-switch[data-paused] .follow-switch-label {
+  color: var(--attention-text);
+  font-weight: 600;
+}
+
 .follow-switch-track {
   position: relative;
   display: inline-block;
@@ -4278,9 +4341,9 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 }
 
 .files-pane-filter-segment.is-active {
-  background: var(--surface-raised);
-  color: var(--accent);
-  box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
+  background: var(--segment-selected-bg);
+  color: var(--segment-selected-fg);
+  box-shadow: var(--segment-selected-shadow);
   cursor: default;
 }
 
@@ -4294,7 +4357,7 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 }
 
 .pane-select {
-  height: 1.45rem;
+  height: 1.5rem;
   border: 1px solid var(--border-soft);
   border-radius: 0.3rem;
   background: var(--surface-raised);
@@ -4522,7 +4585,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   cursor: pointer;
   font: inherit;
   font-size: 0.74rem;
-  white-space: nowrap;
 }
 
 .compare-target-option:hover {
@@ -4530,9 +4592,9 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .compare-target-option.is-active {
-  background: var(--surface, #fff);
+  background: var(--segment-selected-bg);
   color: var(--text-strong);
-  box-shadow: 0 1px 2px rgba(36, 41, 47, 0.12);
+  box-shadow: var(--segment-selected-shadow);
 }
 
 .compare-target-control[data-collapsed="true"] .compare-target-option:not(.is-active) {
@@ -6100,9 +6162,9 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 .view-segment.is-active,
 .wrap-control .view-segment[aria-pressed="true"] {
-  background: var(--segment-active-bg);
-  color: var(--accent);
-  box-shadow: var(--segment-active-shadow);
+  background: var(--segment-selected-bg);
+  color: var(--segment-selected-fg);
+  box-shadow: var(--segment-selected-shadow);
 }
 
 /* Both views of a split are on screen: marked, but neither is the choice. */
@@ -6170,9 +6232,9 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .layout-segment.is-active {
-  background: var(--surface-raised);
-  color: var(--accent);
-  box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
+  background: var(--segment-selected-bg);
+  color: var(--segment-selected-fg);
+  box-shadow: var(--segment-selected-shadow);
   cursor: default;
 }
 
@@ -6221,8 +6283,8 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 /* Outline toggle pressed (overlay open) — mirror the active-segment look. */
 .action-icon[aria-pressed="true"] {
-  background: var(--surface-raised);
-  color: var(--accent);
+  background: var(--segment-selected-bg);
+  color: var(--segment-selected-fg);
   border-color: var(--accent);
   box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
 }
@@ -6702,9 +6764,9 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
 
 .uatu-diff-toolbar-segment.is-active,
 .uatu-layout-toolbar-segment.is-active {
-  background: var(--segment-active-bg);
-  color: var(--accent);
-  box-shadow: var(--segment-active-shadow);
+  background: var(--segment-selected-bg);
+  color: var(--segment-selected-fg);
+  box-shadow: var(--segment-selected-shadow);
   cursor: default;
 }
 
@@ -10729,6 +10791,7 @@ html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: 
 .pane-toggle {
   display: inline-flex;
   align-items: center;
+  min-height: 44px;
   gap: 0.45rem;
   max-width: 100%;
   padding: 0;
@@ -11423,6 +11486,10 @@ html[data-ui-mode="touch"] .terminal-switcher {
   border: 0;
   border-radius: 0.25rem;
   cursor: pointer;
+}
+
+html[data-ui-mode="touch"] :is(.terminal-switcher-takeover, .terminal-switcher-kill) {
+  min-height: 44px;
 }
 
 .terminal-switcher-takeover {

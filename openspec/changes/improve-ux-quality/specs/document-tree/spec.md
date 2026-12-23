@@ -32,3 +32,18 @@ The sidebar SHALL display one quiet count of eligible file entries in the select
 #### Scenario: Collapsed folders do not shrink the count
 - **WHEN** All contains 128 eligible files and most containing directories are collapsed
 - **THEN** the count remains 128 rather than counting mounted rows
+
+## ADDED Requirements
+
+### Requirement: Tree rows suit the pointer and show the open file
+File rows SHALL be at least 44px tall in touch mode and keep their compact height in desktop mode, with the tree's scrolling and keyboard use following the row height. When the tree first shows, and when its pane changes size before the user works in it, the open file's row SHALL be in view.
+
+#### Scenario: Rows on a phone
+- **WHEN** the Files tab is shown in touch mode
+- **THEN** each row is 44px tall and a tap anywhere on it opens that row
+- **AND** a switch to desktop mode restores the compact rows with the same folders open and the same file selected
+
+#### Scenario: The open file is far down the tree
+- **WHEN** a page loads with a file selected that is below the visible rows
+- **THEN** the tree scrolls until its row is in view
+- **AND** once the user scrolls or uses the tree, a pane resize no longer moves it

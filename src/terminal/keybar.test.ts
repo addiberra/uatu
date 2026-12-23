@@ -93,7 +93,7 @@ function mountKeybar(overrides: { readClipboardText?: (() => Promise<string>) | 
         ? undefined
         : overrides.readClipboardText ?? (() => Promise.reject(new Error("denied"))),
   });
-  const buttons = [...container.querySelectorAll("button")];
+  const buttons = [...container.querySelectorAll<HTMLButtonElement>(".terminal-keybar-key")];
   const buttonFor = (label: string) => {
     const button = buttons.find(b => b.textContent === label);
     expect(button).toBeDefined();
