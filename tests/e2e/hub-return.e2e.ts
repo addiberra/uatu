@@ -69,7 +69,7 @@ async function expectPinnedInView(page: Page): Promise<void> {
 async function expectSettingsAtTop(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/settings$/);
   expect(await page.evaluate(() => window.scrollY), "Settings opens at its top").toBe(0);
-  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Manage notifications", exact: true })).toBeInViewport();
 }
 
 // A link to one of Settings' panes scrolls the page; the pane starts below

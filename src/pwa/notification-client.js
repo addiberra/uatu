@@ -178,7 +178,7 @@ export function mountNotifications(options) {
   for (const host of document.querySelectorAll(options.hosts)) {
     const button = document.createElement("button");
     button.type = "button"; button.className = "uatu-notifications-trigger";
-    button.textContent = "Notifications";
+    button.textContent = "Manage notifications";
     button.setAttribute("aria-haspopup", "dialog"); button.setAttribute("aria-controls", dialog.id);
     button.addEventListener("click", open); host.append(button);
     host.hidden = false;

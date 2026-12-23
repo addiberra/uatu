@@ -22,9 +22,9 @@ for (const width of [320, 390, 1440]) test.describe(`Hub navigation at ${width}p
     // is the same on every Hub page.
     await page.goto(`${hub.origin}/settings`);
     const nav = page.getByRole("navigation", { name: "Hub", exact: true });
-    const notifications = page.getByRole("button", { name: "Notifications", exact: true });
+    const notifications = page.getByRole("button", { name: "Manage notifications", exact: true });
     await expect(notifications).toBeVisible();
-    await expect(nav.getByRole("button", { name: "Notifications", exact: true })).toHaveCount(0);
+    await expect(nav.getByRole("button", { name: "Manage notifications", exact: true })).toHaveCount(0);
     await withinViewport(page, notifications);
     await page.evaluate(() => document.fonts.ready);
     const metrics = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth, visibleWidth: visualViewport!.width }));
