@@ -501,8 +501,12 @@ test.describe("desktop", () => {
     await open(page, request, "diagram-search.md");
     await waitForPreviewToSettle(page);
     const frame = page.locator("#preview .media-zoom-frame", { has: page.locator(".mermaid-trigger") }).first();
-    await frame.hover();
-    await expect(frame.locator('[data-zoom-action="expand"]')).toBeVisible();
+    // The document may still be taking its place under the pointer.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await frame.hover();
+      await expect(frame.locator('[data-zoom-action="expand"]')).toBeVisible({ timeout: 500 });
+    }).toPass();
     await expect(frame.getByRole("button", { name: /fullscreen viewer/i })).toHaveCount(1);
     await frame.getByRole("button", { name: "Zoom in", exact: true }).click();
     await expect(frame.getByRole("button", { name: "Open fullscreen viewer" })).toHaveCount(1);
@@ -580,7 +584,7 @@ test.describe("touch", () => {
       if (view === "diff") await expect(page.locator("#diff-navigation")).toBeVisible();
       await scrollPageTo(page, 900);
       await expect.poll(() => pageScrollTop(page)).toBeGreaterThan(500);
-      expect(await page.locator(".preview-header").evaluate(header => header.getBoundingClientRect().bottom), view).toBeLessThanOrEqual(100);
+      expect(await page.locator(".preview-header").evaluate(header => header.getBoundingClientRect().bottom), view).toBeLessThanOrEqual(PHONE.points.top + 100);
       const middles = await page.locator(".preview-header").evaluate(header => ["#view-control", "#diff-next-change", "#wrap-toggle"]
         .map(selector => header.querySelector<HTMLElement>(selector)!).filter(one => one.checkVisibility())
         .map(one => { const box = one.getBoundingClientRect(); return Math.round(box.top + box.height / 2); }));

@@ -17,8 +17,8 @@ test("the steering preference explains its two terms in plain words and saves wi
   const { document } = parseHTML(settingsPage("alice"));
   const pane = document.querySelector("#personal-chat-preferences-pane")!;
   const help = pane.querySelector("#personal-chat-preferences-help")!.textContent!;
-  // Chat's own two words, told apart.
-  expect(help).toContain("Steer sends your message into the reply an agent is still writing, where Queue holds it until that reply ends.");
+  // Chat's own two words, told apart, and which agent offers which.
+  expect(help).toContain("Steer is available while OpenCode 2 or Antigravity is replying, and sends your message into that reply; Claude Code and OpenCode 1 offer Queue, which holds it until the reply ends.");
   expect(help).toContain("subagents and shell commands");
   expect(help).not.toMatch(/native|atomic|standalone/i);
   expect(pane.querySelector("button, details")).toBeNull();
@@ -899,8 +899,8 @@ describe("clone page", () => {
     expect(document.querySelectorAll('[role="alert"]').length).toBeGreaterThanOrEqual(4);
     expect(html).toContain('input.value = name;');
     expect(html).toContain('input.select();');
-    expect(html).toContain('ariaLabel: "Rename folder " + dir.name');
-    expect(html).toContain('ariaLabel: "Remove folder " + dir.name');
+    expect(html).toContain('{ label: "Rename folder", onClick');
+    expect(html).toContain('{ label: "Remove folder", className: "danger", onClick');
     expect(html).toContain('Only empty folders can be removed. This cannot be undone.');
   });
 
@@ -983,8 +983,7 @@ describe("clone page", () => {
     expect(html).toContain('renameFolderSubmit.disabled = true;');
     expect(html).toContain('if (renameFolderSubmit.disabled)');
     expect(html).toContain('event.preventDefault();');
-    expect(html).toContain('.folder-browser .row { flex-wrap: wrap; }');
-    expect(html).toContain('.folder-browser .row-actions { flex: 1 0 100%; justify-content: flex-end; }');
+    expect(html).toContain('.folder-browser .row { flex-wrap: wrap;');
   });
 });
 
@@ -1219,7 +1218,7 @@ describe("settings page", () => {
     expect(html).toContain('input[type="file"]');
     expect(html).toContain('toolError.setAttribute("role", "alert")');
     expect(html).not.toContain('showError("")');
-    expect(html).toContain("@media (max-width: 520px)");
+    expect(html).toContain("@container (max-width: 30rem)");
     expect(html).not.toMatch(/least[- ]privilege|credential isolation|isolated credential/i);
   });
 });

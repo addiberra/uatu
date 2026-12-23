@@ -10,8 +10,10 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
   // show progress on, put errors beside and give focus back to.
   type Folded = HTMLButtonElement & { standIn?: HTMLElement };
   const labelOf = (button: HTMLElement) => button.getAttribute("aria-label") || button.textContent || "";
-  const isRename = (button: HTMLElement) => labelOf(button).startsWith("Rename workspace");
-  const isRare = (button: HTMLElement) => isRename(button) || /^(Remove |Delete worktree|Copy path|Assign credentials)/.test(labelOf(button));
+  const isRare = (button: HTMLElement) => /^(Rename workspace|Remove |Delete worktree|Copy path|Assign credentials)/.test(labelOf(button));
+  // A missing or replaced checkout keeps what recovers it in the row, under
+  // the warning that names it; the rest is in More as ever.
+  const rareIn = (buttons: Folded[], unavailable: boolean) => buttons.filter(button => isRare(button) && !(unavailable && /^Remove /.test(labelOf(button))));
   // `tucks` stay in the row, where they have their own place while it is wide;
   // a narrow row hides them (the stylesheet's rule), and the menu, which asks
   // as it opens, leads with them.
@@ -38,6 +40,20 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
       }))],
     }, more);
     return more;
+  };
+  // Every checkout's row has the same places: what its state offers first
+  // (Open and Stop, or Start and open), then New worktree where the row has
+  // it, then More. Where the row is narrow, More takes in Stop and New
+  // worktree, but a missing or replaced checkout keeps its Stop beside the
+  // warning. What the row says about itself is below.
+  const stops = (buttons: Folded[]) => buttons.filter(button => labelOf(button).startsWith("Stop "));
+  const arrange = (row: HTMLElement, rare: Folded[], name: string, tucks: Folded[] = [], second = make("div", "", "row-actions")) => {
+    if (rare.length) second.append(fold(rare, name, tucks));
+    const below = make("div", "", "row-below");
+    const about = row.querySelector(".row-main");
+    below.append(second);
+    if (about) below.append(about);
+    row.append(below);
   };
   // A worktree just created from here: its folds are opened, its row marked
   // and brought into view once. The mark outlasts the periodic repaints.
@@ -73,22 +89,17 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
       const group = make("section", "", "dashboard-repository"); group.dataset.repository = parent.id;
       const heading = make("div", "", "row dashboard-group-heading");
       heading.append(make("h3", parent.displayName || parent.id, "row-title"));
-      const actions = make("div", "", "row-actions");
+      const forks = make("div", "", "row-actions");
       const name = parent.displayName || parent.id;
       const buttons = [...main.querySelectorAll<HTMLButtonElement>(".row-actions button")];
       const fork = buttons.find(button => labelOf(button).startsWith("New worktree"));
-      if (fork) actions.append(fork);
-      // A missing or replaced checkout keeps its removal in the row, beside
-      // the warning that offers it.
-      const rare = buttons.filter(button => parent.availability ? isRename(button) : isRare(button));
-      // One checkout is one row: the repository's name leads it, and the
-      // heading's actions join its own. A second checkout brings the heading
-      // back, over a row for each.
+      if (fork) forks.append(fork);
+      const rare = rareIn(buttons, Boolean(parent.availability));
+      // One checkout is one row: the repository's name leads it, and New
+      // worktree joins its own actions. A second checkout brings the heading
+      // back, with New worktree, over a row for each.
       const single = children.length === 0;
-      const stop = buttons.find(button => labelOf(button).startsWith("Stop "));
-      const tucks = single && !parent.availability ? [fork, stop].filter(button => button !== undefined) : [];
-      if (rare.length) actions.append(fold(rare, name, tucks));
-      if (!single) { heading.append(actions); group.append(heading); }
+      if (!single) { heading.append(forks); group.append(heading); }
       // W10: "Main checkout" is a truthful claim about repository ownership
       // — the Hub only sets createWorktree when this row's .git is a real
       // repository directory, i.e. when a fork control exists at all. A
@@ -130,13 +141,8 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
         titleEl.replaceWith(named);
         named.append(titleEl);
         (main.querySelector(".row-place") ?? named.parentElement!).prepend(branch);
-        const below = make("div", "", "row-below");
-        const about = main.querySelector(".row-main");
-        below.append(actions);
-        if (about) below.append(about);
-        main.append(below);
-        main.classList.add("single-checkout");
       }
+      arrange(main, rare, name, parent.availability ? [] : [...(single && fork ? [fork] : []), ...stops(buttons)], single ? forks : undefined);
       group.append(main);
       const count = children.filter(w => !w.running).length;
       const hidden = count ? details(`${parent.id}-stopped`, `${count} stopped worktree${count === 1 ? "" : "s"}`) : null;
@@ -144,37 +150,18 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
         const row = nodes.get(child.id); if (!row) continue;
         const link = row.querySelector<HTMLElement>(".row-title a");
         nameLink(link, `${name}: ${link?.textContent} (worktree)`);
-        const own = child.availability ? [] : [...row.querySelectorAll<HTMLButtonElement>(".row-actions button")].filter(isRare);
-        const stopChild = [...row.querySelectorAll<HTMLButtonElement>(".row-actions button")].filter(button => labelOf(button).startsWith("Stop "));
-        if (own.length) row.querySelector(".row-actions")!.append(fold(own, link?.textContent || row.querySelector(".row-title")?.textContent || child.id, stopChild));
+        const own = [...row.querySelectorAll<HTMLButtonElement>(".row-actions button")];
+        arrange(row, rareIn(own, Boolean(child.availability)), link?.textContent || row.querySelector(".row-title")?.textContent || child.id, child.availability ? [] : stops(own));
         (hidden && !child.running ? hidden : group).append(row);
       }
       if (hidden) group.append(hidden);
-      if (!active) {
-        // A missing checkout can neither start nor fork; the row says why.
-        const summary = `${parent.displayName || parent.id} · ${missing ? "folder missing" : single ? "stopped" : "all stopped"}`;
-        const folded = details(`${parent.id}-inactive`, summary);
-        folded.append(group);
-        // Start stays in reach while the repository is folded. It unfolds the
-        // group first, so the row's own progress and errors are in view.
-        const start = missing ? null : main.querySelector<HTMLButtonElement>('.row-actions button[aria-label^="Start "]');
-        const wrapper = make("div", "", "dashboard-inactive");
-        wrapper.append(folded);
-        if (start) {
-          const quick = make("button", "Start and open", "primary") as HTMLButtonElement;
-          quick.type = "button";
-          quick.setAttribute("aria-label", start.getAttribute("aria-label")!);
-          quick.onclick = () => { folded.setAttribute("open", ""); start.click(); };
-          wrapper.append(quick);
-        }
-        stopped.append(wrapper);
-      } else sessions.append(group);
+      (active ? sessions : stopped).append(group);
     }
     if (!sessions.childElementCount) sessions.append(make("p", "No workspaces running. Start an inactive one below.", "empty"));
     if (!stopped.childElementCount) stopped.append(make("p", "No inactive workspaces.", "empty"));
     reveal(nodes);
   };
-  return Object.assign(render, { reveal: (id: string) => { created = { id }; } });
+  return Object.assign(render, { fold, reveal: (id: string) => { created = { id }; } });
 }
 
 // W8: --surface-hover was never defined for the Hub's own pages (only the
@@ -182,4 +169,74 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
 // all, in either color scheme. --surface-muted is defined in pages.ts's
 // SHARED_STYLE for both schemes and reads distinctly from .row:hover's
 // --surface-subtle.
-export const dashboardGroupsStyle = `.dashboard-repository{container-type:inline-size;border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:center;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 6px 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0;font-size:1.02rem}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}.dashboard-group-heading{flex-wrap:wrap}.row-title>h3{margin:0;min-width:0;font:inherit}.row-branch{min-width:0;color:var(--text-strong);font-size:.78rem;overflow-wrap:anywhere}@media(max-width:600px){.dashboard-group-heading{column-gap:.5rem}.dashboard-group-heading .row-actions{gap:.5rem}.dashboard-repository .row-actions button{padding-inline:.6rem}.dashboard-group-heading .add-worktree svg{display:none}}@container(min-width:44rem){.dashboard-repository .add-worktree,.dashboard-repository [data-control=more]{border-color:transparent;background:transparent;color:var(--text-subtle)}.dashboard-repository .add-worktree:hover,.dashboard-repository [data-control=more]:hover{background:var(--surface-muted);color:var(--text-strong)}.workspace-row .row-main{flex-flow:row wrap;align-items:center;gap:.1rem 1rem}.workspace-row .row-main>p{flex:1 0 100%}.workspace-row .row-place,.workspace-row .row-path{flex:0 1 auto;max-width:100%}.single-checkout{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:.1rem .75rem}.single-checkout>*{grid-row:1}.single-checkout>.indicator-dot{grid-column:1}.single-checkout>.row-title{grid-column:2;max-width:none}.single-checkout>.row-state{grid-column:3}.single-checkout>.row-actions{grid-column:4}.single-checkout .row-below{display:contents}.single-checkout .row-below>.row-actions{grid-area:1/5}.single-checkout .row-below>.row-main{grid-area:2/2/auto/-1}}@container(max-width:43.99rem){.dashboard-repository button.tucks{display:none}.workspace-row{justify-content:flex-start;gap:.1rem .75rem;padding-left:2.05rem}.workspace-row>.indicator-dot{order:-1}.workspace-row>.indicator-dot:not(#_){margin-inline:-1.05rem -.25rem}.workspace-row>.indicator-dot.is-working:not(#_){margin-inline:calc(-1.05rem - 1px) calc(-.25rem - 1px)}.workspace-row>.row-title{order:-1;flex:1 1 max(5rem,100% - 11.5rem);max-width:none}.workspace-row>.row-title a,.workspace-row>.row-title strong{display:inline-flex;align-items:center;line-height:1.3}.workspace-row .row-below,.workspace-row .row-main{display:contents}.workspace-row>.row-state{order:1}.workspace-row .row-place{order:1;flex:1 1 9rem}.workspace-row .row-path{flex-basis:5rem}.workspace-row .row-main>:not(.row-place){order:2;flex:1 0 100%}.workspace-row .row-main>.row-detail:last-child:has(a){margin-block:-.5rem}}`;
+export const dashboardGroupsStyle = `
+.dashboard-repository{container-type:inline-size;border-bottom:1px solid var(--border-soft)}
+.dashboard-repository:last-child{border-bottom:0}
+.dashboard-group-heading{background:var(--surface-muted)}
+.dashboard-group-heading{flex-wrap:wrap}
+.dashboard-group-heading h3{margin:0;font-size:1.02rem}
+.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}
+.dashboard-group-heading .row-actions{margin-inline-start:auto}
+.dashboard-repository summary{padding:.75rem 1rem;cursor:pointer;box-sizing:border-box;color:var(--text-subtle)}
+.dashboard-repository summary:focus-visible{outline-offset:-2px}
+.dashboard-repository details[open]>summary{border-bottom:1px solid var(--border-soft)}
+.row-title>h3{margin:0;min-width:0;font:inherit}
+.row-branch{min-width:0;color:var(--text-strong);font-size:.78rem;overflow-wrap:anywhere}
+.row-actions:empty{display:none}
+.dashboard-repository .add-worktree svg{width:2rem;height:1.25rem}
+.workspace-row>.row-title a,.workspace-row>.row-title strong{display:inline-flex;align-items:center;line-height:1.3}
+@container(min-width:44rem){
+/* Columns, the same on every row and heading: --act for Open and Stop, or
+   Start and open across both; --fork for New worktree; --more. A row without
+   New worktree leaves its place empty. */
+.dashboard-repository>*{--act:9.25rem;--fork:10.25rem;--more:4.25rem}
+.dashboard-repository .add-worktree,.dashboard-repository [data-control=more]{border-color:transparent;background:transparent;color:var(--text-subtle)}
+.dashboard-repository .add-worktree:hover,.dashboard-repository [data-control=more]:hover{background:var(--surface-muted);color:var(--text-strong)}
+.dashboard-repository .add-worktree{min-width:var(--fork);justify-content:center}
+.dashboard-repository [data-control=more]{min-width:var(--more)}
+.dashboard-group-heading .row-actions{padding-inline-end:calc(var(--more) + .4rem)}
+.workspace-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:.1rem .75rem}
+.workspace-row>*{grid-row:1}
+.workspace-row>.indicator-dot{grid-column:1}
+.workspace-row>.row-title{grid-column:2;max-width:none}
+.workspace-row>.row-state{grid-column:3}
+.workspace-row>.row-actions{grid-column:4}
+.workspace-row>.row-actions:has(>.primary){display:grid;grid-template-columns:1fr 1fr;min-width:var(--act)}
+.workspace-row>.row-actions>button{padding-inline:.5rem}
+.workspace-row>.row-actions>.primary:only-child{grid-column:1/-1}
+.workspace-row:not(:has(>.row-actions>.primary))>.row-actions{grid-area:3/2/auto/-1;justify-content:flex-start;margin-bottom:.4rem}
+.workspace-row .row-below{display:contents}
+.workspace-row .row-below>.row-actions{grid-area:1/5;gap:.4rem;min-width:calc(var(--fork) + .4rem + var(--more))}
+.workspace-row .row-below>.row-main{grid-area:2/2/auto/-1;flex-flow:row wrap;align-items:center;gap:.1rem 1rem;padding-left:0}
+.workspace-row .row-main>p{flex:1 0 100%}
+.workspace-row .row-place,.workspace-row .row-path{flex:0 1 auto;max-width:100%}
+}
+@container(max-width:43.99rem){
+.dashboard-group-heading{column-gap:.5rem}
+.dashboard-repository .row-actions{gap:.5rem}
+.dashboard-repository .row-actions button{padding-inline:.6rem}
+.dashboard-repository button.tucks{display:none}
+.workspace-row{justify-content:flex-start;gap:.1rem .6rem;padding-left:2.05rem}
+.workspace-row>.indicator-dot{order:-1}
+.workspace-row>.indicator-dot:not(#_){margin-inline:-1.05rem -.1rem}
+.workspace-row>.indicator-dot.is-working:not(#_){margin-inline:calc(-1.05rem - .06rem) calc(-.1rem - .06rem)}
+.workspace-row>.row-title{order:-1;flex:1 1 max(5rem,100% - 11.5rem);max-width:none}
+.workspace-row:has(>.row-actions>[aria-label^="Start "])>.row-title{flex-basis:max(5rem,100% - 14rem)}
+.workspace-row .row-below,.workspace-row .row-main{display:contents}
+.workspace-row:not(:has(>.row-actions>.primary))>.row-actions{order:3;flex:1 0 100%;justify-content:flex-start;margin-bottom:.4rem}
+.workspace-row>.row-state{order:1;margin-block:-.5rem}
+.workspace-row .row-place{order:1;flex:1 1 9rem}
+.workspace-row>.row-state~.row-below .row-place{flex-basis:100%}
+.workspace-row .row-path{flex-basis:5rem}
+.workspace-row .row-main>:not(.row-place){order:2;flex:1 0 100%}
+.workspace-row .row-main>.row-detail:last-child:has(a){margin-block:-.5rem}
+}
+/* Room for the state between the name and the actions, as in a wide row. */
+@container(min-width:30rem) and (max-width:43.99rem){
+.workspace-row>.row-state{order:-1;margin-block:0}
+.workspace-row:has(>.row-state)>.row-title{flex-basis:max(5rem,100% - 21rem)}
+}
+@container(max-width:19rem){
+.workspace-row:has(>.row-actions>[aria-label^="Start "])>.row-title{flex-basis:calc(100% - .5rem)}
+}
+`;

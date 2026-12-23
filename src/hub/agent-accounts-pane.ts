@@ -817,7 +817,7 @@ export function createAgentAccountsPane(
 export const agentAccountsPaneStyle = `
 .agent-accounts-scope { margin: 0; padding: 0.65rem 1rem; color: var(--text-subtle); font-size: 0.78rem; border-bottom: 1px solid var(--border-soft); }
 .agent-accounts-load-error { margin: 0.65rem 1rem; }
-.agent-account-summary { margin: 0.25rem 0 0 1.25rem; color: var(--text-subtle); font-size: 0.76rem; overflow-wrap: anywhere; }
+.agent-account-summary { margin: 0.25rem 0 0; color: var(--text-subtle); font-size: 0.76rem; overflow-wrap: anywhere; }
 .agent-account-version { margin: 0; }
 .agent-account-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.75rem; margin: 0; font-size: 0.8rem; }
 .agent-account-facts dt { color: var(--text-subtle); }
@@ -851,7 +851,7 @@ export const agentAccountsPaneStyle = `
 .agent-accounts-pane code, #agent-accounts code { font-family: var(--mono-font-family); font-size: 0.92em; }
 .agent-account-card .credential-head { flex-wrap: nowrap; align-items: center; }
 .agent-account-card .credential-head strong { flex: 1 1 auto; }
-@media (max-width: 520px) {
+@container (max-width: 30rem) {
   .agent-account-card .credential-head { flex-wrap: nowrap; align-items: center; }
   .agent-account-card .credential-head strong { flex-basis: auto; }
   .agent-credential-actions { margin-left: 0; flex-basis: 100%; }

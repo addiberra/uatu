@@ -70,15 +70,16 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     render(workspaces, new Map([["atlas", main], ["atlas-a", row("atlas-a", "feature/a", false)]]));
     const chip = main.querySelector(".chip")!;
     expect(chip.textContent).toBe("Main checkout");
-    const summary = document.querySelector("#workspaces summary")!;
-    expect(summary.textContent).toContain("all stopped");
+    // Stopped or not, its row is there to act on; only its stopped
+    // worktrees are folded.
+    expect(main.parentElement!.parentElement!.id).toBe("workspaces");
+    expect([...document.querySelectorAll("#workspaces summary")].map(node => node.textContent)).toEqual(["1 stopped worktree"]);
   });
 
   // W10: registering a linked worktree folder on its own through Add
   // workspace is a supported path (its .git is a FILE, so the Hub never
   // sets createWorktree) — it must never be labelled as this repository's
-  // main checkout, and the collapsed summary must not promise a fork
-  // control the expanded group does not have.
+  // main checkout.
   test("a standalone-registered linked worktree (createWorktree false/undefined) is never chipped 'Main checkout'", () => {
     const { document, render, row } = setup();
     const standalone = row("orbit-desktop-standalone", "orbit-desktop-standalone", false);
@@ -88,9 +89,7 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     const chip = standalone.querySelector(".chip")!;
     expect(chip.textContent).toBe("Linked worktree");
     expect(chip.textContent).not.toBe("Main checkout");
-    const summary = document.querySelector("#workspaces summary")!;
-    expect(summary.textContent).toContain("· stopped");
-    expect(summary.textContent).not.toContain("or fork");
+    expect(document.querySelector("#workspaces details")).toBeNull();
   });
 
   test("createWorktree undefined (an unset state) is treated the same as false", () => {
@@ -109,7 +108,7 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
 // under it is still their main checkout; one with none left is not claimed
 // to be either kind of checkout.
 describe("#504 a missing top-level row is never chipped a linked checkout", () => {
-  test("a missing main workspace with registered worktrees keeps 'Main checkout' and offers no Start in its summary", () => {
+  test("a missing main workspace with registered worktrees keeps 'Main checkout'", () => {
     const { document, render, row } = setup();
     const main = row("atlas", "Atlas", false);
     const child = row("atlas-a", "feature/a", false);
@@ -120,8 +119,6 @@ describe("#504 a missing top-level row is never chipped a linked checkout", () =
     ];
     render(workspaces, new Map([["atlas", main], ["atlas-a", child]]));
     expect(main.querySelector(".chip")!.textContent).toBe("Main checkout");
-    const summary = document.querySelector('[data-disclosure="atlas-inactive"] > summary')!;
-    expect(summary.textContent).toBe("Atlas · folder missing");
   });
 
   test("a missing row with nothing under it carries no checkout chip at all", () => {
@@ -131,7 +128,6 @@ describe("#504 a missing top-level row is never chipped a linked checkout", () =
     render([{ id: "atlas", displayName: "Atlas", running: false, availability: "missing" }], new Map([["atlas", lone]]));
     expect(lone.querySelector(".chip")).toBeNull();
     expect(lone.textContent).not.toContain("Linked worktree");
-    expect(document.querySelector('[data-disclosure="atlas-inactive"] > summary')!.textContent).toBe("Atlas · folder missing");
   });
 });
 
@@ -212,13 +208,13 @@ describe("rare actions fold into one More menu", () => {
   };
   const shown = (node: Element) => [...node.querySelectorAll(".row-actions button")].map(button => button.textContent || button.getAttribute("aria-label"));
 
-  test("a repository's go to its heading, a worktree's stay on its row, and each still runs its own action", () => {
+  test("every checkout's stay on its row, main and worktree alike, and each still runs its own action", () => {
     const page = mounted([
       { id: "atlas", displayName: "Atlas", branch: "main", repositoryId: "r", running: true, createWorktree: true },
       { id: "child", parentId: "atlas", branch: "topic", repositoryId: "r", running: true },
     ], { atlas: ["Open", "Stop", "Rename workspace"], child: ["Open", "Stop", "Delete worktree"] });
-    expect(shown(page.document.querySelector(".dashboard-group-heading")!)).toEqual(["New worktree in main", "More"]);
-    expect(shown(page.nodes.get("atlas")!)).toEqual(["Open", "Stop"]);
+    expect(shown(page.document.querySelector(".dashboard-group-heading")!)).toEqual(["New worktree in main"]);
+    expect(shown(page.nodes.get("atlas")!)).toEqual(["Open", "Stop", "More"]);
     expect(shown(page.nodes.get("child")!)).toEqual(["Open", "Stop", "More"]);
     page.press('[aria-label="More actions for Atlas"]');
     page.press('[aria-label="More actions for topic"]');

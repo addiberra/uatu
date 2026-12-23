@@ -18,7 +18,7 @@ The Hub's pages SHALL use the app's interface font and its one visible focus rin
 
 #### Scenario: Stop, start and remove by keyboard
 - **WHEN** the user stops a workspace, or a start fails
-- **THEN** focus SHALL be on that workspace's Start, including the one beside a folded repository, and a status message SHALL name the workspace and its new state
+- **THEN** focus SHALL be on that workspace's Start, in its row, and a status message SHALL name the workspace and its new state
 - **WHEN** a removed workspace's row is gone
 - **THEN** focus SHALL be on the heading of the list it was in
 
@@ -26,7 +26,8 @@ The Hub's pages SHALL use the app's interface font and its one visible focus rin
 - **WHEN** a Hub page is used with a mouse
 - **THEN** no link, button, disclosure or labelled checkbox SHALL offer less than 24px in either direction
 - **WHEN** it is used by touch or at 600px or narrower
-- **THEN** buttons, fields, disclosures and links SHALL be at least 44px tall, with at least 12px between a row's Open and Stop
+- **THEN** buttons, fields, disclosures and links SHALL be at least 44 points tall on the glass, with at least 12px between a row's Open and Stop
+- **AND** on a page that rests below scale 1, as on an iPhone Duo, text, room and controls SHALL grow together, no text below 11 points, on the Hub's pages, in the worktree dialog and in its menus, without anything being cut on any of its displays
 
 ### Requirement: Hub pages keep clear of the home indicator
 Every Hub page, sign-in and the stopped-workspace page included, SHALL cover the bottom safe area with its own background, so that no control or text is shown or can be pressed there, at rest or at any scroll position.
@@ -47,7 +48,8 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 #### Scenario: Add workspace asks for each thing once
 - **WHEN** Add workspace is shown
 - **THEN** opening an existing folder, creating a workspace and cloning a repository SHALL be three sections, the last two naming the browsed folder they will use
-- **AND** the credential notice SHALL be in the clone section, Rename folder SHALL look secondary to a row's main action, and Remove folder SHALL have the Hub's destructive styling
+- **AND** the credential notice SHALL be in the clone section, a listed folder's row SHALL show what it offers as a workspace and More, which SHALL hold Rename folder and a destructive-coloured Remove folder
+- **AND** each section SHALL have one filled button: the shown folder's own action, Create workspace, and Clone; the listed folders' actions and Create folder only SHALL be ordinary buttons
 - **AND** the create dialog SHALL NOT ask again for a folder name already typed, unless that name is refused
 
 #### Scenario: Fields and chips are legible and named
@@ -57,6 +59,10 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 #### Scenario: An agent's login state is said once
 - **WHEN** Settings lists an agent that is installed but not logged in
 - **THEN** its status SHALL read `Not logged in` once, and the line under its name SHALL say what logging in is for
+
+#### Scenario: Signing out stands apart
+- **WHEN** a signed-in Hub page shows its navigation
+- **THEN** a rule and a wider gap SHALL separate Sign out from the page links, and all four SHALL share one line at 390px
 
 #### Scenario: Notifications does not move the navigation
 - **WHEN** Settings offers notification enrollment
@@ -256,7 +262,7 @@ Authenticated Hub Settings SHALL offer an account-scoped automatic-backgrounding
 
 #### Scenario: Personal preference controls disclose scope and effects
 - **WHEN** Personal chat preferences is displayed
-- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, explain steer and queue in the words Chat uses, say in at most three plain sentences what the switch does and that it applies to the user's account on this Hub, and save when switched, without a Save button, with a target at least 44px tall
+- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, explain steer and queue in the words Chat uses, name the agents that offer Steer and those that offer only Queue, say in at most three plain sentences what the switch does and for which agent and that it applies to the user's account on this Hub, and save when switched, without a Save button, with a target at least 44px tall
 - **AND** the setting SHALL apply only to the initiating account on this Hub across devices/workspaces, persist through restart, and never change another account's value
 - **AND** its text SHALL say that everything a steered turn is waiting on, shell commands included, goes on in the background; the remaining caveats belong in the chat documentation
 
@@ -324,9 +330,13 @@ The hub SHALL serve an authenticated dashboard listing running sessions and stop
 #### Scenario: Rows use the width there is
 - **WHEN** the window is 800px or wider
 - **THEN** the worktree-capable dashboard SHALL be up to 1000px wide, with a checkout's name, state and actions on one line, Open the only filled button, and New worktree and More the quietest; path, terminals and credentials SHALL share the line below while they fit
-- **WHEN** a row that has its own More has less room, as on a phone
-- **THEN** it SHALL show Open and More beside the name, and More SHALL lead with **New worktree**, where the row has it, and a destructive-coloured **Stop workspace**, which asks the same question as Stop
-- **AND** a repository's main checkout beside worktrees, whose More is on the heading, SHALL keep Stop in its row
+- **WHEN** a row has less room, as on a phone
+- **THEN** every row, a main checkout beside worktrees included, SHALL show Open and More beside the name, and More SHALL lead with **New worktree**, where the row has it, and a destructive-coloured **Stop workspace**, which asks the same question as Stop
+
+#### Scenario: Row actions share their columns
+- **WHEN** the dashboard lists single checkouts, main checkouts, worktrees and stopped workspaces
+- **THEN** every running row SHALL have the same actions, each at the same place on every row: Open, Stop, New worktree where the row has it, and More, with an empty place where it has not
+- **AND** a stopped row SHALL have **Start and open** in the place of Open and Stop, a grey dot, and the rest as a running row
 
 #### Scenario: Checkout links are told apart without their surroundings
 - **WHEN** two repositories both have `main` checked out
@@ -358,7 +368,7 @@ The dashboard SHALL offer a stop action per running session that terminates the 
 - **AND** Cancel SHALL hold focus, and Cancel or Escape SHALL leave the workspace running
 
 ### Requirement: Worktree-capable dashboard uses selected Active groups layout
-Active groups SHALL be the sole worktree-capable dashboard layout, preserving original presentation, lifecycle actions, exact branches, provenance, and safety. Repository headings SHALL own the fork and a More menu with the parent's rare actions; main checkouts SHALL have independent rows and lifecycle. No-capability product behavior SHALL remain unchanged.
+Active groups SHALL be the sole worktree-capable dashboard layout, preserving original presentation, lifecycle actions, exact branches, provenance, and safety. Repository headings SHALL own the fork; main checkouts SHALL have independent rows with their own lifecycle and More menu. No-capability product behavior SHALL remain unchanged.
 
 #### Scenario: Active groups remain stable across dashboard operations
 - **WHEN** the dashboard loads, reloads, creates, deletes, starts, or stops a checkout
@@ -373,12 +383,12 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 
 #### Scenario: Repository actions align and share the fork glyph
 - **WHEN** a repository heading renders at desktop or narrow width
-- **THEN** fork and More SHALL be grouped at the trailing edge aligned with subordinate rows' Open/Stop edge, with More last, on the name's line where they fit and beneath it otherwise, without horizontal overflow
+- **THEN** the fork SHALL be its only action, in the column New worktree has in a wide row and at the rows' trailing edge in a narrow one, on the name's line where it fits and beneath it otherwise, without horizontal overflow
 
 #### Scenario: Rare actions are in More
-- **WHEN** a repository heading or a linked worktree's row offers Rename workspace, Copy path, Assign credentials, Remove from UatuCode or Delete worktree
+- **WHEN** a checkout's row, main or linked, offers Rename workspace, Copy path, Assign credentials, Remove from UatuCode or Delete worktree
 - **THEN** they SHALL be in its labelled More menu, operable by keyboard, with focus back on More when the menu or a dialog it opened is dismissed
-- **AND** a missing or replaced checkout SHALL keep Remove from UatuCode and Retry refresh in its row, beside the warning
+- **AND** a missing or replaced checkout SHALL keep Stop, Remove from UatuCode and Retry refresh in its row, at any width, under the warning
 
 #### Scenario: Every fork control uses the same single-definition glyph
 - **WHEN** a fork control renders on a dashboard heading or a picker group header
@@ -391,7 +401,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 
 #### Scenario: Active and inactive group treatment
 - **WHEN** the worktree-capable dashboard loads
-- **THEN** groups with any running checkout appear first under Active, stopped children are under expandable `N stopped worktrees`, and entirely stopped repositories are under collapsed Inactive groups, each with a visible **Start and open** beside its summary while folded
+- **THEN** groups with any running checkout appear first under Active, stopped children are under expandable `N stopped worktrees`, and entirely stopped repositories are under Inactive, unfolded, as the same rows and headings as active ones
 - **AND** the fork control, or its entry in a narrow row's More, SHALL carry the visible label `New worktree`, and a worktree created from the dashboard SHALL be unfolded, highlighted and brought into view
 - **AND** desktop/touch keyboard disclosures and mixed/all-stopped evidence are required
 
@@ -456,7 +466,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **THEN** the switcher SHALL have switching, one **+ New worktree** for the current repository's main checkout, and each row's More actions (Delete worktree, Remove from UatuCode, Retry refresh, as that row allows), without Details or other repositories' forks (those stay on the dashboard)
 - **AND** the dashboard SHALL retain original rows/actions, explicit parent/repository hierarchy, exact branch child names and parent forks, with all group rows on one left edge and no child indentation/tree lines
 - **AND** generic Details SHALL be absent; live-inherited parent credentials/shared policy SHALL be managed on the Hub's Settings page, without heading/child Configure controls; only a main or ordinary row with no credentials MAY link to its assignment there
-- **AND** Open/Start/Stop and Remove from UatuCode (unregister) remain distinct from guarded owned-only Delete worktree, on the dashboard in each heading's or row's More
+- **AND** Open/Start/Stop and Remove from UatuCode (unregister) remain distinct from guarded owned-only Delete worktree, on the dashboard in each row's More
 
 #### Scenario: Worktree recovery and opening preserve context on real surfaces
 - **WHEN** the real switcher or dashboard surfaces are displayed
