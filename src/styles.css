@@ -369,6 +369,11 @@ body {
   --screen-usable-right: var(--usable-right);
   --screen-usable-bottom: var(--usable-bottom);
   --screen-usable-left: var(--usable-left);
+  /* A finger's target and the smallest label, in points on the glass. A page
+     that rests below scale 1 (an iPhone Duo rests at 0.75) draws a CSS px
+     smaller, so both grow by the same share. At scale 1: 44px and 11px. */
+  --touch-target: calc(44px / var(--rest-scale, 1));
+  --touch-label: calc(11px / var(--rest-scale, 1));
   /* The one look of a dialog: the Hub's pages define the same values
      (hub/pages.ts), and the worktree dialog reads them on both.
      shared/dialog-tokens.test.ts holds the two lists equal. */

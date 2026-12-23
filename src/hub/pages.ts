@@ -110,6 +110,11 @@ const SHARED_STYLE = `
     --device-safe-right: calc(env(safe-area-inset-right, 0px) / var(--rest-scale, 1));
     --device-safe-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--rest-scale, 1));
     --device-safe-left: calc(env(safe-area-inset-left, 0px) / var(--rest-scale, 1));
+    /* A finger's target and the smallest label, in points on the glass. A page
+       that rests below scale 1 (an iPhone Duo rests at 0.75) draws a CSS px
+       smaller, so both grow by the same share. At scale 1: 44px and 11px. */
+    --touch-target: calc(44px / var(--rest-scale, 1));
+    --touch-label: calc(11px / var(--rest-scale, 1));
     --usable-top: max(var(--device-safe-top), var(--corner-top, 0px));
     /* The other three, under the names the workspace page's stylesheet gives
        them: the worktree dialog reads them on both. */
