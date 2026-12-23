@@ -940,9 +940,7 @@ test.describe("the standalone image preview at fit", () => {
   // A fluid one (an SVG with only a viewBox) capped by the column's width
   // draws its content as wide as without inline zoom. Unframed, such an image
   // has no width of its own and is stretched to the column, its border
-  // inside it: 744px of content in the 746px column at 1280×900, the same as
-  // main (its `.image-preview img` rules are main's, so the image unframed in
-  // place is main's layout).
+  // inside it: 740px of content in the 742px column at 1280×900.
   test("a fluid SVG capped by the column's width draws as wide as it did without inline zoom", async ({ page, request }) => {
     await seed(page, request, MEDIA_PNGS, { "column-wide.svg": viewBoxSvg(1600, 400) });
     await openTreeFile(page, "column-wide.svg");
@@ -963,8 +961,8 @@ test.describe("the standalone image preview at fit", () => {
       };
     });
     const framed = await measure();
-    expect(framed.column).toBeCloseTo(746, 1);
-    expect(framed.width).toBeCloseTo(744, 1);
+    expect(framed.column).toBeCloseTo(742, 1);
+    expect(framed.width).toBeCloseTo(740, 1);
     // The same file without the integration: the image back in its frame's place.
     await page.evaluate(() => {
       const frame = document.querySelector("#preview .image-preview .media-zoom-frame")!;

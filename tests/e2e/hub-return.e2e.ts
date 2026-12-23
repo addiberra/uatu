@@ -600,7 +600,7 @@ test.describe("desktop", () => {
       await openSession(hub, staleTab, `/s/${encodeURIComponent(id)}/NOTES.adoc`);
       await expect(staleTab.locator("#preview-path")).toHaveText("NOTES.adoc");
       await held;
-      await expect(staleTab.locator("#hub-control")).toBeHidden();
+      await expect(staleTab.locator("#hub-control .hub-toggle-button")).toBeHidden();
 
       const forgotten = await otherTab.evaluate(async id => {
         const stop = await fetch(`/api/hub/sessions/${encodeURIComponent(id)}/stop`, { method: "POST" });
@@ -612,7 +612,7 @@ test.describe("desktop", () => {
       expect(await registerHubFolder(otherTab, second!)).toBe(id);
 
       releaseReads();
-      await expect(staleTab.locator("#hub-control")).toBeVisible();
+      await expect(staleTab.locator("#hub-control .hub-toggle-button")).toBeVisible();
       // An in-app move would remember the location if the page tracked it.
       await staleTab.locator("#preview").getByRole("link", { name: "Jump", exact: true }).click();
       await expect(staleTab).toHaveURL(/NOTES\.adoc#.*_section$/);

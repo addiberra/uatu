@@ -1467,6 +1467,12 @@ test.describe("the switcher's row actions", () => {
         const menu = page.locator('#hub-menu [role="menu"]');
         await expect(menu.getByRole("menuitem")).toHaveText(["Retry refresh", "Remove from UatuCode"]);
 
+        // The page's own live refresh can see the restored worktree first and
+        // close the menu: a read of the list waits until Retry is pressed.
+        let retryPressed!: () => void;
+        const pressed = new Promise<void>(resolve => { retryPressed = resolve; });
+        await page.route("**/api/hub/state", async route => { await pressed; await route.continue(); });
+
         // Restore the real worktree immediately (well inside the 2s cache window)
         // and activate Retry refresh: the authoritative inventory probe must
         // clear Identity conflict on the very first retry.
@@ -1474,6 +1480,7 @@ test.describe("the switcher's row actions", () => {
         await rename(saved, child.path);
         const inventoryRead = page.waitForResponse(res => new URL(res.url()).pathname === "/api/hub/worktrees" && res.ok());
         await menu.getByRole("menuitem", { name: "Retry refresh", exact: true }).click();
+        retryPressed();
         await inventoryRead;
         await expect(entry.locator(".hub-menu-state")).toHaveText("Stopped");
         await expect(entry).toHaveAttribute("href", `/s/${child.workspaceId}/`);

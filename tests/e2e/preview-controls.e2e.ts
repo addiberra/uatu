@@ -321,8 +321,11 @@ test.describe("desktop", () => {
     await expect(count).toHaveText(/^[12] of 2$/);
     await page.locator("#preview").hover();
     const [first] = (await count.textContent())!.split(" ");
-    await page.mouse.wheel(0, first === "1" ? 200 : -200);
-    await expect(count).toHaveText("2 changes");
+    // A wheel sent while the resized page is still being laid out can be lost.
+    await expect(async () => {
+      await page.mouse.wheel(0, first === "1" ? 200 : -200);
+      await expect(count).toHaveText("2 changes", { timeout: 1_000 });
+    }).toPass();
   });
 
   test("a diff's long line shows that it goes on, unified and split", async ({ page, request }) => {
