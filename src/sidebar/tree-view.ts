@@ -14,7 +14,7 @@ import { FileTree, themeToTreeStyles, type FileTreeCompositionOptions, type Cont
 import type { DocumentMeta, FolderEntry, RepositorySnapshot, RootGroup } from "../shared/types";
 import type { DocumentPatch } from "../shared/document-updates";
 import { activeColorScheme, onColorSchemeChange, type ColorScheme } from "../shell/theme";
-import { fileKey, RecentModel, relativeWriteAge, matchesFileQuery, normalizeFileQuery } from "./recent-model";
+import { fileKey, RecentModel, relativeWriteAge, writtenAgo, matchesFileQuery, normalizeFileQuery } from "./recent-model";
 import { isDocumentVisible } from "../shared/file-visibility";
 import { mediaKind } from "../shared/media";
 import { compareTreePaths, matchesMediaType, type FilesMediaType } from "./media-browsing-model";
@@ -64,6 +64,9 @@ export type TreeViewOptions = {
   // Lists one level of a Git-ignored folder. "missing" means the folder is
   // gone; "failed" leaves it expandable so the user can try again.
   onListFolder?: (folder: { rootId: string; relativePath: string }) => Promise<FolderListingOutcome>;
+  // Escape on a row while a filename filter is on: the owner of the filter
+  // ends it everywhere, field and count included.
+  onClearQuery?: () => void;
   // Height of one row; the library's own when absent.
   rowHeight?: number;
 };
@@ -137,6 +140,7 @@ export class TreeView {
   private folderRowsVisible = true;
   private readonly listing = new Map<string, "pending" | "failed">();
   private readonly onListFolder: TreeViewOptions["onListFolder"];
+  private readonly onClearQuery: TreeViewOptions["onClearQuery"];
   private filter: FilesPaneFilterMembership | null = null;
   private readonly rootPrefixById = new Map<string, string>();
   // Visible-leaf counts the library is currently rendering. Drives the
@@ -209,6 +213,7 @@ export class TreeView {
     this.onDeselectDocument = options.onDeselectDocument;
     this.onPlayDocument = options.onPlayDocument;
     this.onListFolder = options.onListFolder;
+    this.onClearQuery = options.onClearQuery;
     this.rowHeight = options.rowHeight;
     const release = () => { this.keepSelectionInView = false; };
     for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) this.container.addEventListener(type, release, { passive: true });
@@ -425,7 +430,7 @@ export class TreeView {
             if (!playing && !latest && !age) return null;
             const text = `${playing ? "▶ " : ""}${latest ? "◷ " : ""}${age}`.trim();
             return { text, parts: [{ text: playing ? "▶ " : "", color: "var(--trees-accent)" }, { text: `${latest ? "◷ " : ""}${age}`.trim(), color: "var(--uatu-tree-meta-color, var(--trees-fg-muted))" }],
-              title: `${playing ? "Playing. " : ""}${latest ? "Latest write. " : ""}Last written ${new Date(doc.mtimeMs).toISOString()}` };
+              title: `${playing ? "Playing. " : ""}${latest ? "Latest write. " : ""}Written ${writtenAgo(doc.mtimeMs)}` };
           },
           onSelectionChange: selected => this.handleSelectionChange(selected),
         });
@@ -837,11 +842,11 @@ export class TreeView {
   }
 
   private refreshRecency(): void {
-    this.latestPath = null;
-    for (const doc of this.recency.entries()) {
-      const path = `${this.rootPrefixById.get(doc.rootId) ?? ""}${doc.relativePath}`;
-      if (this.renderedPaths.has(path) && matchesFileQuery(path, this.query)) { this.latestPath = path; break; }
-    }
+    // The newest file there is, whatever the view or the filter leaves out:
+    // only that one is the latest write, marked where it is listed.
+    const newest = this.recency.entries().find(doc => isDocumentVisible(doc, this.showIgnored));
+    const path = newest && `${this.rootPrefixById.get(newest.rootId) ?? ""}${newest.relativePath}`;
+    this.latestPath = path && this.renderedPaths.has(path) && matchesFileQuery(path, this.query) ? path : null;
     // Public presentation refresh. This repaints mounted rows only, leaving
     // the controller's hierarchy, search, selection, and expansion intact.
     if (!this.container.hidden) this.tree?.setComposition(this.tree.getComposition());
@@ -1105,6 +1110,14 @@ export class TreeView {
       target.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true,
         clientX: bounds.right, clientY: bounds.top + bounds.height / 2 }));
     };
+    // The library's own Escape ends its search and nothing else, leaving the
+    // field and the count at a filter the rows no longer follow.
+    const clearQuery = (event: Event) => {
+      if ((event as KeyboardEvent).key !== "Escape" || !this.query || event.defaultPrevented) return;
+      event.preventDefault(); event.stopPropagation();
+      this.onClearQuery?.();
+    };
+    shadow.addEventListener("keydown", clearQuery, true);
     // A genuine expansion of an unlisted ignored folder lists it. Only user
     // input reaches here: programmatic expand() dispatches no DOM events.
     const expandFolder = (event: Event) => {
@@ -1258,6 +1271,8 @@ export class TreeView {
     // Library styles live in cascade layers; this unlayered rule wins.
     style.textContent = `[data-uatu-filter-reveal="true"] { opacity: 0.55; font-style: italic; }
 [data-type="item"][data-item-focused="true"]:not(:focus-visible)::before { outline: none; }
+/* The age keeps its width; a long name gives way first. */
+[data-item-section="decoration"] { flex: 1 0 auto; }
 [data-item-git-status="ignored"][data-item-selected="true"] > [data-item-section="content"] { color: var(--trees-selected-fg); }
 @media (hover: none) {
   /* Touch browsers (iOS Safari) keep :hover on the last tapped row, which

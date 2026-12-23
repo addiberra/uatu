@@ -469,6 +469,7 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   background: var(--surface);
   overflow: hidden;
   min-height: 0;
+  position: relative;
 }
 
 .app-shell.is-sidebar-collapsed .sidebar {
@@ -497,7 +498,7 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
 .sidebar-resizer::after {
   content: "";
   position: absolute;
-  inset: 0 -4px;
+  inset: 0 -6px 0 0;
   z-index: 4;
 }
 
@@ -619,9 +620,14 @@ body.is-resizing-sidebar {
   display: flex;
 }
 
-/* The rail's switcher: its attention badge sits on the glyph's corner. */
+/* The rail's switcher: its attention badge sits under the glyph, inside the
+   button. */
 .rail-switcher {
-  position: relative;
+  flex-direction: column;
+  gap: 0.2rem;
+  height: auto;
+  min-height: 28px;
+  padding-block: 7px;
 }
 
 .rail-switcher[hidden] {
@@ -633,9 +639,7 @@ body.is-resizing-sidebar {
 }
 
 .rail-switcher .hub-activity-badge:not([hidden]) {
-  position: absolute;
-  top: -3px;
-  right: -4px;
+  margin: 0;
 }
 
 /* Titlebar-inset contract with UatuCode Desktop (desktop-titlebar-inset
@@ -1043,6 +1047,18 @@ html.uatu-desktop-host
   color: light-dark(#7d4e00, var(--attention));
   font-size: 0.6875rem;
   font-weight: 700;
+}
+
+/* A count is about the other workspaces; where there is room it says so. */
+:is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+:is(.hub-toggle-button, .touch-switcher) .hub-activity-badge:is(.is-awaiting, .is-finished)::after {
+  content: "\00a0" attr(data-scope);
 }
 
 /* The finished pill shares the awaiting pill's box, so the chip does not
@@ -1802,9 +1818,21 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
-  top: 0.35rem;
-  right: 0.35rem;
+  top: 0.25rem;
+  right: 0.3rem;
   margin: 0;
+}
+
+/* A phone's button has no room for the count beside a centred glyph: the
+   glyph makes way. */
+@media (max-width: 600px) and (min-height: 501px) {
+  .touch-switcher:has(.hub-activity-badge:is(.is-awaiting, .is-finished):not([hidden])) .touch-switcher-top {
+    align-self: flex-start;
+    margin-inline-start: 0.1rem;
+  }
+  .touch-switcher .hub-activity-badge:is(.is-awaiting, .is-finished) {
+    padding-inline: 0.25rem;
+  }
 }
 
 .touch-switcher[data-stopped] :is(.touch-switcher-top, .touch-switcher-name, .touch-switcher-branch) {
@@ -1828,6 +1856,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
   html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge:not([hidden]) {
     position: static;
+  }
+  /* The name needs the room; the switcher it opens says whose count it is. */
+  html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge::after {
+    content: none;
   }
 }
 
@@ -1965,8 +1997,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 .panel-option {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.4rem;
+  gap: 0.5rem;
+  min-height: 30px;
+  padding: 0 0.5rem;
+  cursor: pointer;
   color: var(--text-strong);
   font-size: 0.78rem;
   border-radius: 0.3rem;
@@ -1974,6 +2008,86 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 
 .panel-option:hover {
   background: var(--surface-subtle);
+}
+
+.panel-option input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: inherit;
+}
+
+html[data-ui-mode="touch"] .panel-option {
+  min-height: 44px;
+}
+
+/* The one control that brings a hidden pane back says what it is, where the
+   header has room beside the name. */
+.icon-button.panels-toggle {
+  width: auto;
+  gap: 0.35rem;
+  padding: 0 0.45rem;
+  font: inherit;
+  font-size: 0.76rem;
+}
+
+html[data-ui-mode="touch"] .panels-toggle-label {
+  display: none;
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .panels-toggle-label {
+    display: none;
+  }
+}
+
+/* A hidden pane's way back (sidebar/panes.ts), over the foot of the panes. */
+.pane-undo {
+  position: absolute;
+  z-index: 6;
+  right: calc(var(--usable-right, 0px) + 1rem);
+  bottom: 0.75rem;
+  left: calc(var(--usable-left, 0px) + 1rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  color: var(--text-strong);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.pane-undo[data-shown] {
+  padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.45rem;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.5));
+  pointer-events: auto;
+}
+
+.pane-undo button {
+  min-height: 28px;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pane-undo button[hidden] {
+  display: none;
+}
+
+.pane-undo button:hover {
+  background: var(--accent-soft);
+}
+
+html[data-ui-mode="touch"] .pane-undo button {
+  min-height: 44px;
 }
 
 /* A button that has to read as the label it used to be: the reset keeps the
@@ -2298,6 +2412,12 @@ html[data-ui-mode="touch"] .search-hit {
 
 .search-hit:hover {
   background: var(--surface-muted);
+}
+
+/* The result that is open. */
+.search-hit[aria-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .search-hit:focus-visible {
@@ -4580,6 +4700,63 @@ html[data-ui-mode="touch"] .tree-empty-action {
   font-size: 0.82rem;
   line-height: 1.25;
   color: var(--text-strong);
+}
+
+/* One line per repository: what changed, against what. Branch, commit, base
+   and untracked files open under it. */
+.overview-details {
+  margin: 0 0 0.45rem;
+}
+
+.overview-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 24px;
+  border-radius: 0.3rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.overview-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.overview-details > summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin: 0 0.2rem 0.15rem auto;
+  border-right: 1.6px solid var(--text-subtle);
+  border-bottom: 1.6px solid var(--text-subtle);
+  transform: rotate(45deg);
+}
+
+.overview-details[open] > summary::after {
+  margin-bottom: -0.15rem;
+  transform: rotate(-135deg);
+}
+
+.overview-details[open] > summary {
+  margin-bottom: 0.4rem;
+}
+
+.overview-summary {
+  min-width: 0;
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.overview-summary :is(strong, b) {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+html[data-ui-mode="touch"] .overview-details > summary {
+  min-height: 44px;
 }
 
 .repo-facts {
@@ -10865,40 +11042,16 @@ html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: 
 .pane-toggle:focus-visible { outline: none; }
 .pane-toggle:focus-visible::before { outline: var(--focus-ring); outline-offset: -2px; }
 html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) > .pane-header { background: var(--surface-track); }
-/* Touch mode: Follow leaves its full-width row for the header's sidebar
-   menu (shell/follow.ts); a dot on the menu button says Follow is on. */
-.sidebar-menu-toggle { display: none; position: relative; }
-html[data-ui-mode="touch"] .sidebar-menu-toggle { display: inline-flex; }
-.sidebar-menu-toggle[aria-expanded="true"] { background: var(--surface-muted); color: var(--text-strong); }
-.sidebar-menu-indicator {
-  display: none;
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
-}
-.sidebar-menu-toggle[data-follow-on] .sidebar-menu-indicator { display: block; }
-html[data-ui-mode="touch"] .sidebar-mode-row {
-  position: absolute;
-  top: var(--sidebar-menu-top, 4rem);
-  right: calc(var(--usable-right) + 0.75rem);
-  z-index: 40;
-  width: min(16rem, calc(100% - 1.5rem));
-  box-sizing: border-box;
-  padding: 0.35rem;
-  border: 1px solid var(--border-medium);
-  border-radius: 0.6rem;
-  background: var(--surface-raised);
-  box-shadow: 0 8px 24px light-dark(rgba(15, 23, 42, 0.16), rgba(0, 0, 0, 0.5));
-}
-html[data-ui-mode="touch"] .sidebar-mode-row:not([data-open]) { display: none; }
+/* Touch mode: Follow and Search share one row. The switch says `Follow`, or
+   `Paused` for a moment, where the desktop row has room for the whole label
+   (shell/follow.ts); its accessible name is the same in both. */
+.sidebar-quick { display: contents; }
+html[data-ui-mode="touch"] .sidebar-quick { display: flex; gap: 0.5rem; padding-top: 0.4rem; }
+html[data-ui-mode="touch"] .sidebar-quick > * { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; }
+html[data-ui-mode="touch"] .follow-switch-label { font-size: 0; }
+html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: 0.82rem; }
 html[data-ui-mode="touch"] .follow-switch { min-height: 44px; }
 html[data-ui-mode="touch"] .sidebar-header-actions .icon-button { min-width: 44px; min-height: 44px; }
-html[data-ui-mode="touch"] .sidebar-tools-row { padding: 0.4rem 0 0; }
 html[data-ui-mode="touch"] .sidebar-search-button { min-height: 44px; justify-content: center; }
 html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { flex: 0 1 auto; }
 /* Under the brand: the pane stack. The workspace switcher is the tab bar's
@@ -10919,7 +11072,7 @@ html[data-ui-mode="touch"] .sidebar-body { margin-top: 0.5rem; }
     padding-top: calc(var(--surface-top) + 0.25rem);
   }
   html[data-ui-mode="touch"] .sidebar-header { grid-column: 1; grid-row: 1; min-height: 44px; }
-  html[data-ui-mode="touch"] .sidebar-tools-row { grid-column: 2; grid-row: 1; justify-self: end; width: 11rem; padding: 0; }
+  html[data-ui-mode="touch"] .sidebar-quick { grid-column: 2; grid-row: 1; justify-self: end; width: 19rem; padding: 0; }
   html[data-ui-mode="touch"] .sidebar-body { grid-column: 1 / -1; }
   html[data-ui-mode="touch"] .sidebar-body { grid-row: 2; align-self: stretch; margin-top: 0.25rem; }
   html[data-ui-mode="touch"] .brand { gap: 0.45rem; }

@@ -23,6 +23,13 @@ if (!filesPaneFilterAllButtonMaybe || !filesPaneFilterChangedButtonMaybe) {
 const filesPaneFilterAllButton: HTMLButtonElement = filesPaneFilterAllButtonMaybe;
 const filesPaneFilterChangedButton: HTMLButtonElement = filesPaneFilterChangedButtonMaybe;
 
+// The field, its count and the rows always show the same filter.
+export function clearFilesQuery(): void {
+  document.querySelector<HTMLInputElement>("#files-query")!.value = "";
+  filesQuery = "";
+  renderSidebar();
+}
+
 // Owner mutator for `appState.filesPaneFilter`: assign + persist. Boot-time
 // hydration and the chip handler both go through here.
 export function setFilesPaneFilter(next: FilesPaneFilter): void {
@@ -74,7 +81,12 @@ export function initFilesPaneFilterControls(): void {
   const query = document.querySelector<HTMLInputElement>("#files-query")!;
   query.addEventListener("input", () => { filesQuery = query.value; renderSidebar(); });
   document.querySelector("#files-query-clear")!.addEventListener("click", () => {
-    query.value = ""; filesQuery = ""; renderSidebar(); query.focus();
+    clearFilesQuery(); query.focus();
+  });
+  document.querySelector("#recent-files")!.addEventListener("keydown", event => {
+    if ((event as KeyboardEvent).key !== "Escape" || !filesQuery || event.defaultPrevented) return;
+    event.preventDefault();
+    clearFilesQuery();
   });
   // Touch mode shows the field only while it is open: the search button
   // opens it, and leaving it empty folds it again. CSS ignores the state on
@@ -97,6 +109,9 @@ export function initFilesPaneFilterControls(): void {
       else focusFirstFileMatch();
       return;
     }
-    if (event.key === "Escape" && !query.value) { setOpen(false); toggle.focus(); }
+    if (event.key !== "Escape" || event.isComposing) return;
+    // Some browsers empty a search field on Escape by themselves; all do here.
+    if (query.value) { event.preventDefault(); clearFilesQuery(); return; }
+    setOpen(false); toggle.focus();
   });
 }

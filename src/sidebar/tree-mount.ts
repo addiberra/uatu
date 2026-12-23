@@ -4,6 +4,7 @@
 import { applyUserAncestorCollapse, applyUserRowClick } from "../shell/follow";
 import { TreeView } from "./tree-view";
 import { auditionFromFiles } from "./media-browsing";
+import { clearFilesQuery } from "./files-filter";
 import { listIgnoredFolder } from "./folder-listing";
 import { uiMode } from "../shell/ui-mode";
 
@@ -44,6 +45,7 @@ export function ensureTreeView(): TreeView {
       onDeselectDocument: applyUserAncestorCollapse,
       onPlayDocument: auditionFromFiles,
       onListFolder: listIgnoredFolder,
+      onClearQuery: clearFilesQuery,
       rowHeight: rowHeight(),
     });
   }

@@ -142,8 +142,8 @@ export function countMatches(results: readonly SearchFileResult[]): number {
 // the caller to refocus.
 const renderedResultsMarkup = new WeakMap<Element, string>();
 
-function hitIdentity(hit: Element): string {
-  return [hit.getAttribute("data-document-id"), hit.getAttribute("data-line"), hit.getAttribute("data-start")].join("\u0000");
+export function hitIdentity(hit: Element): string {
+  return [hit.getAttribute("data-root-id"), hit.getAttribute("data-document-id"), hit.getAttribute("data-line"), hit.getAttribute("data-start")].join("\u0000");
 }
 
 export function replaceResultsMarkup(container: Element, html: string, focused: Element | null): HTMLElement | null {

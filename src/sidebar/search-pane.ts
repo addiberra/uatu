@@ -15,6 +15,7 @@ import {
   countMatches,
   describeSearchSummary,
   displayLine,
+  hitIdentity,
   mergeResult,
   replaceResultsMarkup,
   shouldDispatch,
@@ -370,6 +371,16 @@ function syncCompact(state: SearchSummaryState): void {
   }
 }
 
+// The result opened last, by its file and place in it, so its row stays marked
+// however often the list is rendered again.
+let openedHit: string | null = null;
+
+function syncOpenedHit(): void {
+  for (const hit of resultsElement.querySelectorAll(".search-hit")) {
+    hit.setAttribute("aria-selected", String(hitIdentity(hit) === openedHit));
+  }
+}
+
 function renderResults(): void {
   if (results.length === 0) {
     replaceResultsMarkup(resultsElement, "", document.activeElement);
@@ -427,6 +438,7 @@ function renderResults(): void {
     .join("");
   // Keeps the keyboard-focused hit across re-renders (see replaceResultsMarkup).
   replaceResultsMarkup(resultsElement, html, document.activeElement)?.focus({ preventScroll: true });
+  syncOpenedHit();
 }
 
 // Widened results can reference roots outside the scoped `appState.roots`,
@@ -684,6 +696,8 @@ function activate(hit: HTMLElement): void {
     return;
   }
   if (!results.some(result => result.documentId === documentId && result.rootId === hit.dataset.rootId && resultIsVisible(result))) return;
+  openedHit = hitIdentity(hit);
+  syncOpenedHit();
   // A row whose file changed since the sweep carries an ordinal captured
   // from the old content. The same literal may still occur the same number
   // of times with everything moved, so the reveal's count check cannot tell

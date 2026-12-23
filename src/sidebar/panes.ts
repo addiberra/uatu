@@ -126,6 +126,51 @@ export function revealPane(id: PaneId): void {
   renderSidebar();
 }
 
+// Hiding a pane says so for a while at the foot of the sidebar and offers it
+// back there; later the Panes menu does. Over the panes, so nothing moves.
+const PANE_UNDO_MS = 8000;
+let undoPane: PaneId | null = null;
+let undoTimer: ReturnType<typeof setTimeout> | null = null;
+const undoElement = () => document.querySelector<HTMLElement>("#pane-undo");
+
+function dismissPaneUndo(): void {
+  if (undoTimer !== null) clearTimeout(undoTimer);
+  undoTimer = null;
+  undoPane = null;
+  const notice = undoElement();
+  if (!notice) return;
+  notice.removeAttribute("data-shown");
+  notice.querySelector("[role=status]")!.textContent = "";
+  notice.querySelector("button")!.hidden = true;
+}
+
+function offerPaneUndo(id: PaneId, fromKeyboard: boolean): void {
+  dismissPaneUndo();
+  const notice = undoElement();
+  if (!notice) return;
+  undoPane = id;
+  notice.setAttribute("data-shown", "");
+  notice.querySelector("[role=status]")!.textContent = `${ALL_PANE_DEFS.find(pane => pane.id === id)!.label} is hidden.`;
+  const undo = notice.querySelector("button")!;
+  undo.hidden = false;
+  // The pressed button went with its pane; the offer stays while it has focus.
+  if (fromKeyboard) undo.focus();
+  undoTimer = setTimeout(function expire() {
+    if (notice.matches(":focus-within, :hover")) undoTimer = setTimeout(expire, 1000);
+    else dismissPaneUndo();
+  }, PANE_UNDO_MS);
+}
+
+function initPaneUndo(): void {
+  undoElement()?.querySelector("button")!.addEventListener("click", () => {
+    const id = undoPane;
+    dismissPaneUndo();
+    if (!id) return;
+    revealPane(id);
+    document.querySelector<HTMLElement>(`[data-pane-hide="${id}"]`)?.focus({ preventScroll: true });
+  });
+}
+
 export function initSidebarPanes() {
   const setMenuOpen = (open: boolean) => {
     panelsToggleElement.setAttribute("aria-expanded", String(open));
@@ -159,12 +204,14 @@ export function initSidebarPanes() {
     if (target.checked) {
       setPaneExpanded(paneId, true);
     }
+    dismissPaneUndo();
     persistPaneState();
     renderSidebar();
   });
+  initPaneUndo();
 
   document.querySelectorAll<HTMLButtonElement>("[data-pane-hide]").forEach(button => {
-    button.addEventListener("click", () => {
+    button.addEventListener("click", event => {
       const paneId = button.dataset.paneHide as PaneId | undefined;
       if (!paneId || !isPaneId(paneId)) {
         return;
@@ -172,6 +219,7 @@ export function initSidebarPanes() {
       appState.panes[paneId].visible = false;
       persistPaneState();
       renderSidebar();
+      offerPaneUndo(paneId, event.detail === 0);
     });
   });
 
@@ -446,6 +494,10 @@ export function syncPaneDom() {
       // The accordion's one expanded pane takes the rest of the stack.
       element.style.flex = "1 1 0px";
       delete element.dataset.paneFitted;
+    } else if (!touch && !collapsed && !paneCompact(pane.id) && element.style.flex.startsWith("0 0 ")) {
+      // Fitted already, and the next fit corrects it. Dropped until then, the
+      // pane would grow for a moment and the list in it lose its place.
+      element.dataset.paneFitted = "true";
     } else if (!touch && state.height && !collapsed && !paneCompact(pane.id)) {
       element.style.flex = `${pane.id === growPaneId ? 1 : 0} 1 ${state.height}px`;
       element.dataset.paneFitted = "true";
@@ -575,7 +627,7 @@ function measureStackFit(): StackFit | null {
   if (front && comfortable) {
     if (searching) {
       for (const pane of panes) {
-        if (pane.id === "search" || pane.id === "files") continue;
+        if (pane.id === "search" || pane.id === "files" || pane.id === "change-overview") continue;
         pane.request.minimum = Math.min(pane.request.minimum, paneChromeHeight(pane.element) + YIELDING_PANE_CONTENT_PX);
       }
     }
@@ -586,7 +638,7 @@ function measureStackFit(): StackFit | null {
 }
 
 // The share of the stack a pane whose content can run long asks for, until
-// the user sizes it. Change Overview asks for all of its rows.
+// the user sizes it.
 const UNSIZED_PANE_SHARE: Partial<Record<PaneId, number>> = { search: 0.4, "git-log": 0.3, usage: 0.3 };
 
 function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | undefined, growId: PaneId, available: number): PaneHeightRequest {
@@ -601,6 +653,8 @@ function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | u
   // Results come and go while the user types: a steady height, not theirs.
   if (id === "search") return { id, requested: available * UNSIZED_PANE_SHARE.search!, minimum };
   const content = paneContentHeight(element);
+  // A summary of two lines, or the details the user opened: whole either way.
+  if (id === "change-overview") return { id, requested: content, minimum: content };
   const limit = available * (UNSIZED_PANE_SHARE[id] ?? 1);
   return { id, requested: Math.min(content, limit), minimum };
 }
@@ -689,9 +743,11 @@ function paneContentHeight(pane: HTMLElement): number {
 
 // The smallest height an expanded pane may take: its fixed chrome (header
 // and any toolbar) plus a few rows of content. Every pane follows the same
-// rule, for the stack allocation and for both resize gestures.
+// rule, for the stack allocation and for both resize gestures; Change
+// Overview's summary is shorter than that and needs no more than itself.
 function paneMinimumHeight(pane: HTMLElement): number {
-  return paneChromeHeight(pane) + MIN_PANE_CONTENT_PX;
+  const minimum = paneChromeHeight(pane) + MIN_PANE_CONTENT_PX;
+  return pane.dataset.paneId === "change-overview" ? Math.min(minimum, paneContentHeight(pane)) : minimum;
 }
 
 function paneChromeHeight(pane: HTMLElement): number {

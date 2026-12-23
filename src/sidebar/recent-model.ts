@@ -1,5 +1,6 @@
 import type { DocumentMeta, RootGroup } from "../shared/types";
 import type { DocumentPatch } from "../shared/document-updates";
+import { formatCommitAge } from "../shared/relative-time";
 
 export const fileKey = (doc: Pick<DocumentMeta, "rootId" | "id">): string => `${doc.rootId}\0${doc.id}`;
 export const normalizeFileQuery = (value: string): string => value.trim().replaceAll("\\", "/").toLowerCase();
@@ -17,6 +18,12 @@ export function relativeWriteAge(mtimeMs: number, now = Date.now()): string {
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
   return `${Math.floor(seconds / 86400)}d`;
+}
+
+// The age in words, for names and tooltips. Under a minute the row is not
+// repainted by the second, so the words name none.
+export function writtenAgo(mtimeMs: number, now = Date.now()): string {
+  return now - mtimeMs < 60_000 ? "less than a minute ago" : formatCommitAge(mtimeMs, now);
 }
 
 // Snapshots sort once. Patches remove/reinsert only affected entries, never

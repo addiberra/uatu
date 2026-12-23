@@ -1,5 +1,5 @@
 import type { DocumentMeta } from "../shared/types";
-import { fileKey, RecentModel, relativeWriteAge } from "./recent-model";
+import { fileKey, RecentModel, relativeWriteAge, writtenAgo } from "./recent-model";
 import { mediaKind } from "../shared/media";
 
 const OVERSCAN = 4;
@@ -142,13 +142,12 @@ export class RecentView {
         button.tabIndex = this.focusedKey ? (this.focusedKey === fileKey(doc) ? 0 : -1) : (index === 0 ? 0 : -1);
         const age = existing.querySelector<HTMLTimeElement>("time")!;
         age.dataset.mtime = String(doc.mtimeMs); age.dateTime = new Date(doc.mtimeMs).toISOString();
-        age.title = age.dateTime; age.setAttribute("aria-label", `Last written ${age.dateTime}`);
-        age.textContent = relativeWriteAge(doc.mtimeMs);
+        this.paintAge(age, doc.mtimeMs);
         const fullPath = this.model.searchPath(doc);
         button.dataset.path = doc.relativePath;
         existing.querySelector<HTMLElement>(".recent-file-name")!.textContent = doc.name;
         existing.querySelector<HTMLElement>(".recent-file-path")!.textContent = fullPath.includes("/") ? fullPath.slice(0, fullPath.lastIndexOf("/")) : "";
-        button.setAttribute("aria-label", `${fullPath}, last written ${age.dateTime}`);
+        button.dataset.fullPath = fullPath; this.nameButton(button, doc.mtimeMs);
         this.syncRowActions(existing, doc);
         rows.push(existing); continue;
       }
@@ -181,10 +180,8 @@ export class RecentView {
       const age = document.createElement("time");
       age.dataset.mtime = String(doc.mtimeMs);
       age.dateTime = new Date(doc.mtimeMs).toISOString();
-      age.title = age.dateTime;
-      age.setAttribute("aria-label", `Last written ${age.dateTime}`);
-      age.textContent = relativeWriteAge(doc.mtimeMs);
-      button.setAttribute("aria-label", `${fullPath}, last written ${age.dateTime}`);
+      this.paintAge(age, doc.mtimeMs);
+      button.dataset.fullPath = fullPath; this.nameButton(button, doc.mtimeMs);
       button.append(icon, labels, age);
       button.addEventListener("focus", () => { this.focusedKey = fileKey(doc); this.focusedAction = "open"; });
       button.addEventListener("click", () => {
@@ -200,7 +197,20 @@ export class RecentView {
   }
 
   private refreshAges(): void {
-    for (const age of this.content.querySelectorAll<HTMLTimeElement>("time[data-mtime]")) age.textContent = relativeWriteAge(Number(age.dataset.mtime));
+    for (const age of this.content.querySelectorAll<HTMLTimeElement>("time[data-mtime]")) {
+      const mtime = Number(age.dataset.mtime);
+      this.paintAge(age, mtime);
+      const button = age.closest<HTMLButtonElement>(".recent-file-open");
+      if (button) this.nameButton(button, mtime);
+    }
+  }
+  private paintAge(age: HTMLTimeElement, mtimeMs: number): void {
+    age.textContent = relativeWriteAge(mtimeMs);
+    age.title = `Written ${writtenAgo(mtimeMs)}`;
+    age.setAttribute("aria-label", age.title);
+  }
+  private nameButton(button: HTMLButtonElement, mtimeMs: number): void {
+    button.setAttribute("aria-label", `${button.dataset.fullPath}, written ${writtenAgo(mtimeMs)}`);
   }
   private restoreFocus(): void {
     const button = [...this.content.querySelectorAll<HTMLButtonElement>(".recent-file-open")].find(el => el.dataset.fileKey === this.focusedKey);

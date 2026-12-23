@@ -13,7 +13,7 @@ import { persistPersonalWorkspaceState } from "../shell/personal-state";
 import { refreshServerStateForContext } from "../shell/events";
 import { documentDiffCache, loadDocument } from "../preview/mount";
 import type { FilesPaneFilterMembership, GitStatusForView } from "./tree-view";
-import { baseModeLabel } from "./git-log";
+import { schedulePaneHeightNormalization } from "./panes";
 
 const COMPARE_TARGET_OPTIONS: { target: CompareTarget; label: string }[] = [
   { target: "base", label: "Since base" },
@@ -65,7 +65,7 @@ function renderCompareTargetControl(): string {
     `;
   }).join("");
   const note = collapsed
-    ? `<p class="compare-target-note">No base branch resolved — both show changes vs HEAD.</p>`
+    ? `<p class="compare-target-note">No base branch found. Both show uncommitted changes.</p>`
     : "";
   return `
     <div class="compare-target-control" role="group" aria-label="Compare against"${collapsed ? " data-collapsed=\"true\"" : ""}>
@@ -94,15 +94,43 @@ function renderRepositoryName(repository: RepositorySnapshot): string {
   `;
 }
 
+// Which base the changes since the base are measured from, in words.
+function baseText({ base }: RepositorySnapshot): string {
+  if (base.mode === "unavailable" || base.mode === "dirty-worktree-only" || !base.ref) return "none found";
+  const origin = base.mode === "remote-default" ? "default branch of the remote" : "no remote default found";
+  return `${base.ref} (${origin})${base.mergeBase ? ` · ${base.mergeBase.slice(0, 7)}` : ""}`;
+}
+
+export function changedFilesText(count: number): string {
+  return count === 0 ? "No changed files" : `${count} changed ${count === 1 ? "file" : "files"}`;
+}
+
+// The repositories whose details are open: each update rewrites the pane.
+const openDetails = new Set<string>();
+
+// Rewritten only when something changed, and with keyboard focus kept on the
+// control that had it.
+function setOverviewHtml(html: string): void {
+  if (changeOverviewElement.innerHTML !== "" && renderedHtml === html) return;
+  renderedHtml = html;
+  const focused = changeOverviewElement.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
+  const selector = focused?.dataset.compareTarget ? `[data-compare-target="${focused.dataset.compareTarget}"]`
+    : focused?.dataset.repository ? `summary[data-repository="${CSS.escape(focused.dataset.repository)}"]` : null;
+  changeOverviewElement.innerHTML = html;
+  if (selector) changeOverviewElement.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+}
+let renderedHtml = "";
+
 export function renderChangeOverview() {
   const freshness = appState.repositoryFreshness;
   syncOverviewStatus(appState.repositories.length > 0);
   if (appState.repositories.length === 0) {
-    changeOverviewElement.innerHTML = `<div class="pane-empty">${freshness.status === "pending" || freshness.status === "stale"
-      ? "Loading repository data…" : "Repository data is unavailable."}</div>`;
+    setOverviewHtml(`<div class="pane-empty">${freshness.status === "pending" || freshness.status === "stale"
+      ? "Loading repository data…" : "Repository data is unavailable."}</div>`);
     return;
   }
 
+  const several = appState.repositories.length > 1;
   const sections = appState.repositories
     .map(repository => {
       const meta = repository.metadata;
@@ -117,17 +145,11 @@ export function renderChangeOverview() {
         `;
       }
 
-      // Evidence layer: the resolved base ref + mode, plus the merge-base short
-      // SHA when present. `merge-base` is shown ONLY here, never on the toggle
-      // or the compare anchor.
-      const baseLabel =
-        repository.base.ref && repository.base.mode !== "dirty-worktree-only"
-          ? `${repository.base.ref} (${baseModeLabel(repository.base.mode)})${repository.base.mergeBase ? ` · ${repository.base.mergeBase.slice(0, 7)}` : ""}`
-          : baseModeLabel(repository.base.mode);
-      // Readout anchor: the precise, portable ref the changed-files context was
-      // computed against (e.g. `vs origin/main`, `vs HEAD`) so the change set
-      // carries its meaning when read away from the toggle.
-      const compareAnchor = `vs ${repository.base.comparedAgainstRef}`;
+      // The precise, portable ref the changed files were computed against
+      // (e.g. `origin/main`, `HEAD`), so the count carries its meaning when
+      // read away from the toggle. The base's origin and merge-base are
+      // details, shown only there.
+      const compareAnchor = `compared with ${repository.base.comparedAgainstRef}`;
       const hasUntracked = repository.changedFiles.some(file => file.status.startsWith("?"));
       const untrackedIndicator = hasUntracked
         ? `<div class="untracked-indicator" data-untracked-indicator>Includes untracked files</div>`
@@ -135,22 +157,27 @@ export function renderChangeOverview() {
 
       return `
         <section class="overview-repo">
-          ${renderRepositoryName(repository)}
-          <dl class="repo-facts">
-            <div><dt>Branch</dt><dd>${escapeHtml(meta.branch ?? `detached ${meta.commitShort ?? ""}`.trim())}</dd></div>
-            <div><dt>Commit</dt><dd>${escapeHtml(meta.commitShort ?? "unknown")}</dd></div>
-            <div><dt>Status</dt><dd>${meta.dirty ? "dirty" : "clean"}</dd></div>
-            <div><dt>Base</dt><dd>${escapeHtml(baseLabel)}</dd></div>
-            <div><dt>Changes</dt><dd class="compare-anchor">${escapeHtml(compareAnchor)}</dd></div>
-          </dl>
-          ${untrackedIndicator}
+          <details class="overview-details" data-repository="${escapeHtmlAttribute(repository.id)}"${openDetails.has(repository.id) ? " open" : ""}>
+            <summary data-repository="${escapeHtmlAttribute(repository.id)}" title="Branch, commit and base">
+              <span class="overview-summary">${several ? `<b>${escapeHtml(repository.label)}:</b> ` : ""}<strong>${changedFilesText(repository.changedFiles.length)}</strong>
+                <span class="compare-anchor">${escapeHtml(compareAnchor)}</span></span>
+            </summary>
+            ${renderRepositoryName(repository)}
+            <dl class="repo-facts">
+              <div><dt>Branch</dt><dd>${escapeHtml(meta.branch ?? `detached ${meta.commitShort ?? ""}`.trim())}</dd></div>
+              <div><dt>Commit</dt><dd>${escapeHtml(meta.commitShort ?? "unknown")}</dd></div>
+              <div><dt>Uncommitted changes</dt><dd>${meta.dirty ? "yes" : "none"}</dd></div>
+              <div><dt>Base</dt><dd>${escapeHtml(baseText(repository))}</dd></div>
+            </dl>
+            ${untrackedIndicator}
+          </details>
           ${warnings}
         </section>
       `;
     })
     .join("");
 
-  changeOverviewElement.innerHTML = renderCompareTargetControl() + sections;
+  setOverviewHtml(sections + renderCompareTargetControl());
 }
 
 export function filterMembershipHasAnyPath(filter: FilesPaneFilterMembership): boolean {
@@ -299,6 +326,15 @@ async function applyCompareTargetChange(target: CompareTarget): Promise<void> {
 }
 
 export function initChangeOverviewClickHandler(): void {
+  // `toggle` does not bubble. The pane takes the height of what it now shows.
+  changeOverviewElement.addEventListener("toggle", event => {
+    const details = event.target as HTMLDetailsElement;
+    const id = details.dataset.repository;
+    if (!id || details.open === openDetails.has(id)) return;
+    if (details.open) openDetails.add(id);
+    else openDetails.delete(id);
+    schedulePaneHeightNormalization();
+  }, true);
   changeOverviewElement.addEventListener("click", event => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) {

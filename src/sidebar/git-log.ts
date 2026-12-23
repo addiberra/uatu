@@ -92,19 +92,6 @@ export function renderGitLog() {
   commitAgesRendered();
 }
 
-export function baseModeLabel(mode: RepositorySnapshot["base"]["mode"]): string {
-  switch (mode) {
-    case "remote-default":
-      return "remote default";
-    case "fallback":
-      return "fallback base";
-    case "dirty-worktree-only":
-      return "dirty worktree only";
-    case "unavailable":
-      return "base unavailable";
-  }
-}
-
 export function persistGitLogLimit() {
   try {
     presentationLocalStorage()?.setItem(GIT_LOG_LIMIT_KEY, String(appState.gitLogLimit));
