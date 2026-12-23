@@ -4,6 +4,7 @@
 // owns the closure that mutates panel state — every UI handler funnels
 // through its named methods so persistence and refit happen consistently.
 
+import { initSeparator } from "../shared/separator";
 import { appUrl } from "../shared/app-url";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
 import { mountTerminalPanel, persistTerminalToken, type TerminalPanelHandle } from "./client";
@@ -579,6 +580,8 @@ export function setupTerminalPanel(
       fullscreenButton!.setAttribute("aria-label", "Enter fullscreen");
       fullscreenButton!.setAttribute("title", "Enter fullscreen");
     }
+    // Only the normal size has a boundary to move.
+    resizer!.tabIndex = display === "normal" ? 0 : -1;
     syncViewportSizer();
   }
 
@@ -773,11 +776,16 @@ export function setupTerminalPanel(
     first: HTMLElement,
     second: HTMLElement,
   ) {
-    handle.addEventListener("pointerdown", event => {
-      event.preventDefault();
-      handle.setPointerCapture(event.pointerId);
-      const horizontal = panesContainer!.getAttribute("data-orientation") !== "vertical";
-      const start = horizontal ? event.clientX : event.clientY;
+    const minPx = 80;
+    const isHorizontal = () => panesContainer!.getAttribute("data-orientation") !== "vertical";
+    const sizeOf = (pane: HTMLElement) => {
+      const rect = pane.getBoundingClientRect();
+      return isHorizontal() ? rect.width : rect.height;
+    };
+
+    // One resize of the pair, by pointer or keyboard: the returned step moves
+    // the boundary by `delta` pixels from where it was when the resize began.
+    function startResize(): (delta: number) => void {
       // Snapshot every pane's current size and freeze the ones NOT being
       // dragged. Without this freeze, panes that still have the default
       // `flex: 1 1 0` participate in flexbox redistribution and shrink/grow
@@ -791,19 +799,12 @@ export function setupTerminalPanel(
       const absorber = allPanes[allPanes.length - 1] ?? null;
       for (const pane of allPanes) {
         if (pane === first || pane === second || pane === absorber) continue;
-        const rect = pane.getBoundingClientRect();
-        const size = horizontal ? rect.width : rect.height;
-        pane.style.flex = `0 1 ${size}px`;
+        pane.style.flex = `0 1 ${sizeOf(pane)}px`;
       }
-      // Re-measure on pointerdown so we always work from current sizes,
+      // Re-measure at the start so we always work from current sizes,
       // even if a sibling resizer already locked some panes.
-      const firstRect = first.getBoundingClientRect();
-      const secondRect = second.getBoundingClientRect();
-      const startFirst = horizontal ? firstRect.width : firstRect.height;
-      const startSecond = horizontal ? secondRect.width : secondRect.height;
-      const total = startFirst + startSecond;
-      const minPx = 80;
-      document.body.classList.add("is-resizing-terminal");
+      const startFirst = sizeOf(first);
+      const total = startFirst + sizeOf(second);
 
       function applySizes(nextFirst: number, nextSecond: number) {
         first.style.flex = `0 1 ${nextFirst}px`;
@@ -819,13 +820,22 @@ export function setupTerminalPanel(
         }
       }
 
-      function onMove(ev: PointerEvent) {
-        const now = horizontal ? ev.clientX : ev.clientY;
-        const delta = now - start;
+      return delta => {
         const nextFirst = Math.max(minPx, Math.min(total - minPx, startFirst + delta));
-        const nextSecond = total - nextFirst;
-        applySizes(nextFirst, nextSecond);
+        applySizes(nextFirst, total - nextFirst);
         fitAll();
+      };
+    }
+
+    handle.addEventListener("pointerdown", event => {
+      event.preventDefault();
+      handle.setPointerCapture(event.pointerId);
+      const horizontal = isHorizontal();
+      const start = horizontal ? event.clientX : event.clientY;
+      const resizeBy = startResize();
+      document.body.classList.add("is-resizing-terminal");
+      function onMove(ev: PointerEvent) {
+        resizeBy((horizontal ? ev.clientX : ev.clientY) - start);
       }
       function onUp(ev: PointerEvent) {
         try {
@@ -839,6 +849,17 @@ export function setupTerminalPanel(
       }
       document.addEventListener("pointermove", onMove);
       document.addEventListener("pointerup", onUp);
+    });
+
+    initSeparator(handle, {
+      panel: first,
+      orientation: () => (isHorizontal() ? "vertical" : "horizontal"),
+      grows: () => 1,
+      range: () => {
+        const now = sizeOf(first);
+        return { now, min: Math.min(now, minPx), max: Math.max(now, now + sizeOf(second) - minPx) };
+      },
+      resizeTo: value => startResize()(value - sizeOf(first)),
     });
   }
 
@@ -1734,12 +1755,7 @@ export function setupTerminalPanel(
       if (holdFocus) {
         focusPaneWhenReady = false;
       } else if (focusOnShow) {
-        const entry = activePaneId ? panes.get(activePaneId) : undefined;
-        if (entry) {
-          entry.handle.focus();
-        } else {
-          focusPaneWhenReady = true;
-        }
+        focusActivePane();
       }
     } else {
       panel!.setAttribute("hidden", "");
@@ -1771,6 +1787,12 @@ export function setupTerminalPanel(
     if (persist) writeTerminalVisiblePreference(visible);
   }
 
+  function focusActivePane() {
+    const entry = activePaneId ? panes.get(activePaneId) : undefined;
+    if (entry) entry.handle.focus();
+    else focusPaneWhenReady = true;
+  }
+
   function toggleVisible() {
     if (touchModeNow()) {
       // Hardware-keyboard toggle on a touch device: tabs own terminal
@@ -1779,6 +1801,15 @@ export function setupTerminalPanel(
       return;
     }
     const visible = !panel!.hasAttribute("hidden");
+    // A minimized terminal is not in view: the toggle brings it back, with
+    // the cursor in it, instead of taking its strip away too.
+    if (effectiveDisplayMode() === "minimized") {
+      setDisplayMode("normal");
+      if (visible) {
+        focusActivePane();
+        return;
+      }
+    }
     setVisible(!visible, true, true);
   }
 
@@ -2048,12 +2079,39 @@ export function setupTerminalPanel(
     document.addEventListener("pointerup", onUp);
   });
 
+  const syncResizer = initSeparator(resizer, {
+    panel,
+    orientation: () => (effectiveDock() === "bottom" ? "horizontal" : "vertical"),
+    // The panel is below or right of the line: moving the line up or left
+    // makes it larger.
+    grows: () => -1,
+    range: () => {
+      if (panel!.hasAttribute("hidden") || effectiveDisplayMode() !== "normal") return null;
+      const rect = panel!.getBoundingClientRect();
+      return effectiveDock() === "bottom"
+        ? { now: rect.height, min: clampTerminalHeight(0), max: clampTerminalHeight(Infinity) }
+        : { now: rect.width, min: clampTerminalWidth(0), max: clampTerminalWidth(Infinity) };
+    },
+    resizeTo: value => {
+      if (effectiveDock() === "bottom") {
+        state = { ...state, bottomHeight: clampTerminalHeight(value) };
+        document.documentElement.style.setProperty("--terminal-panel-height", `${state.bottomHeight}px`);
+      } else {
+        state = { ...state, rightWidth: clampTerminalWidth(value) };
+        document.documentElement.style.setProperty("--terminal-panel-width", `${state.rightWidth}px`);
+      }
+      persistState();
+      fitAll();
+    },
+  });
+
   // Re-evaluate the right-dock fallback on viewport changes (rotation
   // crosses the width breakpoint), so users who resize mid-session don't
   // get stuck with an unusable layout.
   window.addEventListener("resize", () => {
     applyDockToDom();
     applyDisplayModeToDom();
+    syncResizer();
     // The split announces a resize from inside the viewport's own event when
     // a keyboard closes, and it hears that event before this panel's sizer
     // does: the height written is still the one under the keyboard. Fitted

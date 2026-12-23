@@ -136,7 +136,7 @@ test.describe("terminal close confirmation", () => {
 
     // Nothing left to lose: the pane closes without the confirmation modal,
     // and the panel hides because there are no panes left.
-    await page.locator(".terminal-pane-close").click();
+    await page.locator("#terminal-close").click();
     await expect(page.locator(".terminal-pane")).toHaveCount(0);
     await expect(page.locator("#terminal-panel")).toBeHidden();
     await expect(page.locator("#terminal-confirm")).toBeHidden();
