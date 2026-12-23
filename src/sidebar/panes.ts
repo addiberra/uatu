@@ -109,11 +109,24 @@ export function revealPane(id: PaneId): void {
 }
 
 export function initSidebarPanes() {
-  panelsToggleElement.addEventListener("click", () => {
-    const expanded = panelsToggleElement.getAttribute("aria-expanded") === "true";
-    panelsToggleElement.setAttribute("aria-expanded", String(!expanded));
-    panelsMenuElement.hidden = expanded;
-  });
+  const setMenuOpen = (open: boolean) => {
+    panelsToggleElement.setAttribute("aria-expanded", String(open));
+    panelsMenuElement.hidden = !open;
+  };
+  panelsToggleElement.addEventListener("click", () => setMenuOpen(panelsToggleElement.getAttribute("aria-expanded") !== "true"));
+  // The menu closes on Escape, giving focus back to its button, and on a
+  // press anywhere else. Capture: no surface may swallow either first.
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || panelsMenuElement.hidden) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuOpen(false);
+    panelsToggleElement.focus();
+  }, true);
+  document.addEventListener("pointerdown", event => {
+    const control = panelsToggleElement.parentElement;
+    if (!panelsMenuElement.hidden && !control?.contains(event.target as Node)) setMenuOpen(false);
+  }, true);
 
   panelsMenuElement.addEventListener("change", event => {
     const target = event.target;
@@ -499,18 +512,25 @@ function measureStackFit(): StackFit | null {
     return null;
   }
 
+  const growId = paneIdToGrow() ?? visibleExpanded.at(-1)!.id;
   return {
     panes: visibleExpanded.map(pane => ({
       id: pane.id,
       element: pane.element,
       request: {
         id: pane.id,
-        requested: pane.state.height ?? pane.element.getBoundingClientRect().height,
+        // A pane the reader has not sized asks for what its content needs
+        // (Change Overview), or, for the pane that grows, only its minimum:
+        // the spare height is its own anyway.
+        requested: pane.state.height
+          ?? (pane.id === growId ? 0
+            : pane.id === "change-overview" ? paneContentHeight(pane.element)
+            : pane.element.getBoundingClientRect().height),
         minimum: paneMinimumHeight(pane.element),
       },
     })),
     available,
-    growId: paneIdToGrow() ?? visibleExpanded.at(-1)!.id,
+    growId,
   };
 }
 
@@ -571,6 +591,24 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
   };
 }
 
+// The height at which a pane shows all of its body without scrolling: its
+// header and resizer plus the body's own content. Folded to nothing first, so
+// the body's scroll height is its content however tall the pane is now.
+function paneContentHeight(pane: HTMLElement): number {
+  const body = pane.querySelector<HTMLElement>(":scope > .pane-body");
+  if (!body) return pane.getBoundingClientRect().height;
+  const flex = pane.style.flex;
+  const scrollTop = body.scrollTop;
+  pane.style.flex = "0 0 0px";
+  const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, :scope > .pane-resizer"))
+    .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0);
+  const content = body.scrollHeight;
+  pane.style.flex = flex;
+  body.scrollTop = scrollTop;
+  // The pane's own border.
+  return Math.ceil(chrome + content) + 1;
+}
+
 // The smallest height an expanded pane may take: its fixed chrome (header
 // and any toolbar) plus a few rows of content. Every pane follows the same
 // rule, for the stack allocation and for both resize gestures.
@@ -581,6 +619,9 @@ function paneMinimumHeight(pane: HTMLElement): number {
 }
 
 export function renderPanelsMenu() {
+  // A toggled checkbox is rewritten with the list; keyboard focus stays on it.
+  const focused = panelsMenuElement.contains(document.activeElement)
+    ? (document.activeElement as HTMLInputElement).value : null;
   panelsMenuElement.innerHTML = ALL_PANE_DEFS.map(pane => {
     const checked = appState.panes[pane.id].visible ? " checked" : "";
     return `
@@ -590,6 +631,7 @@ export function renderPanelsMenu() {
       </label>
     `;
   }).join("");
+  if (focused !== null) panelsMenuElement.querySelector<HTMLInputElement>(`input[value="${focused}"]`)?.focus();
 }
 
 function isPaneId(value: string): value is PaneId {

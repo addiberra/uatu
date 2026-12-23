@@ -2298,6 +2298,8 @@ preview engine holds no DOM references across a swap and re-indexes on a scoped
 ⌘F is scoped to a surface; **⇧⌘F is not**. That asymmetry is deliberate and
 matches VS Code: the tree is not a surface you can be "in", so project search
 means the same thing pressed from the document, the terminal, or anywhere else.
+The sidebar's **Search in files** control opens the same pane, which the default
+pane set hides.
 
 The corpus costs almost nothing to assemble. `getSession().getRoots()` already
 holds every watched document, ignore-filtered (`.gitignore` + `.uatu.json`),

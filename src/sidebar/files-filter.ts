@@ -7,7 +7,7 @@
 import { primaryCompareBaseLabel } from "./change-overview";
 import { appState, type FilesPaneFilter } from "../shell/state";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
-import { renderSidebar } from "./shell";
+import { focusFirstFileMatch, openFirstFileMatch, renderSidebar } from "./shell";
 import { initIgnoredVisibilityControl } from "./ignored-visibility";
 import { initMediaBrowsing } from "./media-browsing";
 
@@ -91,6 +91,12 @@ export function initFilesPaneFilterControls(): void {
     setTimeout(() => { if (!query.value && document.activeElement !== query) setOpen(false); }, 0);
   });
   query.addEventListener("keydown", event => {
+    if (query.value && !event.isComposing && (event.key === "ArrowDown" || event.key === "Enter")) {
+      event.preventDefault();
+      if (event.key === "Enter") openFirstFileMatch();
+      else focusFirstFileMatch();
+      return;
+    }
     if (event.key === "Escape" && !query.value) { setOpen(false); toggle.focus(); }
   });
 }

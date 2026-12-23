@@ -21,6 +21,7 @@ import {
 } from "./search-model";
 import { setSidebarCollapsed } from "./shell";
 import { revealFilesSurface } from "../shell/tab-bar";
+import { detectIsMac } from "../terminal/clipboard";
 import { revealPane } from "./panes";
 import { openSearchResult } from "./search-open";
 import { isDocumentVisible } from "../shared/file-visibility";
@@ -388,7 +389,9 @@ function renderResults(): void {
             // wrong wherever a toggle excludes a literal occurrence — a
             // whole-word `cat` in `catapult cat` is match one but literal two.
             ` data-match="${escapeHtmlAttribute(matchText)}" data-occurrence="${match.ordinal}"` +
-            ` data-total="${match.literalTotal}">` +
+            ` data-total="${match.literalTotal}"` +
+            // A hit read on its own says which file it is in.
+            ` aria-label="${escapeHtmlAttribute(`${displayPath}, line ${match.line}: ${line.text.trim()}`)}">` +
             `<span class="search-hit-line">${match.line}</span>` +
             `<span class="search-hit-text">${lead}${before}<mark>${hit}</mark>${after}${tail}</span>` +
             `</button>`
@@ -398,7 +401,7 @@ function renderResults(): void {
       return (
         `<div class="search-file">` +
         `<div class="search-file-path" title="${escapeHtml(displayPath)}">` +
-        `${escapeHtml(displayPath)}` +
+        `<span class="search-file-name"><bdi dir="ltr">${escapeHtml(displayPath)}</bdi></span>` +
         `<span class="search-file-count">${result.matches.length}</span>` +
         `</div>${rows}</div>`
       );
@@ -584,6 +587,11 @@ export function noteSearchCorpusChange(): void {
 
 // Boot-time wiring. Called once by app.ts.
 export function initSearchPane(): void {
+  const opener = document.querySelector<HTMLButtonElement>("#sidebar-search");
+  if (opener) {
+    opener.title = `Search in files (${detectIsMac() ? "⇧⌘F" : "Ctrl+Shift+F"})`;
+    opener.addEventListener("click", () => openSearchPane());
+  }
   queryInput.addEventListener("input", scheduleSearch);
   queryInput.addEventListener("keydown", event => {
     if (event.key === "Escape") {
@@ -591,9 +599,15 @@ export function initSearchPane(): void {
       queryInput.blur();
       return;
     }
+    const first = resultsElement.querySelector<HTMLButtonElement>(".search-hit");
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      resultsElement.querySelector<HTMLButtonElement>(".search-hit")?.focus();
+      first?.focus();
+    } else if (event.key === "Enter" && first && debounceHandle === null && !event.isComposing) {
+      // Not while a newer query is still waiting to be sent: the rows are
+      // the previous one's.
+      event.preventDefault();
+      activate(first);
     }
   });
   caseToggle.addEventListener("click", () => toggleOption("caseSensitive"));

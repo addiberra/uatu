@@ -461,18 +461,19 @@ test.describe("touch tab navigation", () => {
     const startOverview = (await overviewPane.boundingBox())?.height ?? 0;
     expect(startOverview).toBeGreaterThan(100);
 
-    // Drag the Files header upward: Change Overview shrinks, Files grows.
+    // Drag the Files header downward: Change Overview grows, Files shrinks.
+    // (It starts at its content's height, here the pane minimum.)
     const headerBox = await filesHeader.boundingBox();
     const startX = (headerBox?.x ?? 0) + 60;
     const startY = (headerBox?.y ?? 0) + (headerBox?.height ?? 0) / 2;
     await page.mouse.move(startX, startY);
     await page.mouse.down();
-    await page.mouse.move(startX, startY - 100, { steps: 8 });
+    await page.mouse.move(startX, startY + 100, { steps: 8 });
     await page.mouse.up();
     const endOverview = (await overviewPane.boundingBox())?.height ?? 0;
-    expect(endOverview).toBeLessThan(startOverview - 40);
+    expect(endOverview).toBeGreaterThan(startOverview + 40);
     const stored = JSON.parse((await readStoredValue(page, "uatu:sidebar-panes")) ?? "{}");
-    expect(stored["change-overview"]?.height).toBeLessThan(startOverview - 40);
+    expect(stored["change-overview"]?.height).toBeGreaterThan(startOverview + 40);
 
     // Double-tap collapses, persisted like the − button; again expands.
     const header = overviewPane.locator(".pane-header");
@@ -498,7 +499,7 @@ test.describe("touch tab navigation", () => {
     // Files' header is the boundary under Change Overview: drag it down for
     // a taller Change Overview than the short window can give it.
     const filesHeader = page.locator('[data-pane-id="files"] .pane-header');
-    await (await startDrag(page, filesHeader, 80)).release();
+    await (await startDrag(page, filesHeader, 140)).release();
     await page.setViewportSize({ width: 1194, height: 800 });
     await expect.poll(async () => (await measurePanes(page))["change-overview"]!.height).toBeLessThan(250);
     const fitted = await measurePanes(page);
@@ -519,7 +520,7 @@ test.describe("touch tab navigation", () => {
     await drag.release();
     expectOthersUnchanged(pressed, await measurePanes(page), []);
 
-    await page.setViewportSize({ width: 1194, height: 640 });
+    await page.setViewportSize({ width: 1194, height: 590 });
     await expect.poll(async () => (await measurePanes(page)).files!.height).toBeLessThan(pressed.files!.height - 20);
     const squeezed = await measurePanes(page);
     const storedBefore = await storedPaneHeights(page);

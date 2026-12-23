@@ -288,6 +288,13 @@
           </button>
         </div>
 
+        <div class="sidebar-tools-row">
+        <!-- Project search (sidebar/search-pane.ts): opens and focuses the
+             Search pane, which the lean default pane set leaves hidden. -->
+        <button id="sidebar-search" class="terminal-toggle-button sidebar-search-button" type="button" aria-label="Search in files" title="Search in files (Ctrl+Shift+F)">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
+          <span class="terminal-toggle-label">Search in files</span>
+        </button>
         <div class="sidebar-terminal-row" hidden>
           <button
             id="terminal-toggle"
@@ -309,6 +316,7 @@
             <span class="terminal-toggle-label">Terminal</span>
             <kbd class="terminal-toggle-kbd" aria-hidden="true">⌃`</kbd>
           </button>
+        </div>
         </div>
 
         <div class="sidebar-body pane-stack">
@@ -416,9 +424,9 @@
                   <button id="files-query-clear" type="button" aria-label="Clear filename filter" title="Clear filename filter">×</button>
                 </div>
               </div>
+              <p id="tree-empty-message" class="tree-empty" hidden>No files found in the watched roots.</p>
               <div id="tree" class="tree"></div>
               <div id="recent-files" class="recent-files" hidden></div>
-              <p id="tree-empty-message" class="tree-empty" hidden>No files found in the watched roots.</p>
             </div>
             <div class="pane-resizer" data-pane-resizer="files" role="separator" aria-orientation="horizontal" aria-label="Resize Files"></div>
           </section>
