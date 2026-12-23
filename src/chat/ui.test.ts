@@ -4967,6 +4967,8 @@ describe("chat reversible-history composer", () => {
         expect(input.value).toBe("Other conversation draft");
         expect(document.querySelector("#chat-action-feedback")!.textContent).not.toContain("withdrawal");
         expect(mutations).toBe(1);
+        // The settled read schedules frames; the DOM globals go when the case ends.
+        for (let frame = 0; frame < 4; frame += 1) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
         return;
       }
       await waitUntil(() => document.querySelector("#chat-action-feedback")!.textContent!.includes("withdrawal still unconfirmed"));
@@ -5096,6 +5098,8 @@ describe("chat reversible-history composer", () => {
         expect(document.querySelector("#chat-attachments")!.textContent).toContain("private-new.png");
         expect(document.querySelector('[data-model-value="test/B"]')!.getAttribute("aria-pressed")).toBe("true");
         if (outcome.startsWith("refused") || outcome === "programmer-error") expect(document.querySelector("#chat-action-feedback")!.textContent).not.toContain("withdrawal");
+        // The settled read schedules frames; the DOM globals go when the case ends.
+        for (let frame = 0; frame < 4; frame += 1) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
       } finally { window.dispatchEvent(new window.Event("pagehide")); }
     });
   }
