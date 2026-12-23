@@ -3592,20 +3592,21 @@ dialog[data-worktree-dialog]::backdrop {
   color: rgba(230, 237, 243, 0.55);
 }
 
-/* The header's own width arranges it, not the window's: the sidebar, Chat and
-   a right-docked terminal all narrow the preview.
+/* Two rows: the title beside the toolbar, then the path and the facts across
+   the whole width, so a preview narrowed by Chat keeps its height. The header's
+   own width arranges it, not the window's: the sidebar, Chat and a right-docked
+   terminal all narrow the preview.
    shell/preview-header-width.ts stamps it as data-width; see the rules after .preview-toolbar. */
 .preview-header {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem 1.25rem;
+  gap: 0.2rem 1.25rem;
   position: sticky;
   top: 0;
   z-index: 2;
-  --preview-header-pad: 1.1rem;
-  padding: 1.1rem 1.75rem 0.95rem;
+  --preview-header-pad: 0.75rem;
+  padding: 0.75rem 1.75rem 0.7rem;
   margin: 0 -1.75rem;
   isolation: isolate;
 }
@@ -3629,20 +3630,40 @@ dialog[data-worktree-dialog]::backdrop {
 }
 
 .preview-heading {
-  flex: 1 1 0;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.2rem;
+  display: contents;
 }
 
-.preview-heading .eyebrow {
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
-  color: var(--text-subtle);
-  font-size: 0.7rem;
-  font-weight: 600;
+.preview-heading > h2,
+.preview-details {
+  min-width: 0;
+}
+
+.preview-details {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+}
+
+/* The facts stay whole; the path's folders give way to them. */
+.preview-details > .preview-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.preview-header:not([data-width]) .file-facts-strip {
+  flex: none;
+  max-width: 100%;
+}
+
+.preview-header:not([data-width]) .file-facts-author {
+  max-width: 8rem;
+}
+
+/* A notice beside the path takes what it needs; the facts go below it. */
+.preview-details:has(.preview-reload-notice:not([hidden])) {
+  flex-wrap: wrap;
 }
 
 .preview-heading h2 {
@@ -3677,7 +3698,7 @@ dialog[data-worktree-dialog]::backdrop {
 }
 
 .preview-path-folders { flex: 0 1000 auto; }
-.preview-path-name { flex: 0 1 auto; }
+.preview-path-name { flex: none; max-width: 100%; }
 
 .preview-file {
   display: flex;
@@ -3939,11 +3960,22 @@ dialog[data-worktree-dialog]::backdrop {
 /* Beside the heading the toolbar is as wide as its fullest set of controls,
    so the view chooser stays put while the controls after it come and go. */
 .preview-header:not([data-width]) .preview-toolbar:has(#view-control:not([hidden])) {
-  min-width: min(20rem, 100%);
+  min-width: 20rem;
 }
 
 .preview-header:not([data-width]) .preview-toolbar:has(#view-rendered[hidden]) {
-  min-width: min(15.1rem, 100%);
+  min-width: 15.1rem;
+}
+
+/* With the text size, and the larger buttons a finger gets. */
+@media (pointer: coarse) {
+  .preview-header:not([data-width]) .preview-toolbar:has(#view-control:not([hidden])) {
+    min-width: 27rem;
+  }
+
+  .preview-header:not([data-width]) .preview-toolbar:has(#view-rendered[hidden]) {
+    min-width: 22.3rem;
+  }
 }
 
 .preview-header:not([data-width]) #preview-action-bar {
@@ -3959,23 +3991,30 @@ dialog[data-worktree-dialog]::backdrop {
   display: none;
 }
 
-/* Too narrow for the heading beside the toolbar: the toolbar takes a row of
-   its own, and the heading keeps to what fits on a line. */
-.preview-header[data-width] :is(.preview-heading, .preview-toolbar) {
-  flex: 1 1 100%;
+/* Too narrow for the title beside the toolbar: one column, with a row each for
+   the title, the path, the facts and the toolbar. */
+.preview-header[data-width] {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0.6rem;
+}
+
+.preview-header[data-width] .preview-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+}
+
+.preview-header[data-width] .preview-details {
+  grid-area: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .preview-header[data-width] .preview-toolbar {
   flex-wrap: wrap;
 }
 
-/* The text-size buttons do not reach a diff, and its change buttons need the
-   room on a phone. Nothing else in their bar serves a diff. */
-.preview-toolbar:has(#diff-navigation:not([hidden])) #preview-action-bar {
-  display: none;
-}
-
-.preview-header[data-width] :is(.eyebrow, .file-facts-sha, .file-facts-sep:has(+ .file-facts-sha)) {
+.preview-shell[data-pane] :is(.file-facts-sha, .file-facts-sep:has(+ .file-facts-sha)) {
   display: none;
 }
 
@@ -4694,8 +4733,8 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .preview {
-  margin-top: 1.4rem;
-  padding: 45px;
+  margin-top: 0.75rem;
+  padding: 2rem 45px 45px;
   border-radius: 1rem;
   background: var(--surface);
   border: 1px solid var(--border-soft);
@@ -4955,7 +4994,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 /* A block that scrolls sideways fades at the edge it goes on behind
    (shared/overflow-cue.ts stamps the sides). */
 .overflow-cue:is([data-overflow-start], [data-overflow-end]) {
-  --overflow-cue-size: 2.5rem;
+  --overflow-cue-size: 24px;
   mask-image: linear-gradient(
     to right,
     transparent,
@@ -4973,18 +5012,30 @@ html[data-ui-mode="touch"] .tree-empty-action {
   --overflow-cue-end: var(--overflow-cue-size);
 }
 
-/* A whole file is too tall a box to mask, which paints it as one layer: its
-   edge is a shade behind the code instead. */
+/* A whole file is too tall a box to mask, which paints it as one layer: the
+   same fade lies over its edges, in the block's own colour. */
 .preview pre.uatu-source-pre > .overflow-cue:is([data-overflow-start], [data-overflow-end]) {
-  --overflow-cue-size: 1rem;
-  --overflow-cue-shade: light-dark(rgba(36, 41, 47, 0.16), rgba(0, 0, 0, 0.6));
   mask-image: none;
-  background-image:
-    linear-gradient(to right, var(--overflow-cue-shade), transparent),
-    linear-gradient(to left, var(--overflow-cue-shade), transparent);
-  background-position: left, right;
-  background-size: var(--overflow-cue-start, 0px) 100%, var(--overflow-cue-end, 0px) 100%;
-  background-repeat: no-repeat;
+}
+
+.preview pre.uatu-source-pre:has(> .overflow-cue[data-overflow-start])::before,
+.preview pre.uatu-source-pre:has(> .overflow-cue[data-overflow-end])::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  pointer-events: none;
+}
+
+.preview pre.uatu-source-pre::before {
+  left: 0;
+  background: linear-gradient(to left, transparent, var(--surface-subtle));
+}
+
+.preview pre.uatu-source-pre::after {
+  right: 0;
+  background: linear-gradient(to right, transparent, var(--surface-subtle));
 }
 
 /* Per-line gutter. Each source line is a `.uatu-cl` block; its number is drawn
@@ -5059,6 +5110,8 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .code-copy {
+  /* Over the fade of a line that goes on. */
+  z-index: 1;
   min-height: 24px;
   position: absolute;
   top: 0.5rem;
@@ -5377,6 +5430,15 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 .media-zoom-button:focus-visible {
   outline-offset: -2px;
+}
+
+/* A diagram draws to its edges: its toolbar stands on the frame's top edge,
+   over the drawing's own margin and the gap above it. It still touches the
+   frame, as below. */
+.preview .media-zoom-frame:has(> .media-zoom-clip > .mermaid-trigger):not(.is-compact, .is-touch-zoomed) > .media-zoom-toolbar {
+  top: auto;
+  right: 0;
+  bottom: calc(100% - 6px);
 }
 
 /* Narrow media (src/zoom/inline.ts marks it compact): the toolbar sits just
@@ -6108,13 +6170,12 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 :where(.preview-shell[data-pane="medium"]) .preview-header {
-  --preview-header-pad: 0.85rem;
-  padding: 0.85rem 1rem;
+  padding: 0.75rem 1rem 0.7rem;
   margin: 0 -1rem;
 }
 
 :where(.preview-shell[data-pane="medium"]) .preview {
-  padding: 1.25rem;
+  padding: 2rem 1.25rem 1.25rem;
 }
 
 /* Sidebar row holding the Follow switch. Mirrors the terminal row's
@@ -6155,23 +6216,20 @@ html[data-ui-mode="touch"] .tree-empty-action {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.view-segment:hover:not(.is-active) {
+.view-segment:hover:not(.is-active, .is-shown) {
   color: var(--text-strong);
   background: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.06));
 }
 
+/* In a split both views are on screen, and both are marked. */
 .view-segment.is-active,
+.view-segment.is-shown,
 .wrap-control .view-segment[aria-pressed="true"] {
   background: var(--segment-selected-bg);
   color: var(--segment-selected-fg);
   box-shadow: var(--segment-selected-shadow);
 }
 
-/* Both views of a split are on screen: marked, but neither is the choice. */
-.view-segment.is-shown {
-  color: var(--text-strong);
-  background: light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.09));
-}
 
 /* The view chooser's active segment is non-interactive (it's already
    selected), but the Wrap toggle stays clickable in its pressed state so
@@ -6588,6 +6646,10 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   box-sizing: border-box;
 }
 
+:where(.preview-shell[data-pane="medium"]) .preview-pane {
+  padding: 1.25rem;
+}
+
 /* Both pane bodies inherit the .markdown-body typography rules from the
    underlying .preview classes; we re-apply selectively so split panes
    render identically to the single-view body. */
@@ -6801,7 +6863,7 @@ html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-
   /* Top offset sets it apart from the pinned preview header;
      bottom margin stays tight so the toolbar visually attaches to the
      preview card it controls. */
-  margin: 1rem 0 0.25rem;
+  margin: 0.75rem 0 0;
   /* Enlarged text: the choices take a second row, whole. */
   flex-wrap: wrap;
   max-width: 100%;
@@ -6888,7 +6950,7 @@ html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions 
   border: 1px solid var(--border-soft);
   border-radius: 0.35rem;
   font-family: var(--mono-font-family);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem * var(--preview-text-scale, 1));
   line-height: 1.45;
   overflow-x: auto;
   white-space: pre;
@@ -7063,19 +7125,10 @@ html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions 
   font-size: calc(16px * var(--preview-text-scale, 1));
 }
 
-/* Preview header: below this width one flex row cannot hold the heading and
-   the toolbar (the toolbar is flex-shrink: 0 by design — its segmented
-   labels ARE the control), so the header becomes a column with the toolbar
-   wrapping on its own row. The pane's width decides, not the window's or the
-   pointer. Sticky positioning is untouched. */
-:where(.preview-shell[data-pane="narrow"]) .preview-header {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.6rem;
-}
-
-:where(.preview-shell[data-pane="narrow"]) .preview-toolbar {
-  flex-wrap: wrap;
+/* A diff's rows live in Pierre's shadow root, which reads its size here. */
+.preview diffs-container {
+  --diffs-font-size: calc(13px * var(--preview-text-scale, 1));
+  --diffs-line-height: calc(20px * var(--preview-text-scale, 1));
 }
 
 /* Desktop chat panel (chat-side-panel change): Preview and Chat are
@@ -13830,7 +13883,7 @@ html[data-ui-mode="touch"] diffs-container {
   /* Slimmer "N unmodified lines" rows and gaps around them. */
   --diffs-gap-block: 4px;
   --uatu-diff-separator-height: 24px;
-  --uatu-diff-number-size: 0.7rem;
+  --uatu-diff-number-size: calc(0.7rem * var(--preview-text-scale, 1));
   --uatu-diff-number-pad-start: 0.7ch;
   --uatu-diff-number-pad-end: 0.5ch;
   --uatu-diff-number-gap: 0.9ch;
@@ -13839,7 +13892,7 @@ html[data-ui-mode="touch"] diffs-container {
   --diffs-min-number-column-width: 1ch;
 }
 :where(.preview-shell[data-pane="narrow"]) diffs-container {
-  --uatu-diff-number-size: 0.7rem;
+  --uatu-diff-number-size: calc(0.7rem * var(--preview-text-scale, 1));
   --uatu-diff-number-pad-start: 0.7ch;
   --uatu-diff-number-pad-end: 0.5ch;
   --uatu-diff-number-gap: 0.9ch;
@@ -13854,6 +13907,7 @@ html[data-ui-mode="touch"] diffs-container {
    and tighter gutters. */
 :where([data-pane="narrow"]).preview-shell { padding: 0 0.75rem 1rem; --uatu-ln-gap: 0.9rem; }
 :where(.preview-shell[data-pane="narrow"]) .preview-header { --preview-header-pad: 0.7rem; padding: 0.7rem 0.75rem 0.6rem; margin: 0 -0.75rem; }
+:where(.preview-shell[data-pane="narrow"]) .preview-pane { padding: 0.75rem 0; }
 :where(.preview-shell[data-pane="narrow"]) .preview { margin-top: 0.75rem; padding: 0; border: 0; border-radius: 0; background: none; }
 
 /* A desktop-layout window narrowed to phone width with a preview open

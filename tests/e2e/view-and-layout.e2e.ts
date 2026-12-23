@@ -3,6 +3,7 @@ import { promises as fs } from "node:fs";
 
 import { workspacePath } from "./config";
 import { openTreeFile, treeRow } from "./tree-helpers";
+import { afterAnimationFrames } from "./sync-helpers";
 import { standardBeforeEach } from "./fixtures";
 import { captureScreenshot } from "./evidence";
 import type { StatePayload } from "../../src/shared/types";
@@ -369,8 +370,8 @@ test("A same-document reload whose retries all fail keeps the render and offers 
   // Chat or a right-docked terminal can leave the preview heading narrower
   // than the notice without the header stacking. The notice wraps inside the
   // heading instead of running past it, and Retry stays inside too.
-  const narrow = await page.addStyleTag({ content: ".preview-heading { width: 150px; max-width: 150px; }" });
-  const heading = (await page.locator(".preview-heading").boundingBox())!;
+  const narrow = await page.addStyleTag({ content: ".preview-details { width: 150px; }" });
+  const heading = (await page.locator(".preview-details").boundingBox())!;
   for (const part of [notice, retry]) {
     const box = (await part.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(heading.x + heading.width + 0.5);
@@ -1077,13 +1078,13 @@ test("the preview header never overlaps itself, however narrow the preview", asy
       await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
       const problems = await page.locator(".preview-header").evaluate(header => {
         const box = (element: Element) => element.getBoundingClientRect();
-        const heading = box(header.querySelector(".preview-heading")!);
+        const headings = ["#preview-title", ".preview-details"].map(selector => box(header.querySelector(selector)!));
         const toolbar = box(header.querySelector(".preview-toolbar")!);
         const found: string[] = [];
-        if (heading.bottom > toolbar.top + 0.5 && heading.right > toolbar.left + 0.5) found.push("the toolbar overlaps the heading");
+        if (headings.some(row => row.bottom > toolbar.top + 0.5 && row.top < toolbar.bottom - 0.5 && row.right > toolbar.left + 0.5)) found.push("the toolbar overlaps the heading");
         const edge = box(header).right;
         for (const element of header.querySelectorAll("h2, .preview-file > *, .file-facts-strip > *, .preview-toolbar > *")) {
-          if (box(element).width > 0 && box(element).right > edge + 0.5) found.push(`${element.id || element.className} passes the header's edge`);
+          if (box(element).width > 0 && box(element).right > edge + 0.5) found.push(`${element.id || element.className || element.textContent} passes the header's edge`);
         }
         // The name is what identifies the file: the folders shorten first.
         const [folders, name] = [".preview-path-folders", ".preview-path-name"].map(selector => header.querySelector<HTMLElement>(selector)!);
@@ -1095,4 +1096,77 @@ test("the preview header never overlaps itself, however narrow the preview", asy
     }
     await captureScreenshot(page, testInfo, `header-${width}`);
   }
+});
+
+test("every header control stays inside the preview in Stacked, and both shown views are marked", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [800, 700], [390, 844], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const layout of ["single", "split-v"]) {
+      await page.locator(`.uatu-layout-toolbar [data-layout-value="${layout}"]`).click();
+      await expect(page.locator(`.uatu-layout-toolbar [data-layout-value="${layout}"]`)).toHaveAttribute("aria-checked", "true");
+      await expect(page.locator("#preview.is-split")).toHaveCount(layout === "single" ? 0 : 1);
+      const outside = await page.locator(".preview-header").evaluate(header => {
+        const pane = header.closest(".preview-shell")!.getBoundingClientRect();
+        return [...header.querySelectorAll("button")].filter(button => button.checkVisibility()).filter(button => {
+          const box = button.getBoundingClientRect();
+          return box.left < pane.left || box.right > pane.right + 0.5;
+        }).map(button => button.id).concat(header.scrollWidth > header.clientWidth ? ["header"] : []);
+      });
+      expect(outside, `${layout} at ${width}px`).toEqual([]);
+    }
+    await expect(page.locator("#view-control .is-shown")).toHaveText(["Rendered", "Source"]);
+    // Polled: the segments change colour in a short transition.
+    await expect.poll(() => page.evaluate(() => {
+      const [shown, chosen] = ["#view-source", '[data-layout-value="split-v"]'].map(selector => getComputedStyle(document.querySelector(selector)!).backgroundColor);
+      return shown === chosen;
+    })).toBe(true);
+  }
+});
+
+test("opening and closing Chat keeps the header's height, and its first frame is its last", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator("#preview h1")).toBeVisible();
+  // The window's own resize has to be over: this is about Chat's.
+  await expect.poll(() => page.locator(".work-row").evaluate(row => row.clientWidth)).toBeGreaterThan(1100);
+  await afterAnimationFrames(page);
+  // The header after each frame has been laid out, from the click on.
+  const frames = (selector: string) => page.evaluate(async button => {
+    const header = document.querySelector<HTMLElement>(".preview-header")!;
+    const state = () => `${header.dataset.width ?? "wide"} ${header.closest<HTMLElement>(".preview-shell")!.dataset.pane ?? "wide"} ${header.offsetHeight} ${Math.round(document.querySelector("#preview h1")!.getBoundingClientRect().top)}`;
+    const seen: string[] = [];
+    document.querySelector<HTMLElement>(button)!.click();
+    for (let frame = 0; frame < 5; frame += 1) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => {
+        const painted = new MessageChannel();
+        painted.port1.onmessage = () => resolve();
+        painted.port2.postMessage(null);
+      }));
+      seen.push(state());
+    }
+    return seen;
+  }, selector);
+  const [open, close] = (await page.locator("#chat-expand").isVisible()) ? ["#chat-expand", "#chat-collapse"] : ["#chat-collapse", "#chat-expand"];
+  const first = await frames(open!);
+  const second = await frames(close!);
+  expect(new Set(first).size, first.join(" | ")).toBe(1);
+  expect(new Set(second).size, second.join(" | ")).toBe(1);
+  expect(first[0]!.split(" ").slice(2)).toEqual(second[0]!.split(" ").slice(2));
+});
+
+test("Source chosen on a code file does not make documents open as raw text", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { git: true, dirty: { "module.ts": "export const value = 1;\n" } } });
+  await page.reload();
+  await openTreeFile(page, "module.ts");
+  await page.locator("#view-diff").click();
+  await expect(page.locator(".uatu-diff-host")).toBeVisible();
+  await page.locator("#view-source").click();
+  await openTreeFile(page, "README.md");
+  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#preview h1").first()).toBeVisible();
+
+  // Chosen on a document it is about documents, and holds for the next one.
+  await page.locator("#view-source").click();
+  await openTreeFile(page, "links-demo.md");
+  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("pre.uatu-source-pre")).toBeVisible();
 });

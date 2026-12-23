@@ -1270,6 +1270,13 @@ test.describe("inline zoom on desktop", () => {
       }
       const evidence = surface.name === "a document PNG";
       if (evidence) await captureScreenshot(page, testInfo, "media-zoom-inline-toolbar");
+      if (surface.diagram) {
+        // On the diagram's top edge, clear of every node.
+        const controls = (await toolbar.boundingBox())!;
+        const tops = await frame.locator("g.node").evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+        expect(tops.length).toBeGreaterThan(0);
+        expect(controls.y + controls.height).toBeLessThanOrEqual(Math.min(...tops));
+      }
       await page.mouse.move(1, 1);
       await expect(toolbar).toBeHidden();
       await page.locator(surface.activator).focus();
