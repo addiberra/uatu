@@ -3,15 +3,20 @@
 // out). Not container queries: with one, WebKit lays the page out in the middle
 // of a document refresh and clamps the scroll position of a reader near the end.
 
+import { coarsePointer, uiMode } from "./ui-mode";
+
 // Pane widths. Up to the first the preview is laid out as on a phone, without
 // a card; up to the second with less room around and inside the card.
 const NARROW_PANE = 640;
 const MEDIUM_PANE = 900;
 
-// Content widths of the header. Below the first the toolbar takes a row of its
-// own; below the second the facts strip leaves out the author too.
-const NARROW_WIDTH = 656;
-const TIGHT_WIDTH = 352;
+// Content widths of the header, in rem: its text and controls grow with the
+// reader's. Below the first the toolbar takes a row of its own (a finger's
+// toolbar is wider: larger buttons and the text size); below the last the facts
+// strip leaves out the author too.
+const NARROW_WIDTH = 33;
+const NARROW_WIDTH_COARSE = 41;
+const TIGHT_WIDTH = 22;
 
 function stamp(element: HTMLElement, name: "pane" | "width", value: string | null): void {
   if (value === null) delete element.dataset[name];
@@ -29,8 +34,10 @@ export function syncPreviewHeaderWidth(): void {
   if (!(paneWidth > 0)) return;
   stamp(pane, "pane", paneWidth <= NARROW_PANE ? "narrow" : paneWidth <= MEDIUM_PANE ? "medium" : null);
   const style = getComputedStyle(header);
-  const width = header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  stamp(header, "width", width >= NARROW_WIDTH ? null : width >= TIGHT_WIDTH ? "narrow" : "tight");
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const width = (header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
+  const narrow = coarsePointer() || uiMode() === "touch" ? NARROW_WIDTH_COARSE : NARROW_WIDTH;
+  stamp(header, "width", width >= narrow ? null : width >= TIGHT_WIDTH ? "narrow" : "tight");
   // How much of a stacked header may scroll away under its title: the rows
   // between the title and the toolbar (styles.css, .preview-heading). On the
   // root, whose scroll padding clears the header.
@@ -57,4 +64,14 @@ export function attachPreviewHeaderWidth(): void {
   observer.observe(header);
   const pane = header.closest(".preview-shell");
   if (pane) observer.observe(pane);
+  // Chat, the sidebar and the terminal change the width in one step, and say so
+  // in an attribute. Answered before that step is painted, or the header would
+  // show for a frame in the layout of the width it had.
+  const steps = new MutationObserver(syncPreviewHeaderWidth);
+  const watch = (element: Element | null, attributeFilter: string[]) => {
+    if (element) steps.observe(element, { attributes: true, attributeFilter });
+  };
+  watch(document.documentElement, ["data-chat-panel", "data-chat-overlay"]);
+  watch(document.querySelector(".app-shell"), ["class"]);
+  watch(document.querySelector(".terminal-panel"), ["hidden", "data-dock", "data-display"]);
 }

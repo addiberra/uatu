@@ -609,22 +609,23 @@
       <main class="preview-shell" tabindex="-1">
         <header class="preview-header">
           <div class="preview-heading">
-            <p class="eyebrow">Preview</p>
             <h2 id="preview-title">No document selected</h2>
-            <div class="preview-meta">
-              <span class="preview-file">
-                <code id="preview-path">Waiting for the file list</code>
-                <span id="preview-type" class="preview-type" hidden></span>
-              </span>
-              <span id="preview-stale" class="preview-stale" role="status"></span>
-              <span id="preview-updated" class="preview-updated" hidden>Updated</span>
-              <span id="preview-reload-status" class="sr-only" role="status"></span>
-              <span id="preview-reload-notice" class="preview-reload-notice" hidden>
-                <span class="preview-reload-message"></span>
-                <button type="button" class="preview-reload-retry" aria-label="Retry loading this file" hidden>Retry</button>
-              </span>
+            <div class="preview-details">
+              <div class="preview-meta">
+                <span class="preview-file">
+                  <code id="preview-path">Waiting for the file list</code>
+                  <span id="preview-type" class="preview-type" hidden></span>
+                </span>
+                <span id="preview-stale" class="preview-stale" role="status"></span>
+                <span id="preview-updated" class="preview-updated" hidden>Updated</span>
+                <span id="preview-reload-status" class="sr-only" role="status"></span>
+                <span id="preview-reload-notice" class="preview-reload-notice" hidden>
+                  <span class="preview-reload-message"></span>
+                  <button type="button" class="preview-reload-retry" aria-label="Retry loading this file" hidden>Retry</button>
+                </span>
+              </div>
+              <div id="file-facts-strip" class="file-facts-strip" hidden></div>
             </div>
-            <div id="file-facts-strip" class="file-facts-strip" hidden></div>
           </div>
           <div class="preview-toolbar" role="group" aria-label="Preview controls">
             <div

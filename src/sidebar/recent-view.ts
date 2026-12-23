@@ -1,5 +1,6 @@
 import type { DocumentMeta } from "../shared/types";
 import { fileKey, RecentModel, relativeWriteAge, writtenAgo } from "./recent-model";
+import { onAgeTick } from "../shared/age-clock";
 import { mediaKind } from "../shared/media";
 
 const OVERSCAN = 4;
@@ -18,7 +19,7 @@ export class RecentView {
   private playingKey: string | null = null;
   private readonly content = document.createElement("div");
   private readonly observer: ResizeObserver;
-  private readonly timer: ReturnType<typeof setInterval>;
+  private readonly stopAges: () => void;
   private rowHeight(): number {
     return parseFloat(getComputedStyle(this.container).getPropertyValue("--recent-row-height")) || FALLBACK_ROW_HEIGHT;
   }
@@ -47,7 +48,7 @@ export class RecentView {
     container.addEventListener("keydown", event => this.keydown(event));
     this.observer = new ResizeObserver(() => { if (!this.pressed) this.render(); });
     this.observer.observe(container);
-    this.timer = setInterval(() => { if (!container.hidden) this.refreshAges(); }, 30_000);
+    this.stopAges = onAgeTick(() => { if (!container.hidden) this.refreshAges(); });
   }
 
   getDocuments(): readonly DocumentMeta[] { return this.entries; }
@@ -234,7 +235,7 @@ export class RecentView {
     this.render(); this.restoreFocus();
   }
   dispose(): void {
-    clearInterval(this.timer); this.observer.disconnect();
+    this.stopAges(); this.observer.disconnect();
     window.removeEventListener("pointerup", this.release);
     window.removeEventListener("pointercancel", this.release);
     window.removeEventListener("blur", this.release);

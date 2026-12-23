@@ -2,6 +2,7 @@ import { fromHtml } from "hast-util-from-html";
 import { defaultSchema, sanitize, type Schema } from "hast-util-sanitize";
 import { toHtml } from "hast-util-to-html";
 import hljs from "highlight.js/lib/common";
+import asciidoc from "highlight.js/lib/languages/asciidoc";
 import { compile, parse, postprocess, preprocess } from "micromark";
 import { frontmatter, frontmatterHtml } from "micromark-extension-frontmatter";
 import { gfm, gfmHtml } from "micromark-extension-gfm";
@@ -376,8 +377,28 @@ function insertCallouts(html: string, callouts: Callout[]): string {
 
 export type HighlightResult = { value: string; language: string | undefined };
 
+// AsciiDoc is not in highlight.js's common set. Its rules for emphasis that runs
+// over several lines, and for 'quoted' text, read on to the end of the block
+// from every mark: slow on a long one, and mostly wrong. They are left out.
+hljs.registerLanguage("asciidoc", api => {
+  const grammar = asciidoc(api);
+  grammar.contains = grammar.contains.filter(rule => {
+    if (rule.className !== "strong" && rule.className !== "emphasis") return true;
+    const begin = rule.begin instanceof RegExp ? rule.begin.source : String(rule.begin);
+    return !begin.includes("\\n)+") && !begin.includes("\\B'");
+  });
+  return grammar;
+});
+
+// Every mark in an AsciiDoc line is read against the rest of that line.
+const ASCIIDOC_LINE_LIMIT = 2000;
+
+function tooSlowToHighlight(source: string, language: string): boolean {
+  return hljs.getLanguage(language)?.name === "AsciiDoc" && source.split("\n").some(line => line.length > ASCIIDOC_LINE_LIMIT);
+}
+
 function highlightSource(source: string, language: string | undefined): HighlightResult {
-  if (language && hljs.getLanguage(language)) {
+  if (language && hljs.getLanguage(language) && !tooSlowToHighlight(source, language)) {
     try {
       const result = hljs.highlight(source, { language, ignoreIllegals: true });
       return { value: result.value, language };

@@ -166,7 +166,8 @@ src/
 │                   event) — the app-wide chrome and
 │                   the appState singleton
 ├── preview/        the right pane — mounting rendered HTML, view-mode
-│                   chooser, layout (split/stacked), diff view,
+│                   chooser, view-choice (the pure rule for which view a
+│                   document opens in), layout (split/stacked), diff view,
 │                   svg-images (visibility-bound image loading and suspension),
 │                   mermaid (theme, lazy-render re-observation), media-zoom
 │                   (inline zoom and the viewer for preview images and
@@ -307,6 +308,8 @@ src/
                     restores its original state),
                     srcset (a srcset's candidates by the HTML parsing rules,
                     shared by the preview's pick and render/'s sanitizer),
+                    age-clock (the one clock and tick behind a written
+                    file's age in the tree, Recent and the preview header),
                     link-click (whether a link click carries a modifier,
                     shared by inline zoom and the preview's anchors),
                     page-scroller (which element scrolls the page: the body

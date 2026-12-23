@@ -11,6 +11,7 @@ import { initPreviewMediaZoom } from "./preview/media-zoom";
 import { initViewModeControls, scheduleDiffPrewarmWhenIdle } from "./preview/view-mode";
 import { initOutline } from "./preview/outline";
 import { initDiffNavigation } from "./preview/diff-navigation";
+import { startFileFactsAges } from "./preview/file-facts-strip";
 import { attachPreviewHeaderWidth } from "./shell/preview-header-width";
 import { attachAutoStackObserver } from "./preview/layout";
 import { initSidebarWidth } from "./sidebar/shell";
@@ -153,6 +154,7 @@ initDiffNavigation();
 initOutline();
 attachAutoStackObserver();
 attachPreviewHeaderWidth();
+startFileFactsAges();
 
 // Pull the URL token into sessionStorage and strip it from `location.search`
 // before anything else reads the URL. Pathname/hash are preserved.

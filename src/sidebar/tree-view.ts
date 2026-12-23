@@ -15,6 +15,7 @@ import type { DocumentMeta, FolderEntry, RepositorySnapshot, RootGroup } from ".
 import type { DocumentPatch } from "../shared/document-updates";
 import { activeColorScheme, onColorSchemeChange, type ColorScheme } from "../shell/theme";
 import { fileKey, RecentModel, relativeWriteAge, writtenAgo, matchesFileQuery, normalizeFileQuery } from "./recent-model";
+import { ageNow, onAgeTick } from "../shared/age-clock";
 import { isDocumentVisible } from "../shared/file-visibility";
 import { mediaKind } from "../shared/media";
 import { compareTreePaths, matchesMediaType, type FilesMediaType } from "./media-browsing-model";
@@ -109,7 +110,7 @@ export class TreeView {
   private readonly recency = new RecentModel();
   private recencyRoots: readonly RootGroup[] | null = null;
   private query = "";
-  private ageTimer: ReturnType<typeof setInterval> | null = null;
+  private stopAges: (() => void) | null = null;
   private latestPath: string | null = null;
   private showIgnored = true;
   private mediaType: FilesMediaType = "all";
@@ -426,7 +427,7 @@ export class TreeView {
             if (!doc) return null;
             const playing = fileKey(doc) === this.playingKey;
             const latest = row.path === this.latestPath;
-            const age = Date.now() - doc.mtimeMs < 86_400_000 ? relativeWriteAge(doc.mtimeMs) : "";
+            const age = ageNow() - doc.mtimeMs < 86_400_000 ? relativeWriteAge(doc.mtimeMs) : "";
             if (!playing && !latest && !age) return null;
             const text = `${playing ? "▶ " : ""}${latest ? "◷ " : ""}${age}`.trim();
             return { text, parts: [{ text: playing ? "▶ " : "", color: "var(--trees-accent)" }, { text: `${latest ? "◷ " : ""}${age}`.trim(), color: "var(--uatu-tree-meta-color, var(--trees-fg-muted))" }],
@@ -459,9 +460,7 @@ export class TreeView {
         this.keepSelectionInView = true;
         requestAnimationFrame(() => this.showSelectedRow());
         this.refreshRecency();
-        this.ageTimer = setInterval(() => {
-          if (!this.container.hidden && document.visibilityState !== "hidden") this.refreshRecency();
-        }, 30_000);
+        this.stopAges = onAgeTick(() => { if (!this.container.hidden) this.refreshRecency(); });
       });
       // Backstop the synchronous attribute stamp — the library may render
       // the override row on the next frame after first mount.
@@ -861,8 +860,8 @@ export class TreeView {
 
   private unmountTree(): void {
     this.repositoryStatusByPath.clear();
-    if (this.ageTimer !== null) clearInterval(this.ageTimer);
-    this.ageTimer = null;
+    this.stopAges?.();
+    this.stopAges = null;
     this.removeActivationBridge?.();
     this.removeActivationBridge = null;
     if (this.followOverrideObserver !== null) {

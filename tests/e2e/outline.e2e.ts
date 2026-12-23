@@ -58,6 +58,24 @@ test("Escape closes the open outline", async ({ page }) => {
   await expect(page.locator("#outline-toggle")).toHaveAttribute("aria-pressed", "false");
 });
 
+test("the outline follows the Preview in Tab order and gives the focus back", async ({ page }) => {
+  await openTreeFile(page, "links-demo.md");
+  const toggle = page.locator("#outline-toggle");
+  await toggle.click();
+  await expect(page.locator(`#${await toggle.getAttribute("aria-controls")}`)).toBeVisible();
+
+  // From the last heading, Tab goes on to Chat instead of skipping back.
+  await page.locator(".uatu-outline-link").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#chat-expand")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.locator(".uatu-outline-link").last()).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".uatu-outline")).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
 test("clicking an entry scrolls to the heading and marks it active", async ({ page }) => {
   await openTreeFile(page, "asciidoc-cheatsheet.adoc");
   await page.locator("#outline-toggle").click();
