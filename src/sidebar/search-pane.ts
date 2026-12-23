@@ -19,7 +19,7 @@ import {
   replaceResultsMarkup,
   shouldDispatch,
 } from "./search-model";
-import { setSidebarCollapsed } from "./shell";
+import { setSidebarCollapsed } from "../shell/sidebar-visibility";
 import { revealFilesSurface } from "../shell/tab-bar";
 import { detectIsMac } from "../terminal/clipboard";
 import { revealPane } from "./panes";

@@ -243,7 +243,7 @@ for (const engine of ["chromium", "webkit"] as const) {
 
     // A phone-width window switched to touch layout with the mode toggle.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator("#ui-mode-toggle").click();
+    await page.locator("#rail-ui-mode-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "touch");
     await page.locator('[data-tab="files"]').click();
     await expect(recentRow(page, "README.md")).toBeVisible();

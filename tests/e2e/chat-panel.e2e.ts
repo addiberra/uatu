@@ -63,7 +63,7 @@ test.describe("desktop chat panel layout", () => {
 
   test("a narrow viewport yields to Preview and restores the panel on growth", async ({ page }) => {
     await openChatPanel(page);
-    await page.setViewportSize({ width: 880, height: 720 });
+    await page.setViewportSize({ width: 700, height: 720 });
     await expect(page.locator("html")).toHaveAttribute("data-chat-panel", "collapsed");
     // The yield must not overwrite the preference: growing restores the panel.
     await page.setViewportSize({ width: 1280, height: 720 });

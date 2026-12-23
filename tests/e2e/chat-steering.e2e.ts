@@ -754,11 +754,14 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
       expect(box).not.toBeNull();
       return box!;
     }));
+    // Measured with the tab bar showing, which is also how a send leaves it.
+    await page.locator("#chat-input").blur();
+    await expect(page.locator("#touch-tab-bar")).toBeVisible();
     const idle = await boxes();
     await page.locator("#chat-input").fill("Start narrow work");
     await page.locator("#chat-send").tap();
     await expect(page.locator("#chat-stop")).toBeEnabled();
-    expect(await boxes()).toEqual(idle);
+    await expect.poll(boxes).toEqual(idle);
     const mutations: string[] = [];
     page.on("request", request => {
       if (/\/(prompts|cancel)$/.test(request.url())) mutations.push(request.url());

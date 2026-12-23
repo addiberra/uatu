@@ -107,9 +107,8 @@
   /* Top inset a revealed target needs to clear the sticky preview header and
      its 28px blur-fade falloff, plus breathing room so the target does not
      land where the frost fades out. Reserved on WHICHEVER element scrolls —
-     `.preview-shell` in the desktop layout, the root scrollport in touch mode
-     and the ≤900px stacked layout, where the shell is `overflow: visible` and
-     the page scrolls. One token, because both selectors are live on a device
+     `.preview-shell` in the desktop layout, the root scrollport in touch
+     mode, where the shell is `overflow: visible` and the page scrolls. One token, because both selectors are live on a device
      that switches modes without reloading and they must not drift. */
   --preview-scroll-inset: 9rem;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -119,6 +118,8 @@
   color: light-dark(#24292f, #e6edf3);
   --sidebar-width: 360px;
   --sidebar-rail-width: 36px;
+  /* Keyboard focus, everywhere: see the :focus-visible rule below. */
+  --focus-ring: 2px solid var(--accent);
   --border-soft: light-dark(#e6eaef, #21262d);
   --border-medium: light-dark(#d0d7de, #30363d);
   --text-subtle: light-dark(#57606a, #8b949e);
@@ -253,6 +254,26 @@
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
+/* Form controls speak in the interface's face, not the browser's own. Zero
+   specificity: any rule that names a control still decides for it. */
+:where(button, input, select, textarea) {
+  font-family: inherit;
+}
+
+/* One focus ring for the whole app: this colour, width and distance. A control
+   whose surroundings clip a ring drawn outside it sets only
+   `outline-offset: -2px`, which draws the same ring inside its edge. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* github-markdown-css brings a ring of its own for links in documents. */
+.markdown-body :is(a, [role="button"], input):focus-visible:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
 *::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -359,33 +380,72 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .app-shell {
   background: var(--surface);
 }
 
-@media (min-width: 901px) {
-  html[data-ui-mode="desktop"]:not(.uatu-desktop-host) {
-    overflow: hidden;
-  }
+html[data-ui-mode="desktop"]:not(.uatu-desktop-host) {
+  overflow: hidden;
+}
 
-  /* One visible rectangle for every desktop pane. Fixed positioning prevents
-     focus-induced document scrolling from carrying the headers out of view.
-     The native macOS wrapper keeps its existing titlebar stacking contract. */
-  html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .app-shell {
-    position: fixed;
-    top: var(--desktop-visual-top, 0px);
-    left: var(--desktop-visual-left, 0px);
-    width: var(--desktop-visual-width, 100%);
-    height: var(--desktop-visual-height, 100dvh);
-    padding: var(--desktop-visual-safe-top, var(--device-safe-top))
-      var(--desktop-visual-safe-right, var(--device-safe-right))
-      var(--desktop-visual-safe-bottom, var(--device-safe-bottom))
-      var(--desktop-visual-safe-left, var(--device-safe-left));
-  }
+/* One visible rectangle for every desktop pane. Fixed positioning prevents
+   focus-induced document scrolling from carrying the headers out of view.
+   The native macOS wrapper keeps its existing titlebar stacking contract. */
+html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .app-shell {
+  position: fixed;
+  top: var(--desktop-visual-top, 0px);
+  left: var(--desktop-visual-left, 0px);
+  width: var(--desktop-visual-width, 100%);
+  height: var(--desktop-visual-height, 100dvh);
+  padding: var(--desktop-visual-safe-top, var(--device-safe-top))
+    var(--desktop-visual-safe-right, var(--device-safe-right))
+    var(--desktop-visual-safe-bottom, var(--device-safe-bottom))
+    var(--desktop-visual-safe-left, var(--device-safe-left));
+}
 
-  /* Retain the stored dock height, but temporarily leave room for the work
-     row when a keyboard reduces the visible height. Xterm's ResizeObserver
-     refits its host; no second keyboard offset belongs on the terminal. */
-  html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .terminal-panel[data-dock="bottom"][data-display="normal"] {
-    max-height: 40%;
-    min-height: min(120px, 40%);
-  }
+/* Retain the stored dock height, but temporarily leave room for the work
+   row when a keyboard reduces the visible height. Xterm's ResizeObserver
+   refits its host; no second keyboard offset belongs on the terminal. */
+html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .terminal-panel[data-dock="bottom"][data-display="normal"] {
+  max-height: 40%;
+  min-height: min(120px, 40%);
+}
+
+/* The page's first Tab stops (shell/skip-links.ts): on screen only while one
+   of them has focus. */
+.skip-links {
+  position: fixed;
+  top: calc(var(--titlebar-inset, 0px) + var(--device-safe-top) + 0.5rem);
+  left: calc(var(--device-safe-left) + 0.5rem);
+  z-index: 96;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.6rem;
+  background: var(--surface-raised);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.skip-links:not(:focus-within) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.skip-links button {
+  min-height: 2rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.skip-links button:hover,
+.skip-links button:focus-visible {
+  background: var(--accent-soft);
 }
 
 .app-shell.is-sidebar-collapsed {
@@ -425,6 +485,19 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .app-shell {
   transition: background-color 0.15s ease;
 }
 
+/* Every divider takes a press within 12px (shared/separator.ts); the line it
+   draws stays thin. */
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 -4px;
+  z-index: 4;
+}
+
+.sidebar-resizer:focus-visible {
+  outline-offset: -2px;
+}
+
 .sidebar-resizer:hover::before,
 body.is-resizing-sidebar .sidebar-resizer::before {
   background: var(--accent);
@@ -437,6 +510,66 @@ body.is-resizing-sidebar {
 
 .app-shell.is-sidebar-collapsed .sidebar-resizer {
   display: none;
+}
+
+/* No room for a column: the sidebar is a drawer that the rail opens over the
+   work area (shell/sidebar-visibility.ts, whose DRAWER_QUERY is this query).
+   The media query decides, not the class the script sets, so the first paint
+   already has the rail. */
+@media (max-width: 900px) {
+  html[data-ui-mode="desktop"] .app-shell {
+    grid-template-columns: var(--sidebar-rail-width) minmax(0, 1fr);
+    grid-template-areas: "rail preview";
+  }
+
+  html[data-ui-mode="desktop"] .sidebar,
+  html[data-ui-mode="desktop"] .sidebar-resizer {
+    display: none;
+  }
+
+  html[data-ui-mode="desktop"] .app-shell .sidebar-rail {
+    display: flex;
+  }
+
+  html[data-ui-mode="desktop"] .app-shell.is-sidebar-drawer-open {
+    /* A containing block in the native wrapper too, where it is not fixed. */
+    isolation: isolate;
+  }
+
+  html[data-ui-mode="desktop"].uatu-desktop-host .app-shell.is-sidebar-drawer-open {
+    position: relative;
+  }
+
+  html[data-ui-mode="desktop"] .app-shell.is-sidebar-drawer-open .sidebar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 45;
+    display: flex;
+    box-sizing: border-box;
+    width: min(var(--sidebar-width), 100% - 3rem);
+    padding-top: calc(1.5rem + var(--titlebar-inset, 0px) + var(--device-safe-top));
+    padding-bottom: var(--device-safe-bottom);
+    padding-left: calc(1.25rem + var(--device-safe-left));
+    border-right: 1px solid var(--border-medium);
+    box-shadow: 0 0 2rem rgba(0, 0, 0, 0.28);
+    overflow-y: auto;
+  }
+
+  /* A short or zoomed window scrolls the drawer, so the panes keep a usable
+     height. */
+  html[data-ui-mode="desktop"] .app-shell.is-sidebar-drawer-open .sidebar-body {
+    min-height: 20rem;
+  }
+
+  /* The scrim. It is part of the shell, so a press on it is one on the shell
+     itself, which closes the drawer. */
+  html[data-ui-mode="desktop"] .app-shell.is-sidebar-drawer-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 44;
+    background: rgba(0, 0, 0, 0.35);
+  }
 }
 
 .sidebar-rail {
@@ -559,7 +692,7 @@ html.uatu-desktop-host body::before {
   );
 }
 
-html.uatu-desktop-host body:has(.app-shell.is-sidebar-collapsed)::before {
+html.uatu-desktop-host body:has(.app-shell.is-sidebar-collapsed:not(.is-sidebar-drawer-open))::before {
   left: var(--sidebar-rail-width);
 }
 
@@ -1152,8 +1285,7 @@ html[data-ui-mode="touch"] .switcher-start {
 }
 
 .switcher-search input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline-offset: -2px;
 }
 
 .switcher-scroll {
@@ -1363,8 +1495,7 @@ html[data-ui-mode="touch"] .switcher-row-item[data-has-actions] > .switcher-row 
 }
 
 .switcher-row-more:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline-offset: -2px;
 }
 
 html[data-ui-mode="touch"] .switcher-row-more {
@@ -1827,8 +1958,6 @@ html[data-ui-mode="touch"] .connection-state::after {
 }
 
 .connection-state:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
   border-radius: 0.25rem;
 }
 
@@ -1994,8 +2123,7 @@ h2 {
 }
 
 .search-query:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
 .search-toggles {
@@ -2108,7 +2236,6 @@ html[data-ui-mode="touch"] .search-hit {
 }
 
 .search-hit:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -2235,8 +2362,7 @@ html[data-ui-mode="touch"] #terminal-find-slot .find-bar-inner {
 }
 
 .find-query:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
 /* Reserves its own width so the bar does not resize on every keystroke as the
@@ -2321,11 +2447,6 @@ html[data-ui-mode="touch"] .find-slot {
   color: var(--text-strong);
 }
 
-.find-toggle:focus-visible,
-.find-nav-button:focus-visible {
-  outline: 2px solid var(--accent);
-}
-
 .find-nav-button:disabled {
   opacity: 0.4;
   cursor: default;
@@ -2356,13 +2477,12 @@ html[data-ui-mode="touch"] .find-slot {
    focus ring would draw a box around the entire reading area every time, so
    the cue is a restrained inset edge instead — enough to answer "do my arrow
    keys go here?" without framing the document. */
-.preview-shell:focus {
+.preview-shell:focus:not(:focus-visible) {
   outline: none;
 }
 
 .preview-shell:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  outline-offset: -2px;
 }
 
 .preview-shell {
@@ -2382,9 +2502,8 @@ html[data-ui-mode="touch"] .find-slot {
      after a cross-document reference). A per-element `scroll-margin-top`
      cannot cover the non-heading cases.
 
-     Only effective while the shell IS the scroller. Touch mode and the
-     ≤900px stacked layout hand scrolling to the page, and reserve the same
-     inset on the root scrollport instead. */
+     Only effective while the shell IS the scroller. Touch mode
+     hands scrolling to the page, and reserves the same inset on the root scrollport instead. */
   scroll-padding-top: var(--preview-scroll-inset);
 }
 
@@ -2407,6 +2526,31 @@ html[data-ui-mode="touch"] .find-slot {
   width: 4px;
   height: auto;
   cursor: col-resize;
+}
+
+/* The rest of the 12px goes where nothing else needs it: right of a vertical
+   line, away from the scrollbar on its left. */
+.panel-resizer::after,
+.terminal-pane-resizer::after {
+  content: "";
+  position: absolute;
+  z-index: 4;
+}
+
+.panel-resizer[data-orientation="horizontal"]::after,
+.terminal-panes[data-orientation="vertical"] .terminal-pane-resizer::after {
+  inset: -4px 0;
+}
+
+.panel-resizer[data-orientation="vertical"]::after,
+.terminal-panes[data-orientation="horizontal"] .terminal-pane-resizer::after {
+  inset: 0 -8px 0 0;
+}
+
+.panel-resizer:focus-visible,
+.terminal-pane-resizer:focus-visible {
+  outline-offset: 0;
+  z-index: 4;
 }
 
 .panel-resizer:hover,
@@ -2552,11 +2696,17 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   font-size: 1rem;
   line-height: 1;
   cursor: pointer;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0.25rem 0.4rem;
   border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.terminal-panel :is(.terminal-panel-button, .terminal-panel-close, .terminal-pane-close):focus-visible {
+  outline-offset: -2px;
 }
 
 .terminal-panel-button:hover,
@@ -2798,6 +2948,8 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   font-size: 1rem;
   line-height: 1;
   cursor: pointer;
+  min-width: 24px;
+  min-height: 24px;
   padding: 0.15rem 0.4rem;
   border-radius: 4px;
   position: absolute;
@@ -2807,7 +2959,13 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   transition: opacity 0.12s ease, background-color 0.12s ease;
 }
 
+/* A lone pane is closed by the panel's own ×, right above it. */
+.terminal-pane:only-child .terminal-pane-close {
+  display: none;
+}
+
 .terminal-pane:hover .terminal-pane-close,
+.terminal-pane-close:focus-visible,
 .terminal-pane[data-active="true"] .terminal-pane-close {
   opacity: 1;
 }
@@ -2873,6 +3031,7 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 /* Resizer between two split panes. Orientation matches the panes container. */
 .terminal-pane-resizer {
   flex: 0 0 auto;
+  position: relative;
   background: rgba(255, 255, 255, 0.06);
 }
 
@@ -3044,11 +3203,6 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 
 .modal-button-danger:hover {
   background: light-dark(#b91c25, #b62324);
-}
-
-.modal-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* Re-auth form shown inside the terminal panel when a WebSocket upgrade
@@ -3344,8 +3498,6 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 }
 
 .terminal-auth-input:focus {
-  outline: 2px solid var(--accent, #0969da);
-  outline-offset: 1px;
   border-color: transparent;
 }
 
@@ -3646,8 +3798,6 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 }
 
 .preview-reload-retry:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
   border-radius: 2px;
 }
 
@@ -3764,11 +3914,6 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 .follow-switch:disabled {
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-.follow-switch:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .follow-switch-label {
@@ -3958,7 +4103,7 @@ html[data-ui-mode="touch"] .recent-files { --recent-row-height: 44px; }
 }
 .recent-file-open:hover { background: var(--surface-muted); }
 .recent-file-open.is-selected { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.recent-file-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.recent-file-open:focus-visible { outline-offset: -2px; }
 .recent-file-icon { flex: 0 0 18px; color: var(--accent); }
 .recent-file-icon.is-binary { color: var(--text-subtle); }
 .recent-file-labels { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; flex: 1; }
@@ -3977,7 +4122,6 @@ html[data-ui-mode="touch"] .recent-files { --recent-row-height: 44px; }
   border: 0; background: transparent; font: inherit; border-radius: 0.3rem; cursor: pointer; color: var(--text-subtle);
 }
 .files-options-trigger:hover, .files-options-trigger[aria-expanded="true"] { background: var(--surface-muted); color: var(--text-strong); }
-.files-options-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .files-options-content {
   position: fixed; inset: auto; margin: 0; min-width: 205px; max-width: calc(100vw - 16px); padding: 0.65rem;
   border: 1px solid var(--border-soft); border-radius: 0.4rem; background: var(--surface-raised);
@@ -4044,11 +4188,6 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   color: var(--accent);
   box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
   cursor: default;
-}
-
-.files-pane-filter-segment:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* The reveal-cue CSS for `data-uatu-filter-reveal="true"` rows lives
@@ -4122,6 +4261,16 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   transform: translateY(-50%);
   background: transparent;
   transition: background-color 0.15s ease;
+}
+
+.pane-resizer::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0 0;
+}
+
+.pane-resizer:focus-visible {
+  outline-offset: -2px;
 }
 
 .pane-resizer:hover::before {
@@ -4292,11 +4441,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   box-shadow: 0 1px 2px rgba(36, 41, 47, 0.12);
 }
 
-.compare-target-option:focus-visible {
-  outline: 1px solid var(--border-medium);
-  outline-offset: 1px;
-}
-
 .compare-target-control[data-collapsed="true"] .compare-target-option:not(.is-active) {
   opacity: 0.55;
 }
@@ -4369,7 +4513,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
 .commit-log a:hover,
 .commit-log a:focus-visible {
   background: var(--surface-subtle);
-  outline: 1px solid var(--border-soft);
 }
 
 .commit-log code {
@@ -4887,7 +5030,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .media-zoom-frame:has(> .media-zoom-clip > .media-zoom-activator:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -4994,7 +5137,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .media-zoom-button:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -5424,11 +5566,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   background: var(--surface-muted);
 }
 
-.media-viewer-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* Opened by a click or a tap, focus on close shows no ring until a key is
    pressed in the viewer (src/zoom/viewer.ts). */
 .media-viewer[data-pointer-opened] .media-viewer-button:focus-visible {
@@ -5717,118 +5854,19 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 @media (max-width: 900px) {
-  body {
-    overflow: auto;
-  }
-
-  .app-shell {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "sidebar"
-      "preview";
-    height: auto;
-  }
-
-  .app-shell.is-sidebar-collapsed {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "rail"
-      "preview";
-  }
-
-  .sidebar {
-    border-right: 0;
-    border-bottom: 1px solid var(--border-soft);
-    overflow: visible;
-    padding-bottom: 1rem;
-  }
-
-  .sidebar-resizer {
-    display: none;
-  }
-
-  .sidebar-body {
-    overflow: visible;
-    max-height: none;
-  }
-
-  .pane-stack {
-    max-height: none;
-  }
-
-  /* Desktop-mode stacking: undragged panes size to content (with 45vh on Files)
-     so rotating from landscape to portrait never traps them at a stale fitted
-     height, while explicitly dragged/fitted panes keep their inline flex basis. */
-  html:not([data-ui-mode="touch"]) .sidebar-pane:not([data-pane-fitted="true"]) {
-    flex-basis: auto !important;
-    max-height: none;
-  }
-
-  html:not([data-ui-mode="touch"]) .sidebar-pane[data-pane-fitted="true"] {
-    max-height: none;
-  }
-
-  html:not([data-ui-mode="touch"]) .sidebar-pane[data-pane-fitted="true"] > .pane-body {
-    height: auto;
-    max-height: none;
-    flex: 1 1 0;
-  }
-
-  .pane-body {
-    max-height: 45vh;
-  }
-
-  .pane-resizer {
-    display: none;
-  }
-
-  .sidebar-rail {
-    width: 100%;
-    flex-direction: row;
-    justify-content: flex-start;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-soft);
-    padding: 0.5rem;
-  }
-
-  /* The virtualized tree derives its height from allocated flex space, but
-     this stacked layout sizes panes to content — and a virtualized tree has
-     no intrinsic content height, so it collapses to about one row. Give the
-     Files pane body a definite height so the tree gets real rows and
-     scrolls internally. */
-  .sidebar-pane[data-pane-id="files"] > .pane-body {
-    height: 45vh;
+  /* The larger reservation: this range of widths is where the header wraps to
+     its 145px height. */
+  :root {
+    --preview-scroll-inset: 11.5rem;
   }
 
   .preview-shell {
-    overflow: visible;
     padding: 0 1rem 1rem;
-  }
-
-  /* Same move as touch mode, and the same larger reservation: the page is the
-     scroller here, so the sticky-header reservation belongs to the root
-     scrollport, and this range of widths is where the header wraps to its
-     145px height. This layout has scrolled the body since long before touch
-     mode existed. */
-  :root {
-    --preview-scroll-inset: 11.5rem;
-    scroll-padding-top: var(--preview-scroll-inset);
   }
 
   .preview-header {
     padding: 0.85rem 1rem;
     margin: 0 -1rem;
-  }
-
-  /* The stacked desktop still scrolls the document, rather than fixing a
-     tall stack into the keyboard-sized rectangle. Its sticky header must
-     clear the device status area while scrolling. */
-  html[data-ui-mode="desktop"]:not(.uatu-desktop-host) {
-    scroll-padding-top: calc(var(--preview-scroll-inset) + var(--device-safe-top));
-  }
-
-  html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .preview-header {
-    top: var(--device-safe-top);
   }
 
   .preview {
@@ -5893,11 +5931,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   cursor: default;
 }
 
-.view-segment:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 /* The `display: inline-flex` declaration above overrides the user-agent
    `[hidden] { display: none }` rule, so segments hidden via the HTML
    `hidden` attribute would otherwise stay visible. Re-assert the hidden
@@ -5956,11 +5989,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   cursor: default;
 }
 
-.layout-segment:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 /* Preview action-icon bar — the copy-source and outline-toggle icon buttons
    that sit beside the view / layout choosers in the preview header. Standalone
    icon buttons (no segmented-pill chrome), matching GitHub's document-header
@@ -6003,11 +6031,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   border-color: var(--border-medium);
 }
 
-.action-icon:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 /* Outline toggle pressed (overlay open) — mirror the active-segment look. */
 .action-icon[aria-pressed="true"] {
   background: var(--surface-raised);
@@ -6034,7 +6057,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
    from JS (width persisted in localStorage); the values here are fallbacks. */
 .uatu-outline {
   /* Fixed, not absolute. The panel is pinned to the VIEWPORT because in touch
-     mode and the ≤900px stacked layout its old containing block (`.main-stack`)
+     mode its old containing block (`.main-stack`)
      is as tall as the document, so an absolutely-positioned panel scrolled away
      with the page and stretched to the document's full height (#231).
      outline.ts writes the offsets in viewport coordinates for both
@@ -6112,11 +6135,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   background: var(--surface-muted);
 }
 
-.uatu-outline-head button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 /* Docked: reserve a right-hand gutter on the document so its content reflows
    beside the outline instead of being covered. The gutter width is set on
    `.preview-shell` from JS (`--outline-gutter`, sized to the panel). Applies to
@@ -6138,8 +6156,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 .uatu-outline-filter:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 0;
+  outline-offset: -2px;
   background: var(--surface-raised);
 }
 
@@ -6201,8 +6218,8 @@ html[data-ui-mode="touch"] .tree-empty-action {
    Reuses the fullscreen-surface recipe the Files and Terminal tabs already use:
    fixed to the viewport, above the tab bar where one renders. Keyed on the
    presentation attribute rather than on `data-ui-mode`, because the threshold
-   is crossed by iPad Split View, a narrow desktop window, and the ≤900px
-   stacked layout too. Positioned entirely from here — outline.ts strips the
+   is crossed by iPad Split View, and a narrow desktop window
+   too. Positioned entirely from here — outline.ts strips the
    rail's inline top/right/width/height when it stamps this presentation — so
    none of these declarations needs `!important` to win. */
 .uatu-outline[data-presentation="sheet"] {
@@ -6428,11 +6445,6 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   background: light-dark(rgba(36, 41, 47, 0.05), rgba(230, 237, 243, 0.06));
 }
 
-.stale-client-notice-action:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
-}
-
 /* Diff view: host element for the @pierre/diffs FileDiff component, the
    muted state cards (no-git / unchanged / binary), and the lightweight
    fallback for very large diffs. Pierre writes into Shadow DOM under
@@ -6495,12 +6507,6 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   color: var(--accent);
   box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
   cursor: default;
-}
-
-.uatu-diff-toolbar-segment:focus-visible,
-.uatu-layout-toolbar-segment:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* Touch mode: a 44px target on every preview control, drawn as an overlay so
@@ -6826,7 +6832,7 @@ html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface {
   max-width: none;
 }
 
-html[data-ui-mode="desktop"][data-chat-panel="collapsed"]:not([data-notification-chat]) .chat-surface > :not(.chat-expand-strip),
+html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface > :not(.chat-expand-strip),
 html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-resizer,
 html[data-ui-mode="touch"] .chat-resizer {
   display: none;
@@ -6888,11 +6894,6 @@ html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-expand-strip {
   display: flex;
 }
 
-.chat-resizer:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
 body.is-resizing-chat {
   cursor: col-resize;
   user-select: none;
@@ -6900,31 +6901,6 @@ body.is-resizing-chat {
 
 body.is-resizing-chat .chat-resizer {
   background: var(--accent-soft);
-}
-
-/* The ≤900px stacked layout gives up side-by-side chrome entirely, so the
-   chat panel presents collapsed regardless of its stored preference. The JS
-   guard (chat/surface.ts) mirrors this breakpoint so the data-chat-panel
-   attribute agrees; these rules are the pre-JS backstop, and they live AFTER
-   the split rules above because equal-specificity order decides the winner. */
-@media (max-width: 900px) {
-  html[data-ui-mode="desktop"] .chat-surface {
-    width: auto;
-    min-width: 0;
-    max-width: none;
-  }
-
-  html[data-ui-mode="desktop"]:not([data-notification-chat]) .chat-surface > :not(.chat-expand-strip) {
-    display: none;
-  }
-
-  html[data-ui-mode="desktop"] .chat-resizer {
-    display: none;
-  }
-
-  html[data-ui-mode="desktop"] .chat-expand-strip {
-    display: flex;
-  }
 }
 
 .chat-surface {
@@ -7034,29 +7010,26 @@ html[data-ui-mode="desktop"] .chat-transcript-area {
 }
 
 .chat-surface:focus-visible {
-  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
-html[data-ui-mode="desktop"][data-notification-chat] .chat-surface {
-  position: fixed;
+/* The row has no room for the split and the user asked for Chat
+   (chat/surface.ts): Chat covers Preview. A right-docked terminal keeps its
+   own column. */
+html[data-ui-mode="desktop"][data-chat-overlay] .chat-surface {
+  position: absolute;
   inset: 0;
-  top: var(--desktop-visual-top, 0px);
-  left: var(--desktop-visual-left, 0px);
-  width: var(--desktop-visual-width, 100%);
-  height: var(--desktop-visual-height, 100dvh);
-  z-index: 100;
-  padding: var(--desktop-visual-safe-top, var(--device-safe-top))
-    var(--desktop-visual-safe-right, var(--device-safe-right))
-    var(--desktop-visual-safe-bottom, var(--device-safe-bottom))
-    var(--desktop-visual-safe-left, var(--device-safe-left));
+  width: auto;
+  min-width: 0;
+  max-width: none;
 }
 
-html.uatu-desktop-host[data-notification-chat] .chat-surface {
-  padding-top: var(--titlebar-inset, 0px);
+/* Hidden, not removed, so Preview keeps its reading position. */
+html[data-ui-mode="desktop"][data-chat-overlay] .preview-shell {
+  visibility: hidden;
 }
 
-html[data-ui-mode="desktop"][data-notification-chat] .chat-expand-strip {
+html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   display: none;
 }
 
@@ -7104,10 +7077,10 @@ html[data-ui-mode="desktop"][data-notification-chat] .chat-expand-strip {
   border-radius: 0.45rem;
 }
 
-.chat-conversation-picker:focus-within {
+.chat-conversation-picker:has(:focus-visible) {
   /* Outside the paint boundary so keyboard focus is not clipped. Uses an
      outline rather than a shadow, including in forced-colors mode. */
-  outline: 2px solid var(--accent);
+  outline: var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -7709,13 +7682,12 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
    most visibly when closing the image viewer, whose focus restoration lands
    on this container in browsers where a tap focused it rather than the
    thumbnail button (Safari). Keyboard focus keeps a restrained inset edge. */
-.chat-timeline:focus {
+.chat-timeline:focus:not(:focus-visible) {
   outline: none;
 }
 
 .chat-timeline:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  outline-offset: -2px;
 }
 
 #chat-items,
@@ -7925,8 +7897,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 }
 
 .chat-drilldown-output-text:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--accent);
+  outline-offset: -2px;
 }
 
 /* The rail and the Latest button read the parent's timeline, which the child
@@ -8499,7 +8470,6 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 .chat-shell-inline-resize::after { content: ""; width: 44px; height: 3px; border-radius: 2px; background: currentColor; opacity: .45; }
 .chat-shell-slot.is-popped-out { border: 1px dashed var(--border-color, #666); display: grid; place-items: center; }
 .chat-shell-output button, .chat-shell-window button { font: inherit; cursor: pointer; }
-.chat-shell-output :focus-visible, .chat-shell-window :focus-visible, .chat-shell-slot > button:focus-visible { outline: 2px solid var(--accent, #3b7dd8); outline-offset: 2px; }
 .chat-shell-window {
   position: fixed;
   /* Above desktop-host frost/headers (90/91), below modal overlays (100). */
@@ -8830,8 +8800,6 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 .chat-stop-button:hover:not(:disabled) { background: var(--surface-muted); }
 .chat-stop-button.has-worker-scope { width: 5.5rem; padding-inline: 0.5rem; }
 .chat-send-group button { touch-action: manipulation; }
-.chat-send-group button:focus-visible { outline: 0.125rem solid var(--accent); outline-offset: 0.125rem; }
-
 /* The liveness pulse shared by the timeline's working line and the composer's
    background-work state. */
 @keyframes chat-live-pulse {
@@ -10195,9 +10163,8 @@ html[data-ui-mode="touch"] .touch-tab-bar {
 }
 
 .touch-tab-label {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.01em;
 }
 
 /* Terminal unseen-output dot: PTY output arrived while another tab was
@@ -10245,7 +10212,7 @@ html[data-ui-mode="desktop"] .mode-glyph-touch {
   display: block;
 }
 
-/* A narrow fine-pointer window (the sidebar stacked above the preview) can
+/* A narrow fine-pointer window (where the sidebar is a drawer) can
    switch to touch mode too; once in touch mode the toggle stays in the
    Files tab whatever the pointer, so the way back is never gone. */
 html[data-ui-mode="touch"] #ui-mode-toggle {
@@ -10255,6 +10222,10 @@ html[data-ui-mode="touch"] #ui-mode-toggle {
 @media (max-width: 900px) {
   html[data-ui-mode] #ui-mode-toggle {
     display: inline-flex;
+  }
+
+  html[data-ui-mode="desktop"] #rail-ui-mode-toggle {
+    display: flex;
   }
 }
 
@@ -10270,7 +10241,7 @@ html[data-ui-mode="touch"] #ui-mode-toggle {
 
 /* --- The one-surface shell ---------------------------------------------- */
 
-/* The Preview tab scrolls the page (stacked-layout convention); the Files
+/* The Preview tab scrolls the page; the Files
    and Terminal surfaces are fixed overlays that manage their own scrolling,
    so the page behind them locks. */
 html[data-ui-mode="touch"] body {
@@ -10489,7 +10460,7 @@ html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: 
 }
 .pane-toggle[aria-expanded="false"]::after { margin-bottom: 0; transform: rotate(-45deg); }
 .pane-toggle:focus-visible { outline: none; }
-.pane-toggle:focus-visible::before { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pane-toggle:focus-visible::before { outline: var(--focus-ring); outline-offset: -2px; }
 html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) > .pane-header { background: var(--surface-track); }
 /* Touch mode: Follow leaves its full-width row for the header's sidebar
    menu (shell/follow.ts); a dot on the menu button says Follow is on. */
@@ -10902,13 +10873,11 @@ html[data-ui-mode="touch"][data-chat-keyboard] .touch-tab-bar {
 }
 
 html[data-ui-mode="touch"][data-chat-input-focused] .touch-tab-bar,
-html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar,
-html[data-ui-mode="touch"]:has(#chat-input:focus) .touch-tab-bar {
+html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar {
   display: none;
 }
 
 @media (max-width: 420px) {
-  .touch-tab-label { font-size: 0.58rem; }
   .chat-conversation-controls { flex: 1; justify-content: flex-end; min-width: 0; }
 }
 
@@ -10981,8 +10950,18 @@ html[data-ui-mode="touch"] .terminal-panel[data-display="fullscreen"] {
 html[data-ui-mode="touch"] #terminal-split,
 html[data-ui-mode="touch"] #terminal-dock-toggle,
 html[data-ui-mode="touch"] #terminal-minimize,
+html[data-ui-mode="touch"] #terminal-fullscreen,
 html[data-ui-mode="touch"] #terminal-resizer {
   display: none !important;
+}
+
+html[data-ui-mode="touch"] .terminal-panel :is(.terminal-panel-button, .terminal-panel-close) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+html[data-ui-mode="touch"] .terminal-panel-header {
+  padding-block: 0;
 }
 
 /* One terminal at a time. Splitting a phone four ways renders four unusable
@@ -11522,11 +11501,6 @@ html[data-ui-mode="touch"] .chat-work-dock.has-more-below::after { display: bloc
   cursor: default;
 }
 
-.chat-queued-action:focus-visible {
-  outline: 0.125rem solid var(--accent);
-  outline-offset: 0.125rem;
-}
-
 html[data-ui-mode="touch"] .chat-queued-action {
   min-height: 2.75rem;
   min-width: 2.75rem;
@@ -12036,16 +12010,10 @@ html[data-ui-mode="touch"][data-chat-answering] #chat-drilldown-timeline {
 .chat-action-confirm h2 { margin-top: 0; font-size: 1.1rem; }
 .chat-action-confirm-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .chat-action-confirm button { min-height: 2.75rem; }
-.chat-action-confirm button:focus-visible { outline: 0.125rem solid var(--accent); outline-offset: 0.125rem; }
 .chat-drilldown-task-facts [data-task-result],
 .chat-task-stop {
   min-width: 2.75rem;
   min-height: 2.75rem;
-}
-.chat-drilldown-task-facts [data-task-result]:focus-visible,
-.chat-task-stop:focus-visible {
-  outline: 0.125rem solid currentColor;
-  outline-offset: 0.125rem;
 }
 .chat-task-stop {
   flex: 0 0 auto;
@@ -12754,11 +12722,6 @@ html[data-ui-mode="touch"] .chat-prompt-rail-label {
 
 /* The enlarge button's focus ring is drawn on its zoom frame (see
    .media-zoom-frame), which a zoomed image cannot cover. */
-.chat-visual-controls button:focus-visible {
-  outline: 2px solid var(--text-strong);
-  outline-offset: 3px;
-}
-
 .chat-visual-fallback,
 .chat-visual-status {
   color: var(--text-strong);
@@ -12875,12 +12838,6 @@ html[data-ui-mode="touch"] .chat-prompt-rail-label {
   color: var(--text-strong);
 }
 
-.attention-notice-open:focus-visible,
-.attention-notice-dismiss:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
 /* Touch mode: full width above the tab bar, 44px targets. */
 html[data-ui-mode="touch"] .attention-notices {
   left: calc(0.75rem + var(--usable-left));
@@ -12992,7 +12949,6 @@ html[data-ui-mode="touch"] #chat-configuration-trigger { display: none; }
 }
 .chat-pending-toggle::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
 .chat-pending-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
-.chat-pending-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Every device uses the canonical occurrence list. */
 html[data-ui-mode="touch"] .chat-work-dock :is(#chat-task-list-items, #chat-scheduled-wakeups-items, .chat-reverted-items) { max-height: none; overflow: visible; }
 .chat-compact-workers { margin: 0 0.5rem; border: 1px solid var(--border-soft); border-radius: 0.65rem; background: var(--surface-raised); font-size: 0.875rem; }
@@ -13002,7 +12958,7 @@ html[data-ui-mode="touch"] .chat-work-dock :is(#chat-task-list-items, #chat-sche
 .chat-compact-workers > summary::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
 .chat-compact-workers[open] > summary::before { transform: rotate(45deg); }
 #chat-compact-workers-label { min-width: 0; }
-.chat-compact-workers > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-compact-workers > summary:focus-visible { outline-offset: -2px; }
 /* Sibling cards share a budget, never a scrollport. Intrinsic measurements
    let short cards yield their unused share to the other content pane. */
 .chat-work-dock { --chat-work-gap-base: 8px; row-gap: var(--chat-work-gap, var(--chat-work-gap-base)); padding-bottom: 4px; }
@@ -13103,7 +13059,7 @@ html[data-ui-mode="touch"] .chat-surface[data-work-overflow] .chat-transcript-ar
 .chat-worker-row[data-state="failed"] .chat-worker-glyph { color: var(--danger, #c44); }
 .chat-worker-row .chat-task-stop { flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; font-size: 0.8125rem; }
 .chat-worker-row .chat-task-stop:focus-visible { outline-offset: -2px; }
-.chat-worker-inspect:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-worker-inspect:focus-visible { outline-offset: -2px; }
 
 /* Approved B: fixed target and full-height envelope; only the green fill rises. */
 .chat-inline-configuration, .chat-inline-context { display: none; }
@@ -13379,7 +13335,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 .chat-workers-dismiss { flex: 0 0 auto; margin-left: auto; min-height: 1.75rem; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 0.75rem; cursor: pointer; }
 .chat-workers-dismiss[hidden], #chat-aside-ready[hidden] { display: none; }
 .chat-worker-dismiss { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 4px 8px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 0.8125rem; cursor: pointer; }
-.chat-worker-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-worker-dismiss:focus-visible { outline-offset: -2px; }
 .chat-worker-dismiss:hover { text-decoration: underline; }
 .chat-worker-dismissal-notice { margin: 0; color: var(--text-subtle); font-size: 0.8125rem; line-height: 1.5; overflow-wrap: anywhere; }
 .chat-worker-dismissal-notice[hidden] { display: none; }
@@ -13406,7 +13362,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 .chat-aside-ready { position: absolute; bottom: 0; left: 8px; z-index: 2; max-width: calc(50% - 12px); padding: 10px 8px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; isolation: isolate; }
 .chat-aside-ready::before { content: ""; position: absolute; inset: 8px 0; z-index: -1; background: var(--surface-raised); border: 1px solid var(--border-soft); border-radius: 6px; box-shadow: var(--shadow, 0 3px 12px rgb(0 0 0 / 20%)); }
 .chat-aside-ready:disabled { cursor: default; color: var(--text-subtle); }
-.chat-aside-ready:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.chat-aside-ready:focus-visible { outline-offset: -2px; }
 .chat-transcript-area:has(> #chat-aside-ready:not([hidden])) .chat-timeline { padding-bottom: 44px; scroll-padding-bottom: 44px; }
 .chat-aside-note { color: var(--text-subtle); font-size: 12px; }
 #chat-aside-close, #chat-aside-ready { min-height: 44px; min-width: 44px; }
@@ -13496,20 +13452,9 @@ html[data-media-player][data-ui-mode="touch"][data-active-tab="files"] .sidebar 
 html[data-media-player][data-ui-mode="touch"] .terminal-panel[data-display="fullscreen"] {
   height: var(--terminal-visual-height, calc(100dvh - var(--tab-bar-total) - var(--media-dock-height))) !important;
 }
-html[data-media-player][data-ui-mode="desktop"][data-notification-chat] .chat-surface {
+html[data-media-player][data-ui-mode="desktop"] .app-shell {
   height: calc(var(--desktop-visual-height, 100dvh) - var(--media-dock-height));
   padding-bottom: 0;
-}
-@media (min-width: 901px) {
-  html[data-media-player][data-ui-mode="desktop"] .app-shell {
-    height: calc(var(--desktop-visual-height, 100dvh) - var(--media-dock-height));
-    padding-bottom: 0;
-  }
-}
-@media (max-width: 900px) {
-  html[data-media-player][data-ui-mode="desktop"] .app-shell {
-    padding-bottom: var(--media-dock-height);
-  }
 }
 
 /* Diffs where horizontal space is scarce (touch mode, phone widths): a
@@ -13571,13 +13516,9 @@ html[data-ui-mode="touch"] diffs-container {
 }
 .layout-offer .layout-offer-switch { border-color: var(--accent); background: var(--accent); color: #fff; }
 /* While the bar is offered, --layout-offer-reserve is the viewport height it
-   covers (from its top down): the preview fills the rest of a screen, so its
-   top can scroll to the viewport's top, and the page leaves room below it so
-   nothing ends behind the bar. */
-html[data-layout-offer] .preview-shell { min-height: calc(100dvh - var(--titlebar-inset, 0px) - var(--layout-offer-reserve, 0px)); box-sizing: border-box; }
+   covers (from its top down): the shell leaves that room, so nothing ends
+   behind the bar. */
 html[data-layout-offer][data-ui-mode="desktop"] .app-shell { padding-bottom: calc(var(--device-safe-bottom, 0px) + var(--layout-offer-reserve, 0px)); }
-.layout-offer button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
 /* No text control zooms the page (touch-navigation). iOS zooms on focus for
    any text control whose text is under 16px and never zooms back, which on a
    small screen leaves the app magnified until a pinch undoes it. So wherever

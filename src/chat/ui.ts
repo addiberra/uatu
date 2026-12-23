@@ -22,7 +22,7 @@ import { ChatViewportController } from "./viewport";
 import { revealCaret, revealsAfterRefit } from "./caret";
 import { notificationAwaiting, notificationConversation } from "./notification-navigation";
 import { setActiveTab } from "../shell/tab-bar";
-import { expandChatPanel, isChatPanelOpen } from "./surface";
+import { expandChatPanel } from "./surface";
 import { CHAT_SURFACE_ACTIVE_EVENT, chatSurfaceInView } from "./surface-visibility";
 import { newRequestId } from "./ids";
 import { activeInteractionRequests } from "./interaction-order";
@@ -1033,6 +1033,7 @@ export function initChat(api = new ChatApiClient()): void {
     afterMutation: () => childScroll?.request(),
     inspected: () => save(),
   };
+  let endTyping = () => {};
   const viewport = new ChatViewportController(surface, form, () => {
     parentScroll.request();
     childScroll?.request();
@@ -1045,7 +1046,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (focused) revealInOwningTimeline(focused);
   // The touch input's cap and line floor follow the visible band; a draft
   // sized under the old ones re-fits without an input event.
-  }, change => autosize(input, change.widthChanged));
+  }, change => autosize(input, change.widthChanged), () => endTyping());
 
   const flushSave = () => {
     if (saveTimer !== null) {
@@ -5189,11 +5190,18 @@ export function initChat(api = new ChatApiClient()): void {
       holdInOwningTimeline(field);
     }
   };
+  // The composer keeps focus after a send and gets it back from the chat
+  // configuration, so the next message can be typed at once. That is not
+  // typing: until a key or a tap in the field says so, the touch tab bar is
+  // back. A software keyboard that is still up counts as typing.
+  let typingEndedIn: Element | null = null;
   const syncEditingFocus = () => {
     const active = document.activeElement;
+    if (typingEndedIn !== active) typingEndedIn = null;
     const editing = surface.contains(active) && isTextEditingControl(active);
-    document.documentElement.toggleAttribute("data-chat-editing", editing);
-    document.documentElement.toggleAttribute("data-chat-input-focused", active === input);
+    const typing = editing && (!typingEndedIn || document.documentElement.hasAttribute("data-chat-keyboard"));
+    document.documentElement.toggleAttribute("data-chat-editing", typing);
+    document.documentElement.toggleAttribute("data-chat-input-focused", typing && active === input);
     const answering = editing && Boolean((active as Element).closest?.(".chat-request, [data-question-form]"));
     document.documentElement.toggleAttribute("data-chat-answering", answering);
     // Focus identity, not the answering boolean, owns the hold: two request
@@ -5211,6 +5219,17 @@ export function initChat(api = new ChatApiClient()): void {
   reconcileAnswerAfterPaint = () => {
     if (heldAnswerField && !surface.contains(heldAnswerField)) syncEditingFocus();
   };
+  endTyping = () => {
+    if (document.activeElement !== input) return;
+    typingEndedIn = input;
+    syncEditingFocus();
+  };
+  for (const resumed of ["input", "pointerdown"]) input.addEventListener(resumed, () => {
+    if (!typingEndedIn) return;
+    typingEndedIn = null;
+    syncEditingFocus();
+  });
+  configurationDialog.addEventListener("close", () => queueMicrotask(endTyping));
   surface.addEventListener("focusin", syncEditingFocus);
   // A focus choice anywhere invalidates a prior renderer-owned body fallback.
   // Detached-node focusout is not reliable across engines; capture the actual
@@ -5499,6 +5518,21 @@ export function initChat(api = new ChatApiClient()): void {
     restoreAsideFocus = false;
   });
 
+  let sendPressed = false;
+  send.addEventListener("pointerdown", () => { sendPressed = true; });
+  for (const released of ["pointerup", "pointercancel"]) window.addEventListener(released, () => { sendPressed = false; }, true);
+  // Resolves in a task after the release, so its click has been dispatched too.
+  const holdReleased = () => new Promise<void>(resolve => {
+    const settle = () => {
+      window.removeEventListener("pointerup", settle);
+      window.removeEventListener("pointercancel", settle);
+      setTimeout(resolve, 0);
+    };
+    if (!sendPressed) return settle();
+    window.addEventListener("pointerup", settle);
+    window.addEventListener("pointercancel", settle);
+  });
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
     // Every submission path, including requestSubmit from keyboard shortcuts,
@@ -5510,6 +5544,11 @@ export function initChat(api = new ChatApiClient()): void {
     requestedByHold = false;
     requestedDelivery = undefined;
     await composer.submit({ delivery: submissionDelivery, byHold: submissionByHold });
+    // Not before: the tap that sends submits as the finger lifts, and its click
+    // must find Send where it was, not what the returning tab bar puts there.
+    // A hold submits with the finger still down, so it waits for the release.
+    if (submissionByHold) await holdReleased();
+    if (!input.value) endTyping();
   });
   const workDock = document.querySelector<HTMLElement>("#chat-work-dock");
   // Secondary native disclosures can change their content without changing
@@ -6222,9 +6261,6 @@ export function initChat(api = new ChatApiClient()): void {
   };
   document.addEventListener("uatu:before-surface-change", captureSurfaceAnchors);
   const handleChatSurfaceState = () => {
-    if (document.documentElement.hasAttribute("data-notification-chat") && (document.documentElement.getAttribute("data-ui-mode") === "touch" || isChatPanelOpen())) {
-      document.documentElement.removeAttribute("data-notification-chat");
-    }
     const active = chatSurfaceActive();
     const becameActive = active && !chatWasActive;
     chatWasActive = active;
@@ -6268,7 +6304,7 @@ export function initChat(api = new ChatApiClient()): void {
     }
   };
   const surfaceObserver = new MutationObserver(handleChatSurfaceState);
-  surfaceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-chat-panel", "data-active-tab", "data-ui-mode", "data-notification-chat", "data-split-primary"] });
+  surfaceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-chat-panel", "data-active-tab", "data-ui-mode", "data-split-primary"] });
   document.addEventListener("visibilitychange", handleChatSurfaceState);
   const noteWorkspaceAwaiting = (awaiting: boolean) => {
     if (workspaceAwaiting === awaiting) return;
@@ -6304,14 +6340,8 @@ export function initChat(api = new ChatApiClient()): void {
   });
   const revealNotificationChat = () => {
     if (document.documentElement.getAttribute("data-ui-mode") === "touch") setActiveTab("chat");
-    else {
-      expandChatPanel();
-      // A notification still needs to be answerable in a desktop window too
-      // narrow for the split. This temporary view does not change UI mode.
-      if (!isChatPanelOpen()) document.documentElement.setAttribute("data-notification-chat", "");
-    }
+    else expandChatPanel();
   };
-  document.getElementById("chat-collapse")?.addEventListener("click", () => document.documentElement.removeAttribute("data-notification-chat"));
   navigator.serviceWorker?.addEventListener("message", event => {
     if (event.data?.type !== "uatu:open-conversation" || typeof event.data.conversationId !== "string") return;
     const id = notificationConversation(`conversation=${encodeURIComponent(event.data.conversationId)}`);

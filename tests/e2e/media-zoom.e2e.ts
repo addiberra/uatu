@@ -1497,6 +1497,7 @@ test.describe("inline zoom on desktop", () => {
 
   test("a Mermaid syntax error is drawn within the preview's width, with no zoom or viewer control", async ({ page }) => {
     await page.setViewportSize({ width: 520, height: 800 });
+    await page.locator("#sidebar-expand").click();
     await openTreeFile(page, "broken-diagram.md");
     await revealDiagram(page);
     // Mermaid leaves its error drawing in a wrapper of its own.

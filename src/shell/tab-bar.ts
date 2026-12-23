@@ -13,7 +13,8 @@
 import { syncScreenEdges } from "./screen-edges-stamp";
 import { ACTIVE_TAB_KEY, appState, safeLocalStorage, type TouchTab } from "./state";
 import { onUiModeChange, setUiMode, uiMode } from "./ui-mode";
-import { isChatPanelOpen } from "../chat/surface";
+import { closeSidebarDrawer, focusPreview } from "./sidebar-visibility";
+import { isChatPanelOpen, uncoverPreview } from "../chat/surface";
 
 /** How a tab change wants keyboard focus treated. `holdFocus` marks the ARIA
  *  tabs pattern's roving navigation — ArrowLeft/Right/Up/Down, Home and End
@@ -81,10 +82,15 @@ export function setActiveTab(tab: TouchTab, options: TabChangeOptions = {}): voi
  *  Preview pane the keyboard has hidden, a stacked split with the keyboard
  *  open for the other pane and no room for both, is put back on screen: a
  *  match cannot be scrolled to in a hidden pane and focus cannot enter one.
- *  In desktop mode the preview is already visible and this is a no-op.
+ *  In desktop mode the preview is on screen unless the window is too narrow
+ *  for what covers it: an open sidebar drawer or Chat over Preview gives way.
  *  Programmatic updates (follow Rules C/D, file events) must never call this. */
 export function revealPreviewSurface(): void {
-  if (uiMode() !== "touch") return;
+  if (uiMode() !== "touch") {
+    uncoverPreview();
+    if (closeSidebarDrawer()) focusPreview();
+    return;
+  }
   if (previewBeside()) showSplitPane("preview");
   else setActiveTab("preview");
 }
@@ -168,6 +174,8 @@ export function tabBarRestingInset(): number {
  *  Terminal, and an active Terminal tab falls back to Preview. Called by
  *  setupTerminalPanel once the backend state is known. */
 export function setTerminalTabAvailable(available: boolean): void {
+  const skipLink = document.querySelector<HTMLElement>('[data-skip-to="terminal"]');
+  if (skipLink) skipLink.hidden = !available;
   const terminalButton = tabButtons.find(button => button.dataset.tab === "terminal");
   if (terminalButton) {
     terminalButton.hidden = false;
@@ -279,9 +287,11 @@ export function initTabBar(): () => void {
   }
   syncOrientation();
 
-  // appState.activeTab was restored from storage at state-module init;
-  // stamp it so the first paint lands on the persisted surface.
+  // appState.activeTab was decided at state-module init; stamp it so the
+  // first paint lands on that surface. A document's address chose Preview over
+  // the stored tab: store it, so a reload stays there.
   applyActiveTabToDom();
+  if (uiMode() === "touch") writeActiveTabPreference(appState.activeTab);
 
   return () => {
     for (const cleanup of cleanups.splice(0).reverse()) cleanup();

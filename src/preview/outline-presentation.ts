@@ -4,8 +4,8 @@
 // 834px, where the rail is good — a 288px panel beside a 470px prose column —
 // and an iPhone reports the same at 390px, where the reserved gutter leaves the
 // document a 114px column and breaks the `<h1>` mid-word. The mode attribute
-// cannot tell those apart, and gating on it would also leave the ≤900px stacked
-// desktop layout — which reproduces the identical squeeze — unfixed.
+// cannot tell those apart, and gating on it would also leave a narrow
+// desktop window — which reproduces the identical squeeze — unfixed.
 //
 // This is the same shape of answer `shell/preview-scroll-root` gives to the
 // same shape of question: ask what the layout can actually do, not which mode

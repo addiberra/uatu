@@ -467,8 +467,8 @@ test("the surface recovers its height when the page returns with no viewport eve
   await installFakeVisualViewport(page);
   await boot(page, request, { items: messages("loaded", 12) });
   await page.locator("#chat-input").focus();
-  // Editing, so the bar contributes no inset: every `--chat-visual-height`
-  // below is the whole visual viewport, which is the tabBarInset = 0 assertion.
+  // Editing, so the bar contributes no inset: `--chat-visual-height` is the
+  // whole visual viewport until the keyboard is gone.
   await expect(page.locator("html")).toHaveAttribute("data-chat-editing", "");
 
   await setVisualViewport(page, { height: 460 });
@@ -486,11 +486,15 @@ test("the surface recovers its height when the page returns with no viewport eve
 
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
   // The resync applies across a frame and a settle timer, so this is polled.
-  await expect(page.locator("#chat-surface")).toHaveCSS("--chat-visual-height", "844px");
+  // With the keyboard gone the tab bar is back, and the surface ends at it.
+  await expect(page.locator("#touch-tab-bar")).toBeVisible();
+  const bar = (await page.locator("#touch-tab-bar").boundingBox())!;
+  expect(bar.y + bar.height).toBe(844);
+  await expect(page.locator("#chat-surface")).toHaveCSS("--chat-visual-height", `${bar.y}px`);
   await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard", "");
   await expect.poll(() => page.evaluate(() => {
     const composer = document.querySelector("#chat-composer")!.getBoundingClientRect();
-    return Math.round(composer.bottom - window.visualViewport!.height);
+    return Math.round(composer.bottom - document.querySelector("#touch-tab-bar")!.getBoundingClientRect().top);
   })).toBeLessThanOrEqual(1);
 });
 

@@ -1,0 +1,78 @@
+## ADDED Requirements
+
+### Requirement: The preview's effective scroll container is resolved at each use
+
+One shared resolver SHALL select the actual preview scroll container at each use for current UI mode and layout, including viewport scrolling in touch mode and the rendered pane in split layout.
+
+#### Scenario: Each scroll use resolves the current layout's container
+- **WHEN** any caller needs the preview scroll container, on initial use or after a layout or UI-mode change
+- **THEN** The system SHALL resolve, at each use, the element that actually scrolls the preview for the current layout and UI mode, rather than capturing a scroll container once at module load.
+- **AND** In the desktop layout, at every width, the effective container SHALL be the preview shell.
+- **AND** In touch mode — where the shell is laid out `overflow: visible` and the page scrolls instead — the effective container SHALL be the document's viewport scroller.
+- **AND** In split layout the rendered pane, which is its own scroll container, SHALL remain the effective container for content inside it.
+- **AND** Exactly one resolver SHALL serve every caller, so that no call site re-derives the rule and none can drift from it.
+
+#### Scenario: Desktop single layout resolves to the preview shell
+
+- **WHEN** the effective scroll container is resolved in desktop mode at any width
+- **THEN** it is the preview shell, matching the element every desktop scroll path already targets
+
+#### Scenario: Touch mode resolves to the viewport scroller
+
+- **WHEN** the effective scroll container is resolved with `data-ui-mode="touch"` on the document element
+- **THEN** it is the document's viewport scroller, because the preview shell does not scroll in that mode
+
+#### Scenario: A narrow desktop window keeps the preview shell
+
+- **WHEN** a desktop window is narrowed past 900px or widened again with a document open
+- **THEN** the effective scroll container is the preview shell throughout, and the page does not scroll
+
+#### Scenario: A live mode switch is reflected without a reload
+
+- **WHEN** the user switches between touch and desktop mode with a document open
+- **THEN** the next resolution returns the newly correct container, and subsequent scrolls act on it
+
+## MODIFIED Requirements
+
+### Requirement: Viewport observation SHALL express the effective container in the observing API's own terms
+
+Preview visibility observation SHALL obtain its container from the shared resolver and translate it to the observing API's root semantics. Viewport scrolling MUST use the implicit viewport root; root-bound observation SHALL restart only unfinished work after container changes.
+
+#### Scenario: Visibility observation uses the current API root
+- **WHEN** preview content visibility is observed in an element-scrolling or page-scrolling layout, including after a UI-mode change
+- **THEN** A feature that observes whether preview content is at or near the visible region SHALL obtain the effective scroll container from the single shared resolver and translate it into the form its observation API requires, rather than deriving a container of its own.
+- **AND** Deriving one by asking whether an element has a scrolling overflow value is specifically forbidden: an element can carry such a value while the viewport is what actually scrolls, and the resulting box tracks the document rather than the visible region.
+- **AND** Where the API distinguishes an element root from the implicit viewport root, the viewport scroller SHALL be expressed as the implicit root and never as an element — neither the document element nor the body element, whose boxes are pinned to the document origin and so cease to describe the visible region as soon as the page is scrolled.
+- **AND** Passing either clips content permanently out of the observed region rather than deferring it, so content below the first screenful is never reported and never acted on.
+- **AND** Where such an API fixes its root when observation begins, observation SHALL be re-established whenever the effective container changes — on a UI-mode switch in particular — and re-establishing it SHALL be limited to content that has not yet been acted on, so work already completed is not repeated.
+
+#### Scenario: Page-scrolling layouts observe against the visible region
+
+- **WHEN** viewport observation is set up in a layout where the page scrolls rather than an element, as in touch mode
+- **THEN** the observation uses the implicit viewport root
+- **AND** content far outside the visible region is not reported as visible
+- **AND** that content is reported as visible once the page is scrolled to it, at any distance down the document
+
+#### Scenario: Element-scrolling layouts observe against the scrolling element
+
+- **WHEN** viewport observation is set up in the desktop layout, where the preview shell scrolls, or in split layout, where the rendered pane scrolls
+- **THEN** the observation uses that element as its root
+- **AND** an ahead-of-viewport margin expands the region that element clips, rather than being inert
+
+#### Scenario: Observation is re-established after a UI-mode switch
+
+- **WHEN** the user switches between touch and desktop mode while content is still being observed
+- **THEN** observation is rebuilt against the newly effective container
+- **AND** only content not yet acted on is re-observed
+
+#### Scenario: One resolver serves scroll-position and observation callers alike
+
+- **WHEN** a new caller needs to know what the preview scrolls against, for any purpose
+- **THEN** it obtains the answer from the shared resolver rather than inspecting computed styles itself
+- **AND** a layout that hands scrolling to a different element requires no change at that call site
+
+## REMOVED Requirements
+
+### Requirement: The preview's effective scroll container is resolved per use
+**Reason**: Replaced, because a narrow desktop window no longer scrolls the page.
+**Migration**: See "The preview's effective scroll container is resolved at each use", which has the same rule for the remaining layouts.

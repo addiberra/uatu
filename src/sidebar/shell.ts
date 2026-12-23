@@ -1,5 +1,5 @@
-// Sidebar shell — top-level rendering of the sidebar (`renderSidebar`),
-// collapse / expand chrome, and the resizable width control. Extracted
+// Sidebar shell — top-level rendering of the sidebar (`renderSidebar`) and
+// the resizable width control; shell/sidebar-visibility.ts owns collapse. Extracted
 // from `app.ts` so the entire sidebar boot dance + main render lives
 // together in the sidebar/ feature folder.
 
@@ -24,6 +24,7 @@ import { syncIndexStatus } from "../shell/index-status";
 import { matchesFileQuery, RecentModel } from "./recent-model";
 import { RecentView } from "./recent-view";
 import { applyUserRowClick } from "../shell/follow";
+import { initSeparator } from "../shared/separator";
 import { isDocumentVisible } from "../shared/file-visibility";
 import { syncIgnoredVisibilityControl } from "./ignored-visibility";
 import { reconcileSearchVisibility } from "./search-pane";
@@ -32,8 +33,6 @@ import { matchesMediaType } from "./media-browsing-model";
 
 const appShellElementMaybe = document.querySelector<HTMLDivElement>(".app-shell");
 const sidebarResizerElementMaybe = document.querySelector<HTMLDivElement>("#sidebar-resizer");
-const sidebarCollapseElementMaybe = document.querySelector<HTMLButtonElement>("#sidebar-collapse");
-const sidebarExpandElementMaybe = document.querySelector<HTMLButtonElement>("#sidebar-expand");
 const treeElementMaybe = document.querySelector<HTMLDivElement>("#tree");
 const treeEmptyMessageElementMaybe = document.querySelector<HTMLElement>("#tree-empty-message");
 const documentCountElementMaybe = document.querySelector<HTMLElement>("#document-count");
@@ -41,8 +40,6 @@ const documentCountElementMaybe = document.querySelector<HTMLElement>("#document
 if (
   !appShellElementMaybe
   || !sidebarResizerElementMaybe
-  || !sidebarCollapseElementMaybe
-  || !sidebarExpandElementMaybe
   || !treeElementMaybe
   || !treeEmptyMessageElementMaybe
   || !documentCountElementMaybe
@@ -54,8 +51,6 @@ if (
 // throw-if-null guard above doesn't survive into function bodies.
 const appShellElement: HTMLDivElement = appShellElementMaybe;
 const sidebarResizerElement: HTMLDivElement = sidebarResizerElementMaybe;
-const sidebarCollapseElement: HTMLButtonElement = sidebarCollapseElementMaybe;
-const sidebarExpandElement: HTMLButtonElement = sidebarExpandElementMaybe;
 const treeElement: HTMLDivElement = treeElementMaybe;
 const treeEmptyMessageElement: HTMLElement = treeEmptyMessageElementMaybe;
 const documentCountElement: HTMLElement = documentCountElementMaybe;
@@ -152,10 +147,10 @@ function firstFileMatch() {
     : documents[0];
 }
 
-const SIDEBAR_COLLAPSED_KEY = "uatu:sidebar-collapsed";
 const SIDEBAR_WIDTH_KEY = "uatu:sidebar-width";
 const SIDEBAR_MIN_WIDTH = 320;
 const SIDEBAR_MAX_WIDTH = 620;
+let currentWidth = SIDEBAR_MIN_WIDTH;
 
 export function renderSidebar(incremental = false) {
   reconcileSearchVisibility();
@@ -208,13 +203,6 @@ export function renderSidebarPatch(patch: DocumentPatch): void {
   }
 }
 
-export function initSidebarCollapse() {
-  const stored = readCollapsedPreference();
-  setSidebarCollapsed(stored, { persist: false });
-  sidebarCollapseElement.addEventListener("click", () => setSidebarCollapsed(true));
-  sidebarExpandElement.addEventListener("click", () => setSidebarCollapsed(false));
-}
-
 export function initSidebarWidth() {
   setSidebarWidth(readSidebarWidthPreference(), { persist: false });
 
@@ -241,6 +229,16 @@ export function initSidebarWidth() {
     sidebarResizerElement.addEventListener("pointerup", onUp);
     sidebarResizerElement.addEventListener("pointercancel", onUp);
   });
+
+  const sidebar = document.querySelector<HTMLElement>(".sidebar");
+  if (!sidebar) return;
+  initSeparator(sidebarResizerElement, {
+    panel: sidebar,
+    orientation: () => "vertical",
+    grows: () => 1,
+    range: () => ({ now: currentWidth, min: SIDEBAR_MIN_WIDTH, max: SIDEBAR_MAX_WIDTH }),
+    resizeTo: value => setSidebarWidth(value),
+  });
 }
 
 function readSidebarWidthPreference(): number {
@@ -257,6 +255,7 @@ function readSidebarWidthPreference(): number {
 
 function setSidebarWidth(width: number, options: { persist?: boolean } = {}) {
   const nextWidth = clampSidebarWidth(width);
+  currentWidth = nextWidth;
   document.documentElement.style.setProperty("--sidebar-width", `${nextWidth}px`);
 
   if (options.persist === false) {
@@ -272,35 +271,4 @@ function setSidebarWidth(width: number, options: { persist?: boolean } = {}) {
 
 function clampSidebarWidth(width: number): number {
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, Math.round(width)));
-}
-
-function readCollapsedPreference(): boolean {
-  try {
-    return presentationLocalStorage()?.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-// Exported for callers that reveal sidebar content programmatically — the
-// project-search shortcut must be able to un-collapse the whole sidebar, or
-// it would focus an input inside `display: none`.
-export function setSidebarCollapsed(collapsed: boolean, options: { persist?: boolean } = {}) {
-  appShellElement.classList.toggle("is-sidebar-collapsed", collapsed);
-  sidebarCollapseElement.setAttribute("aria-expanded", String(!collapsed));
-  sidebarExpandElement.setAttribute("aria-expanded", String(!collapsed));
-
-  if (options.persist === false) {
-    return;
-  }
-
-  try {
-    if (collapsed) {
-      presentationLocalStorage()?.setItem(SIDEBAR_COLLAPSED_KEY, "1");
-    } else {
-      presentationLocalStorage()?.removeItem(SIDEBAR_COLLAPSED_KEY);
-    }
-  } catch {
-    // Ignore storage failures (private mode, quota, etc.).
-  }
 }

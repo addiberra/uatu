@@ -1,3 +1,16 @@
+## ADDED Requirements
+
+### Requirement: Opening and closing the outline keeps the reading position
+The block at the top of the visible document SHALL stay where it is when the outline opens or closes, although the document reflows. Closing the rail during a jump SHALL finish the jump. Returning the focus to the toggle MUST NOT scroll the document.
+
+#### Scenario: Close after a jump
+- **WHEN** the reader selects a heading in the rail and closes the outline
+- **THEN** that heading is still at the top of the visible document
+
+#### Scenario: Open while reading
+- **WHEN** the reader opens the outline part-way down a document
+- **THEN** the text they were reading stays in place
+
 ## MODIFIED Requirements
 
 ### Requirement: Outline supports filtering headings
@@ -23,15 +36,26 @@ open the match when there is exactly one.
 - **WHEN** the filter leaves more than one entry and the user presses Enter
 - **THEN** nothing happens
 
-## ADDED Requirements
+### Requirement: Outline navigation jumps to the heading
 
-### Requirement: Opening and closing the outline keeps the reading position
-The block at the top of the visible document SHALL stay where it is when the outline opens or closes, although the document reflows. Closing the rail during a jump SHALL finish the jump. Returning the focus to the toggle MUST NOT scroll the document.
+The system SHALL scroll the corresponding heading into view when the user
+selects an outline entry, working even when heading IDs are missing or
+duplicated by falling back to the captured element reference. The jump SHALL act
+on the effective scroll container for the current layout and UI mode, and the
+heading SHALL land clear of the sticky preview header in every layout and UI
+mode, including touch mode, where the page scrolls rather than the preview
+shell.
 
-#### Scenario: Close after a jump
-- **WHEN** the reader selects a heading in the rail and closes the outline
-- **THEN** that heading is still at the top of the visible document
+#### Scenario: Jump to a section
+- **WHEN** the user selects an outline entry
+- **THEN** the corresponding heading is scrolled into view in the preview
 
-#### Scenario: Open while reading
-- **WHEN** the reader opens the outline part-way down a document
-- **THEN** the text they were reading stays in place
+#### Scenario: Heading without a usable ID
+- **WHEN** the user selects an entry whose heading has a missing or duplicated
+  ID
+- **THEN** navigation still scrolls to the correct heading element
+
+#### Scenario: Jump lands below the sticky header in touch mode
+- **WHEN** the user taps an outline entry in touch mode
+- **THEN** the heading is scrolled into view and is fully visible below the
+  sticky preview header rather than hidden underneath it

@@ -126,7 +126,11 @@ src/
 │                   follow-rules, state, storage, freshness (client/server
 │                   build-identity handshake), ui-mode (per-device
 │                   touch/desktop mode on <html>; narrow-layout-offer offers touch
-│                   layout to a desktop window narrowed over a preview), desktop-viewport (desktop
+│                   layout to a desktop window narrowed over a preview),
+│                   sidebar-visibility (the desktop sidebar as a column, its
+│                   collapse choice, its yielding to Chat, and the drawer it
+│                   is at 900px and below), skip-links (the page's first Tab
+│                   stops, one per surface), desktop-viewport (desktop
 │                   visible rectangle and device safe areas), tab-bar (touch mode's
 │                   Files/Preview/Chat/Terminal tabs: a bar along the bottom,
 │                   or a rail inside a wide side inset), screen-edges (the
@@ -156,7 +160,8 @@ src/
 │                   Hub dashboard) + worktree-live
 │                   (its `worktrees` live-invalidation subscription),
 │                   attention-notice (the in-page "needs your answer"
-│                   notice for other workspaces), front-surface (whether
+│                   notice for other workspaces), preview-header-width (the
+│                   Preview header's compaction by its own width), front-surface (whether
 │                   the Preview is the surface in front, and its change
 │                   event) — the app-wide chrome and
 │                   the appState singleton
@@ -167,6 +172,7 @@ src/
 │                   (inline zoom and the viewer for preview images and
 │                   diagrams, and the zoom session that carries them across
 │                   edits of the shown file),
+│                   scroll-memory (a document's reading position per session),
 │                   responsive-pick (a responsive image's source selection
 │                   and the pick the viewer waits for), anchors,
 │                   image/binary fallbacks,
@@ -292,6 +298,8 @@ src/
                     revision-url
                     (a watched file's URL without its revision, shared by
                     the preview's SVG loader and zoom's media identity),
+                    separator (the keyboard half and announced value of every
+                    panel divider),
                     while-inert (runs a step with an element inert, then
                     restores its original state),
                     srcset (a srcset's candidates by the HTML parsing rules,
@@ -306,6 +314,8 @@ src/
                     scale on the root, which the device insets are divided
                     by; inset-discipline.test.ts keeps `env()` insets to the
                     two `--device-safe-*` definitions),
+                    radio-group (arrow-key and roving focus for the segmented
+                    choices),
                     corner-allowance (the top allowance under a rounded
                     corner no inset covers, self-contained so the Hub's
                     pages embed its source)

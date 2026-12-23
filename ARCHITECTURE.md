@@ -241,9 +241,32 @@ Notification URLs carry an agent-qualified `conversation` parameter (or the
 notice's `awaiting=1`) through login and document history changes
 (`carryNotificationTarget`). Chat opens that exact target or shows its
 read error. A matching window is focused without navigating another workspace's
-draft. A desktop window too narrow for the split uses a temporary Chat view
-that the existing collapse control dismisses; it does not change the stored UI
-mode.
+draft. A desktop window too narrow for the split shows Chat over Preview, as the
+Chat strip does there (see below); the stored preferences do not change.
+
+## Desktop layout by width
+
+Three modules decide what a desktop window has room for, and none of them
+overwrites a stored choice to do it:
+
+- `shell/sidebar-visibility.ts` owns whether the sidebar shows. Above 900 px it
+  is a column with a stored collapse choice, and it can *yield* that column to
+  Chat. At 900 px and below (`DRAWER_QUERY`, mirrored in `styles.css`) it is the
+  rail plus a drawer over the inert work area, closed by its button, Escape, a
+  press on the scrim, and `revealPreviewSurface()` when a document is opened.
+- `chat/surface.ts` owns Chat's side of the work row. `resolveChatLayout` is the
+  whole rule: under `CHAT_ROW_COMFORTABLE_WIDTH` the sidebar yields; where the
+  two minimum widths fit, Chat is the split; where they do not, a stored open
+  panel collapses and one the user just asked for covers Preview
+  (`data-chat-overlay`) until something is opened in Preview
+  (`uncoverPreview()`).
+- `shared/separator.ts` makes every divider a keyboard-operable `separator`;
+  each owner keeps its own drag, limits and storage.
+
+`shell/skip-links.ts` brings each surface on screen the way its own control does
+and focuses it. Focus has one ring: the global `:focus-visible` rule in
+`styles.css` (`--focus-ring`); a control whose surroundings clip it sets only
+`outline-offset: -2px`.
 
 ## Desktop viewport on tablets
 
@@ -253,7 +276,7 @@ visual-viewport resize/scroll and window resize events into animation frames.
 The scalar viewport observer is shared with the touch terminal through
 `shared/visual-viewport.ts`.
 
-Wide desktop browser layouts fit one fixed shell to that rectangle. Sidebar,
+Desktop browser layouts fit one fixed shell to that rectangle at every width. Sidebar,
 preview, chat, and docked/fullscreen terminal therefore share the available
 height, including small hardware-keyboard accessory bars. Safe-area padding
 lives on that outer shell, so the desktop composer does not reserve the bottom
@@ -261,10 +284,8 @@ inset again. A bottom-docked terminal is temporarily capped while the viewport
 is occluded, without changing its persisted size. Xterm refits through its
 existing host ResizeObserver.
 
-The narrow desktop layout remains a scrolling stack with a safe-area-aware
-sticky preview header. A desktop-layout window resized to phone width while a preview
-is open keeps the preview's top in view and offers touch layout with one small,
-non-blocking bar (`src/shell/narrow-layout-offer.ts`); a stored desktop choice
+A desktop-layout window resized to phone width while a preview is open offers
+touch layout with one small, non-blocking bar (`src/shell/narrow-layout-offer.ts`); a stored desktop choice
 suppresses it. Taking the offer switches to touch for the page without storing a
 choice (`setUiMode(mode, { persist: false })`), so widening the window, or a
 reload, returns to desktop. Native macOS hosting retains its existing titlebar and
@@ -2669,8 +2690,8 @@ where the browser names nothing new and nothing loads within 500 ms, the
 image it shows is taken as the pick if the current selection may pick it,
 `PICK_SETTLE_MS` in `preview/responsive-pick.ts`); the open is cancelled once the Preview is no longer the surface in front
 (`previewIsFrontSurface` in `shell/front-surface.ts`, the shell's one answer
-with its change event: another touch tab, the terminal fullscreen or the
-notification chat on desktop, another modal open (a modal `<dialog>` or a
+with its change event: another touch tab, the terminal fullscreen or
+Chat over Preview on desktop, another modal open (a modal `<dialog>` or a
 rendered `aria-modal` element such as the terminal's confirmation), the Preview inert,
 the page hidden; an open modal removed from the page uncovers it, which is
 announced too); at most one such open waits, and it acts

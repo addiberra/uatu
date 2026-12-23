@@ -13,6 +13,7 @@ import {
 import { renderSidebar } from "./shell";
 import { onRevealUsagePane } from "../chat/usage-pane";
 import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
+import { initSeparator } from "../shared/separator";
 import {
   ALL_PANE_DEFS,
   SIDEBAR_PANES_KEY,
@@ -211,6 +212,35 @@ export function initSidebarPanes() {
       resizer.addEventListener("pointermove", onMove);
       resizer.addEventListener("pointerup", onUp);
       resizer.addEventListener("pointercancel", onUp);
+    });
+    // The keyboard's half of the same boundary: the value is the height of
+    // the pane above the line, and the pane below gives or takes it.
+    const pane = resizer.closest<HTMLElement>("[data-pane-id]");
+    const paneId = resizer.dataset.paneResizer ?? "";
+    if (!pane || !isPaneId(paneId)) return;
+    const range = () => {
+      const partner = nextVisiblePane(paneId);
+      if (!partner || paneCollapsed(paneId) || touchAccordion()) return null;
+      const now = pane.getBoundingClientRect().height;
+      const total = now + partner.getBoundingClientRect().height;
+      const min = paneMinimumHeight(pane);
+      const max = total - paneMinimumHeight(partner);
+      // Too little height for both minimums: the boundary does not move.
+      return max < min ? { now, min: now, max: now } : { now, min, max };
+    };
+    initSeparator(resizer, {
+      panel: pane,
+      orientation: () => "horizontal",
+      grows: () => 1,
+      range,
+      resizeTo: value => {
+        const partner = nextVisiblePane(paneId);
+        const current = range();
+        if (!partner || !current) return;
+        const drag = startBoundaryDrag(pane, partner);
+        drag.move(value - current.now);
+        drag.end();
+      },
     });
   });
 

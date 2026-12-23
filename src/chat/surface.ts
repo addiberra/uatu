@@ -2,13 +2,15 @@
 // row (chat-side-panel change). Chat is a primary surface fixed to the right
 // of Preview and left of a right-docked terminal: resizable and collapsible,
 // never movable or dockable. This module owns the panel's state (open +
-// split fraction), its persistence, the divider drag, and the
-// narrow-viewport guard.
+// split fraction), its persistence, the divider, and what a row too narrow
+// for the split shows instead.
 //
 // Presentation is keyed on <html>: `data-chat-panel="open" | "collapsed"`
 // plus the `--chat-fraction` custom property. The surface itself stays
 // mounted in every state — collapse is CSS, exactly how the retired
 // Preview/Chat switch preserved surface state — so collapsing loses nothing.
+// `data-chat-overlay` is added where the row has no room for the split and the
+// user asked for Chat anyway: Chat then covers Preview until it is closed.
 // The pre-paint boot script in index.html restates the preference read below
 // so first paint lands on the persisted layout; `boot-stamp.test.ts` keeps
 // the restatement honest.
@@ -17,7 +19,9 @@
 // keyed on `data-active-tab`, and every rule keying on `data-chat-panel` is
 // scoped to desktop mode.
 
+import { initSeparator } from "../shared/separator";
 import { appState, safeLocalStorage } from "../shell/state";
+import { focusPreview, onSidebarExpanded, setSidebarYields, sidebarColumnRoom, sidebarYields } from "../shell/sidebar-visibility";
 import { onUiModeChange, uiMode } from "../shell/ui-mode";
 
 export const CHAT_PANEL_KEY = "uatu:chat-panel";
@@ -28,21 +32,18 @@ export const CHAT_PANEL_KEY = "uatu:chat-panel";
 export const CHAT_PANEL_DEFAULT_FRACTION = 0.4;
 // Layout-time minimums. Chat needs roughly its touch minimum to keep the
 // composer and timeline usable; the preview needs a readable column. Their
-// sum is the viewport-guard threshold below which the panel yields.
+// sum is the width below which the row cannot show both side by side.
 export const CHAT_PANEL_MIN_WIDTH = 340;
 export const CHAT_PREVIEW_MIN_WIDTH = 360;
-// Mirror of styles.css's `@media (max-width: 900px)` stacked layout, where
-// desktop chrome gives up side-by-side surfaces entirely. The guard treats
-// that viewport as not fitting so the data-chat-panel attribute agrees with
-// the CSS backstop.
-export const DESKTOP_STACKED_BREAKPOINT = 900;
+// Below this the row is crowded: Preview's column gets under about 430px, so
+// the sidebar gives its room to the split (without the user's stored sidebar
+// choice changing), unless the user has asked for the sidebar since.
+export const CHAT_ROW_COMFORTABLE_WIDTH = 770;
 // Storage-level sanity bounds for the fraction, applied when no work-row
 // width is available to clamp against (reading a persisted value, a
 // zero-width measurement during boot).
 const FRACTION_FLOOR = 0.15;
 const FRACTION_CEIL = 0.85;
-// Keyboard resize step for the divider, in fraction space.
-const KEYBOARD_STEP = 0.02;
 
 export type ChatPanelPreference = { open: boolean; fraction: number };
 
@@ -53,22 +54,36 @@ function clampStoredFraction(fraction: number): number {
 }
 
 // Whether the work row is wide enough to show both primary surfaces at their
-// minimum usable widths. Below this the guard collapses Chat — Preview wins —
-// without overwriting the user's open preference.
+// minimum usable widths.
 export function chatViewportFits(workWidth: number): boolean {
   return workWidth >= CHAT_PANEL_MIN_WIDTH + CHAT_PREVIEW_MIN_WIDTH;
 }
 
-// The full guard condition: the split needs both a wide-enough work row and
-// a window above the stacked-layout breakpoint.
-export function chatPanelFits(workWidth: number, windowWidth: number): boolean {
-  return windowWidth > DESKTOP_STACKED_BREAKPOINT && chatViewportFits(workWidth);
+export type ChatLayout = { chat: "split" | "overlay" | "collapsed"; sidebarYields: boolean };
+
+// How the row shows Chat. `rowWidth` is the work row's width with the sidebar
+// as the user left it, and `sidebarRoom` what hiding the sidebar would add (0
+// when it takes no room). A stored open panel yields to Preview where the two
+// do not fit; one `requested` where they do not fit covers Preview instead, so
+// the control that opens Chat always shows it.
+export function resolveChatLayout(input: {
+  open: boolean;
+  requested: boolean;
+  rowWidth: number;
+  sidebarRoom: number;
+  sidebarRequested: boolean;
+}): ChatLayout {
+  const { open, requested, rowWidth, sidebarRoom, sidebarRequested } = input;
+  if (!open && !requested) return { chat: "collapsed", sidebarYields: false };
+  const yields = sidebarRoom > 0 && !sidebarRequested && rowWidth < CHAT_ROW_COMFORTABLE_WIDTH;
+  if (chatViewportFits(rowWidth + (yields ? sidebarRoom : 0))) return { chat: "split", sidebarYields: yields };
+  return requested ? { chat: "overlay", sidebarYields: yields } : { chat: "collapsed", sidebarYields: false };
 }
 
 // Pixel-aware clamp: keeps Chat at or above its minimum and leaves Preview
 // its minimum, expressed in fraction space for the given work-row width.
-// When the row cannot fit both minimums the guard is about to collapse the
-// panel anyway, so only the storage-level bounds apply.
+// When the row cannot fit both minimums there is no split to clamp, so only
+// the storage-level bounds apply.
 export function clampChatFraction(fraction: number, workWidth: number): number {
   if (!(workWidth > 0) || !chatViewportFits(workWidth)) {
     return clampStoredFraction(fraction);
@@ -110,19 +125,25 @@ export function writeChatPanelPreference(storage: StorageLike | null, preference
 }
 
 let preference: ChatPanelPreference = readChatPanelPreference();
-// Viewport guard state. Deliberately NOT part of the persisted preference:
-// yielding to a narrow window must not overwrite the user's choice, so the
-// panel comes back on its own when the viewport grows.
-let guardCollapsed = false;
+// Page state, deliberately NOT part of the persisted preference: what a narrow
+// window makes of the panel must not overwrite the user's choice, so the
+// arrangement comes back on its own when the window grows.
+let layout: ChatLayout = { chat: preference.open ? "split" : "collapsed", sidebarYields: false };
+// Chat was asked for where the row could not hold the split.
+let requested = false;
+// The sidebar was asked for after Chat: it does not yield to it again.
+let sidebarRequested = false;
 
 export function isChatPanelOpen(): boolean {
-  return preference.open && !guardCollapsed;
+  return layout.chat !== "collapsed";
 }
 
 function applyChatPanelDom(): void {
   document.dispatchEvent(new Event("uatu:before-surface-change"));
   const el = document.documentElement;
   el.setAttribute("data-chat-panel", isChatPanelOpen() ? "open" : "collapsed");
+  if (layout.chat === "overlay") el.setAttribute("data-chat-overlay", "");
+  else el.removeAttribute("data-chat-overlay");
   el.style.setProperty("--chat-fraction", String(preference.fraction));
 }
 
@@ -130,16 +151,62 @@ function persist(): void {
   writeChatPanelPreference(safeLocalStorage(), preference);
 }
 
-export function setChatPanelOpen(open: boolean): void {
-  preference = { ...preference, open };
-  persist();
-  applyChatPanelDom();
+function resolveLayout(): ChatLayout {
+  const row = document.querySelector<HTMLElement>(".work-row");
+  // Touch mode shows Chat as a surface of its own and hides the row, so a
+  // width read there says nothing: only the preference counts.
+  if (!row || uiMode() === "touch") return { chat: preference.open ? "split" : "collapsed", sidebarYields: false };
+  const room = sidebarColumnRoom();
+  return resolveChatLayout({
+    open: preference.open,
+    requested,
+    rowWidth: row.clientWidth - (sidebarYields() ? room : 0),
+    sidebarRoom: room,
+    sidebarRequested,
+  });
 }
 
-// Expand a collapsed panel before acting on Chat content — find-in-chat, a
-// programmatic reveal. A no-op when already open; never collapses.
+function setLayout(next: ChatLayout): void {
+  const changed = next.chat !== layout.chat;
+  layout = next;
+  // Chat first, so its reading position is taken from the layout it had.
+  if (changed) applyChatPanelDom();
+  if (uiMode() !== "touch") setSidebarYields(next.sidebarYields);
+}
+
+/** The user opens or collapses Chat. Stored, except where the row cannot hold
+ *  the split: there it is about this window, not about the wide one the
+ *  preference describes. */
+export function setChatPanelOpen(open: boolean): void {
+  const stored = preference;
+  const narrow = layout.chat === "overlay";
+  requested = false;
+  if (open) sidebarRequested = false;
+  if (!(narrow && !open)) preference = { ...preference, open };
+  let next = resolveLayout();
+  if (open && next.chat === "collapsed") {
+    preference = stored;
+    requested = true;
+    next = resolveLayout();
+  } else {
+    persist();
+  }
+  setLayout(next);
+}
+
+// Expand a collapsed panel before acting on Chat content: find-in-chat, a
+// notification, a programmatic reveal. A no-op when it shows already.
 export function expandChatPanel(): void {
-  if (!preference.open) setChatPanelOpen(true);
+  if (!isChatPanelOpen()) setChatPanelOpen(true);
+}
+
+/** Something in Preview is about to be shown to the user, so Chat stops
+ *  covering it. The split leaves both in view and is not touched. */
+export function uncoverPreview(): void {
+  if (layout.chat !== "overlay") return;
+  const focusInside = document.getElementById("chat-surface")?.contains(document.activeElement);
+  setChatPanelOpen(false);
+  if (focusInside) focusPreview();
 }
 
 function setFraction(fraction: number, workWidth: number): void {
@@ -147,9 +214,9 @@ function setFraction(fraction: number, workWidth: number): void {
   applyChatPanelDom();
 }
 
-function initDividerDrag(divider: HTMLElement, workRow: HTMLElement): void {
+function initDivider(divider: HTMLElement, workRow: HTMLElement): void {
   divider.addEventListener("pointerdown", event => {
-    if (!isChatPanelOpen()) return;
+    if (layout.chat !== "split") return;
     event.preventDefault();
     divider.setPointerCapture(event.pointerId);
     // The row's box is stable for the whole gesture (dragging the divider
@@ -169,15 +236,29 @@ function initDividerDrag(divider: HTMLElement, workRow: HTMLElement): void {
     divider.addEventListener("pointercancel", finish, { once: true });
   });
 
-  divider.addEventListener("keydown", event => {
-    if (!isChatPanelOpen()) return;
-    // Growing chat moves the divider left, so ArrowLeft grows.
-    const direction = event.key === "ArrowLeft" ? 1 : event.key === "ArrowRight" ? -1 : 0;
-    if (direction === 0) return;
-    event.preventDefault();
-    setFraction(preference.fraction + direction * KEYBOARD_STEP, workRow.getBoundingClientRect().width);
-    persist();
+  const surface = document.getElementById("chat-surface");
+  if (!surface) return;
+  const syncSeparator = initSeparator(divider, {
+    panel: surface,
+    orientation: () => "vertical",
+    // Chat is on the divider's right: moving it left makes Chat wider.
+    grows: () => -1,
+    range: () => {
+      const width = workRow.clientWidth;
+      if (layout.chat !== "split" || !(width > 0)) return null;
+      return {
+        now: surface.getBoundingClientRect().width,
+        min: clampChatFraction(0, width) * width,
+        max: clampChatFraction(1, width) * width,
+      };
+    },
+    resizeTo: value => {
+      const width = workRow.clientWidth;
+      setFraction(value / width, width);
+      persist();
+    },
   });
+  if (typeof ResizeObserver === "function") new ResizeObserver(syncSeparator).observe(workRow);
 }
 
 export function initChatPanel(): void {
@@ -188,35 +269,39 @@ export function initChatPanel(): void {
   const collapseButton = document.getElementById("chat-collapse");
   const expandButton = document.getElementById("chat-expand");
 
-  collapseButton?.addEventListener("click", () => setChatPanelOpen(false));
-  expandButton?.addEventListener("click", () => setChatPanelOpen(true));
+  // Each control hides itself, so focus moves with what it did.
+  collapseButton?.addEventListener("click", () => {
+    setChatPanelOpen(false);
+    expandButton?.focus({ preventScroll: true });
+  });
+  expandButton?.addEventListener("click", () => {
+    setChatPanelOpen(true);
+    document.getElementById("chat-surface")?.focus({ preventScroll: true });
+  });
 
   // The guard is desktop mode's. Touch mode shows Chat as a surface of its
   // own and hides the work row behind it, so a width read there says nothing
   // about the panel. Judging it anyway announced a surface change after each
   // rotation and split change, when the layout had already moved, and Chat
   // took its reading position from the new layout.
-  let evaluateGuard = (): void => {};
+  const evaluate = (): void => {
+    if (uiMode() !== "touch") setLayout(resolveLayout());
+  };
   if (workRow) {
-    evaluateGuard = (): void => {
-      if (uiMode() === "touch") return;
-      const next = !chatPanelFits(workRow.clientWidth, window.innerWidth);
-      if (next !== guardCollapsed) {
-        guardCollapsed = next;
-        applyChatPanelDom();
-      }
-    };
     // ResizeObserver rather than window resize alone: the work row also
     // narrows when the terminal docks right or the sidebar expands, with no
     // window event at all.
     if (typeof ResizeObserver === "function") {
-      new ResizeObserver(evaluateGuard).observe(workRow);
+      new ResizeObserver(evaluate).observe(workRow);
     }
-    window.addEventListener("resize", evaluateGuard);
-    evaluateGuard();
-
-    if (divider) initDividerDrag(divider, workRow);
+    window.addEventListener("resize", evaluate);
+    if (divider) initDivider(divider, workRow);
   }
+  onSidebarExpanded(() => {
+    sidebarRequested = true;
+    requested = false;
+    evaluate();
+  });
 
   // Mode-switch normalization, touch→desktop half: arriving in desktop with
   // the Chat tab active means the user was working in Chat, so the panel
@@ -224,14 +309,16 @@ export function initChatPanel(): void {
   // desktop→touch half (which tab to land on) lives in shell/tab-bar.ts.
   onUiModeChange(mode => {
     if (mode === "desktop" && appState.activeTab === "chat") {
+      // The work row has its desktop width now, which touch mode never gave it.
       setChatPanelOpen(true);
-      // The work row has its desktop width now: judge the guard it skipped in touch mode.
-      evaluateGuard();
-      return;
+    } else {
+      layout = resolveLayout();
     }
     applyChatPanelDom();
-    evaluateGuard();
+    evaluate();
   });
 
+  layout = resolveLayout();
   applyChatPanelDom();
+  evaluate();
 }
