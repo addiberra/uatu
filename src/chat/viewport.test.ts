@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chatComposerHalfCap, chatContentWidth, chatInputMax, chatInputTwoLinesFit, chatPaneTopCut, chatPaneWidth, chatViewportMetrics, ChatViewportController } from "./viewport";
+import { chatComposerHalfCap, chatContentWidth, chatInputMax, chatInputTwoLinesFit, chatIsLow, chatPaneTopCut, chatPaneWidth, chatViewportMetrics, ChatViewportController } from "./viewport";
 import { parseHTML } from "linkedom";
 
 const TOUCH_MARKUP = '<html data-ui-mode="touch" data-active-tab="chat"><body><section></section><form></form></body></html>';
@@ -52,6 +52,13 @@ function harness(markup = TOUCH_MARKUP) {
     },
   };
 }
+
+test("low and wide is a folded display or a phone on its side, never a phone held upright", () => {
+  expect(chatIsLow(621 - 45, 792)).toBe(true);
+  expect(chatIsLow(340, 844)).toBe(true);
+  expect(chatIsLow(500, 390)).toBe(false);
+  expect(chatIsLow(892, 1156)).toBe(false);
+});
 
 describe("the width Chat is laid out in", () => {
   const root = (split: string | null, primaryRight: string | null) => ({

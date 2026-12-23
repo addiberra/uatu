@@ -405,7 +405,7 @@ export function initChat(api = new ChatApiClient()): void {
     : awaitingIds.has(conversation.id);
   const syncInventoryAwareness = (announceIncrease = false) => {
     const waiting = conversations.filter(isAwaiting);
-    renderConversationInventoryAwareness(document, inventoryTracker.unseenCount, bootstrapped ? waiting.length > 0 : workspaceAwaiting);
+    renderConversationInventoryAwareness(document, inventoryTracker.unseenCount, bootstrapped ? waiting.length : workspaceAwaiting);
     renderWaitingElsewhere(document, waiting.filter(conversation => conversation.id !== activeConversationId())
       .map(conversation => ({ ...conversation, title: displayConversationTitle(conversation) })));
     announceConversationInventory(document, announceIncrease ? inventoryTracker.unseenCount : 0);
@@ -955,7 +955,7 @@ export function initChat(api = new ChatApiClient()): void {
         retainParentPosition(id);
         save();
       }
-      latestButton.hidden = !anchor.hasUnseen();
+      syncLatest(latestButton, timeline, anchor);
       syncPromptRailActive();
     },
   });
@@ -979,7 +979,7 @@ export function initChat(api = new ChatApiClient()): void {
     pendingRender: () => childRenderFrame !== null ? "frame" : childIncrementalTimer !== null ? "timer" : undefined,
     followMotion: scrollFollowMotion,
     onChange: () => {
-      if (childLatest) childLatest.hidden = !childAnchor.hasUnseen();
+      if (childLatest) syncLatest(childLatest, drilldownTimeline, childAnchor);
     },
   }) : null;
   childLatest?.addEventListener("click", () => childScroll?.latest());
@@ -1912,7 +1912,6 @@ export function initChat(api = new ChatApiClient()): void {
     if (prompts.length < 2) {
       promptRail.hidden = true;
       promptRail.replaceChildren();
-      surface.toggleAttribute("data-chat-rail", false);
       return;
     }
     promptRail.replaceChildren(...prompts.slice(-12).map(prompt => {
@@ -1929,9 +1928,6 @@ export function initChat(api = new ChatApiClient()): void {
     // The stylesheet keeps the rail on the transcript, and needs its height for that.
     promptRail.style.setProperty("--chat-rail-dots", String(promptRail.childElementCount));
     syncPromptRailRoom();
-    // The rail overlays the timeline's right edge, where user bubbles land —
-    // reserve the strip so dots never sit on top of text.
-    surface.toggleAttribute("data-chat-rail", true);
     syncPromptRailActive();
   };
 
@@ -2022,7 +2018,17 @@ export function initChat(api = new ChatApiClient()): void {
     if (dot && !scrubbedDot) nameDot(dot);
   };
   const unnameDot = () => { if (!scrubbedDot) railLabel.hidden = true; };
-  promptRail?.addEventListener("pointerover", event => { if (event.pointerType === "mouse") nameDotOf(event); });
+  // Only a pointer that moves asks for a name. A rail that appears or scrolls
+  // under a resting one (Chat opened from the strip at the same edge) is
+  // reported as a pointerover too, and as a move that went nowhere.
+  let pointerAt: { x: number; y: number } | null = null;
+  let pointerMoved = false;
+  for (const type of ["pointermove", "pointerdown"] as const) document.addEventListener(type, event => {
+    pointerMoved = pointerAt !== null && (pointerAt.x !== event.clientX || pointerAt.y !== event.clientY);
+    pointerAt = { x: event.clientX, y: event.clientY };
+  }, { capture: true, passive: true });
+  promptRail?.addEventListener("pointermove", event => { if (event.pointerType === "mouse" && pointerMoved) nameDotOf(event); });
+  timeline.addEventListener("scroll", () => { if (!(promptRail?.contains(document.activeElement) && document.activeElement!.matches(":focus-visible"))) unnameDot(); }, { passive: true });
   promptRail?.addEventListener("pointerleave", unnameDot);
   promptRail?.addEventListener("focusin", event => { if ((event.target as Element).matches(":focus-visible")) nameDotOf(event); });
   promptRail?.addEventListener("focusout", unnameDot);
@@ -2163,7 +2169,7 @@ export function initChat(api = new ChatApiClient()): void {
     syncPromptRail();
     syncEmptyState();
     parentScroll.request(newContent);
-    latestButton.hidden = !anchor.hasUnseen();
+    syncLatest(latestButton, timeline, anchor);
     syncControls();
     for (const node of dirty) {
       decorateFileLinks(node);
@@ -3183,16 +3189,14 @@ export function initChat(api = new ChatApiClient()): void {
       ? models.find(model => sameModel(model.selection, configuration.model!))
       : models.find(model => model.default);
     const displayedMode = configuration.mode ?? modes.find(mode => mode.default)?.name;
-    const chooser = agent?.name ?? "the agent";
-    return [
-      `Started new conversation${agent ? ` with ${agent.name}` : ""}.`,
-      declares("models")
-        ? `Model: ${displayedModel ? modelChipName(displayedModel) : configuration.model ? `${configuration.model.providerId}/${configuration.model.modelId}` : `chosen by ${chooser}`}.`
-        : "",
-      declares("modes") && modes.length > 0
-        ? `Mode: ${displayedMode ? configurationOptionLabel(displayedMode) : `chosen by ${chooser}`}.`
-        : "",
-    ].filter(Boolean).join(" ");
+    // One line: what the agent decides for itself is said by the composer's
+    // configuration control, and only a known model or mode is named here.
+    const chosen = [
+      !declares("models") ? "" : displayedModel ? modelChipName(displayedModel)
+        : configuration.model ? `${configuration.model.providerId}/${configuration.model.modelId}` : "",
+      declares("modes") && modes.length > 0 && displayedMode ? configurationOptionLabel(displayedMode) : "",
+    ].filter(Boolean).join(" · ");
+    return `Started new conversation${agent ? ` with ${agent.name}` : ""}.${chosen ? ` ${chosen}` : ""}`;
   };
 
   // Ends a recovery's wait now; a no-op while an attempt is reading.
@@ -6050,19 +6054,11 @@ export function initChat(api = new ChatApiClient()): void {
     return seed;
   };
   // An agent already up when the page loads seeds the pane before any
-  // conversation is opened; one that reports ready later seeds then.
+  // conversation is opened; one that reports ready later seeds then. Only an
+  // agent that declared the capability is asked: the others refuse.
   const seedUsageFromStatuses = () => {
     for (const status of agentStatuses) {
       if (status.availability.state === "ready" && status.availability.agent?.capabilities.includes("usage")) seedUsage(status.agent.id);
-    }
-  };
-  // An agent idle at page load has not declared anything yet, and a
-  // workspace with no conversations never selects one to make it. The
-  // inventory read has started every agent by the time it answers, so each
-  // usable one is asked then; one that does not report usage says so once.
-  const seedUsageFromInventory = () => {
-    for (const status of agentStatuses) {
-      if (status.availability.state !== "unavailable") void seedUsage(status.agent.id);
     }
   };
 
@@ -6338,7 +6334,6 @@ export function initChat(api = new ChatApiClient()): void {
       // as soon as the inventory answers.
       const contextReady = applyAgentContext(preferred.agent.id);
       const nextConversations = await readInventory();
-      seedUsageFromInventory();
       conversations = dedupeConversationInventory([...conversations, ...nextConversations]);
       // Bootstrap is the silent page-local baseline. The stream starts only
       // after this point, so its mandatory initial frame reconciles rather
@@ -6365,6 +6360,10 @@ export function initChat(api = new ChatApiClient()): void {
       // rather than after a reload.
       void api.status().then(next => {
         setAgentStatuses(next);
+        // An agent idle at page load had declared nothing yet. The inventory
+        // read started every agent, so each has said by now whether it
+        // reports usage, and only those that do are asked for it.
+        seedUsageFromStatuses();
         if (next.length > 0 && next.every(status => status.availability.state === "unavailable")) {
           for (const status of next) {
             if (status.availability.state === "unavailable") showUnavailable(status.agent.id, status.availability, { takeover: true });
@@ -6547,6 +6546,16 @@ function isTextEditingControl(value: Element | null): boolean {
 
 function disableCard(itemId: string, disabled: boolean): void {
   document.querySelectorAll<HTMLButtonElement | HTMLInputElement>(`[data-chat-item-id="${CSS.escape(itemId)}"] button, [data-chat-item-id="${CSS.escape(itemId)}"] input`).forEach(control => { control.disabled = disabled; });
+}
+
+/**
+ * The way to the end shows whenever the reader is not there, also right after
+ * a restored position, and says so louder when something arrived unseen.
+ */
+function syncLatest(button: HTMLButtonElement, scroller: HTMLElement, anchor: TimelineAnchorController): void {
+  const unseen = anchor.hasUnseen();
+  button.toggleAttribute("data-unseen", unseen);
+  button.hidden = !unseen && (anchor.isPinned() || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1);
 }
 
 /** Grows the input with its draft up to the viewport controller's touch cap,

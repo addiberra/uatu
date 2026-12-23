@@ -57,8 +57,12 @@ describe("conversation inventory presentation", () => {
     expect(strip.hasAttribute("data-chat-waiting")).toBe(true);
     renderConversationInventoryAwareness(document, 2, true);
     expect(document.querySelector("#touch-tab-chat")!.getAttribute("aria-label")).toBe("Chat, a conversation needs your answer, 2 new conversations");
+    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("Needs answer");
+    renderConversationInventoryAwareness(document, 0, 2);
+    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("2 waiting");
     renderConversationInventoryAwareness(document, 0);
     expect(strip.hasAttribute("data-chat-waiting")).toBe(false);
+    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("");
   });
 
   test("marks say what a conversation is doing, waiting first", () => {

@@ -130,7 +130,8 @@
   --chat-activity-fg: light-dark(#454c54, #b1bac4);
   --text-strong: light-dark(#1f2328, #e6edf3);
   --accent: light-dark(#0969da, #4493f8);
-  --chat-send-fill: light-dark(#0969da, #1f6feb);
+  /* Every filled button: white text on it reads at 4.5:1 or more in both themes. */
+  --accent-fill: light-dark(#0969da, #1f6feb);
   --accent-soft: light-dark(#ddf4ff, #121d2f);
   --navy: #0a1c38;
   --teal: #1ca8a7;
@@ -1987,8 +1988,8 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 
 .terminal-keybar-key.is-selection-done {
   color: #ffffff;
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   box-shadow: 0 0 0 2px var(--accent-soft);
   font-weight: 700;
 }
@@ -2545,6 +2546,17 @@ html[data-ui-mode="touch"] #terminal-find-slot .find-bar-inner {
   color: #e6edf3;
 }
 
+/* What is searched, still said when the typed text covers the placeholder. */
+.find-scope {
+  flex: 0 0 auto;
+  padding-inline: 0.2rem;
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.find-scope::first-letter { text-transform: uppercase; }
+#terminal-find-slot .find-scope { color: #8b949e; }
+
 .find-query {
   width: 15rem;
   /* An input's automatic minimum is its width; let a narrow bar shrink it. */
@@ -2575,9 +2587,18 @@ html[data-ui-mode="touch"] #terminal-find-slot .find-bar-inner {
 
 /* In touch mode Chat is the whole screen, or a whole pane, and its top is the
    status area's: the bar hangs under Chat's header, inside the usable sides,
-   as the terminal's does. On a desktop it floats over the panel's top. */
-html[data-ui-mode="touch"] #chat-find-slot {
+   as the terminal's does. On a desktop it hangs there too, so the picker of
+   the conversation being searched stays in view. */
+#chat-find-slot {
   position: relative;
+  container-type: inline-size;
+}
+
+#chat-find-slot .find-bar-inner {
+  box-sizing: border-box;
+  max-width: calc(100% - 0.75rem);
+  right: 0.375rem;
+  z-index: 4;
 }
 
 /* The room a bar has is its surface: the screen, less a rail, or a pane of a
@@ -2592,8 +2613,8 @@ html[data-ui-mode="touch"] .find-slot {
 /* At phone widths the count keeps only the room it uses, so the field keeps
    enough to show what was typed. */
 @container (max-width: 30rem) {
-  html[data-ui-mode="touch"] .find-bar-inner { gap: 0.2rem; }
-  html[data-ui-mode="touch"] .find-status { flex: 0 0 auto; min-width: 0; white-space: nowrap; }
+  :is(html[data-ui-mode="touch"] .find-slot, #chat-find-slot) .find-bar-inner { gap: 0.2rem; }
+  :is(html[data-ui-mode="touch"] .find-slot, #chat-find-slot) .find-status { flex: 0 0 auto; min-width: 0; white-space: nowrap; }
   html[data-ui-mode="touch"] :is(.find-toggle, .find-nav-button) { flex: 0 0 auto; }
 }
 
@@ -3232,7 +3253,7 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 
 .terminal-copy-toast-copy {
   appearance: none;
-  background: var(--accent, #0969da);
+  background: var(--accent-fill);
   border: 0;
   border-radius: 4px;
   color: #ffffff;
@@ -3527,7 +3548,7 @@ dialog[data-worktree-dialog]::backdrop {
 
 .terminal-taken-takeback {
   appearance: none;
-  background: var(--accent, #0969da);
+  background: var(--accent-fill);
   border: 0;
   border-radius: 4px;
   color: #ffffff;
@@ -3602,7 +3623,7 @@ dialog[data-worktree-dialog]::backdrop {
 .terminal-ended-new,
 .terminal-unreachable-retry {
   appearance: none;
-  background: var(--accent, #0969da);
+  background: var(--accent-fill);
   border: 0;
   border-radius: 4px;
   color: #ffffff;
@@ -3687,7 +3708,7 @@ dialog[data-worktree-dialog]::backdrop {
 }
 
 .terminal-picker-attach {
-  background: var(--accent, #0969da);
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
@@ -3748,7 +3769,7 @@ dialog[data-worktree-dialog]::backdrop {
 
 .terminal-auth-submit {
   appearance: none;
-  background: var(--accent, #0969da);
+  background: var(--accent-fill);
   border: 0;
   border-radius: 4px;
   color: #ffffff;
@@ -6352,7 +6373,7 @@ html[data-ui-mode="touch"] .overview-details > summary {
   height: 1.25rem;
   padding: 0 0.35rem;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
   font-size: 0.7rem;
   font-weight: 600;
@@ -7434,7 +7455,18 @@ html[data-ui-mode="touch"] .chat-resizer {
   display: block;
 }
 
-/* A question waiting is not a count: the whole strip says so. */
+/* A question waiting here, in words: the badge beside the workspace's name
+   counts other workspaces. The whole strip takes the attention colours. */
+.chat-expand-waiting:not([hidden]) {
+  padding: 0.5rem 0.15rem;
+  border-radius: 999px;
+  background: var(--attention-text);
+  color: var(--notice-warn-bg);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  white-space: nowrap;
+}
+
 .chat-expand-strip[data-chat-waiting] {
   color: var(--attention-text);
   background: var(--notice-warn-bg);
@@ -7679,6 +7711,24 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 .chat-request-actions {
   flex-wrap: wrap;
   margin-top: 0.75rem;
+}
+
+/* While a request waits, its answer row stays in view: a card taller than the
+   room above the composer is read past the row, which stands on the lower edge
+   and takes its place at the card's end. Under a keyboard the row is placed
+   with the field instead (chat/ui.ts). */
+html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"] .chat-request-actions {
+  position: sticky;
+  bottom: calc(var(--chat-latest-strip, 0px) - var(--chat-timeline-inset-bottom, 0px));
+  z-index: 1;
+  margin-inline: -0.75rem;
+  margin-bottom: -0.65rem;
+  padding: 0.5rem 0.75rem 0.65rem;
+  border-radius: 0 0 0.5rem 0.5rem;
+  background: var(--surface-raised);
+}
+html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"] :is(input, .chat-question-option) {
+  scroll-margin-bottom: min(4.5rem, 20vh);
 }
 
 /* A standing permission stands apart from answering this one request. */
@@ -8263,6 +8313,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   /* The top padding, named for the pinned day separator (which takes it
      back to meet the header); kept equal to padding-top wherever that is overridden. */
   --chat-timeline-inset-top: 1rem;
+  --chat-timeline-inset-bottom: 1rem;
   scroll-padding-block: 1rem;
 }
 
@@ -8511,6 +8562,14 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 .chat-assistant-message table {
   max-width: 100%;
   overflow-x: auto;
+}
+
+/* Prose keeps to a line one can follow back, about 80 characters. Code, tables
+   and pictures take the whole column. */
+.chat-assistant-content > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6),
+.chat-assistant-content > .markdown-body > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+  max-width: 35rem;
+  max-width: 68ch;
 }
 
 .chat-assistant-content pre {
@@ -9519,24 +9578,24 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 }
 
 .chat-primary-button {
-  border-color: var(--accent);
+  border-color: var(--accent-fill);
   color: white;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 /* Inside a request card the shared `.chat-request button` rule would
    out-specify the single class above and flatten the primary back to grey. */
 .chat-request .chat-primary-button,
 .chat-request button.chat-primary-button {
-  border-color: var(--accent);
+  border-color: var(--accent-fill);
   color: white;
-  background: var(--accent);
+  background: var(--accent-fill);
 }
 
 /* Send never becomes Stop. Each action has a labelled, separate touch target. */
 #chat-send {
-  background: var(--chat-send-fill);
-  border-color: var(--chat-send-fill);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9597,12 +9656,49 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
   cursor: default;
 }
 
+/* The way to the end stands in a strip of its own along the transcript's lower
+   edge, never over text: what is behind the strip is as covered as what is
+   below the edge. The strip is drawn, not laid out, so showing it moves
+   nothing. At the end it goes, and with it the lines it covered show. */
 .chat-latest {
   position: absolute;
-  right: 1.25rem;
-  bottom: 0.75rem;
+  right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 0.25rem);
+  bottom: 0.25rem;
+  z-index: 3;
+}
+
+.chat-latest[data-unseen] {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: white;
+}
+
+:is(.chat-transcript-area, .chat-drilldown) {
+  --chat-latest-strip: 0px;
+}
+
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])) {
+  --chat-latest-strip: 2.5rem;
+}
+
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
   z-index: 2;
-  box-shadow: var(--shadow, 0 3px 12px rgb(0 0 0 / 20%));
+  height: var(--chat-latest-strip);
+  border-top: 1px solid var(--border-soft);
+  box-sizing: border-box;
+  background: var(--surface);
+}
+
+html[data-ui-mode="touch"] :is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])) {
+  --chat-latest-strip: 44px;
+}
+
+html[data-ui-mode="touch"] .chat-latest {
+  bottom: 0;
+  min-height: 44px;
 }
 
 /* Pinned at the right edge, above the composer: with requests outstanding the
@@ -9629,13 +9725,26 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 
 .chat-requests-jump:hover {
   color: white;
-  background: var(--accent, #3b7dd8);
+  background: var(--accent-fill);
 }
 
-/* Both share the right edge; when "Latest" is up the pill steps one row
-   higher instead of covering it. */
+/* With "Latest" up the pill stands beside it in the same strip. */
 .chat-latest:not([hidden]) + .chat-requests-jump {
-  bottom: 3.5rem;
+  right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 5.5rem);
+  bottom: 0.25rem;
+  z-index: 3;
+  max-width: calc(100% - var(--chat-rail-width) - 6.5rem);
+  box-shadow: none;
+}
+
+html[data-ui-mode="touch"] .chat-latest:not([hidden]) + .chat-requests-jump {
+  bottom: 0;
+  min-height: 44px;
+}
+
+.chat-transcript-area:has(> .chat-latest:not([hidden])) .chat-timeline,
+.chat-drilldown:has(> .chat-latest:not([hidden])) .chat-drilldown-timeline {
+  scroll-padding-bottom: calc(var(--chat-latest-strip) + 0.5rem);
 }
 
 /* The pill floats over the transcript's lower right, so a request sitting at
@@ -9645,6 +9754,7 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
    composer down. The scroll padding matters as much as the padding: scrolling
    a request into view must not park it under the pill either. */
 .chat-transcript-area:has(> :where(#chat-requests-jump):not([hidden])) .chat-timeline {
+  --chat-timeline-inset-bottom: 3.5rem;
   padding-bottom: 3.5rem;
   scroll-padding-bottom: 3.5rem;
 }
@@ -10670,6 +10780,25 @@ html[data-ui-mode="touch"] .plan-meter {
   background: currentColor;
 }
 
+/* The transcript's marker says it. A step the stop cut off carries only its
+   square; the word stays for a screen reader. */
+.chat-surface:has(#chat-items > .chat-turn-status.is-interrupted) .chat-composer-status[data-state="stopped"]::before {
+  visibility: hidden;
+}
+
+#chat-items:has(> .chat-turn-status.is-interrupted) .chat-activity.is-cancelled > summary > .chat-activity-status {
+  font-size: 0;
+}
+
+#chat-items:has(> .chat-turn-status.is-interrupted) .chat-activity.is-cancelled > summary > .chat-activity-status::after {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 0.1rem;
+  background: currentColor;
+}
+
 .chat-composer-status[data-state="failed"] {
   color: var(--danger, #cf4f57);
 }
@@ -10802,6 +10931,11 @@ html[data-ui-mode="touch"] .plan-meter {
   cursor: pointer;
 }
 
+/* The list clips what leaves it: the ring is drawn inside the row. */
+.chat-configuration-model:focus-visible {
+  outline-offset: -2px;
+}
+
 .chat-configuration-model:hover:not(:disabled) {
   background: var(--surface-muted);
 }
@@ -10871,15 +11005,31 @@ html[data-ui-mode="touch"] .plan-meter {
   font: inherit;
 }
 
-/* A file named in a sentence takes a finger: its target grows past its line,
-   and lines that hold one stand far enough apart for two targets to meet
-   without overlapping. The words keep their place and look. */
-html[data-ui-mode="touch"] .chat-surface .markdown-body :is(p, li, td, th, dd, h1, h2, h3, h4, h5, h6):has(:is(.chat-inline-file-ref, a[data-file-ref])),
+/* A file named in a sentence takes a finger: its target grows past its line
+   into the leading above and below, and the line keeps its height, so a reply
+   reads the same while it streams and once its names are links. On lines that
+   follow each other the targets share the leading between them; the letters
+   of each stay its own. */
 html[data-ui-mode="touch"] .chat-file-change:has(button) {
   line-height: 30px;
 }
 
-html[data-ui-mode="touch"] :is(.chat-inline-file-ref, .chat-file-change button) {
+html[data-ui-mode="touch"] .chat-inline-file-ref {
+  position: relative;
+  line-height: inherit;
+  vertical-align: baseline;
+}
+
+html[data-ui-mode="touch"] .chat-inline-file-ref::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: max(100%, 28px);
+  transform: translateY(-50%);
+}
+
+html[data-ui-mode="touch"] .chat-file-change button {
   min-height: 30px;
   margin-block: -8px;
   line-height: inherit;
@@ -11540,6 +11690,7 @@ html[data-ui-mode="touch"] .chat-rename-form label {
 html[data-ui-mode="touch"] .chat-timeline {
   padding: 0.75rem 0.85rem;
   --chat-timeline-inset-top: 0.75rem;
+  --chat-timeline-inset-bottom: 0.75rem;
   font-size: 0.9375rem;
 }
 
@@ -11936,7 +12087,7 @@ html[data-ui-mode="touch"] :is(.terminal-switcher-takeover, .terminal-switcher-k
 }
 
 .terminal-switcher-takeover {
-  background: var(--accent, #0969da);
+  background: var(--accent-fill);
   color: #ffffff;
 }
 
@@ -12989,10 +13140,36 @@ html[data-ui-mode="touch"][data-chat-answering] #chat-drilldown-timeline {
 /* Density pass for touch. The timeline was set at desktop rhythm: prose
    leading, per-item margins and header padding all sized for a wide window,
    which on a phone spends most of the screen on whitespace. */
+/* Sizes on the glass: a page that rests below scale 1 (an iPhone Duo at 0.75)
+   shows 14px as 10.5 points. There the text keeps at least 12 points and what
+   supports it 11, as elsewhere. */
+html[data-ui-mode="touch"] .chat-surface {
+  --chat-support-size: calc(11px / var(--rest-scale, 1));
+}
 html[data-ui-mode="touch"] .chat-timeline {
   padding: 0.6rem 0.75rem;
   --chat-timeline-inset-top: 0.6rem;
-  font-size: 0.875rem;
+  --chat-timeline-inset-bottom: 0.6rem;
+  font-size: max(0.875rem, calc(12px / var(--rest-scale, 1)));
+}
+html[data-ui-mode="touch"] .chat-surface :is(
+  .chat-header .eyebrow, .chat-day-separator time, .chat-activity-status, .chat-queued-tag, .chat-queued-badge,
+  .chat-queued-paused, .chat-queued-action, .chat-question-needs, .chat-question-hint, .chat-latest,
+  .chat-request-badge, .chat-configuration-models-section > label, .chat-configuration-footer label,
+  .chat-configuration-result-status, .chat-configuration-provider h3, .chat-configuration-custom-model > h3,
+  .chat-configuration-model-identity, .chat-configuration-model-selected, .chat-configuration-note
+) {
+  font-size: max(0.75rem, var(--chat-support-size));
+}
+html[data-ui-mode="touch"] .chat-surface .chat-configuration-model-name {
+  font-size: max(0.875rem, calc(12px / var(--rest-scale, 1)));
+}
+html[data-ui-mode="touch"] .chat-surface .chat-header .eyebrow {
+  font-size: max(0.6875rem, var(--chat-support-size));
+  line-height: 1.2;
+}
+html[data-ui-mode="touch"] .chat-surface :is(.chat-activity summary, .chat-request summary, .chat-request button) {
+  font-size: max(0.875rem, var(--chat-support-size));
 }
 
 html[data-ui-mode="touch"] .chat-assistant-message {
@@ -13255,6 +13432,14 @@ html[data-ui-mode="touch"] .chat-group-dot {
 }
 
 /* Prompt rail: one dot per user prompt, pinned to the timeline edge. */
+.chat-surface {
+  --chat-rail-width: 1.6rem;
+}
+
+html[data-ui-mode="touch"] .chat-surface {
+  --chat-rail-width: 1.5rem;
+}
+
 .chat-prompt-rail {
   position: absolute;
   right: 0;
@@ -13372,13 +13557,14 @@ html[data-ui-mode="touch"] .chat-group-dot {
   100% { box-shadow: 0 0 0 3px transparent; }
 }
 
-/* Keep the rail's strip clear of content so dots never overlay bubbles. */
-.chat-surface[data-chat-rail] .chat-timeline {
-  padding-right: max(1.6rem, calc((100% - 52rem) / 2));
+/* Keep the rail's strip clear of content so dots never overlay bubbles, also
+   before there are dots: the second message must not rewrap the first. */
+.chat-surface #chat-timeline {
+  padding-right: max(var(--chat-rail-width), calc((100% - 52rem) / 2));
 }
 
-html[data-ui-mode="touch"] .chat-surface[data-chat-rail] .chat-timeline {
-  padding-right: calc(1.5rem + var(--chat-rail-clear, 0px));
+html[data-ui-mode="touch"] .chat-surface #chat-timeline {
+  padding-right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px));
 }
 
 /* Side by side, the divider's strip takes the touches over the surface's
@@ -13720,7 +13906,7 @@ html[data-ui-mode="touch"][data-active-tab="terminal"] .attention-notices {
 
 /* One shared chrome budget; the transcript owns the remaining visual band. */
 html[data-ui-mode="touch"][data-chat-editing]:not([data-chat-keyboard]) .chat-composer {
-  padding-bottom: calc(0.45rem + var(--usable-bottom));
+  margin-bottom: var(--usable-bottom);
 }
 html[data-ui-mode="touch"][data-chat-editing]:not([data-chat-keyboard]) .chat-work-dock:not([data-work-content-expanded]) {
   --chat-work-budget: min(calc(var(--chat-pane-height, var(--chat-visual-height)) * 0.24), var(--chat-work-available, 100vh));
@@ -13752,6 +13938,44 @@ html[data-ui-mode="touch"][data-chat-short] .chat-header .chat-identity {
 }
 html[data-ui-mode="touch"][data-chat-short] .chat-conversation-controls :is(select, button):not([hidden]) {
   min-height: 2.75rem;
+}
+
+/* On a low, wide screen the workspace's name stands in the picker's row. */
+html[data-ui-mode="touch"][data-chat-low]:not([data-chat-keyboard]) .chat-header {
+  flex-wrap: nowrap;
+  min-height: 0;
+}
+html[data-ui-mode="touch"][data-chat-low]:not([data-chat-keyboard]) .chat-header .chat-identity {
+  display: flex;
+  flex: 0 1 auto;
+  max-width: 35%;
+}
+html[data-ui-mode="touch"][data-chat-low]:not([data-chat-keyboard]) .chat-conversation-controls {
+  flex: 1 1 0;
+}
+
+/* Beside a rail, and in the band of a status cluster, the surface reaches the
+   screen's rounded corners: its first row, the composer and the sheets stand
+   in from the side, clear of the glass. --corner-top is set where a corner is
+   bare, so nothing changes where none is. */
+html[data-ui-mode="touch"] .chat-surface {
+  --chat-glass: min(0.5rem, var(--corner-top));
+}
+html[data-ui-mode="touch"][data-status-corner] .chat-surface {
+  --chat-glass: 0.5rem;
+}
+html[data-ui-mode="touch"] :is(.chat-header, .chat-drilldown-header) {
+  padding-left: calc(0.75rem + var(--chat-glass, 0px));
+}
+html[data-ui-mode="touch"] .chat-composer {
+  margin-inline: var(--chat-glass, 0px);
+}
+html[data-ui-mode="touch"] .chat-configuration-dialog {
+  left: calc(var(--chat-configuration-left) + var(--chat-glass, 0px));
+  width: calc(var(--chat-configuration-width) - 2 * var(--chat-glass, 0px));
+}
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .chat-configuration-dialog {
+  border-radius: 1rem;
 }
 
 html[data-ui-mode="touch"][data-chat-wide-short] .chat-work-dock > :not(#chat-queue):not(#chat-compact-workers),
@@ -13853,6 +14077,13 @@ html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-
    enlarged fallback fonts must not create a horizontal Pending scrollport. */
 .chat-queue-batch .chat-queued-action { min-height: 44px; margin-block: 4px; max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
 .chat-queue-batch[hidden] { display: none; }
+/* One card, with a line between its messages. The heading counts them, so only
+   a list that mixes deliveries names each one's. */
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queued-message { border: 0; border-radius: 0; background: none; padding-inline: 0; }
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queued-message.is-steer { border-inline-start: 0.2rem solid var(--accent); padding-inline-start: 0.5rem; }
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queued-message + .chat-queued-message { border-top: 1px solid var(--border-soft); }
+.chat-work-dock .chat-queue-items:not(:has(.is-steer)) .chat-queued-badge { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); border: 0; }
+.chat-work-dock .chat-queued-paused { border: 0; padding: 0; font-weight: 600; }
 .chat-work-dock .chat-queue { --chat-queue-fade-size: 1rem; }
 .chat-work-dock .chat-queue::after { height: var(--chat-queue-fade-size); }
 .chat-work-dock .chat-queue.has-more-below::after { position: absolute; inset: auto 0 0; margin: 0; }
@@ -13969,11 +14200,11 @@ html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 
 html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
 html[data-ui-mode="touch"] #chat-configuration-done { min-width: 44px; min-height: 44px; }
 html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
-html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 16px; text-align: left; }
+html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--chat-support-size, 11px); line-height: max(16px, 1.2em); text-align: left; }
 html[data-ui-mode="touch"] .chat-inline-context { color: var(--accent); }
 html[data-ui-mode="touch"] .chat-composer-status { display: none; }
 html[data-ui-mode="touch"] .chat-send-group { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-height: 44px; height: 44px; }
-html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 44px; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding-inline: 2px; box-sizing: border-box; font-size: 11px; }
+html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 auto; width: max(44px, 3.9em); height: 44px; min-width: 44px; min-height: 44px; padding-inline: 2px; box-sizing: border-box; font-size: var(--chat-support-size, 11px); }
 html[data-ui-mode="touch"] #chat-send { order: 0; }
 html[data-ui-mode="touch"] #chat-stop { order: 2; }
 /* Occupancy is already in the picker pill on touch; retain desktop breakdown. */
@@ -14079,46 +14310,55 @@ html[data-ui-mode="touch"] .chat-attachment-count:not([hidden]) {
 html[data-ui-mode="touch"][data-chat-compact] :is(#chat-keyboard-hint, #chat-queue-discovery, #chat-configuration-scope, .chat-worker-dismissal-notice:not([data-feedback])) { display: none; }
 html[data-ui-mode="touch"][data-chat-compact] .chat-composer-notices:not(:has(> :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden]))) { display: none; }
 /* Short bands reclaim the composer's own chrome and bound the notice band. */
-html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-wide-short]) .chat-composer { --chat-composer-pad-block: 4px; padding-block: var(--chat-composer-pad-block); }
+html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer { --chat-composer-pad-block: 4px; padding-block: var(--chat-composer-pad-block); }
 /* Under the one-line fallback there is no room left: the padding yields
    too. The controller decides the fallback as if the padding were present,
    so dropping it cannot flip the decision back. */
-html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-wide-short]) .chat-surface[data-chat-input-one-line] .chat-composer { padding-block: 0; }
-html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-wide-short]) .chat-composer-actions { margin-top: 0; }
-html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-wide-short]) .chat-composer-notices { max-height: 44px; }
-html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-wide-short]) .chat-composer-notices > p { margin: 0; }
+html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-surface[data-chat-input-one-line] .chat-composer { padding-block: 0; }
+html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-actions { margin-top: 0; }
+html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-notices { max-height: 44px; }
+html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-notices > p { margin: 0; }
 /* Short landscape keeps Send beside the input; attachments still span the
    row directly above it, and a shown notice takes a middle column. */
-html[data-ui-mode="touch"][data-chat-wide-short] .chat-composer {
+html[data-ui-mode="touch"][data-chat-composer-row] .chat-composer {
   grid-template-columns: minmax(140px, 1fr) minmax(360px, 1fr);
   grid-template-areas: "attachments attachments" "input actions" "notices notices";
   column-gap: 8px;
 }
-html[data-ui-mode="touch"][data-chat-wide-short]:not([data-chat-compact]) .chat-composer:has(.chat-composer-notices > :not([hidden])),
-html[data-ui-mode="touch"][data-chat-wide-short][data-chat-compact] .chat-composer:has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
+html[data-ui-mode="touch"][data-chat-composer-row]:not([data-chat-compact]) .chat-composer:has(.chat-composer-notices > :not([hidden])),
+html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-composer:has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
   grid-template-columns: minmax(140px, 1fr) minmax(140px, 25%) minmax(300px, auto);
   grid-template-areas: "attachments attachments attachments" "input notices actions";
 }
 /* With the keyboard open in short landscape, the image count joins that row
    just before Attach instead of taking a row of its own. */
-html[data-ui-mode="touch"][data-chat-wide-short][data-chat-compact] .chat-composer:has(.chat-attachment-count:not([hidden])) {
+html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-composer:has(.chat-attachment-count:not([hidden])) {
   grid-template-columns: minmax(140px, 1fr) auto minmax(360px, 1fr);
   grid-template-areas: "attachments attachments attachments" "input count actions" "notices notices notices";
 }
 /* Input, notice, count and actions side by side need about 720px; narrower
    landscape phones (667x375) keep the count beside the input and stack the
    notice below instead. */
-html[data-ui-mode="touch"][data-chat-wide-short][data-chat-compact] .chat-composer:has(.chat-attachment-count:not([hidden])):has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
+html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-composer:has(.chat-attachment-count:not([hidden])):has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
   grid-template-columns: minmax(140px, 1fr) auto minmax(360px, 1fr);
   grid-template-areas: "attachments attachments attachments" "input count actions" "notices notices notices";
 }
 @media (min-width: 720px) {
-  html[data-ui-mode="touch"][data-chat-wide-short][data-chat-compact] .chat-composer:has(.chat-attachment-count:not([hidden])):has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
+  html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-composer:has(.chat-attachment-count:not([hidden])):has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
     grid-template-columns: minmax(140px, 1fr) minmax(140px, 25%) auto minmax(300px, auto);
     grid-template-areas: "attachments attachments attachments attachments" "input notices count actions";
   }
 }
-html[data-ui-mode="touch"][data-chat-wide-short][data-chat-compact] .chat-attachment-count { grid-area: count; align-self: center; margin-bottom: 0; }
+html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-attachment-count { grid-area: count; align-self: center; margin-bottom: 0; }
+/* At rest the row is one line high, whatever the draft holds; the field takes
+   its lines back with focus. */
+html[data-ui-mode="touch"][data-chat-composer-row]:not([data-chat-input-focused], [data-chat-keyboard]) .chat-composer textarea {
+  height: 44px !important;
+  min-height: 44px;
+  max-height: 44px;
+  overflow: hidden;
+  white-space: nowrap;
+}
 /* A worker disclosure retains its bottom dock across keyboard and orientation
    changes. Resizing an already-open list is not a request for a top sheet. */
 /* At the smallest visual bands conversation space yields before fixed headers. */
@@ -14366,7 +14606,7 @@ html[data-ui-mode="touch"] diffs-container {
   flex: 0 0 auto; min-height: 36px; padding: 0.25rem 0.7rem; border: 1px solid var(--border-medium); border-radius: 0.5rem;
   background: var(--surface-subtle); color: inherit; font: inherit; cursor: pointer;
 }
-.layout-offer .layout-offer-switch { border-color: var(--accent); background: var(--accent); color: #fff; }
+.layout-offer .layout-offer-switch { border-color: var(--accent-fill); background: var(--accent-fill); color: #fff; }
 /* While the bar is offered, --layout-offer-reserve is the viewport height it
    covers (from its top down): the shell leaves that room, so nothing ends
    behind the bar. */

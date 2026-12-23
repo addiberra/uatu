@@ -20,6 +20,7 @@ import { currentFloatingShellOutput, revealShellOutputMatch, shellOutputWindow }
 
 const findBarElementMaybe = document.querySelector<HTMLElement>("#find-bar");
 const queryInputMaybe = document.querySelector<HTMLInputElement>("#find-query");
+const scopeElementMaybe = document.querySelector<HTMLElement>("#find-scope");
 const statusElementMaybe = document.querySelector<HTMLElement>("#find-status");
 const caseToggleMaybe = document.querySelector<HTMLButtonElement>("#find-case");
 const wordToggleMaybe = document.querySelector<HTMLButtonElement>("#find-word");
@@ -360,6 +361,7 @@ function mountOn(target: FindEngine): void {
     if (currentFloatingShellOutput()) shellOutputWindow().layout();
   }
   const description = `Find in ${target.label}`;
+  if (scopeElementMaybe) scopeElementMaybe.textContent = target.label;
   queryInput.placeholder = description;
   queryInput.setAttribute("aria-label", description);
 }

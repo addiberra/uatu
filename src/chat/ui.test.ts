@@ -6137,7 +6137,7 @@ describe("login guidance and agent-named copy", () => {
         const state = document.querySelector<HTMLElement>("#chat-state")!;
         document.querySelector<HTMLButtonElement>("#chat-new-conversation")!.click();
         await waitUntil(() => (state.textContent ?? "").startsWith("Started new conversation"), () => `state ${state.textContent}`);
-        expect(state.textContent).toBe(`Started new conversation with ${name}. Model: chosen by ${name}.`);
+        expect(state.textContent).toBe(`Started new conversation with ${name}.`);
       } finally { await finish(); }
     });
   }
@@ -6817,7 +6817,7 @@ describe("plan usage on demand", () => {
         statusCalls += 1;
         return [
           { agent: CLAUDE_CODE_AGENT, availability: statusCalls === 1 ? { state: "idle" } : { state: "ready", version: "test", agent: { ...claude, capabilities: ["context", "usage"] } } },
-          { agent: OPENCODE_AGENT, availability: { state: "idle" } },
+          { agent: OPENCODE_AGENT, availability: statusCalls === 1 ? { state: "idle" } : { state: "ready", version: "test", agent: { ...OPENCODE_AGENT, capabilities: ["usage"] } } },
         ];
       },
       conversations: async () => [{ id: "claude:c", title: "c", createdAt: 1, updatedAt: 1, status: "idle", agent: CLAUDE_CODE_AGENT }],
@@ -6825,6 +6825,8 @@ describe("plan usage on demand", () => {
       modes: async () => [],
       commands: async () => [],
       usage: async (agentId: string) => {
+        // Nobody is asked before its status has declared the capability.
+        expect(statusCalls).toBeGreaterThan(1);
         asks.push(agentId);
         if (agentId === "opencode") throw new ChatTransportError("this agent does not report plan usage", 409);
         if (failFirst) { failFirst = false; throw new ChatTransportError("Chat request failed (502)", 502); }
@@ -6839,13 +6841,12 @@ describe("plan usage on demand", () => {
     const { initChat } = await import(`./ui.ts?usage-ui-test-idle=${Date.now()}`);
     initChat(api);
     try {
-      // Both idle agents are asked after the inventory read; OpenCode's 409 is final, Claude's 502 is not.
+      // Both declare usage once the inventory read has started them; OpenCode's 409 is final, Claude's 502 is not.
       await waitUntil(() => asks.length === 2, () => `asks ${asks.join(",")}`);
       expect([...asks].sort()).toEqual(["claude", "opencode"]);
       expect(document.querySelector("#usage-pane .pane-empty")?.textContent).toBe("No usage read yet.");
-      // Selecting a conversation under the not-yet-ready agent polls its
-      // status; once it reports ready and declaring usage, Claude is asked
-      // again — OpenCode, having said 409, is not.
+      // Selecting a conversation asks Claude again; OpenCode, having said
+      // 409, is not asked twice.
       select.value = "claude:c";
       select.dispatchEvent(new Event("change", { bubbles: true }));
       await Bun.sleep(1_700);

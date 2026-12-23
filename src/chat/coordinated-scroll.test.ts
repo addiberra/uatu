@@ -93,6 +93,30 @@ function withBottomPadding(padding: number, run: (reads: { count: number }) => v
 }
 
 describe("coordinated scrolling", () => {
+  test("a clamp left by a layout change goes on following, and the reader's own scroll still pauses", () => {
+    const f = fixture();
+    f.grow(900); f.owner.request(); f.flush(1);
+    expect(f.element.scrollTop).toBe(600);
+    // The surface passed through a taller scrollport and back within one task.
+    f.owner.layoutChanged();
+    f.move(587); f.event("scroll");
+    expect(f.anchor.isPinned()).toBe(true);
+    f.flush(2); f.flush(3);
+    expect(f.element.scrollTop).toBe(600);
+    // The change is over: the next movement up is the reader's.
+    f.move(560); f.event("scroll");
+    expect(f.anchor.isPinned()).toBe(false);
+  });
+
+  test("upward input during a layout change is the reader's", () => {
+    const f = fixture();
+    f.grow(900); f.owner.request(); f.flush(1);
+    f.owner.layoutChanged();
+    f.event("wheel", { deltaY: -40 });
+    f.move(560); f.event("scroll");
+    expect(f.anchor.isPinned()).toBe(false);
+  });
+
   test("pending position capture survives empty layout, cancellation and hide until an actual render", () => {
     const f = fixture();
     const saved = { kind: "anchor" as const, anchor: { itemId: "line", offset: -100 } };

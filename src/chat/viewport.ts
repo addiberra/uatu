@@ -175,6 +175,7 @@ export class ChatViewportController {
     const wideShort = touch && height <= 390
       && chatContentWidth(chatPaneWidth(root, screen.layoutWidth), typeof getComputedStyle === "function" ? getComputedStyle(this.surface) : null) >= 600;
     root.toggleAttribute("data-chat-wide-short", wideShort);
+    this.syncComposerRow(touch, wideShort, height, screen.layoutWidth);
     // While a request is being answered the keyboard covers the chrome rather
     // than removing it: the surface keeps its LAYOUT height, so the composer
     // and the pinned tracks slide down underneath the keyboard, still there
@@ -263,6 +264,24 @@ export class ChatViewportController {
     if (pannedOnly && root.hasAttribute("data-chat-editing") && !this.correctionPending) return;
     this.correctionPending = false;
     this.requestCorrection();
+  }
+
+  /**
+   * A low, wide screen (a folded iPhone Duo or a phone on its side) keeps the
+   * composer to one row until its field has focus (`data-chat-composer-row`),
+   * and the workspace's name in the picker's row (`data-chat-low`). A press on
+   * another control of the composer takes focus too, so it keeps the rows
+   * there are: a button must not move between press and release.
+   */
+  private syncComposerRow(touch: boolean, wideShort: boolean, height: number, layoutWidth: number): void {
+    const root = document.documentElement;
+    const low = touch && (this.keyboardVisible ? root.hasAttribute("data-chat-low")
+      : chatIsLow(height, chatContentWidth(chatPaneWidth(root, layoutWidth), typeof getComputedStyle === "function" ? getComputedStyle(this.surface) : null)));
+    root.toggleAttribute("data-chat-low", low);
+    const active = document.activeElement;
+    const pressed = !!active && active.id !== "chat-input" && this.composer.contains(active);
+    const resting = low && !root.hasAttribute("data-chat-input-focused") && (!pressed || root.hasAttribute("data-chat-composer-row"));
+    root.toggleAttribute("data-chat-composer-row", wideShort || resting);
   }
 
   /**
@@ -459,6 +478,11 @@ export function chatViewportMetrics(visualHeight: number, visualTop: number, lay
   const occluded = Math.max(0, layoutHeight - visualTop - visualHeight, keyboardVisible ? keyboard : 0);
   const tabInset = Math.max(0, tabBarInset - occluded);
   return { height: Math.max(0, visualHeight - tabInset - playerHeight), tabInset, keyboardVisible };
+}
+
+/** Whether a screen without a keyboard is low and wide enough for the composer's one-row rest state. */
+export function chatIsLow(height: number, width: number): boolean {
+  return height <= 640 && width >= 600;
 }
 
 /** The transcript height below which, while typing, the conversation header gives up its room. */

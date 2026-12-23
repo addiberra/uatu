@@ -770,6 +770,8 @@
         <div id="preview-find-slot" class="find-slot">
         <div id="find-bar" class="find-bar" hidden>
         <div class="find-bar-inner" role="search" aria-label="Find">
+          <!-- What is searched, while the typed text covers the placeholder. The field's name says it too. -->
+          <span id="find-scope" class="find-scope" aria-hidden="true"></span>
           <input
             id="find-query"
             class="find-query"
@@ -877,6 +879,7 @@
               />
             </svg>
             <span class="chat-expand-label">Chat</span>
+            <span class="chat-expand-waiting" aria-hidden="true" hidden></span>
           </button>
           <header class="chat-header">
             <div class="chat-identity">

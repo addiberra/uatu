@@ -88,7 +88,9 @@ export function renderWaitingElsewhere(root: Document, waiting: readonly Convers
   button.title = label;
 }
 
-export function renderConversationInventoryAwareness(root: Document, count: number, waiting = false): void {
+/** `awaiting` is how many conversations here wait on the user, or only that some do while the list still loads. */
+export function renderConversationInventoryAwareness(root: Document, count: number, awaiting: number | boolean = false): void {
+  const waiting = Boolean(awaiting);
   const unseenCount = normalizedCount(count);
   const hasUnseen = unseenCount > 0;
   const countLabel = hasUnseen ? conversationCountLabel(unseenCount) : "";
@@ -118,6 +120,11 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
   const expandLabel = attention ? `Open chat panel, ${attention}` : "Open chat panel";
   expandStrip?.setAttribute("aria-label", expandLabel);
   expandStrip?.setAttribute("title", expandLabel);
+  const stripWaiting = expandStrip?.querySelector<HTMLElement>(".chat-expand-waiting");
+  if (stripWaiting) {
+    stripWaiting.hidden = !waiting;
+    stripWaiting.textContent = !waiting ? "" : typeof awaiting === "number" ? `${awaiting} waiting` : "Needs answer";
+  }
 }
 
 export function announceConversationInventory(root: Document, count: number): void {

@@ -1263,8 +1263,10 @@ If a captured image cannot decode or its preview cannot load, chat shows an
 explanation and retains its reference. SVG Source and Copy source remain
 available. Browser preview failures do not recapture the workspace file.
 
-On touch devices, tapping Latest while drafting returns to the newest
-messages without changing your draft or dismissing composer focus.
+**Latest** shows whenever the conversation is not at its end, and is filled
+while there is something you have not seen. On touch devices, tapping it while
+drafting returns to the newest messages without changing your draft or
+dismissing composer focus.
 
 Uatu supplies brief presentation guidance to its managed agent sessions
 through native instruction mechanisms. This does not rewrite your prompts,

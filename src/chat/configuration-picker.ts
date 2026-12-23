@@ -42,8 +42,9 @@ export function groupChatModels(models: ChatModel[]): ModelGroup[] {
   return [...groups.values()];
 }
 
-export function modelIdentityLabel(model: ChatModel): string {
-  const detail = model.detail ?? `${model.provider} · ${model.selection.providerId}/${model.selection.modelId}`;
+/** `grouped`: for a row under its provider's heading, which need not repeat the provider. */
+export function modelIdentityLabel(model: ChatModel, grouped = false): string {
+  const detail = model.detail ?? (grouped ? model.selection.modelId : `${model.provider} · ${model.selection.providerId}/${model.selection.modelId}`);
   if (!model.contextWindow) return detail;
   if (model.contextLimit === undefined) return `${detail} · Limit unavailable`;
   if (detail.includes("estimated context")) return detail;
@@ -264,7 +265,7 @@ export function createChatConfigurationPicker(
 
   const makeModelRow = (
     primary: string,
-    secondary: string,
+    secondary: string | { shown: string; spoken: string },
     value: string,
     selected: boolean,
     disabled: boolean,
@@ -283,7 +284,7 @@ export function createChatConfigurationPicker(
     name.textContent = primary;
     const identity = button.ownerDocument.createElement("span");
     identity.className = "chat-configuration-model-identity";
-    identity.textContent = secondary;
+    identity.textContent = typeof secondary === "string" ? secondary : secondary.shown;
     button.append(name, identity);
     if (selected) {
       const marker = button.ownerDocument.createElement("span");
@@ -291,7 +292,7 @@ export function createChatConfigurationPicker(
       marker.textContent = "Selected";
       button.append(marker);
     }
-    button.setAttribute("aria-label", [primary, secondary, selected ? "selected" : ""].filter(Boolean).join(", "));
+    button.setAttribute("aria-label", [primary, typeof secondary === "string" ? secondary : secondary.spoken, selected ? "selected" : ""].filter(Boolean).join(", "));
     if (title) button.title = title;
     if (title) button.title = title;
     if (onSelect) button.addEventListener("click", onSelect);
@@ -491,7 +492,7 @@ export function createChatConfigurationPicker(
         const value = `${model.selection.providerId}/${model.selection.modelId}`;
         section.append(makeModelRow(
           model.name,
-          modelIdentityLabel(model),
+          { shown: modelIdentityLabel(model, true), spoken: modelIdentityLabel(model) },
           value,
           sameModel(model.selection, selected),
           false,

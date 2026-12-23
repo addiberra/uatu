@@ -1426,6 +1426,9 @@ Expanded fine-pointer desktop cards instead share the measured remaining space:
 the transcript prefers half, bounded to 200–420px. Measured work/action floors
 and short-window emergency behavior still take precedence. Comfortable/touch
 allocation is unchanged; cards retain independent scrolling and visible headers.
+Low, wide screens (`data-chat-low`) keep the composer to one row until its field
+has focus (`data-chat-composer-row`) and fold the workspace line into the
+chooser's row (`chat/viewport.ts`).
 Short visual bands compact the header/composer; keyboard/short-landscape mode
 keeps both cards available with compact chrome. The outer surface normally
 cannot scroll; only physically insufficient bands allow native scrolling to
@@ -1435,8 +1438,11 @@ Hardware-keyboard editing retains the bottom safe inset without doubling it
 under a software keyboard. Touch Stop parent with worker records confirms its
 scope; detached workers remain running. Expanded work tracks hide the prompt rail so
 it cannot cover Stop targets. Transcript anchoring remains with its coordinated
-scroll owner; sending a prompt and remote dock growth preserve a paused reader's
-anchor rather than requesting latest. Deliberate downward arrival within 48 CSS
+scroll owner; remote dock growth preserves a paused reader's anchor rather than
+requesting latest. A position the browser clamps because something around the
+transcript changed its height (the composer after a send, the keyboard, a
+notice) is layout, not the reader: `layoutChanged()` tells the owner, and
+following goes on. Deliberate downward arrival within 48 CSS
 pixels of the bottom (including the boundary), or the latest-content control,
 resumes timeline following. Upward input still pauses immediately; restoration,
 layout clamps and unchanged scroll echoes do not impersonate reader arrival.

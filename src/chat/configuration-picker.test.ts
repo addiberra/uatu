@@ -52,6 +52,8 @@ describe("configuration picker model helpers", () => {
 
   it("uses explicit human and agent-controlled labels", () => {
     expect(modelIdentityLabel(models[0]!)).toBe("Anthropic · anthropic/claude-sonnet-4");
+    // Under its provider's heading a row names the model only.
+    expect(modelIdentityLabel(models[0]!, true)).toBe("claude-sonnet-4");
     expect(agentControlledModelLabel("OpenCode")).toBe("Let OpenCode choose");
     expect(agentControlledModelLabel()).toBe("Let the agent choose");
     expect(modelResultCountLabel(0)).toBe("0 models");
