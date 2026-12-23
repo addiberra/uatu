@@ -56,7 +56,7 @@ export function syncPreviewHeaderWidth(): void {
   const heading = header.querySelector<HTMLElement>(".preview-heading");
   const title = header.querySelector<HTMLElement>("#preview-title");
   if (heading && title) {
-    const collapse = header.dataset.width ? `${Math.max(0, heading.offsetHeight - title.offsetHeight)}px` : "0px";
+    const collapse = header.dataset.width ? `${Math.max(0, heading.getBoundingClientRect().height - title.getBoundingClientRect().height)}px` : "0px";
     const root = document.documentElement.style;
     if (root.getPropertyValue("--preview-header-collapse") !== collapse) root.setProperty("--preview-header-collapse", collapse);
   }

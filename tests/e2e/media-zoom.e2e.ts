@@ -1126,11 +1126,14 @@ test.describe("SVG media in the viewer", () => {
     await page.setViewportSize({ width: 600, height: 700 });
     await expect.poll(async () => (await readStageTransform(page))?.scale).toBeCloseTo((600 - 32) / 1000, 3);
 
-    await page.keyboard.press("+");
+    for (let step = 0; step < 3; step++) await page.keyboard.press("+");
     const zoomed = (await readStageTransform(page))!;
     await page.setViewportSize({ width: 900, height: 700 });
     await expect.poll(async () => (await page.locator(".media-viewer-viewport").boundingBox())?.width).toBe(900);
     expect((await readStageTransform(page))!.scale).toBeCloseTo(zoomed.scale, 3);
+    // A scale that a larger window puts below fit would show the image smaller than it opens there.
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await expect.poll(async () => (await readStageTransform(page))?.scale).toBeCloseTo((1600 - 32) / 1000, 3);
   });
 
   test("an SVG at 6× is laid out at base × scale, not scaled by transform", async ({ page }) => {

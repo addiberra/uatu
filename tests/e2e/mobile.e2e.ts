@@ -780,9 +780,9 @@ test.describe("touch preview chrome", () => {
     await touchBeforeEach(page, request);
   });
 
-  test("the header stacks: toolbar below the heading, no horizontal overflow", async ({ page }) => {
+  test("the header stacks: the view chooser below the heading, no horizontal overflow", async ({ page }) => {
     const heading = await page.locator(".preview-heading").boundingBox();
-    const toolbar = await page.locator(".preview-toolbar").boundingBox();
+    const toolbar = await page.locator("#view-control").boundingBox();
     expect((toolbar?.y ?? 0)).toBeGreaterThan((heading?.y ?? 0) + (heading?.height ?? 0) - 1);
 
     const overflow = await page.evaluate(
@@ -873,7 +873,7 @@ test.describe("touch preview chrome", () => {
     await expect(decrease).toBeEnabled();
   });
 
-  test("every preview control takes a tap 21px above and below its centre, in a one-row toolbar", async ({ page }) => {
+  test("every preview control takes a tap 21px above and below its centre, in two rows", async ({ page }) => {
     const missed = () => page.evaluate(() => {
       const controls = document.querySelectorAll<HTMLElement>(".preview-toolbar button, .view-options button");
       const shown = [...controls].filter(control => control.getClientRects().length > 0);
@@ -892,8 +892,10 @@ test.describe("touch preview chrome", () => {
     const result = await missed();
     expect(result.shown).toBeGreaterThan(5);
     expect(result.misses).toEqual([]);
-    const toolbar = (await page.locator(".preview-toolbar").boundingBox())!;
-    expect(toolbar.height).toBeLessThan(48);
+    // The chooser is on one line, and the document's actions on the title's.
+    expect((await page.locator("#view-control").boundingBox())!.height).toBeLessThan(48);
+    const middle = async (selector: string) => { const box = (await page.locator(selector).boundingBox())!; return box.y + box.height / 2; };
+    for (const action of ["#copy-source-action", "#preview-text-size"]) expect(await middle(action)).toBeCloseTo(await middle("#preview-title"), 0);
   });
 
   test("a reload whose retries all fail keeps the document and offers a 44px Retry", async ({ page }) => {

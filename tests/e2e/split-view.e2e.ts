@@ -2343,10 +2343,10 @@ test.describe("a split under a top inset: the outline's sheet in a narrow Previe
           expect(control.right, `${control.name} right, in the pane`).toBeLessThanOrEqual(pane.right + 0.5);
           expect(control.top, `${control.name} top, below the cluster`).toBeGreaterThanOrEqual(inset - 0.5);
         }
-        // As wide as the pane lets it be, and no more rows than that width asks for: a row is 1.6 rem and its gap.
+        // As wide as the pane lets it be, and no more rows than that width asks for: a row is 1.6 rem and its gap, or a button's 36 points.
         expect(pane.right - bar.right).toBeLessThan(40);
         expect(bar.left - pane.left).toBeLessThan(40);
-        expect(bar.bottom - bar.top).toBeLessThan((text.rows + 0.5) * 1.9 * Number.parseFloat(text.size));
+        expect(bar.bottom - bar.top).toBeLessThan((text.rows + 0.5) * Math.max(1.9 * Number.parseFloat(text.size), 38 / display.rest));
       }
       if (text.size === "16px") await captureScreenshot(page, testInfo, "split-band-find-narrow-pane");
     });

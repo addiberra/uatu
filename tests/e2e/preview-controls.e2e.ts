@@ -498,7 +498,9 @@ test.describe("desktop", () => {
   });
 
   test("a diagram is one button to assistive technology until it is zoomed", async ({ page, request }) => {
-    await open(page, request, "diagram-search.md");
+    // Tall enough to be zoomed in place.
+    const chart = "flowchart LR\n  a[Client] --> b[Gateway]\n  b --> c[Store]\n  b --> d[Notifier]\n  c --> e[Archive]";
+    await open(page, request, "long.md", { extras: { "long.md": `# Diagram\n\n\`\`\`mermaid\n${chart}\n\`\`\`\n` } });
     await waitForPreviewToSettle(page);
     const frame = page.locator("#preview .media-zoom-frame", { has: page.locator(".mermaid-trigger") }).first();
     // The document may still be taking its place under the pointer.

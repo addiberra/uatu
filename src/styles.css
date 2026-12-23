@@ -2726,13 +2726,13 @@ html[data-ui-mode="touch"] .search-hit {
 
 /* The room a bar has is its surface: the screen, less a rail, or a pane of a
    split, which can be 320 px wide in a window of 1268. What the bar needs
-   grows with the text, every size in it being in rem. So the rules below
-   go by the slot's width in rem: 544, 480 and 360 px at the usual text size, and
-   twice that with the text doubled. */
+   grows with the text, except a finger's buttons (48px each on an iPhone Duo).
+   So the rules below go by the slot's width in rem, and touch mode's by that
+   and six buttons. */
 
-/* At phone widths the count keeps only the room it uses, so the field keeps
+/* Short of room the count keeps only the room it uses, so the field keeps
    enough to show what was typed. */
-@container (max-width: 30rem) {
+@container (max-width: calc(24rem + 288px)) {
   html[data-ui-mode="touch"] .find-bar-inner { gap: 0.2rem; }
   html[data-ui-mode="touch"] .find-status { flex: 0 0 auto; min-width: 0; white-space: nowrap; }
   html[data-ui-mode="touch"] :is(.find-toggle, .find-nav-button) { flex: 0 0 auto; }
@@ -2758,8 +2758,9 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
 }
 
 /* The narrowest have no room for the field beside six buttons: the field and
-   the count take the first row, the buttons the second. */
-@container (max-width: 31rem) {
+   the count take the first row, the buttons the second. The field and the count
+   grow with the text, the buttons with a finger. */
+@container (max-width: calc(16.5rem + 288px)) {
   html[data-ui-mode="touch"] .find-bar-inner { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.25rem; }
   html[data-ui-mode="touch"] .find-query { flex: 1 1 8rem; }
 }
@@ -4450,7 +4451,7 @@ html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control {
 }
 
 html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control:has(#view-both:not([hidden])) .view-segment {
-  padding-inline: 0.25rem;
+  padding-inline: 3px;
 }
 
 /* Otherwise the document's actions stand at the end of the title's row, and the
@@ -5390,7 +5391,7 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 }
 
 :is(.preview:not(.is-split), .preview-pane-rendered, .preview :where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble))
-  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .new-workspace) {
+  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .image-preview, .media-preview, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .new-workspace) {
   box-sizing: border-box;
   max-width: var(--prose-measure);
   margin-inline: auto;
