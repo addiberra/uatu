@@ -210,6 +210,8 @@ export class TreeView {
   private applyTreeTheme(scheme: ColorScheme): void {
     Object.assign(this.container.style, TREE_THEMES[scheme]);
     this.container.style.setProperty("--trees-git-ignored-color-override", "var(--trees-fg-muted)");
+    // The row's Options button is as wide as its lane; 18px is the default.
+    this.container.style.setProperty("--trees-action-lane-width-override", "24px");
     for (const [name, value] of Object.entries(TREE_TEXT_COLORS[scheme])) this.container.style.setProperty(name, value);
   }
 
