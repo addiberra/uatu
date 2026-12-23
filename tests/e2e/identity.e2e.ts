@@ -32,7 +32,7 @@ test("change overview names the repository with a hue badge and root-path toolti
   await request.post("/__e2e/reset", { data: { git: true } });
   await page.goto("/");
   const marker = page.locator("#change-overview .project-marker").first();
-  await page.locator("#change-overview summary").first().click();
+  await page.locator("#change-overview .overview-details-toggle").first().click();
   await expect(marker).toBeVisible();
 
   // The badge text is the repository label (the enclosing git repo's name,

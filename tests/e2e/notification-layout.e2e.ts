@@ -11,9 +11,9 @@ async function expectSidebarHeaderFits(page: Page) {
   await expect.poll(() => page.evaluate(() => {
     const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
     const sidebar = box(".sidebar");
-    const wordmark = box(".sidebar-header .brand-wordmark");
+    const brand = box(".sidebar-header .connection-label");
     const controls = box(".sidebar-header-actions");
-    return wordmark.width > 0 && wordmark.right <= controls.left + 1 && controls.right <= sidebar.right + 1;
+    return brand.width > 0 && brand.right <= controls.left + 1 && controls.right <= sidebar.right + 1;
   })).toBe(true);
 }
 

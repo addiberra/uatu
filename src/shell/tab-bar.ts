@@ -83,7 +83,8 @@ export function setActiveTab(tab: TouchTab, options: TabChangeOptions = {}): voi
  *  open for the other pane and no room for both, is put back on screen: a
  *  match cannot be scrolled to in a hidden pane and focus cannot enter one.
  *  In desktop mode the preview is on screen unless the window is too narrow
- *  for what covers it: an open sidebar drawer or Chat over Preview gives way.
+ *  for what covers it: an open sidebar drawer or Chat over Preview gives way,
+ *  and a Chat split the sidebar column displaced comes back.
  *  Programmatic updates (follow Rules C/D, file events) must never call this. */
 export function revealPreviewSurface(): void {
   if (uiMode() !== "touch") {

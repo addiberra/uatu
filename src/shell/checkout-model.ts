@@ -121,7 +121,7 @@ export function checkoutStateWord(
     case "stopped":
       return { text: "Stopped", tone: "stopped" };
     case "awaiting":
-      return { text: "Awaiting you", tone: "awaiting" };
+      return { text: "Needs your answer", tone: "awaiting" };
     case "working":
       return { text: "Working", tone: "working" };
     case "finished":
@@ -408,4 +408,16 @@ export function switcherBadge(
   if (finished > 0) return { kind: "finished", count: finished };
   if (working > 0) return { kind: "working", count: working };
   return null;
+}
+
+// The names of the workspaces the badge counts, as the Checkouts rows give them.
+export function switcherBadgeNames(
+  workspaces: HubWorkspaceSummary[],
+  activity: WorkspaceActivityMap,
+  currentId: string | null,
+  badge: SwitcherBadge,
+): string[] {
+  return workspaces
+    .filter(workspace => workspace.id !== currentId && classifyCheckoutState(workspace, activity) === badge?.kind)
+    .map(checkoutName);
 }

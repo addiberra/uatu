@@ -72,6 +72,12 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 - **WHEN** Files is the expanded pane in touch mode
 - **THEN** the Files toolbar row is about 40px tall, its controls keeping tap boxes at least 30px tall, and the filename filter folds behind a search button until it is opened or holds a query
 
+#### Scenario: One slim row above the panes
+- **WHEN** the Files tab is shown on a 390×844 phone or a folded iPhone Duo
+- **THEN** the small logo, the connection status, Panes, Desktop, Follow and a search button share one row at most 48px tall, each control at least 44px both ways, without the build badge
+- **AND** the row adds the app's name and then the buttons' labels as its width allows, and wraps where a 320px screen or larger text asks for it
+- **AND** the search button is hidden while the Search pane is shown, so search is offered once
+
 #### Scenario: A short screen keeps the stack for the panes
 - **WHEN** the Files tab is shown on a touch screen 500px tall or less (an 844×390 phone in landscape)
 - **THEN** the brand is one row at most 48px tall (a small logo, the name and the status, no build badge; the switcher is the tab bar's button), and the expanded pane keeps the rest of the tab

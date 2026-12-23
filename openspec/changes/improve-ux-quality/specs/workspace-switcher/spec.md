@@ -7,23 +7,23 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **WHEN** a Hub-served workspace on `feat/switcher` in repository `uatu` is shown on a 390×844 touch phone
 - **THEN** the bottom bar's last control, about one and a half tab cells wide with a divider before it, shows a branch glyph over `uatu` with `feat/switcher` in smaller muted text below, each cut in the middle when long
 - **AND** it is a button outside the tablist: it never reads as selected, the arrow keys that rove the four tabs skip it, and it is one Tab stop after the tabs
-- **AND** its accessible name reads like `Switch. Working in uatu, feat/switcher. 1 other workspace awaiting your reply.`
-- **AND** it carries the attention badge under the existing badge rules, reading what the others need (`1 waiting`, `2 done` or `1 working`, the most urgent of the three) and covering neither glyph nor name; its face dims while the session is stopped, and it is present on every tab
+- **AND** its accessible name reads like `Switch. Working in uatu, feat/switcher. 1 other workspace needs your answer: notes.`, naming the workspaces it counts (the first three of more)
+- **AND** it carries the attention badge under the existing badge rules, for the most urgent of what the others need (an answer, a look at finished work, or nothing yet while agents work): their number alone, at the glyph's shoulder and off the name, with the button's name and tooltip saying it in full; its face dims while the session is stopped, and it is present on every tab
 
 #### Scenario: A phone in landscape
 - **WHEN** the same page is shown on an 844×390 touch phone
-- **THEN** the button puts the glyph, the workspace name, the branch and the attention badge, in the same words, on one line in the slim bar, and a tap at its centre reaches it
+- **THEN** the button puts the glyph, the badge's number, the workspace name and the branch on one line in the slim bar, and a tap at its centre reaches it
 
 #### Scenario: Desktop's chip
 - **WHEN** the same workspace is shown in desktop mode
 - **THEN** the sidebar header's chip shows the branch glyph with the session's liveness dot, `uatu` and then `feat/switcher` in muted text, with the same accessible name as the touch button
-- **AND** its attention badge reads as on touch, and never counts this workspace
+- **AND** the name has the chip's first line to itself; the second holds the branch and, at its far end, the attention badge, which says whose it is (`2 other waiting`, `1 other done`, `1 other working`) and never counts this workspace
 - **AND** activating it opens the switcher
 - **AND** the dot shows running only while the page is connected; while it connects or reconnects the dot is neutral, whatever the Hub last reported
 
 #### Scenario: A long workspace name
 - **WHEN** the workspace name is longer than the chip
-- **THEN** the name is cut with an ellipsis, the branch stays visible beside it (large text gives the branch's place to an attention badge), and the chip's tooltip carries both in full
+- **THEN** the name is cut with an ellipsis only where the chip ends, never for the branch or a badge, the branch stays visible below it (large text gives the branch's place to an attention badge), and the chip's tooltip carries both in full
 
 #### Scenario: A linked worktree
 - **WHEN** the page works in a linked worktree on `feature/alpha` of repository `atlas`
@@ -31,7 +31,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: The collapsed sidebar's rail
 - **WHEN** the same workspace is shown in desktop mode with the sidebar collapsed to its rail
-- **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention badge, in the same words, below the glyph, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
+- **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention badge's number at the glyph's shoulder, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
 
 #### Scenario: A first Hub read that fails
 - **WHEN** a Hub-served page's first read of the Hub's state gets no answer, or a busy or failing Hub's
@@ -53,7 +53,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **WHEN** the switcher lists other checkouts
 - **THEN** line 1 is the checkout's name: the repository for a main checkout, the branch for a worktree, the display name otherwise
 - **AND** line 2, muted, is the branch unless line 1 already is the branch; then, when another workspace has the same name (for a worktree, another of its repository's), the shortest tail of the workspace's path that the others do not share (`…/work/api`; the whole path in the row's accessible name), or its stable id when no path is known; then one state
-- **AND** on a 390px phone a long branch or path is cut on its own and the state word stays whole, so `Awaiting you` never reads as idle
+- **AND** on a 390px phone a long branch or path is cut on its own and the state word stays whole, so `Needs your answer` never reads as idle
 - **AND** rows are ordered awaiting you, working, finished, idle, stopped, then unavailable; without headings, that order runs across the repository's checkouts and plain folders alike
 
 #### Scenario: Checkouts of two repositories
@@ -79,13 +79,13 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: States on line 2
 - **WHEN** other checkouts await the user, work, finished, are stopped, are missing, or conflict
-- **THEN** line 2's state reads `Awaiting you` (amber), `Working` (with a spinner in place of the status dot), `Finished`, `Stopped` (with a hollow dot), `Missing checkout` / `Missing folder`, or `Identity conflict`, and an idle running checkout carries no state word
+- **THEN** line 2's state reads `Needs your answer` (amber), `Working` (with a spinner in place of the status dot), `Finished`, `Stopped` (with a hollow dot), `Missing checkout` / `Missing folder`, or `Identity conflict`, and an idle running checkout carries no state word
 - **AND** a missing or conflicting checkout cannot be opened; its More actions offer Retry refresh and Remove from UatuCode
 
 #### Scenario: Going to another checkout
 - **WHEN** the user taps a running checkout's row
 - **THEN** the page navigates to that checkout's stable session URL; a stopped one is started first (`Starting…` on its row), and a locked credential routes to the Hub's start flow
-- **AND** a row that reads `Awaiting you` opens the workspace with Chat in front, on the conversation that waits
+- **AND** a row that reads `Needs your answer` opens the workspace with Chat in front, on the conversation that waits
 - **AND** a modified click or middle click keeps the link's open-elsewhere behaviour
 - **AND** leaving the page closes the switcher, so the browser's Back to a page kept in its back/forward cache does not show the sheet still open over it
 

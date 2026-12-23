@@ -8,6 +8,7 @@ import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import type { RepositorySnapshot, CompareTarget } from "../shared/types";
 import { identityColor, identityHue, identityTextColor } from "../shell/identity";
 import { renderSidebar } from "./shell";
+import { showChangedFiles } from "./files-filter";
 import { appState } from "../shell/state";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
 import { refreshServerStateForContext } from "../shell/events";
@@ -105,6 +106,13 @@ export function changedFilesText(count: number): string {
   return count === 0 ? "No changed files" : `${count} changed ${count === 1 ? "file" : "files"}`;
 }
 
+// The count leads to the files it counts.
+function changedFilesHtml(repository: RepositorySnapshot): string {
+  const text = changedFilesText(repository.changedFiles.length);
+  return repository.changedFiles.length === 0 ? `<strong>${text}</strong>`
+    : `<button type="button" class="overview-count" data-show-changed="${escapeHtmlAttribute(repository.id)}" title="Show the changed files in Files">${text}</button>`;
+}
+
 // The repositories whose details are open: each update rewrites the pane.
 const openDetails = new Set<string>();
 
@@ -115,7 +123,8 @@ function setOverviewHtml(html: string): void {
   renderedHtml = html;
   const focused = changeOverviewElement.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
   const selector = focused?.dataset.compareTarget ? `[data-compare-target="${focused.dataset.compareTarget}"]`
-    : focused?.dataset.repository ? `summary[data-repository="${CSS.escape(focused.dataset.repository)}"]` : null;
+    : focused?.dataset.repositoryDetails ? `[data-repository-details="${CSS.escape(focused.dataset.repositoryDetails)}"]`
+    : focused?.dataset.showChanged ? `[data-show-changed="${CSS.escape(focused.dataset.showChanged)}"]` : null;
   changeOverviewElement.innerHTML = html;
   if (selector) changeOverviewElement.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
 }
@@ -154,14 +163,17 @@ export function renderChangeOverview() {
       const untrackedIndicator = hasUntracked
         ? `<div class="untracked-indicator" data-untracked-indicator>Includes untracked files</div>`
         : "";
+      const id = escapeHtmlAttribute(repository.id);
+      const open = openDetails.has(repository.id);
 
       return `
         <section class="overview-repo">
-          <details class="overview-details" data-repository="${escapeHtmlAttribute(repository.id)}"${openDetails.has(repository.id) ? " open" : ""}>
-            <summary data-repository="${escapeHtmlAttribute(repository.id)}" title="Branch, commit and base">
-              <span class="overview-summary">${several ? `<b>${escapeHtml(repository.label)}:</b> ` : ""}<strong>${changedFilesText(repository.changedFiles.length)}</strong>
-                <span class="compare-anchor">${escapeHtml(compareAnchor)}</span></span>
-            </summary>
+          <div class="overview-line">
+            <p class="overview-summary">${several ? `<b>${escapeHtml(repository.label)}:</b> ` : ""}${changedFilesHtml(repository)}
+              <span class="compare-anchor">${escapeHtml(compareAnchor)}</span></p>
+            <button type="button" class="overview-details-toggle" data-repository-details="${id}" aria-expanded="${open}" aria-label="Repository details${several ? `, ${escapeHtmlAttribute(repository.label)}` : ""}" title="Branch, commit and base"></button>
+          </div>
+          <div class="overview-details"${open ? "" : " hidden"}>
             ${renderRepositoryName(repository)}
             <dl class="repo-facts">
               <div><dt>Branch</dt><dd>${escapeHtml(meta.branch ?? `detached ${meta.commitShort ?? ""}`.trim())}</dd></div>
@@ -170,7 +182,7 @@ export function renderChangeOverview() {
               <div><dt>Base</dt><dd>${escapeHtml(baseText(repository))}</dd></div>
             </dl>
             ${untrackedIndicator}
-          </details>
+          </div>
           ${warnings}
         </section>
       `;
@@ -326,15 +338,6 @@ async function applyCompareTargetChange(target: CompareTarget): Promise<void> {
 }
 
 export function initChangeOverviewClickHandler(): void {
-  // `toggle` does not bubble. The pane takes the height of what it now shows.
-  changeOverviewElement.addEventListener("toggle", event => {
-    const details = event.target as HTMLDetailsElement;
-    const id = details.dataset.repository;
-    if (!id || details.open === openDetails.has(id)) return;
-    if (details.open) openDetails.add(id);
-    else openDetails.delete(id);
-    schedulePaneHeightNormalization();
-  }, true);
   changeOverviewElement.addEventListener("click", event => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) {
@@ -347,6 +350,17 @@ export function initChangeOverviewClickHandler(): void {
       if (next === "base" || next === "last-commit") {
         void applyCompareTargetChange(next);
       }
+      return;
     }
+    if (target.closest("[data-show-changed]")) {
+      showChangedFiles();
+      return;
+    }
+    const id = target.closest<HTMLElement>("[data-repository-details]")?.dataset.repositoryDetails;
+    if (!id) return;
+    if (!openDetails.delete(id)) openDetails.add(id);
+    renderChangeOverview();
+    // The pane takes the height of what it now shows.
+    schedulePaneHeightNormalization();
   });
 }

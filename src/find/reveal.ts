@@ -67,6 +67,7 @@ export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: 
   // Painted as the current match: there is exactly one, and it is the one the
   // reader asked for.
   paintMatches([range], 0);
+  externalMatchShown = true;
   // Resolved per call, not captured at module load: which element scrolls
   // depends on the layout and UI mode, and both change live. Passing the
   // shell unconditionally is why a search hit painted but never scrolled in
@@ -127,11 +128,19 @@ function markDiagram(diagram: HTMLElement | null): void {
   diagram?.classList.add("is-search-match");
 }
 
-onHighlightsPainted(() => markDiagram(null));
+// Whether what is painted now is a match revealed from here: any other paint,
+// and any clearing, ends that.
+let externalMatchShown = false;
+
+onHighlightsPainted(() => {
+  externalMatchShown = false;
+  markDiagram(null);
+});
 
 export function revealDiagram(diagram: HTMLElement): void {
   clearHighlights();
   markDiagram(diagram);
+  externalMatchShown = true;
   const show = (): void => diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
   show();
   previewShellElement.focus({ preventScroll: true });
@@ -151,6 +160,7 @@ export function revealDiagram(diagram: HTMLElement): void {
   for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) document.addEventListener(type, done, { capture: true, passive: true });
 }
 
+// Takes the revealed match away again. What find has painted since stays.
 export function clearExternalMatch(): void {
-  clearHighlights();
+  if (externalMatchShown) clearHighlights();
 }

@@ -167,7 +167,7 @@ test.describe("touch tab navigation", () => {
     }
     // The sidebar's wordmark shows the name but is not a heading.
     await page.locator("#touch-tab-files").click();
-    await expect(page.locator(".brand-wordmark")).toBeVisible();
+    await expect(page.locator(".brand-logo")).toBeVisible();
     await expect(page.getByRole("heading", { name: "UatuCode", exact: true })).toHaveCount(1);
   });
 
@@ -371,6 +371,28 @@ test.describe("touch tab navigation", () => {
     expect(fits).toBe(true);
   });
 
+  test("the Files tab keeps its height for the files: one slim row above the panes, and one search entry", async ({ page }) => {
+    await page.locator("#touch-tab-files").click();
+    const row = (await page.locator(".sidebar-top").boundingBox())!;
+    expect(row.height).toBeLessThanOrEqual(48);
+    for (const control of ["#panels-toggle", "#ui-mode-toggle", "#follow-toggle", "#sidebar-search"]) {
+      const box = (await page.locator(control).boundingBox())!;
+      expect(box.width, control).toBeGreaterThanOrEqual(44);
+      expect(box.height, control).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, control).toBeLessThanOrEqual(390);
+    }
+    expect(await page.locator(".connection-label").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    // From the tree's first row to the tab bar: most of the screen.
+    const tree = (await page.locator("#tree").boundingBox())!;
+    expect(tree.y).toBeLessThanOrEqual(200);
+    const search = page.locator("#sidebar-search");
+    await search.tap();
+    await expect(page.locator("#search-query")).toBeFocused();
+    await expect(search).toBeHidden();
+    await page.locator('[data-pane-hide="search"]').tap();
+    await expect(search).toBeVisible();
+  });
+
   test("Follow is one tap away beside Search in files", async ({ page }) => {
     await page.locator("#touch-tab-files").click();
     const chip = page.locator("#follow-toggle");
@@ -384,7 +406,7 @@ test.describe("touch tab navigation", () => {
     await expect(chip).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("a long file name gives way to its age on a 320px phone, and the app's name is whole", async ({ page, request }) => {
+  test("a long file name gives way to its age on a 320px phone, and the connection status is whole", async ({ page, request }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await request.post("/__e2e/reset", { data: { extras: { "a-very-long-name-for-an-asciidoc-cheatsheet.adoc": "= Long\n" } } });
     await page.goto("/");
@@ -395,7 +417,7 @@ test.describe("touch tab navigation", () => {
     expect(await age.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     const [ageBox, rowBox] = await Promise.all([age.boundingBox(), row.boundingBox()]);
     expect(ageBox!.x + ageBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width);
-    expect(await page.locator(".brand-wordmark").first().evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.locator(".connection-label").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   });
 
   // A coarse-pointer device in desktop mode (an iPad) keeps the header
@@ -960,7 +982,7 @@ test.describe("touch phone in landscape", () => {
     await page.locator("#touch-tab-files").click();
     await expect(treeRow(page, "README.md")).toBeVisible();
     // One row at most 48px: a 28px logo, the name and the status side by side.
-    const header = (await page.locator(".sidebar-header").boundingBox())!;
+    const header = (await page.locator(".sidebar-top").boundingBox())!;
     expect(header.height).toBeLessThanOrEqual(48);
     const logo = (await page.locator(".brand-logo").boundingBox())!;
     expect(logo.width).toBeCloseTo(28, 0);

@@ -126,6 +126,9 @@
     </nav>
     <div class="app-shell">
       <aside class="sidebar">
+        <!-- One block for everything above the panes: rows on desktop, one
+             slim row that wraps where it must in touch mode. -->
+        <div class="sidebar-top">
         <div class="sidebar-header">
           <div class="brand">
             <svg class="brand-logo" width="56" height="56" viewBox="0 0 804 818" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
@@ -164,7 +167,7 @@
                 aria-expanded="false"
                 aria-controls="panels-menu"
                 aria-label="Show or hide sidebar panes"
-                title="Show or hide sidebar panes"
+                title="Show or hide sidebar panes, and the keyboard shortcuts"
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                   <rect
@@ -271,7 +274,7 @@
               </span>
               <span id="hub-current" class="hub-toggle-label"></span>
               <!-- Other workspaces' activity, from the live stream: a pill
-                   that says how many and what they need ("1 waiting"). The button's aria-label carries the words. -->
+                   that says how many and what they need ("1 other waiting"). The button's aria-label names them. -->
               <span id="hub-activity-badge" class="hub-activity-badge" aria-hidden="true" hidden></span>
               <svg class="switcher-chevron" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
                 <path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -331,6 +334,7 @@
         </div>
         </div>
         </div>
+        </div>
 
         <div class="sidebar-body pane-stack">
           <section class="sidebar-pane" data-pane-id="change-overview">
@@ -358,15 +362,18 @@
             </header>
             <div class="pane-body search-pane-body">
               <div class="search-controls">
-                <input
-                  id="search-query"
-                  class="search-query"
-                  type="text"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="Search in files"
-                  aria-label="Search in files"
-                />
+                <div class="search-query-control">
+                  <input
+                    id="search-query"
+                    class="search-query"
+                    type="text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Search in files"
+                    aria-label="Search in files"
+                  />
+                  <button id="search-clear" class="search-clear" type="button" aria-label="Clear search" title="Clear search">×</button>
+                </div>
                 <div class="search-toggles" role="group" aria-label="Match options">
                   <button id="search-case" class="find-toggle" type="button" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button>
                   <button id="search-word" class="find-toggle" type="button" aria-pressed="false" title="Match whole word" aria-label="Match whole word">ab</button>
@@ -434,7 +441,7 @@
                   <button id="files-query-toggle" class="files-query-toggle" type="button" aria-label="Filter filenames and paths" aria-expanded="false" aria-controls="files-query" title="Filter files">
                     <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M2.5 4.5h11M4.75 8h6.5M6.75 11.5h2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
                   </button>
-                  <input id="files-query" type="search" aria-label="Filter filenames and paths" placeholder="Filter files" title="Filter filenames and paths" autocomplete="off" spellcheck="false">
+                  <input id="files-query" type="search" aria-label="Filter filenames and paths" placeholder="Filter files" title="Filter filenames and paths (Down arrow: to the list, Enter: open the first match)" autocomplete="off" spellcheck="false">
                   <button id="files-query-clear" type="button" aria-label="Clear filename filter" title="Clear filename filter">×</button>
                 </div>
               </div>

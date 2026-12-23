@@ -375,6 +375,37 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await captureScreenshot(page, testInfo, "split-landscape-configuration");
   });
 
+  test("a drag moves the panes alone: the terminal is fitted once, at its end, and the page is not restyled for each step", async ({ page, request }) => {
+    await boot(page, request, display);
+    await page.locator("#touch-tab-terminal").click();
+    await waitForTerminalReady(page);
+    const grid = () => page.locator(".xterm-screen").first().evaluate(screen => screen.getBoundingClientRect().width);
+    const [centre, middle] = [display.viewport.width / 2, display.viewport.height / 2];
+    const before = await grid();
+    await page.evaluate(() => {
+      const counts = { root: 0, resize: 0 };
+      (window as unknown as { __drag: typeof counts }).__drag = counts;
+      new MutationObserver(records => { counts.root += records.length; }).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+      window.addEventListener("resize", () => { counts.resize += 1; });
+    });
+    const counts = () => page.evaluate(() => (window as unknown as { __drag: { root: number; resize: number } }).__drag);
+    await page.mouse.move(centre, middle);
+    await page.mouse.down();
+    await page.mouse.move(420, middle, { steps: 12 });
+    // The panes follow the pointer; the grid waits.
+    await expect.poll(async () => (await box(page, ".terminal-panel")).right).toBeCloseTo(420, 0);
+    expect((await box(page, ".preview-shell")).left).toBeCloseTo(420, 0);
+    expect(await grid()).toBe(before);
+    const during = await counts();
+    expect(during.resize).toBe(0);
+    // Not one write a step: a write on the root restyles the whole page.
+    expect(during.root).toBeLessThanOrEqual(1);
+    await page.mouse.up();
+    await expect.poll(grid).toBeLessThan(before - 20);
+    expect(await grid()).toBeLessThanOrEqual(420);
+    expect((await counts()).resize).toBe(1);
+  });
+
   test("the divider moves with a drag and the arrow keys, stops at 320 px, snaps to the centre, and is restored", async ({ page, request }) => {
     await boot(page, request, display);
     await page.locator("#touch-tab-files").click();

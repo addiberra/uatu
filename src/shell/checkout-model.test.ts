@@ -63,7 +63,7 @@ describe("checkoutRow", () => {
 
   test("a worktree is named by its branch, which line 2 doesn't repeat; line 2 holds one state", () => {
     expect(checkoutRow(all, child, awaiting))
-      .toEqual({ name: "fix/pane-heights", facts: [], spokenFacts: [], state: { text: "Awaiting you", tone: "awaiting" }, mark: "live" });
+      .toEqual({ name: "fix/pane-heights", facts: [], spokenFacts: [], state: { text: "Needs your answer", tone: "awaiting" }, mark: "live" });
     expect(checkoutRow(all, child, new Map())).toMatchObject({ name: "fix/pane-heights", facts: [], state: null });
   });
 
@@ -382,8 +382,8 @@ describe("switcher activity", () => {
       ["four", facts(true, true, true, true)],
     ]);
     expect(checkoutStateWord(summary("two", true), activity, [])).toEqual({ text: "Working", tone: "working" });
-    expect(checkoutStateWord(summary("three", true), activity, [])).toEqual({ text: "Awaiting you", tone: "awaiting" });
-    expect(checkoutStateWord(summary("four", true), activity, [])).toEqual({ text: "Awaiting you", tone: "awaiting" });
+    expect(checkoutStateWord(summary("three", true), activity, [])).toEqual({ text: "Needs your answer", tone: "awaiting" });
+    expect(checkoutStateWord(summary("four", true), activity, [])).toEqual({ text: "Needs your answer", tone: "awaiting" });
     expect(switcherBadge(list, activity, "uatu")).toEqual({ kind: "awaiting", count: 2 });
     activity.delete("three");
     activity.delete("four");
@@ -413,7 +413,7 @@ describe("switcher activity", () => {
 
   test("Checkouts rows name stopped, awaiting, working, and finished; idle running entries stay quiet", () => {
     const activity = new Map([["a", facts(true, true, true)], ["b", facts(true, true, false)], ["c", facts(true)], ["e", facts(true, false, false, true)]]);
-    expect(checkoutStateWord(summary("a", true), activity, [])).toEqual({ text: "Awaiting you", tone: "awaiting" });
+    expect(checkoutStateWord(summary("a", true), activity, [])).toEqual({ text: "Needs your answer", tone: "awaiting" });
     expect(checkoutStateWord(summary("b", true), activity, [])).toEqual({ text: "Working", tone: "working" });
     expect(checkoutStateWord(summary("c", true), activity, [])).toBeNull();
     expect(checkoutStateWord(summary("d", true), activity, [])).toBeNull();
