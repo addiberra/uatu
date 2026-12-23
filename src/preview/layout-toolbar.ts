@@ -1,5 +1,5 @@
-// The Side by side / Stacked chooser in the bar above `#preview`, shown while
-// Both is. Kept free of `appState` and module-level DOM lookups so
+// The Side by side / Stacked chooser, first of the header's view options, shown
+// while Both is. Kept free of `appState` and module-level DOM lookups so
 // the mount-in-place contract can be unit tested; `layout.ts` supplies the
 // elements, the current layout, and the click handler.
 //
@@ -18,7 +18,7 @@ export const LAYOUT_TOOLBAR_SEGMENTS: ReadonlyArray<{ value: ViewLayout; label: 
   { value: "split-v", label: "Stacked", name: "Stacked, Source above Rendered", title: "Show Source above Rendered" },
 ];
 
-// A small segmented pill with an "is-active" segment, as the diff's toolbar.
+// A segmented control like every other in the header.
 export function renderLayoutToolbar(
   doc: Document,
   current: ViewLayout,
@@ -26,14 +26,14 @@ export function renderLayoutToolbar(
   sideBySideFits = true,
 ): HTMLElement {
   const toolbar = doc.createElement("div");
-  toolbar.className = "uatu-layout-toolbar";
+  toolbar.className = "view-control uatu-layout-toolbar";
   toolbar.setAttribute("role", "radiogroup");
   toolbar.setAttribute("aria-label", "Arrange Source and Rendered");
 
   for (const segment of LAYOUT_TOOLBAR_SEGMENTS) {
     const button = doc.createElement("button");
     button.type = "button";
-    button.className = "uatu-layout-toolbar-segment";
+    button.className = "view-segment uatu-layout-toolbar-segment";
     button.setAttribute("role", "radio");
     button.setAttribute("data-layout-value", segment.value);
     button.setAttribute("aria-label", segment.name);
@@ -68,18 +68,17 @@ export function syncLayoutToolbar(toolbar: HTMLElement, current: ViewLayout, sid
   syncRadioTabStop(toolbar);
 }
 
-// Show the bar with the toolbar at its start, or hide it. An existing toolbar
-// is updated in place, never replaced.
+// Show the toolbar at the start of the view options, or hide it. An existing
+// toolbar is updated in place, never replaced.
 export function ensureLayoutToolbar(
-  bar: HTMLElement,
+  options: HTMLElement,
   show: boolean,
   current: ViewLayout,
   onSelect: (next: ViewLayout) => void,
   sideBySideFits = true,
 ): void {
-  bar.toggleAttribute("hidden", !show);
-  if (!show) return;
-  const existing = bar.querySelector<HTMLElement>(".uatu-layout-toolbar");
-  if (existing) syncLayoutToolbar(existing, current, sideBySideFits);
-  else bar.prepend(renderLayoutToolbar(bar.ownerDocument, current, onSelect, sideBySideFits));
+  const existing = options.querySelector<HTMLElement>(".uatu-layout-toolbar");
+  if (!show) existing?.toggleAttribute("hidden", true);
+  else if (existing) syncLayoutToolbar(existing, current, sideBySideFits);
+  else options.prepend(renderLayoutToolbar(options.ownerDocument, current, onSelect, sideBySideFits));
 }

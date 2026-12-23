@@ -36,7 +36,8 @@ export function initPreviewTextSize(): void {
   const preview = document.getElementById("preview");
   const decrease = document.getElementById("preview-text-decrease") as HTMLButtonElement | null;
   const increase = document.getElementById("preview-text-increase") as HTMLButtonElement | null;
-  if (!preview || !decrease || !increase) return;
+  const reset = document.getElementById("preview-text-reset") as HTMLButtonElement | null;
+  if (!preview || !decrease || !increase || !reset) return;
 
   let step = readPreviewTextStep(presentationLocalStorage());
 
@@ -48,6 +49,11 @@ export function initPreviewTextSize(): void {
       preview!.style.setProperty("--preview-text-scale", String(scale));
     }
     // At-limit state: disabled communicates it to both pointer and AT users.
+    const percent = `${Math.round(scale * 100)}%`;
+    reset!.textContent = percent;
+    reset!.setAttribute("aria-label", step === PREVIEW_TEXT_DEFAULT_STEP ? `Text size ${percent}` : `Text size ${percent}, reset to 100%`);
+    // Not disabled at 100%: it has the focus of the reader who just pressed it.
+    reset!.setAttribute("aria-disabled", String(step === PREVIEW_TEXT_DEFAULT_STEP));
     decrease!.disabled = step === 0;
     increase!.disabled = step === PREVIEW_TEXT_SCALES.length - 1;
   }
@@ -66,6 +72,7 @@ export function initPreviewTextSize(): void {
 
   decrease.addEventListener("click", () => stepBy(-1));
   increase.addEventListener("click", () => stepBy(1));
+  reset.addEventListener("click", () => stepBy(PREVIEW_TEXT_DEFAULT_STEP - step));
   initSteps();
   apply();
 }

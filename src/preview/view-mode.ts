@@ -10,11 +10,12 @@ import { appState, safeLocalStorage } from "../shell/state";
 import { findDocumentById } from "../shell/storage";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
 import { applySourceWrap } from "./code-block";
-import { applyDiffForActiveDocument } from "./diff";
+import { applyDiffForActiveDocument, syncDiffStyleControl } from "./diff";
 import { syncDiffNavigation } from "./diff-navigation";
 import { hideFileFactsStrip } from "./file-facts-strip";
 import { listedChange } from "./diff-input-key";
 import { prewarmDiffView, type DocumentDiffPayload } from "./diff-view";
+import { fitPanes } from "./both-panes";
 import { applyViewLayout, chosenSplitLayout, mountLayoutToolbar, previewIsNarrow } from "./layout";
 import { syncLinkScroll } from "./link-scroll";
 import { applyDocumentPayload, documentViewCache, loadDocument } from "./mount";
@@ -100,6 +101,7 @@ export function syncViewToggle(payload: ViewChooserPayload): void {
   const showToggle = available.size > 0;
   viewControlElement.hidden = !showToggle;
   syncDiffNavigation(showToggle);
+  syncDiffStyleControl();
   if (!showToggle) {
     syncWrapToggle(null);
     syncLinkScroll(false);
@@ -132,6 +134,7 @@ export function syncViewToggle(payload: ViewChooserPayload): void {
   syncRadioTabStop(viewControlElement);
 
   const both = effectiveMode !== "diff" && splitShown();
+  if (!both) fitPanes(true);
   syncWrapToggle(effectiveMode, both);
   syncLinkScroll(both);
 }
@@ -183,6 +186,7 @@ export function hideViewToggle(): void {
   syncLinkScroll(false);
   syncDiffNavigation(false);
   syncWrapToggle(null);
+  fitPanes(true);
   // Non-document previews have no file behind them — no facts, no signal.
   hideFileFactsStrip();
   previewElement.classList.remove("is-split", "is-split-h", "is-split-v");

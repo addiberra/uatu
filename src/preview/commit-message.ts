@@ -4,6 +4,7 @@
 // feature folder owns this body writer alongside the other preview
 // renderers.
 
+import { previewSettled } from "./busy";
 import { appUrl } from "../shared/app-url";
 import { escapeHtml } from "../shared/html";
 import type { RepositorySnapshot } from "../shared/types";
@@ -44,6 +45,7 @@ export function renderCommitMessage(
   clearPreviewType();
   hideViewToggle();
   previewBaseElement.href = new URL(appUrl("/"), window.location.origin).toString();
+  previewSettled();
   previewElement.classList.remove("empty");
   previewElement.innerHTML = `
     <section class="commit-preview">

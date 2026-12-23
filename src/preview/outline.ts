@@ -29,6 +29,7 @@ import { coarsePointer, onUiModeChange } from "../shell/ui-mode";
 import { presentationLocalStorage } from "../shell/presentation-storage";
 import { tabBarBottomInset } from "../shell/tab-bar";
 import { copySourceButton, outlineToggleButton } from "./header";
+import { showPane } from "./both-panes";
 import { showHeadingSource } from "./link-scroll";
 import { collectHeadings, spyTriggerOffset, type OutlineHeading } from "./outline-headings";
 import {
@@ -112,6 +113,21 @@ function previewPane(): HTMLElement {
   return el;
 }
 
+const sizes = new ResizeObserver(() => {
+  if (open) layoutPanel();
+});
+
+// The Source pane the outline may stand beside: the divider changes its height.
+let observedPane: HTMLElement | null = null;
+
+function observeSourcePane(): void {
+  const pane = document.querySelector<HTMLElement>("#preview > .preview-pane-source");
+  if (pane === observedPane) return;
+  if (observedPane) sizes.unobserve(observedPane);
+  if (pane) sizes.observe(pane);
+  observedPane = pane;
+}
+
 function ensurePanel(): HTMLElement {
   if (panel) {
     return panel;
@@ -183,14 +199,7 @@ function ensurePanel(): HTMLElement {
   // the terminal docks (especially right-dock, where main-stack becomes a row),
   // the preview-shell shrinks/moves; re-lay-out while open.
   const shell = previewShellEl();
-  if (shell) {
-    const observer = new ResizeObserver(() => {
-      if (open) {
-        layoutPanel();
-      }
-    });
-    observer.observe(shell);
-  }
+  if (shell) sizes.observe(shell);
 
   return aside;
 }
@@ -292,6 +301,14 @@ function findBarBottomInPane(): number {
   return bar && bar.getClientRects().length > 0 ? bar.getBoundingClientRect().bottom + 4 : 0;
 }
 
+// The least height of a pane the rail is kept beside.
+const MIN_BESIDE_PANE = 200;
+
+function stackedSourcePane(): HTMLElement | null {
+  const pane = document.querySelector<HTMLElement>("#preview.is-split:is(.is-split-v, [data-auto-stack]):not([data-one-pane]) > .preview-pane-source");
+  return pane && pane.offsetHeight >= MIN_BESIDE_PANE ? pane : null;
+}
+
 // Position and size the panel against the preview's SCROLLPORT — the box the
 // reader can actually see — in viewport coordinates, for both presentations.
 //
@@ -333,6 +350,11 @@ function layoutPanel(): void {
   // a `bottom` offset on a fixed element wants.
   const bottomGap = Math.max(0, window.innerHeight - usableBottom);
 
+  // Two stacked panes: the rail stands beside the first alone, where that is
+  // tall enough for it, and the second keeps the whole width.
+  const beside = presentation === "rail" ? stackedSourcePane() : null;
+  shell.toggleAttribute("data-outline-beside-source", beside !== null);
+
   const findBottom = findBarBottomInPane();
   laidOutFindBottom = findBottom;
   if (presentation === "sheet") {
@@ -371,7 +393,7 @@ function layoutPanel(): void {
   panel.style.top = `${Math.round(top)}px`;
   panel.style.right = `${Math.round(Math.max(0, window.innerWidth - shellRect.right) + EDGE_MARGIN)}px`;
   // As tall as its entries, up to the room there is.
-  panel.style.maxHeight = `${Math.round(Math.max(120, usableBottom - top - EDGE_MARGIN))}px`;
+  panel.style.maxHeight = `${Math.round(Math.max(120, (beside ? beside.getBoundingClientRect().bottom - 8 : usableBottom - EDGE_MARGIN) - top))}px`;
 
   // Clamp the drawn width so the readable measure survives beside it.
   //
@@ -396,6 +418,7 @@ function releaseGutter(): void {
   }
   shell.classList.remove("is-outline-docked");
   shell.style.removeProperty("--outline-gutter");
+  shell.removeAttribute("data-outline-beside-source");
 }
 
 function attachResizeHandle(panelEl: HTMLElement, handle: HTMLElement): void {
@@ -462,6 +485,7 @@ function endJump(): void {
 }
 
 function jumpTo(heading: Element): void {
+  showPane("rendered");
   heading.scrollIntoView({ behavior: "smooth", block: "start" });
   showHeadingSource(heading);
   endJump();
@@ -496,11 +520,13 @@ function setOpen(next: boolean): void {
   // document back to where the header starts.
   if (!next && hadFocus) outlineToggleButton.focus({ preventScroll: true });
   outlineToggleButton.setAttribute("aria-pressed", String(next));
+  // Only for a reader who opens it: a file opened while the outline stays open
+  // leaves the focus in the tree it was opened from.
   // Focusing the filter raises the software keyboard over the very list the
   // panel was opened to read. Gated on the pointer rather than the presentation
   // because this is an input-device question — an iPad in desktop mode still
   // has no cursor — matching how the keybar and size steppers are gated.
-  if (next && filterInput && !coarsePointer()) {
+  if (next && changed && filterInput && !coarsePointer()) {
     filterInput.focus({ preventScroll: true });
   }
 }
@@ -814,6 +840,7 @@ export function refreshOutline(doc: OutlineDocument | null): void {
   buildList(headings);
   applyFilter();
   attachScrollSpy(roots.scrollRoot, previewScrollEventTarget());
+  observeSourcePane();
   // Preserve the open/closed state across remounts (panel stays open if the
   // user had it open); default is closed. The sheet is the exception: it covers
   // the preview, so carrying it across a document change would leave a modal

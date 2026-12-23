@@ -1,5 +1,12 @@
 ## ADDED Requirements
 
+### Requirement: Focus in the pinned header keeps the reading position
+Moving the keyboard focus to a control in the pinned preview header, its view options or the find bar SHALL NOT scroll the document: they are in view already.
+
+#### Scenario: Tab through the header
+- **WHEN** the reader has scrolled down a document or a diff and presses Tab from one header control to the next
+- **THEN** the document does not move
+
 ### Requirement: The preview's effective scroll container is resolved at each use
 
 One shared resolver SHALL select the actual preview scroll container at each use for current UI mode and layout, including viewport scrolling in touch mode and the rendered pane in split layout.

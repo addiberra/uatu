@@ -6,7 +6,7 @@
 // Type-only import — erased at compile time, so the runtime module still
 // loads exclusively through the dynamic import below.
 import type { SupportedLanguages } from "@pierre/diffs";
-import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
+import { attachOverflowCue } from "../shared/overflow-cue";
 import type { DiffStyle, FileFacts } from "../shared/types";
 import { decorateDiffRows, DIFF_ROWS_CSS } from "./diff-rows";
 
@@ -178,17 +178,13 @@ export type RenderDiffOptions = {
   // deletions and additions side-by-side inside Pierre.
   diffStyle?: DiffStyle;
   // False where the preview is too narrow for two columns: the diff is drawn
-  // unified whatever `diffStyle` says, and the style toggle is hidden.
+  // unified whatever `diffStyle` says.
   twoColumnsFit?: boolean;
   // Soft word-wrap for long diff lines. When true, Pierre wraps lines
   // (overflow: "wrap"); when false/undefined it scrolls horizontally
   // (overflow: "scroll", Pierre's default). The global preference lives in
   // appState.wrap; this module just renders what it's told.
   wrap?: boolean;
-  // Fired when the user clicks a segment of the in-host style toggle.
-  // The app owns persistence and re-render — this module just renders
-  // what it's told.
-  onDiffStyleChange?: (next: DiffStyle) => void;
   // Offered as "Show document" on a card that has no diff to show for the
   // file; the app shows the file itself.
   onShowDocument?: () => void;
@@ -216,9 +212,7 @@ export async function renderDocumentDiff(
 
   const tier = diffRenderTier(payload);
   if (tier === "lightweight") {
-    // Lightweight fallback renders a plain `<pre>` and has no notion of
-    // a unified/split layout — the toolbar would do nothing here, so we
-    // skip it. The state cards above are similarly toolbar-less.
+    // A plain `<pre>`, with no notion of a unified/split layout.
     host.appendChild(renderLightweightFallback(payload.patch, payload.bytes >= DIFF_MAX_BYTES));
     return;
   }
@@ -235,13 +229,7 @@ export async function renderDocumentDiff(
   }
 
   const twoColumnsFit = options.twoColumnsFit ?? true;
-  const chosenStyle: DiffStyle = options.diffStyle ?? "unified";
-  const diffStyle: DiffStyle = twoColumnsFit ? chosenStyle : "unified";
-  if (options.onDiffStyleChange) {
-    const toggle = renderDiffStyleToggle(chosenStyle, options.onDiffStyleChange);
-    toggle.toggleAttribute("hidden", !twoColumnsFit);
-    host.appendChild(toggle);
-  }
+  const diffStyle: DiffStyle = twoColumnsFit ? options.diffStyle ?? "unified" : "unified";
   const body = document.createElement("div");
   body.className = "uatu-diff-body";
   host.appendChild(body);
@@ -379,44 +367,6 @@ function filenameFromPatch(patch: string, prefix: "---" | "+++"): string | null 
   return null;
 }
 
-function renderDiffStyleToggle(
-  active: DiffStyle,
-  onChange: (next: DiffStyle) => void,
-): HTMLElement {
-  const toolbar = document.createElement("div");
-  toolbar.className = "uatu-diff-toolbar";
-  toolbar.setAttribute("role", "radiogroup");
-  toolbar.setAttribute("aria-label", "Diff layout");
-
-  const segments: Array<{ value: DiffStyle; label: string; title: string }> = [
-    { value: "unified", label: "Unified", title: "Stacked layout (deletions then additions)" },
-    { value: "split", label: "Split", title: "Side-by-side layout (deletions left, additions right)" },
-  ];
-
-  for (const segment of segments) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "uatu-diff-toolbar-segment";
-    button.setAttribute("role", "radio");
-    button.setAttribute("aria-checked", String(segment.value === active));
-    button.setAttribute("data-style-value", segment.value);
-    button.title = segment.title;
-    button.textContent = segment.label;
-    if (segment.value === active) {
-      button.classList.add("is-active");
-    }
-    button.addEventListener("click", () => {
-      if (segment.value === active) return;
-      onChange(segment.value);
-    });
-    toolbar.appendChild(button);
-  }
-
-  attachRadioKeys(toolbar);
-  syncRadioTabStop(toolbar);
-  return toolbar;
-}
-
 function stateCard(text: string, onShowDocument?: () => void): HTMLElement {
   const div = document.createElement("div");
   div.className = "uatu-diff-state";
@@ -468,6 +418,7 @@ function renderLightweightFallback(patch: string, exceedsBytes: boolean): HTMLEl
     span.textContent = lastOfChunk ? line : line + "\n";
     chunk.appendChild(span);
   }
+  attachOverflowCue([pre]);
   wrap.appendChild(pre);
 
   return wrap;

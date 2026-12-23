@@ -1,5 +1,5 @@
 // Where rendered content came from in its source: the line of each heading and
-// the lines of each diagram. Pure, from the source's lines and what was
+// block of text, and the lines of each diagram. Pure, from the source's lines and what was
 // rendered from them, so either renderer's output maps without marking it up.
 
 import type { DocumentMeta } from "../shared/types";
@@ -110,6 +110,53 @@ export function headingLines(kind: DocumentMeta["kind"], lines: readonly string[
     if (between.length === gap && between[0]!.level === headings[index]!.level) at[index] = before + 1;
   }
   return at.map(index => index === null ? null : candidates[index]!.line);
+}
+
+/** A rendered heading, or a block of text (a paragraph, an item, a table row, code) with no level. */
+export type RenderedBlock = { level: number | null; text: string };
+
+// How much of a block's start tells it from the ones around it, and how far
+// below the last one found it is looked for.
+const BLOCK_START = 32;
+const BLOCK_REACH = 400;
+const LIST_MARKER = /^\s*(?:>\s*)*(?:[-+]|[*.]{1,5}|\d+[.)])\s+(?:\[[ xX*]\]\s+)?/;
+
+/**
+ * The source line (from 1) of each heading and block, in document order, or
+ * null where the source does not say. Headings go by `headingLines`; a block is
+ * looked for between the headings around it, by its first words. The lines
+ * found only grow.
+ */
+export function blockLines(kind: DocumentMeta["kind"], lines: readonly string[], blocks: readonly RenderedBlock[]): (number | null)[] {
+  const headings = blocks.flatMap((block, index) => block.level === null ? [] : [{ index, level: block.level, text: block.text }]);
+  const at: (number | null)[] = blocks.map(() => null);
+  headingLines(kind, lines, headings).forEach((line, order) => { at[headings[order]!.index] = line; });
+  const starts = lines.map(line => plain(line.replace(LIST_MARKER, "")));
+  // The heading that ends the stretch each block is in.
+  const ends: number[] = [];
+  let end = lines.length + 1;
+  for (let index = blocks.length - 1; index >= 0; index -= 1) {
+    ends[index] = end;
+    end = at[index] ?? end;
+  }
+  let last = 0;
+  blocks.forEach((block, index) => {
+    if (at[index] !== null) {
+      last = at[index]!;
+      return;
+    }
+    const wanted = plain(block.text.slice(0, 200)).slice(0, BLOCK_START);
+    if (block.level !== null || wanted.length < 2) return;
+    const reach = Math.min(ends[index]! - 1, last + BLOCK_REACH);
+    for (let line = last + 1; line <= reach; line += 1) {
+      const text = starts[line - 1]!;
+      if (text && (text.startsWith(wanted) || (text.length >= 8 && wanted.startsWith(text)))) {
+        at[index] = last = line;
+        return;
+      }
+    }
+  });
+  return at;
 }
 
 export type LineSpan = { start: number; end: number };

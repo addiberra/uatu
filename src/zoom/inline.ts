@@ -74,6 +74,8 @@ const TOOLBAR: readonly ZoomAction[] = ["zoom-out", "zoom-in", "fit", "expand"];
 // The toolbar's one markup, for frames built in the DOM and frames rendered
 // as HTML alike, its group named after the media it zooms. The glyphs are
 // CSS-generated: the frame adds no text for Find to index.
+// Expand is for a pointer: on the keyboard Enter on the media itself opens the
+// viewer, and a second tab stop for the same action would only be passed by.
 function toolbarHtml(mediaName: string): string {
   const name = mediaName.trim();
   const label = name ? `Zoom controls for ${escapeHtmlAttribute(name)}` : "Zoom controls";
@@ -81,7 +83,7 @@ function toolbarHtml(mediaName: string): string {
     `<span class="${TOOLBAR_CLASS}" role="group" aria-label="${label}">` +
     TOOLBAR.map(action => {
       const { label } = ZOOM_ACTIONS[action];
-      return `<button type="button" class="media-zoom-button media-zoom-${action}" data-zoom-action="${action}" aria-label="${label}" title="${label}"></button>`;
+      return `<button type="button" class="media-zoom-button media-zoom-${action}" data-zoom-action="${action}" aria-label="${label}" title="${label}"${action === "expand" ? ' tabindex="-1"' : ""}></button>`;
     }).join("") +
     "</span>"
   );

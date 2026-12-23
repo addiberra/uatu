@@ -6,8 +6,9 @@
 // same text index and the same `CSS.highlights` registry the find bar uses,
 // without opening the bar or setting a query.
 
+import { leadToMatch } from "../preview/both-panes";
 import { clearHighlights, ensureShadowHighlightStyles, onHighlightsPainted, paintMatches, revealRange } from "./highlight";
-import { previewScrollRoot } from "../shell/preview-scroll-root";
+import { previewScrollRootOf } from "../shell/preview-scroll-root";
 import { buildTextIndex, locateSpan, toRange } from "./text-index";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -71,7 +72,8 @@ export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: 
   // depends on the layout and UI mode, and both change live. Passing the
   // shell unconditionally is why a search hit painted but never scrolled in
   // touch mode (#181).
-  revealRange(range, previewScrollRoot());
+  leadToMatch(range);
+  revealRange(range, previewScrollRootOf(range.startContainer));
   // Focus the document so it is immediately scrollable — the reader came here
   // to read, not to go back to the sidebar for arrow keys. Focus stays on the
   // shell even when the page is the scroller: it is the focusable surface, and

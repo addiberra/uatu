@@ -631,6 +631,7 @@ test("arrow keys choose the diff style and the focus stays on the toggle", async
   await page.reload();
   await openTreeFile(page, "README.md");
   await page.locator("#view-diff").click();
+  await expect(page.locator(".uatu-diff-toolbar")).toBeVisible();
   await page.locator('[data-style-value="unified"]').focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator('[data-style-value="split"]')).toHaveAttribute("aria-checked", "true");

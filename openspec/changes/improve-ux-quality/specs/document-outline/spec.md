@@ -24,6 +24,31 @@ The outline panel SHALL come directly after the Preview in the document's order,
 
 ## MODIFIED Requirements
 
+### Requirement: Opening the outline does not summon the software keyboard
+
+The outline SHALL NOT move focus into its filter input on coarse-pointer
+devices, so that opening it does not raise the software keyboard over the
+heading list. The filter SHALL remain reachable by direct activation, and
+focus-on-open SHALL be retained for fine-pointer devices. Only the reader's
+opening it moves the focus: a file that opens while the outline is open MUST NOT.
+
+#### Scenario: Opening on a touch device leaves the filter unfocused
+- **WHEN** the user opens the outline on a coarse-pointer device
+- **THEN** the filter input is not focused
+- **AND** the full heading list is visible
+
+#### Scenario: Tapping the filter still focuses it
+- **WHEN** the user activates the filter input on a coarse-pointer device
+- **THEN** the input takes focus and filtering behaves as specified
+
+#### Scenario: Fine-pointer devices keep focus-on-open
+- **WHEN** the user opens the outline on a fine-pointer device
+- **THEN** the filter input takes focus as it does today
+
+#### Scenario: Another file opens
+- **WHEN** the outline is open and the reader opens another file from the tree
+- **THEN** the outline lists that file's headings and the focus stays in the tree
+
 ### Requirement: Outline enumerates rendered document headings
 
 The system SHALL build the outline by enumerating the heading elements
@@ -47,7 +72,7 @@ AsciiDoc documents without renderer-specific logic.
 
 ### Requirement: Outline is docked beside the content
 
-In the rail presentation the outline SHALL be docked at the right of the preview area, as tall as its headings need and no taller than the visible preview. The document SHALL reflow to reserve space beside it so the panel covers no content. Closing the outline SHALL release that space. The sheet presentation SHALL reserve no space and SHALL NOT reflow the document, since it covers the preview rather than sitting beside it.
+As a rail the outline SHALL be docked at the right of the preview, as tall as its headings need and no taller than the visible preview. The document SHALL reflow beside it, so the panel covers no content; closing it SHALL release that space. Over two stacked panes it SHALL stand beside Source alone, no lower than it, while Source is at least 200 px high. The sheet SHALL reserve no space and SHALL NOT reflow the document.
 
 #### Scenario: Docking reflows the document
 - **WHEN** the outline is open in the rail presentation
@@ -66,6 +91,10 @@ In the rail presentation the outline SHALL be docked at the right of the preview
 - **WHEN** an open rail becomes a sheet because the available width shrank
 - **THEN** the reserved gutter is released and the document returns to full
   width
+
+#### Scenario: Stacked panes
+- **WHEN** Both is stacked and the reader opens the outline as a rail
+- **THEN** Source makes room for it and Rendered keeps the whole width below it
 
 #### Scenario: A short outline
 - **WHEN** the rail lists three headings in a tall window

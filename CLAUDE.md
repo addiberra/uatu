@@ -170,8 +170,13 @@ src/
 │                   chooser, view-choice (the pure rule for which view a
 │                   document opens in), layout (Both's arrangement, and
 │                   whether two columns fit), source-map (which source line
-│                   makes a rendered heading or block), link-scroll (Both's
-│                   two panes kept on one section), diff view,
+│                   makes a rendered heading or block), source-stops
+│                   (where each block and its line are), link-scroll (Both's
+│                   two panes kept on one place), both-panes (one pane at a
+│                   time in a preview too short for two, and the pane a find
+│                   match is in), reading-place (the line at the top, carried
+│                   from view to view), busy (aria-busy while a load is on its
+│                   way), pinned-focus (Tab in the header scrolls nothing), diff view,
 │                   svg-images (visibility-bound image loading and suspension),
 │                   mermaid (theme, lazy-render re-observation), media-zoom
 │                   (inline zoom and the viewer for preview images and

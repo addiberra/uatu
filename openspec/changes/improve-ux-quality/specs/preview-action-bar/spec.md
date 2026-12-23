@@ -2,11 +2,11 @@
 
 ### Requirement: Narrow viewports stack the preview toolbar below the heading
 
-When the preview header itself is narrow, it SHALL stack its heading above a wrapping toolbar, whatever the window's width or pointer type. Wider, the title SHALL share a row with the toolbar, above one row for the path and the facts. Controls MUST stay visible and tappable without crushing the title or overflowing horizontally, while the header stays pinned and opaque.
+When the preview header itself is narrow, it SHALL stack its heading above a wrapping toolbar and the view options, whatever the window's width or pointer type. Wider, the title SHALL share a row with the toolbar, above one row for the path, the facts and the view options. Controls MUST stay visible and tappable without crushing the title or overflowing horizontally, while the header stays pinned and opaque.
 
 #### Scenario: Stack at a width-based breakpoint without losing controls
 - **WHEN** the header is below the breakpoint chosen so portrait phones stack but landscape phones do not, regardless of pointer type
-- **THEN** the heading appears first in a column, followed by a separate wrapping toolbar row containing view segments, wrap control, and action icons
+- **THEN** the heading appears first in a column, followed by a separate toolbar row containing view segments and action icons, and a row with the view options
 - **AND** every control MUST stay visible and tappable, the toolbar MUST NOT crush or clip the title, and the header MUST NOT overflow horizontally
 
 #### Scenario: Preserve header treatment while changing row layout
@@ -21,7 +21,7 @@ When the preview header itself is narrow, it SHALL stack its heading above a wra
 
 #### Scenario: Landscape phone and desktop keep the single-row header
 - **WHEN** the preview header renders wider than the breakpoint
-- **THEN** the title and the toolbar share one row, and the path, type and facts take one row below across the whole width
+- **THEN** the title and the toolbar share one row, and the path, type and facts take one row below, beside the view options where the view has any
 
 #### Scenario: Preview squeezed by a neighbour
 - **WHEN** the sidebar, Chat or a right-docked terminal leaves the header narrow in a wide window
@@ -36,13 +36,21 @@ When the preview header itself is narrow, it SHALL stack its heading above a wra
 - **THEN** the path stays on one line, its folders shortening before the file's name and never breaking inside a word
 - **AND** the short SHA is hidden and the facts stay on one line
 
+#### Scenario: A nested path beside the facts
+- **WHEN** the row has no room for a nested path and every fact
+- **THEN** facts are left out whole, the last first, then the file's type, before a folder of the path is shortened
+
 ### Requirement: Touch devices can adjust the preview text size
-On coarse-pointer devices the preview action bar SHALL provide a text-size control (`Aa`) that opens decrease and increase steps and stays open while they are used. They SHALL scale the document only, by a bounded scale (roughly 85% to 150%) with layout reflow, not a zoom. The step SHALL persist per device across reloads and documents. A diff SHALL follow the scale and offer the control too. The control SHALL NOT appear on fine-pointer devices.
+On coarse-pointer devices the preview action bar SHALL provide a text-size control (`Aa`) that opens decrease and increase steps with the current size between them, and stays open while they are used. The size SHALL be a button that returns to 100%. They SHALL scale the document only, by a bounded scale (roughly 85% to 150%) with reflow, not a zoom. The step SHALL persist per device. A diff SHALL follow the scale. Fine-pointer devices SHALL NOT show the control.
 
 #### Scenario: Larger reading text on a phone
 - **WHEN** a user on a coarse-pointer device opens the text-size control and taps increase twice
 - **THEN** the document body text renders two steps larger with lines re-wrapped to the viewport
 - **AND** the preview header and sidebar chrome are unchanged
+
+#### Scenario: Back to the usual size
+- **WHEN** the size reads 120% and the reader taps it
+- **THEN** the document and the reading return to 100%
 
 #### Scenario: Leaving the steps
 - **WHEN** the steps are open and the reader taps elsewhere or presses Escape
@@ -68,11 +76,11 @@ On coarse-pointer devices the preview action bar SHALL provide a text-size contr
 
 ### Requirement: Actions keep their places across views
 
-Copy-source SHALL be offered in every view of a document. The outline toggle SHALL keep its place there too, disabled with the reason as its description where there is nothing to list: in Source and Diff, and for a document without headings. Both SHALL be hidden when no document is shown. A toolbar too short for everything in touch mode SHALL leave out a disabled outline toggle, and Copy where Wrap needs the room.
+Copy-source SHALL be offered in every view of a document. The outline toggle SHALL keep its place there too, disabled with the reason as its description where there is nothing to list: in Source and Diff, and for a document without headings. Both SHALL be hidden when no document is shown. A toolbar too short for everything in touch mode SHALL leave out a disabled outline toggle.
 
 #### Scenario: Source and Diff
 - **WHEN** the user switches to Source view or Diff view
-- **THEN** copy-source stays available where the toolbar has room for it
+- **THEN** copy-source stays available, in the same place
 - **AND** the outline toggle is shown disabled, in the same place, and says that the outline needs the rendered view
 
 #### Scenario: Outline toggle without headings
@@ -81,14 +89,14 @@ Copy-source SHALL be offered in every view of a document. The outline toggle SHA
 
 #### Scenario: Source on a phone
 - **WHEN** Source is shown on a phone
-- **THEN** the view chooser, Wrap and the text-size control share one row, and the source block's own Copy button copies the text
+- **THEN** the view chooser, Copy and the text-size control share one row, with Wrap in the row of the view options below
 
 #### Scenario: No document
 - **WHEN** a commit view or the empty state is shown
 - **THEN** neither button is shown
 
 ### Requirement: Preview controls are large enough to hit
-In touch mode every control in the preview toolbar, the bar over Both's panes and the Diff style toggle SHALL take a tap across at least 44 × 44 px of its own, not shared with a neighbour. In desktop mode each SHALL be at least 24 px in both directions.
+In touch mode every control in the preview header, the view options included, SHALL take a tap across at least 44 × 44 px of its own, not shared with a neighbour. In desktop mode each SHALL be at least 24 px in both directions.
 
 #### Scenario: Phone toolbar
 - **WHEN** a Markdown document is shown on a 390 px wide phone

@@ -1,14 +1,13 @@
 // The two panes of Both kept on the same section: an outline entry moves both,
 // and while scrolling is linked the pane the reader scrolls takes the other
-// along, in proportion between one heading and the next.
+// along, in proportion between one block of text and the next.
 
 import { readLinkScrollPreference, writeLinkScrollPreference, type DocumentMeta } from "../shared/types";
 import { safeLocalStorage } from "../shell/state";
-import { collectHeadings } from "./outline-headings";
-import { headingLines } from "./source-map";
+import { carryShare, lastAt, renderedBlocks, sourceStops } from "./source-stops";
 
-type Pair = { heading: HTMLElement; line: HTMLElement };
-type Panes = { source: HTMLElement; rendered: HTMLElement; pairs: Pair[]; leader: HTMLElement | null };
+type Pair = { rendered: HTMLElement; line: HTMLElement };
+type Panes = { source: HTMLElement; rendered: HTMLElement; pairs: Pair[]; hasHeadings: boolean; leader: HTMLElement | null };
 
 let panes: Panes | null = null;
 let linked = readLinkScrollPreference(safeLocalStorage());
@@ -16,13 +15,10 @@ let linked = readLinkScrollPreference(safeLocalStorage());
 /** A new pair of panes is on screen, their content and line numbers mounted. */
 export function attachLinkScroll(source: HTMLElement, rendered: HTMLElement, kind: DocumentMeta["kind"]): void {
   const lines = [...source.querySelectorAll<HTMLElement>(".uatu-cl")];
-  const headings = collectHeadings(rendered);
-  const at = headingLines(kind, lines.map(line => line.textContent ?? ""), headings);
-  const pairs = headings.flatMap(({ element }, index) => {
-    const line = at[index] == null ? undefined : lines[at[index]! - 1];
-    return line ? [{ heading: element, line }] : [];
-  });
-  const current: Panes = { source, rendered, pairs, leader: null };
+  const blocks = renderedBlocks(rendered);
+  const pairs = sourceStops(kind, lines.map(line => line.textContent ?? ""), blocks)
+    .map(({ line, element }) => ({ rendered: element, line: lines[line - 1]! }));
+  const current: Panes = { source, rendered, pairs, hasHeadings: pairs.some(pair => /^H[1-6]$/.test(pair.rendered.tagName)), leader: null };
   panes = current;
   for (const pane of [source, rendered]) {
     // Only a scroll the reader makes leads. The other pane's own scroll events,
@@ -44,32 +40,39 @@ const topIn = (element: HTMLElement, pane: HTMLElement): number =>
   element.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop;
 const scrollEnd = (pane: HTMLElement): number => Math.max(0, pane.scrollHeight - pane.clientHeight);
 
-// Scroll the other pane to where `leader` is: a stop at each heading both have,
+// Scroll the other pane to where `leader` is: a stop at each block both have,
 // and at both ends, with the way between them in proportion.
 function follow({ source, rendered, pairs }: Panes, leader: HTMLElement): void {
-  const other = leader === source ? rendered : source;
-  const position = leader.scrollTop;
+  const fromSource = leader === source;
+  const other = fromSource ? rendered : source;
   const [leaderEnd, otherEnd] = [scrollEnd(leader), scrollEnd(other)];
-  let from = { here: 0, there: 0 };
-  let to = { here: leaderEnd, there: otherEnd };
-  for (const { heading, line } of pairs) {
-    const [mine, its] = leader === source ? [line, heading] : [heading, line];
-    const stop = { here: topIn(mine, leader), there: Math.min(otherEnd, topIn(its, other)) };
-    if (stop.here >= leaderEnd) break;
-    if (stop.here > position) {
-      to = stop;
-      break;
-    }
-    from = stop;
-  }
-  const share = to.here > from.here ? (position - from.here) / (to.here - from.here) : 0;
-  other.scrollTo({ top: from.there + share * (to.there - from.there), behavior: "instant" });
+  const here = (index: number): number => index < 0 ? 0
+    : index >= pairs.length ? leaderEnd : Math.min(leaderEnd, topIn(fromSource ? pairs[index]!.line : pairs[index]!.rendered, leader));
+  const there = (index: number): number => index < 0 ? 0
+    : index >= pairs.length ? otherEnd : Math.min(otherEnd, topIn(fromSource ? pairs[index]!.rendered : pairs[index]!.line, other));
+  const index = lastAt(pairs.length, leader.scrollTop, here);
+  // Past the last block that can reach the top, the way goes to the end.
+  const last = index + 1 >= pairs.length || here(index + 1) >= leaderEnd;
+  other.scrollTo({
+    top: carryShare(leader.scrollTop, [here(index), last ? leaderEnd : here(index + 1)], [there(index), last ? otherEnd : there(index + 1)]),
+    behavior: "instant",
+  });
+}
+
+/** The pane the reader scrolled last, or was taken to. */
+export function leadingPane(): HTMLElement | null {
+  return panes?.rendered.isConnected ? panes.leader : null;
+}
+
+/** The app takes the reader to something in this pane: while linked, the other follows it there. */
+export function leadWith(pane: HTMLElement): void {
+  if (panes?.source === pane || panes?.rendered === pane) panes.leader = pane;
 }
 
 /** The reader chose this heading: its source comes to the top of the Source pane too. */
 export function showHeadingSource(heading: Element): void {
   if (!panes?.rendered.isConnected) return;
-  const line = panes.pairs.find(pair => pair.heading === heading)?.line;
+  const line = panes.pairs.find(pair => pair.rendered === heading)?.line;
   if (!line) return;
   // Each pane goes there by itself, however little either has left to scroll.
   panes.leader = null;
@@ -82,7 +85,7 @@ const toggle = document.querySelector<HTMLButtonElement>("#link-scroll-toggle");
 /** Offered while both panes are shown and have a heading in common. */
 export function syncLinkScroll(bothShown: boolean): void {
   if (!control || !toggle) return;
-  control.hidden = !bothShown || !panes?.rendered.isConnected || panes.pairs.length === 0;
+  control.hidden = !bothShown || !panes?.rendered.isConnected || !panes.hasHeadings;
   toggle.setAttribute("aria-pressed", String(linked));
 }
 

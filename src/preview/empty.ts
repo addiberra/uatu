@@ -5,6 +5,7 @@
 // alongside the other preview body writers.
 
 import { escapeHtml } from "../shared/html";
+import { previewBusy, previewSettled } from "./busy";
 import { clearPreviewType, setPreviewHeading } from "./header";
 import { releasePreviewZoom } from "./media-zoom";
 import { hideViewToggle } from "./view-mode";
@@ -34,6 +35,7 @@ export function renderEmptyPreview(title: string, body: string) {
   releaseMediaPreview();
   cancelDiffPresentation();
   releasePreviewZoom();
+  previewSettled();
   setPreviewHeading(title, body);
   clearPreviewType();
   hideViewToggle();
@@ -57,6 +59,7 @@ export function renderEmptyPreview(title: string, body: string) {
 export function renderNoDocumentPreview(): void {
   if (appState.discovery.status !== "ready") {
     renderEmptyPreview("Loading…", "Reading the file list");
+    previewBusy();
     return;
   }
   if (appState.roots.some(root => root.docs.length > 0)) {

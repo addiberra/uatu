@@ -4,6 +4,7 @@
 // owns the entire render-on-load flow.
 
 import { appBasePath, appUrl } from "../shared/app-url";
+import { previewBusy } from "./busy";
 import { deferHiddenPreview } from "./deferred";
 import { contextualAppUrl } from "../shell/watch-context";
 import type { DocumentDiffPayload } from "./diff-view";
@@ -33,6 +34,7 @@ import {
   syncLayoutChooser,
 } from "./layout";
 import { attachLinkScroll } from "./link-scroll";
+import { arriveInView, leaveView, type LeftView } from "./reading-place";
 import { renderImagePreview } from "./image";
 import { imageSources, refreshImageRevisions } from "./image-revision";
 import { preparePreviewHtml } from "./svg-images";
@@ -219,6 +221,9 @@ export function refreshPreviewImages(roots: RootGroup[]): void {
   syncPreviewViewer();
 }
 
+// The view the render under way replaced, until the reader is put back.
+let leftView: LeftView | null = null;
+
 // Mount a fetched document payload into the preview body. Centralizes the
 // DOM mutations that follow either a cache hit (toggle path) or a fresh
 // network fetch (loadDocument). In single layout this renders just the
@@ -260,6 +265,9 @@ export async function applyDocumentPayload(
   syncFileFactsStrip({ kind: "document", facts: payload.fileFacts });
   void enrichDocumentFacts(payload, isCurrent);
 
+  // Read when the new view replaces the old one: a second view may still have
+  // to be fetched, and the reader scrolls on meanwhile.
+  leftView = null;
   if (appState.viewLayout === "single" || !documentSupportsSplit(payload)) {
     await renderSinglePayload(payload, isCurrent);
   } else {
@@ -269,6 +277,8 @@ export async function applyDocumentPayload(
   if (!isCurrent()) return;
   syncViewToggle(payload);
   syncLayoutChooser(payload);
+  arriveInView(payload.id, leftView);
+  leftView = null;
   // The previous document's content (and any selection within it) was just
   // replaced. Re-evaluate so the pane reflects the new state instead of a
   // stale capture from the prior document.
@@ -319,6 +329,7 @@ export async function renderSinglePayload(
   isCurrent: () => boolean = alwaysCurrent,
 ): Promise<void> {
   if (!isCurrent()) return;
+  leftView = leaveView(payload.id, payload.view);
   previewElement.classList.remove("is-split", "is-split-h", "is-split-v");
   previewElement.removeAttribute("data-auto-stack");
   const cardHtml = renderMetadataCard(payload.metadata);
@@ -444,6 +455,7 @@ export async function renderSplitPayloads(
   if (!isCurrent()) return;
   const orientation: "split-h" | "split-v" =
     appState.viewLayout === "split-v" ? "split-v" : "split-h";
+  leftView = leaveView(sourcePayload.id, "both", orientation);
   const orientationClass = orientation === "split-h" ? "is-split-h" : "is-split-v";
   const otherOrientationClass = orientation === "split-h" ? "is-split-v" : "is-split-h";
   previewElement.classList.add("is-split", orientationClass);
@@ -522,7 +534,8 @@ export async function loadDocument(
     if (current && appState.previewMode.kind === "document") void loadDocument(current,
       same ? onPresented : undefined, same ? trigger : "request");
   })) return false;
-  const presented = await executeLoadDocument(documentId, trigger);
+  const settled = previewBusy();
+  const presented = await executeLoadDocument(documentId, trigger).finally(settled);
   if (presented && appState.selectedId === documentId) documentShown(documentId);
   if (selectionGeneration === getSelectionGeneration() && appState.selectedId === documentId) onPresented?.();
   return presented;

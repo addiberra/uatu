@@ -54,8 +54,12 @@ function segment(html: string, extraClass = ""): string {
   return `<span${classAttr}>${html}</span>`;
 }
 
+// Each after the first carries its separator, so one that has no room on the
+// line leaves with it.
 function joinSegments(segments: string[]): string {
-  return segments.filter(Boolean).join(`<span class="file-facts-sep">·</span>`);
+  return segments.filter(Boolean)
+    .map((html, index) => index === 0 ? html : `<span class="file-facts-part"><span class="file-facts-sep">·</span>${html}</span>`)
+    .join("");
 }
 
 function modifiedText(mtime: string, nowMs: number): string {
@@ -123,10 +127,10 @@ export function renderFileFactsStripHtml(state: FactsStripState, nowMs: number):
   // just changed), falling back to the base segment for count-less payloads
   // (binary / no-git) so a Diff-view reload always has a visible pulse target.
   return joinSegments([
+    counts ? segment(counts, "file-facts-freshness") : "",
     state.baseRef
       ? segment(`vs ${escapeHtml(state.baseRef)}`, counts ? "" : "file-facts-freshness")
       : "",
-    counts ? segment(counts, "file-facts-freshness") : "",
     facts?.git?.author ? segment(facts.git.author, "file-facts-author") : "",
     facts?.git?.shortSha ? segment(facts.git.shortSha, "file-facts-sha") : "",
   ]);

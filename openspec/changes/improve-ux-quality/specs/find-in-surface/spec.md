@@ -1,5 +1,23 @@
 ## ADDED Requirements
 
+### Requirement: Find leads both panes of Both
+While Both is shown, each step of the preview's find SHALL bring its current match into view in the pane that holds it, up, down and sideways, clear of the find bar. Linked scrolling SHALL bring the other pane to the same place and MUST NOT move the match out of view.
+
+#### Scenario: A match in Source
+- **WHEN** Both is shown side by side or stacked and the reader steps to a match far down in the Source pane
+- **THEN** that match is in view in the Source pane, and Rendered shows its section
+
+#### Scenario: A match past the end of a line
+- **WHEN** lines are not wrapped and the current match lies beyond the right edge of its block
+- **THEN** the block scrolls sideways until the match is in view
+
+### Requirement: The find bar fits the surface it searches
+The find bar SHALL never be wider than the surface it searches, in desktop and touch mode. Where the surface has no room for the field beside the buttons, the name of the surface, the field and the count SHALL take a first row and the buttons a second.
+
+#### Scenario: A narrow Preview on a desktop
+- **WHEN** Chat leaves the Preview 380 px wide and the reader opens find
+- **THEN** the whole bar lies inside the Preview, its label and field uncut, with the buttons below them
+
 ### Requirement: The find bar names what it searches
 
 The find bar SHALL show the name of the surface it searches for as long as it is open, also when the field holds a query and its placeholder is gone.

@@ -38,6 +38,20 @@ The preview header SHALL display a small chip next to the document title indicat
 
 ## ADDED Requirements
 
+### Requirement: The preview says when it is busy
+The preview SHALL be marked busy to assistive technology from the start of a load until its newest content, or the message in its place, is shown, and not after. A load that a newer one replaced MUST NOT end the newer one's wait.
+
+#### Scenario: Settled
+- **WHEN** a document, a code file, a diff, an image or an empty state has been shown, or the view has changed
+- **THEN** the preview is not marked busy
+
+### Requirement: Selecting code leaves the Copy control out
+A selection dragged across a code block SHALL hold the code and the text around it, without the label of the block's Copy control.
+
+#### Scenario: Select from above a block to below it
+- **WHEN** the reader selects a paragraph, the code block after it and the next paragraph
+- **THEN** the selected text has no `Copy` in it
+
 ### Requirement: Render GitHub alerts and task lists
 A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` SHALL render as that alert, with its title and colour and without the marker. A task-list item SHALL show its checkbox, named by the item's text, and no list bullet. Neither SHALL loosen the sanitizer.
 
@@ -166,13 +180,21 @@ Paragraphs, lists, quotes and alerts in a rendered document SHALL be no wider th
 - **AND** the code block and the table are as wide as the card allows
 
 ### Requirement: Content that goes on sideways says so
-A code block, a table or a Source view that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be a fade into the block's own background over its full height. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
+A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be a fade into the block's own background over its full height. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
 
 #### Scenario: Scrolling a long line
 - **WHEN** a code block's line is longer than the block
 - **THEN** its right edge shows that it goes on
 - **WHEN** the reader scrolls it to its end
 - **THEN** only its left edge does
+
+#### Scenario: A long line in a diff
+- **WHEN** Diff shows a line longer than its column, unified or split, without Wrap
+- **THEN** the column fades at that edge, and its line numbers do not
+
+#### Scenario: A table that nearly fits
+- **WHEN** a table on a phone fits once its cells take less room around their text
+- **THEN** they do, and it does not scroll
 
 #### Scenario: Nothing hidden
 - **WHEN** a block's content fits, or Source wraps its lines

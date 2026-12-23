@@ -1,5 +1,35 @@
 ## MODIFIED Requirements
 
+### Requirement: Zoomable media is keyboard operable
+Each zoomable media SHALL be reachable by keyboard as one named interactive element, and Enter or Space on it SHALL open the fullscreen viewer. Its zoom out, zoom in and fit controls SHALL be separate tab stops, never nested in another interactive element; expand SHALL be none. A rendered Mermaid diagram SHALL keep the accessible name "Open diagram in fullscreen viewer". Arrow keys on media zoomed inline SHALL pan it, further with Shift, and not scroll the page.
+
+#### Scenario: A rendered diagram is focusable and opens with Enter or Space
+- **WHEN** a user tabs through the preview to a rendered Mermaid diagram
+- **THEN** the diagram receives focus as a single interactive element announced as a button named "Open diagram in fullscreen viewer"
+- **AND** pressing Enter or Space opens the fullscreen viewer
+
+#### Scenario: An image inside its link is no tab stop of its own
+- **WHEN** a document image the author gave a `tabindex` is the only content of a link or a `<picture>`, or the author gave the link or the `<picture>` one
+- **THEN** Tab reaches the link or the `<picture>` once, in its place in the document, and not the image inside it
+- **AND** the next Tab reaches its zoom controls
+
+#### Scenario: Inline controls are reachable by keyboard
+- **WHEN** keyboard focus is on zoomable inline media and the user presses Tab
+- **THEN** focus moves through zoom out, zoom in and fit, and past expand
+- **AND** no control is nested inside another button or link
+
+#### Scenario: Arrow keys pan zoomed inline media
+- **WHEN** keyboard focus is on inline media zoomed past fit and the user presses an arrow key
+- **THEN** the media pans to show more of it in that direction
+- **AND** with Shift it pans further, by the viewer's larger step
+- **AND** the page does not scroll
+- **AND** at fit the same key scrolls the page as usual
+
+#### Scenario: A linked image without a name still has one
+- **WHEN** a document contains a link whose only content is an image with empty alt text, and neither has any other name
+- **THEN** the link is announced with a name saying that it opens the image in the fullscreen viewer
+- **AND** a name the author gave the link or the image is kept unchanged
+
 ### Requirement: Touch inline zoom uses pinch and one-finger pan
 On touch, a two-finger pinch on zoomable inline media SHALL zoom that media, anchored on the midpoint between the fingers, and MUST NOT zoom the page. At fit, a one-finger drag on the media SHALL scroll the page. Once the media is zoomed past fit, a one-finger drag SHALL pan the media, and the fit and expand controls SHALL be shown. A drag that reaches the media's top or bottom edge SHALL scroll the page with the rest of its movement.
 
@@ -50,6 +80,10 @@ Zoomable media narrower than 200 CSS pixels SHALL show its inline toolbar outsid
 #### Scenario: A wide diagram's nodes stay visible
 - **WHEN** a Preview diagram at least 200 CSS pixels wide is hovered or takes the keyboard focus at fit
 - **THEN** its controls stand at the right end of its top edge and cover none of its nodes
+
+#### Scenario: The text around a diagram stays readable
+- **WHEN** a Preview diagram shows its controls, above or below it, in one view or in Both
+- **THEN** they stand in the room around the diagram and cover none of the paragraphs before and after it
 
 #### Scenario: Narrow media at the right edge keeps its toolbar in view
 - **WHEN** narrow media sits at the right edge of the visible area and its toolbar, such as with 44px controls, is wider than the media
