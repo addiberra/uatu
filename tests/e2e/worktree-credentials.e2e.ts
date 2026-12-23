@@ -12,7 +12,7 @@
 
 import type { Page } from "@playwright/test";
 
-import { test, expect } from "./hub-fixtures";
+import { chooseNewWorktree, test, expect } from "./hub-fixtures";
 import { captureScreenshot, saveEvidence } from "./evidence";
 
 test.use({
@@ -127,7 +127,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree credentials o
     // Fork from the dashboard: the repository heading's own fork control
     // opens the one client worktree dialog.
     await page.goto(`${hub.origin}/`);
-    await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
+    await chooseNewWorktree(page, parentId);
     await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(`New worktree in ${parentId}`);
@@ -169,9 +169,10 @@ for (const touch of [false, true]) test.describe(touch ? "worktree credentials o
     await page.emulateMedia({ colorScheme: "light" });
 
     await deleteCredential(page, credentialId);
-    // With the parent's policy gone, the child's row says so too — still
-    // through the parent, never through assignments of its own.
-    await expect(childRow.locator(".row-detail")).toHaveText(`⊘ No credentials assigned · inherited from ${parent.displayName}`);
+    // With the parent's policy gone nothing on this Hub is assigned, and no
+    // row spends a line on that.
+    await expect(childRow.locator(".row-detail")).toHaveCount(0);
+    await expect(parentRow.locator(".row-detail")).toHaveCount(0);
     expect(errors).toEqual([]);
     await page.close();
   });

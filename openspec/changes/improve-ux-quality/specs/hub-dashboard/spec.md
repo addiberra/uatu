@@ -28,6 +28,13 @@ The Hub's pages SHALL use the app's interface font and its one visible focus rin
 - **WHEN** it is used by touch or at 600px or narrower
 - **THEN** buttons, fields, disclosures and links SHALL be at least 44px tall, with at least 12px between a row's Open and Stop
 
+### Requirement: Hub pages keep clear of the home indicator
+Every Hub page, sign-in and the stopped-workspace page included, SHALL cover the bottom safe area with its own background, so that no control or text is shown or can be pressed there, at rest or at any scroll position.
+
+#### Scenario: A page scrolls under the home indicator
+- **WHEN** any Hub page is shown on a phone with a bottom safe area, on every iPhone Duo display, and is scrolled anywhere
+- **THEN** the area under the home indicator SHALL show only the page's background, and the page's last content SHALL scroll clear of it
+
 ### Requirement: Settings and Add workspace name their controls
 Settings and Add workspace SHALL give every text field a visible label, group Add workspace's open, create and clone tasks under headings, keep the same navigation links as the other Hub pages, and offer only controls that can act.
 
@@ -40,7 +47,7 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 #### Scenario: Add workspace asks for each thing once
 - **WHEN** Add workspace is shown
 - **THEN** opening an existing folder, creating a workspace and cloning a repository SHALL be three sections, the last two naming the browsed folder they will use
-- **AND** the credential notice SHALL be in the clone section, and Rename folder and Remove folder SHALL look secondary to a row's main action
+- **AND** the credential notice SHALL be in the clone section, Rename folder SHALL look secondary to a row's main action, and Remove folder SHALL have the Hub's destructive styling
 - **AND** the create dialog SHALL NOT ask again for a folder name already typed, unless that name is refused
 
 #### Scenario: Fields and chips are legible and named
@@ -109,8 +116,10 @@ The authenticated `/settings` page SHALL manage credential identity, readiness, 
 
 #### Scenario: Workspace credential summaries govern start confirmation and unlock
 - **WHEN** running or stopped workspace rows are displayed
-- **THEN** they SHALL show neutral assigned authentication and signing credential names deduplicated by role, or `No credentials assigned` if both roles are empty
-- **AND** that text SHALL come with a link to the workspace's assignment in Settings, except on a linked worktree, which inherits its parent's credentials
+- **THEN** they SHALL show neutral assigned authentication and signing credential names deduplicated by role, or `No credentials assigned` if both roles are empty, with a link to the workspace's assignment in Settings
+- **AND** the worktree-capable dashboard SHALL leave that text out while no workspace on the Hub has credentials assigned and none needs a restart for them
+- **AND** More SHALL offer **Assign credentials** for a workspace without any, whether or not the text is shown
+- **AND** neither link SHALL be on a linked worktree, which inherits its parent's credentials
 - **WHEN** a stopped workspace with no assignments is started or resumed
 - **THEN** it SHALL start at once, without a question, wherever the start was requested
 - **WHEN** any assignment exists
@@ -164,7 +173,7 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 - **AND** the local-backend warning SHALL explain same-UID processes can bypass normal tool configuration
 
 #### Scenario: Browsing to and adding a folder
-- **WHEN** the user selects a Git repository folder and completes Add workspace
+- **WHEN** the user selects a Git repository folder and completes Add workspace with Add only
 - **THEN** the Hub registers it stopped with a stable id, display name, and chosen assignments
 
 #### Scenario: Registered folders are marked while browsing
@@ -173,7 +182,7 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 
 #### Scenario: Non-git folder is initialized and served
 - **WHEN** the user selects a non-Git folder, confirms initialization, and completes Add workspace
-- **THEN** the Hub runs `git init`, records the workspace configuration, and leaves it stopped unless Add and start was explicitly selected
+- **THEN** the Hub runs `git init`, records the workspace configuration, and starts and opens it unless Add only was selected
 
 #### Scenario: Declined initialization leaves no trace
 - **WHEN** the user adds a non-git folder and declines initialization
@@ -196,17 +205,40 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 - **WHEN** `git clone` or `git init` exits non-zero
 - **THEN** the clone page shows the Git error output and no workspace is registered
 
+### Requirement: Dashboard configures a workspace before first start
+Selecting an unregistered Git repository SHALL open a configuration form before registration or startup. Add and open SHALL be its primary action and register, start and open it; Add only SHALL register it stopped, and cancellation SHALL leave existing state unchanged.
+
+#### Scenario: Add form configures identity and credentials before registration
+- **WHEN** an unregistered Git repository is selected in the directory browser
+- **THEN** Add workspace SHALL open rather than immediately register/start it, show the canonical path, prefill an editable display name from the basename, and allow separate compatible authentication and signing selections
+- **AND** Add and open SHALL be primary, with Add only beside it for a workspace that stays stopped, and the form SHALL say so; cancelling SHALL leave folder, registry, credentials, and sessions unchanged
+
+#### Scenario: Existing repository is added stopped
+- **WHEN** a user selects an unregistered Git repository, accepts the default display name, optionally selects credentials, and activates Add only
+- **THEN** the Hub registers the workspace and its selected assignments without starting a session
+- **AND** the dashboard shows it in the stopped workspace list ready to **Start and open**
+
+#### Scenario: User explicitly adds and starts
+- **WHEN** the same user activates Add and open
+- **THEN** the Hub commits the workspace configuration before starting its session
+- **AND** startup uses the selected credential assignments
+
+#### Scenario: Add is cancelled
+- **WHEN** the user closes or cancels the Add workspace form
+- **THEN** no registration, assignment, filesystem, or session mutation occurs
+
 ### Requirement: Dashboard creates a new stopped workspace
-The dashboard SHALL create new stopped Git workspaces with explicit display/folder names, parent directory, and optional credentials. Create and start SHALL be an explicit alternative. Failures SHALL be actionable without starting sessions or silently adopting existing folders.
+The Hub SHALL create new Git workspaces with explicit display/folder names, parent directory, and optional credentials. Create and open SHALL be the primary action; Create only SHALL leave the workspace stopped. Failures SHALL be actionable without starting sessions or silently adopting existing folders.
 
 #### Scenario: Create workspace initializes and registers only a new destination
 - **WHEN** the dashboard presents its Create workspace flow
 - **THEN** it SHALL offer a display name, visible single-segment folder name, absolute parent defaulted from Hub Settings, and optional authentication/signing credentials
-- **AND** success SHALL create the child folder, initialize an empty Git repository, register the chosen display name and assignments, and leave it stopped unless Create and start was chosen, which SHALL start and open it
+- **AND** success SHALL create the child folder, initialize an empty Git repository, register the chosen display name and assignments, then start and open it, or leave it stopped when Create only was chosen
+- **AND** the dialog's Cancel, Create only and Create and open SHALL share one line at 390px and wider
 - **AND** existing destinations, invalid names, unavailable parents, Git initialization failures, and configuration persistence failures SHALL yield actionable errors without session start or silent adoption
 
 #### Scenario: New workspace is created under the default parent
-- **WHEN** a user accepts the configured default parent, enters workspace and folder names, selects credentials, and confirms creation
+- **WHEN** a user accepts the configured default parent, enters workspace and folder names, selects credentials, and chooses Create only
 - **THEN** the Hub creates and initializes the child repository
 - **AND** it appears as a stopped workspace with the selected display name and assignments
 
@@ -284,9 +316,17 @@ The hub SHALL serve an authenticated dashboard listing running sessions and stop
 
 #### Scenario: Rows say what their agents do
 - **WHEN** an agent in a running workspace awaits an answer
-- **THEN** its row SHALL show `Awaiting you` as a link that opens the workspace with Chat in front on the waiting conversation
+- **THEN** its row SHALL show `Needs your answer` as a link that opens the workspace with Chat in front on the waiting conversation
 - **WHEN** an agent works and none awaits an answer
-- **THEN** its row SHALL show `Working`, from the same activity facts as the switcher
+- **THEN** its row SHALL show `Working`, from the same activity facts as the switcher, as a link that opens the workspace with Chat in front on the running conversation, the most recent one if several run
+- **AND** if none runs any more when the workspace opens, Chat SHALL open as it does without a named conversation
+
+#### Scenario: Rows use the width there is
+- **WHEN** the window is 800px or wider
+- **THEN** the worktree-capable dashboard SHALL be up to 1000px wide, with a checkout's name, state and actions on one line, Open the only filled button, and New worktree and More the quietest; path, terminals and credentials SHALL share the line below while they fit
+- **WHEN** a row that has its own More has less room, as on a phone
+- **THEN** it SHALL show Open and More beside the name, and More SHALL lead with **New worktree**, where the row has it, and a destructive-coloured **Stop workspace**, which asks the same question as Stop
+- **AND** a repository's main checkout beside worktrees, whose More is on the heading, SHALL keep Stop in its row
 
 #### Scenario: Checkout links are told apart without their surroundings
 - **WHEN** two repositories both have `main` checked out
@@ -328,7 +368,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 
 #### Scenario: A repository with one checkout is one row
 - **WHEN** a repository has no linked worktree in UatuCode
-- **THEN** it SHALL be one row without a separate heading or a `Main checkout` label: the repository's name as a heading that opens the checkout, its state and branch, its path, and **New worktree**, More, Open and Stop
+- **THEN** it SHALL be one row without a separate heading or a `Main checkout` label: the repository's name as a heading that opens the checkout, its state and branch, its path, and Open, Stop, **New worktree** and More, of which a narrow row keeps Open and More
 - **AND** once it has a linked worktree it SHALL have its heading and separate rows
 
 #### Scenario: Repository actions align and share the fork glyph
@@ -336,7 +376,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 - **THEN** fork and More SHALL be grouped at the trailing edge aligned with subordinate rows' Open/Stop edge, with More last, on the name's line where they fit and beneath it otherwise, without horizontal overflow
 
 #### Scenario: Rare actions are in More
-- **WHEN** a repository heading or a linked worktree's row offers Rename workspace, Copy path, Remove from UatuCode or Delete worktree
+- **WHEN** a repository heading or a linked worktree's row offers Rename workspace, Copy path, Assign credentials, Remove from UatuCode or Delete worktree
 - **THEN** they SHALL be in its labelled More menu, operable by keyboard, with focus back on More when the menu or a dialog it opened is dismissed
 - **AND** a missing or replaced checkout SHALL keep Remove from UatuCode and Retry refresh in its row, beside the warning
 
@@ -352,7 +392,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 #### Scenario: Active and inactive group treatment
 - **WHEN** the worktree-capable dashboard loads
 - **THEN** groups with any running checkout appear first under Active, stopped children are under expandable `N stopped worktrees`, and entirely stopped repositories are under collapsed Inactive groups, each with a visible **Start and open** beside its summary while folded
-- **AND** the fork control SHALL carry the visible label `New worktree`, and a worktree created from the dashboard SHALL be unfolded, highlighted and brought into view
+- **AND** the fork control, or its entry in a narrow row's More, SHALL carry the visible label `New worktree`, and a worktree created from the dashboard SHALL be unfolded, highlighted and brought into view
 - **AND** desktop/touch keyboard disclosures and mixed/all-stopped evidence are required
 
 ### Requirement: Worktree dialogs are client-rendered from the published JSON

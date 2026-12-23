@@ -13,7 +13,7 @@ import type { BuildInfo } from "../../src/shared/version";
 import { QUIET_BEFORE_NOTICE_MS } from "../../src/shell/attention-notice";
 import { captureScreenshot } from "./evidence";
 import { DUO, cssInsets, onDisplay, paintedColour, underInsets, usableArea, type Display } from "./foldable-helpers";
-import { childChatControl, expect, openWorkspaceSwitcher, test, type HubE2EInfo } from "./hub-fixtures";
+import { childChatControl, chooseNewWorktree, expect, openWorkspaceSwitcher, test, type HubE2EInfo } from "./hub-fixtures";
 
 // atlas is the session on screen. borealis is where a question waits.
 test.use({ hubWorktrees: true, hubWorkspaces: ["atlas", "borealis"], hasTouch: true, isMobile: true });
@@ -323,7 +323,7 @@ for (const name of ["folded", "unfoldedPortrait"] as const) {
     const page = await hubContext.newPage();
     await onDisplay(page, display, { documents: true });
     await page.goto(`${hub.origin}/`);
-    await page.getByRole("button", { name: "New worktree in atlas", exact: true }).click();
+    await chooseNewWorktree(page, "atlas");
     const menu = page.getByRole("menu", { name: "New worktree" });
     await expectInside(display, { menu, "first item": menu.getByRole("menuitem").first(), "last item": menu.getByRole("menuitem").last() });
     await menu.getByRole("menuitem", { name: "From a new branch", exact: true }).click();

@@ -20,7 +20,8 @@ They are not security isolation.
 
 The Hub dashboard has the same fork actions, labelled **New worktree**, beside
 every main workspace, including other repositories', and marks a worktree you
-just created there. Its Active groups section
+just created there. On a phone, a repository with one checkout has it under
+**More**. Its Active groups section
 keeps repositories with a running checkout together. Stopped children are under
 an expandable row; completely stopped repositories are under Inactive groups,
 each with its own **Start and open**. A
@@ -43,8 +44,8 @@ them. A switcher row goes to (or starts) its checkout, and its
 **More actions** button (⋯) offers what that checkout allows: **Delete
 worktree**, **Remove from UatuCode** and, for a missing or replaced path, **Retry
 refresh**. The Hub dashboard's rows offer Open, Stop or Start and open, and the same
-retry inline; Delete worktree, Remove from UatuCode, Rename workspace and Copy path are
-under **More**. Both open the same confirmations. The switcher has no row for the checkout you are working in, so
+retry inline; Delete worktree, Remove from UatuCode, Rename workspace, Copy path and
+Assign credentials are under **More**. Both open the same confirmations. The switcher has no row for the checkout you are working in, so
 it is never deleted from inside itself.
 
 ### Branch choices

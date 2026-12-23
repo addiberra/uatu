@@ -272,13 +272,13 @@ describe("#504 a top-level row whose folder is missing", () => {
   test("a running row whose folder is present offers no removal", async () => {
     const { document, refresh } = harness([{ id: "docs", displayName: "Docs", running: true }]);
     await refresh();
-    expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Stop Docs", "Rename workspace Docs"]);
+    expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Stop Docs", "Rename workspace Docs", "Assign credentials to Docs"]);
   });
 
   test("a present ordinary folder keeps its one-step Remove from UatuCode", async () => {
     const { document, refresh, opened, calls } = harness([{ id: "docs", displayName: "Docs" }]);
     await refresh();
-    expect(actionsOf(document, "docs")).toEqual(["Start and open Docs", "Rename workspace Docs", "Remove Docs from UatuCode"]);
+    expect(actionsOf(document, "docs")).toEqual(["Start and open Docs", "Rename workspace Docs", "Remove Docs from UatuCode", "Assign credentials to Docs"]);
     await (document.querySelector('[aria-label="Remove Docs from UatuCode"]') as any).onclick();
     expect(calls).toEqual(["/api/hub/workspaces/docs/forget"]);
     expect(opened).toEqual([]);
@@ -305,6 +305,20 @@ test("dashboard rows disclose a linked worktree's inherited parent credentials",
     "feature/y": "⊘ No credentials assigned · inherited from Bare",
     "plain": "⊘ No credentials assigned",
   });
+});
+
+test("the grouped dashboard states credentials only on a Hub that assigns them, and offers them in More all the same", async () => {
+  const none = { authentication: [], signing: [] };
+  const rows = [{ id: "bare", displayName: "Bare", running: true, shells: [], credentialAssignments: none }, { id: "plain", credentialAssignments: none }];
+  const shown = async (entries: unknown[]) => {
+    const page = dashboardRefreshHarness(entries, { fetch: async () => ({ ok: true, json: async () => ({ workspaces: entries, worktreeApi: "/api/hub/worktrees" }) }) });
+    await page.refresh();
+    return [...page.document.querySelectorAll(".row")].map(node => [node.querySelector(".row-detail")!.textContent, node.querySelector('[aria-label^="Assign credentials"]') !== null]);
+  };
+  expect(await shown(rows)).toEqual([["", true], ["", true]]);
+  expect(await shown([...rows, { id: "repo", credentialAssignments: { authentication: ["key-a"], signing: [] } }])).toEqual([
+    ["⊘ No credentials assigned", true], ["⊘ No credentials assigned", true], ["🔑 Auth: key-a", false],
+  ]);
 });
 
 test("dashboard marks a running session whose credentials changed after it started as Restart required", async () => {
@@ -610,7 +624,7 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
     // the switcher calls — inlined once as worktreeDialogScript, not
     // reimplemented — so the menu shape (including W1's third item) is
     // identical on both surfaces by construction.
-    expect(html).toContain('fork.onclick = () => openWorktreeFork(target, fork); actions.append(fork);');
+    expect(html).toContain('fork.onclick = () => openWorktreeFork(target, fork.standIn || fork); actions.append(fork);');
     // The trailing ellipsis survives bundling as either the literal
     // character or its \u escape, so match just the stable label prefix.
     expect(html).toMatch(/label: "Add existing worktree/);
@@ -992,23 +1006,23 @@ describe("add workspace page", () => {
     const document = documentFor("clone");
     for (const id of [
       "add-workspace-path", "add-workspace-name", "add-workspace-auth", "add-workspace-host",
-      "add-workspace-signing", "add-workspace-error", "add-workspace-cancel", "add-workspace-start", "add-workspace-submit",
+      "add-workspace-signing", "add-workspace-error", "add-workspace-cancel", "add-workspace-only", "add-workspace-submit",
     ]) {
       expect(document.getElementById(id)).not.toBeNull();
     }
     expect(document.querySelector('#add-workspace-dialog[aria-labelledby="add-workspace-title"]')).not.toBeNull();
-    expect(document.getElementById("add-workspace-submit")?.textContent).toBe("Add workspace");
-    expect(document.getElementById("add-workspace-start")?.textContent).toBe("Add and start");
+    expect(document.getElementById("add-workspace-submit")?.textContent).toBe("Add and open");
+    expect(document.getElementById("add-workspace-only")?.textContent).toBe("Add only");
     // The display name prefills from the folder basename and stays editable.
     expect(html).toContain("addWorkspaceName.value = name;");
     expect(html).toContain("addWorkspaceName.select();");
-    // The commit is stopped-by-default; Add-and-start carries the explicit
-    // start intent through the same lifecycle-protected request (after the
+    // Add only commits it stopped; Add and open carries the start
+    // intent through the same lifecycle-protected request (after the
     // masked unlock for locked selected credentials) — a separate start
     // after the commit could target an entry another client already forgot.
     expect(html).toContain('api("/api/hub/workspaces/configure", request)');
     expect(html).toContain("if (start) request.start = true;");
-    expect(html).toContain("submitAddWorkspace(true)");
+    expect(html).toContain("addWorkspace(addWorkspaceSubmit, true)");
     expect(html).toContain("Unlock credentials to start the workspace");
     expect(html).toContain("openSession(result.workspace.id)");
     expect(html).toContain("result.recoveryRequired");
@@ -1028,7 +1042,7 @@ describe("add workspace page", () => {
     }
     expect(html).toContain("if (createNameLinked) createWorkspaceName.value = createWorkspaceFolder.value;");
     expect(html).toContain('api("/api/hub/workspaces/create"');
-    expect(html).toContain("Creates the folder, runs git init, and adds the workspace stopped.");
+    expect(html).toContain("“Create only” leaves the workspace stopped.");
     expect(html).toContain('Use "Add workspace" on the retained folder to finish adding it.');
     expect(html).toContain("setCreateWorkspaceBusy(true)");
   });
