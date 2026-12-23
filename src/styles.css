@@ -5647,22 +5647,18 @@ html[data-ui-mode="touch"] .overview-details > summary {
   max-width: 100%;
 }
 
-/* The space above is the controls' (.media-zoom-toolbar): they stand on the
-   drawing's edge, clear of the paragraph before it. */
+/* Room for its controls (.media-zoom-toolbar), which stand on the drawing's
+   edge: above it, or below a narrow one whose top is out of view. With the
+   margin of the paragraph before it both are as high as they are. The same for
+   every diagram, measured or not, so none moves the text. */
 .preview .mermaid {
   display: flex;
   justify-content: center;
-  padding: 1.9rem 0 1rem;
-}
-
-/* A narrow one's go below it as well, when above is out of view. */
-.preview .mermaid:has(> .media-zoom-frame.is-compact) {
-  padding-block: 2.3rem;
+  padding: 1.3rem 0 2.1rem;
 }
 
 @media (hover: none) {
-  .preview .mermaid { padding-top: 3.1rem; }
-  .preview .mermaid:has(> .media-zoom-frame.is-compact) { padding-block: 3.4rem; }
+  .preview .mermaid { padding: 2.3rem 0 3.2rem; }
 }
 
 /* Un-rendered (lazily deferred) diagram slot. Reserves a minimum height so
