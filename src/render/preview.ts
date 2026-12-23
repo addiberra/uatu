@@ -101,6 +101,7 @@ function renderedFrom(svg: SVGElement | null): RenderedDiagram {
 
 // Every render path says what its render came to.
 function notifyRendered(node: HTMLElement, rendered: RenderedDiagram): void {
+  if (rendered.outcome === "none") node.removeAttribute("data-find-skip");
   diagramRenderedListener?.(node, rendered);
 }
 
@@ -145,6 +146,8 @@ export async function renderMermaidDiagrams(
       node.dataset.mermaidSource = (node.textContent ?? "").trim();
     }
     node.classList.add(PENDING_CLASS);
+    // A picture, drawn or not yet: Find would count its source only until then.
+    node.setAttribute("data-find-skip", "");
   }
 
   if (!installObserver(nodes, generation, themeInputs)) {

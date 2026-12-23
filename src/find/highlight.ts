@@ -96,10 +96,18 @@ function ensureHighlights(): boolean {
   return true;
 }
 
+let paintedListener: (() => void) | null = null;
+
+/** Told whenever other matches are painted, or none are any more. */
+export function onHighlightsPainted(listener: () => void): void {
+  paintedListener = listener;
+}
+
 // Paint `ranges`, marking the one at `currentIndex` as current. Replaces any
 // previous paint — there is no incremental update, because the ranges are
 // rebuilt from scratch whenever the query or the document changes anyway.
 export function paintMatches(ranges: Range[], currentIndex: number): void {
+  paintedListener?.();
   if (!ensureHighlights()) {
     return;
   }
@@ -118,6 +126,7 @@ export function paintMatches(ranges: Range[], currentIndex: number): void {
 // Remove every highlight. Leaves no residue: the highlights stay registered
 // but empty, so nothing is painted and no markup was ever added to undo.
 export function clearHighlights(): void {
+  paintedListener?.();
   allMatches?.clear();
   currentMatch?.clear();
 }
