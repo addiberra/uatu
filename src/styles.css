@@ -13593,7 +13593,7 @@ html[data-ui-mode="touch"] .chat-surface :is(
 ) {
   font-size: max(0.75rem, var(--touch-label));
 }
-html[data-ui-mode="touch"] .chat-surface :is(.chat-activity > summary, .chat-group-line, .chat-compact-workers > summary, .chat-pending-toggle) {
+html[data-ui-mode="touch"] .chat-surface :is(.chat-activity > summary, .chat-compact-workers > summary, .chat-pending-toggle) {
   font-size: max(0.8125rem, var(--touch-label));
 }
 html[data-ui-mode="touch"] .chat-surface .chat-configuration-model-name {
@@ -13851,8 +13851,8 @@ html[data-ui-mode="touch"] .chat-group-items .chat-file-change {
 html[data-ui-mode="touch"] .chat-activity-group > summary,
 html[data-ui-mode="touch"] .chat-activity-group > .chat-group-line {
   min-height: var(--touch-target-tight);
-  padding-block: calc((var(--touch-target-tight) - 1.45 * 0.8125rem) / 2);
-  font-size: 0.8125rem;
+  padding-block: calc((var(--touch-target-tight) - 1.45 * max(0.8125rem, var(--touch-label))) / 2);
+  font-size: max(0.8125rem, var(--touch-label));
   line-height: 1.45;
 }
 

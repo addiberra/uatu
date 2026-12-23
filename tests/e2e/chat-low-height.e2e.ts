@@ -86,7 +86,7 @@ for (const name of Object.keys(DUO) as (keyof typeof DUO)[]) {
   test(`iPhone Duo, ${name}: Chat's text is at least 11 points on the glass`, async ({ page, request }) => {
     await page.setViewportSize(DUO[name].viewport);
     await emulateDuoDevice(page);
-    await boot(page, request, [prompt, { id: "tool:t", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun test" }), output: "ok" }, reply, question]);
+    await boot(page, request, [prompt, { id: "tool:t", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun test" }), output: "ok" }, { id: "tool:u", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun run build" }), output: "ok" }, reply, question]);
     const small = await page.evaluate(rest => {
       const found = new Set<string>();
       const texts = document.createTreeWalker(document.querySelector("#chat-surface")!, NodeFilter.SHOW_TEXT);
