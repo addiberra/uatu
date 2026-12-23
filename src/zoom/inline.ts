@@ -330,7 +330,8 @@ export function inlineZoomOf(frame: HTMLElement): InlineZoom | null {
 // An inline toolbar is shown only while focus or the pointer is on its media,
 // so expand can take focus only once its activator has it: focus returns to
 // the activator (`returnFocusTo`), and `afterReturn` moves it on to expand
-// when expand opened the viewer. Where expand stays hidden (touch, at fit)
+// when expand opened the viewer. Where expand stays hidden (touch, or a
+// diagram, at fit)
 // focus stays on the activator. An opener outside a frame is returned to.
 export function viewerFocusReturn(opener: HTMLElement): { returnFocusTo: HTMLElement; afterReturn: () => void } {
   const frame = opener.closest<HTMLElement>(`.${FRAME_CLASS}`);
@@ -343,7 +344,7 @@ export function viewerFocusReturn(opener: HTMLElement): { returnFocusTo: HTMLEle
       const returned = opener.ownerDocument.activeElement;
       const returnedFrame = returned?.classList.contains(ACTIVATOR_CLASS) ? returned.closest(`.${FRAME_CLASS}`) : null;
       if (!viaExpand || !returnedFrame) return;
-      childWithClass(returnedFrame, TOOLBAR_CLASS)?.querySelector<HTMLElement>(EXPAND_SELECTOR)?.focus();
+      childWithClass(returnedFrame, TOOLBAR_CLASS)?.querySelector<HTMLElement>(`${EXPAND_SELECTOR}:not([aria-hidden])`)?.focus();
     },
   };
 }
@@ -1190,6 +1191,12 @@ class InlineController implements InlineZoom {
   private syncControls(): void {
     const toolbar = childWithClass(this.frame, TOOLBAR_CLASS);
     markZoomLimits(toolbar?.querySelector(".media-zoom-zoom-in"), toolbar?.querySelector(".media-zoom-zoom-out"), this.current.scale, INLINE_LIMITS.max, !this.zoomed);
+    // A diagram's button says what expand does. At fit either press opens the
+    // viewer, so one is enough to hear of; zoomed, a press on the diagram does
+    // not, and expand is the way.
+    const expand = toolbar?.querySelector(EXPAND_SELECTOR);
+    if (this.activator.tagName !== "BUTTON" || this.zoomed) expand?.removeAttribute("aria-hidden");
+    else expand?.setAttribute("aria-hidden", "true");
   }
 
   // Hold the frame at the media's fit box, so the stage can leave the flow and

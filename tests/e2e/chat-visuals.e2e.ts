@@ -516,7 +516,7 @@ test.describe("visual inline zoom on desktop", () => {
     const markdown = `Here is the chart.\n\n\`\`\`svg\n${WIDE_SVG}\n\`\`\`\n`;
     const frame = await publishZoomableVisual(page, request, conversationId, "zoom-desktop", markdown);
     const toolbar = frame.locator(".media-zoom-toolbar");
-    const button = (name: string) => toolbar.getByRole("button", { name, exact: true });
+    const button = (name: string) => toolbar.getByRole("button", { name, exact: true, includeHidden: true });
 
     await expect(toolbar).toBeHidden();
     await frame.hover();
@@ -666,7 +666,7 @@ test.describe("visual inline zoom on touch", () => {
     const markdown = `\`\`\`svg\n${WIDE_SVG}\n\`\`\`\n`;
     const frame = await publishZoomableVisual(page, request, conversationId, "zoom-touch", markdown);
     const toolbar = frame.locator(".media-zoom-toolbar");
-    const button = (name: string) => toolbar.getByRole("button", { name, exact: true });
+    const button = (name: string) => toolbar.getByRole("button", { name, exact: true, includeHidden: true });
     await expect(toolbar).toBeHidden();
 
     // Two fingers spreading on the visual.

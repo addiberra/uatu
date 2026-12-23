@@ -267,7 +267,9 @@ async function revealDiagram(page: Page): Promise<void> {
 
 async function hoverToolbarButton(frame: Locator, name: string): Promise<Locator> {
   await frame.hover();
-  const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true });
+  // A diagram's expand is hidden from the accessibility tree at fit, where the
+  // diagram itself is the button that opens the viewer.
+  const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true, includeHidden: true });
   await expect(button).toBeVisible();
   return button;
 }
@@ -341,7 +343,7 @@ async function expectControlsBeside(frame: Locator, names: string[]): Promise<vo
   // overflows it.
   const window = await frame.page().evaluate(() => ({ width: visualViewport?.width ?? innerWidth, height: visualViewport?.height ?? innerHeight }));
   for (const name of names) {
-    const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true });
+    const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true, includeHidden: true });
     await expect(button).toBeVisible();
     const b = (await button.boundingBox())!;
     const overlaps = b.x < box.x + box.width - 0.5 && b.x + b.width > box.x + 0.5 && b.y < box.y + box.height - 0.5 && b.y + b.height > box.y + 0.5;
@@ -1266,7 +1268,7 @@ test.describe("inline zoom on desktop", () => {
       await expect(toolbar).toBeHidden();
       await frame.hover();
       for (const name of ["Zoom out", "Zoom in", "Fit", "Open fullscreen viewer"]) {
-        await expect(toolbar.getByRole("button", { name, exact: true })).toBeVisible();
+        await expect(toolbar.getByRole("button", { name, exact: true, includeHidden: true })).toBeVisible();
       }
       const evidence = surface.name === "a document PNG";
       if (evidence) await captureScreenshot(page, testInfo, "media-zoom-inline-toolbar");
@@ -1873,7 +1875,7 @@ test.describe("inline zoom on touch", () => {
       const frame = page.locator(surface.frame);
       await expectLaidOut(frame);
       const toolbar = frame.locator(".media-zoom-toolbar");
-      const expand = toolbar.getByRole("button", { name: "Open fullscreen viewer", exact: true });
+      const expand = toolbar.getByRole("button", { name: "Open fullscreen viewer", exact: true, includeHidden: true });
       const fit = toolbar.getByRole("button", { name: "Fit", exact: true });
       const atFit = async () => {
         await expect(fit).toBeHidden();
