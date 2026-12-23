@@ -1,14 +1,43 @@
 ## MODIFIED Requirements
 
+### Requirement: Wrap is a single global preference, persisted and default off
+
+The Wrap setting SHALL be a single global preference for every view that supports wrapping, persisted to `localStorage` under a key of its own and re-applied on reload. Until the reader has chosen, it SHALL be **off**, except that Markdown, AsciiDoc and plain text SHALL wrap in a preview of 640 px or less. The reader's choice SHALL win everywhere. Toggling Wrap MUST update the view in place from loaded content.
+
+#### Scenario: First visit defaults to off
+- **WHEN** the user opens a file in a wide preview, or a code file in any, for the first time on a fresh `localStorage`
+- **THEN** Wrap is off and long lines scroll horizontally
+
+#### Scenario: Preference persists across reload
+- **WHEN** the user turns Wrap on
+- **AND** reloads the page
+- **THEN** Wrap is on for wrappable views without further interaction
+
+#### Scenario: Toggling Wrap re-applies in place
+- **WHEN** the user toggles Wrap while a document is displayed
+- **THEN** the active view updates in place
+- **AND** no new document fetch is made and no empty-preview flash occurs
+
+#### Scenario: Single preference spans Source and Diff
+- **WHEN** the user turns Wrap on in Source view
+- **AND** switches to Diff view for the same or another document
+- **THEN** Diff view is also wrapped without a second toggle
+
+#### Scenario: Prose on a phone
+- **WHEN** a Markdown diff or its Source is shown on a phone and Wrap was never touched
+- **THEN** its lines wrap and the toggle shows Wrap as on
+- **WHEN** the reader turns Wrap off
+- **THEN** it is off for every file, there and after a reload
+
 ### Requirement: Wrap toggle is hidden where wrapping is not meaningful
 
 The Wrap toggle SHALL NOT appear in Rendered (Markdown / AsciiDoc body)
-view in the Single layout. It SHALL appear in Side by side and Stacked, where
+view. It SHALL appear in Both, side by side or stacked, where
 it wraps the Source pane. Its visibility SHALL follow the active view using the same mechanism
 that hides unsupported view-mode segments.
 
 #### Scenario: Hidden in Rendered view
-- **WHEN** the active view-mode is Rendered in the Single layout
+- **WHEN** Rendered is the chosen view
 - **THEN** no Wrap toggle is shown in the preview toolbar
 
 #### Scenario: Shown again when returning to a wrappable view
