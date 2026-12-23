@@ -45,6 +45,9 @@ test.describe("chat message queue", () => {
     await expect(page.locator("#chat-stop")).toBeEnabled();
     await expect(page.locator("#chat-delivery-toggle")).toBeHidden();
     await expect(page.locator("#chat-send-help")).not.toContainText(/Steer|Hold Send|Alt\+Enter/);
+    // Why only queueing is offered.
+    await expect(page.locator("#chat-send")).toHaveAttribute("title", /^Queue message: .+ cannot be steered during a reply$/);
+    await expect(page.locator("#chat-send-help")).toContainText("cannot be steered during a reply");
     const configuration = (await page.locator("#chat-configuration-trigger").boundingBox())!;
     const sendGroup = (await page.locator("#chat-send-group").boundingBox())!;
     // The responsive desktop composer may wrap its configuration onto its
@@ -122,6 +125,16 @@ test.describe("chat message queue", () => {
 
     // The next submission joins the back of the queue and delivery resumes
     // from the head: the older held message reaches the agent first.
+    // Closed, the list still says so, and Send says what it does.
+    const toggle = page.locator("[data-pending-toggle]");
+    if (await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
+    await expect(page.locator("#chat-queue .is-held")).toBeHidden();
+    await expect(toggle).toHaveText(/1 queued\s*Paused\s*Your next message sends this first/);
+    await page.locator("#chat-input").fill("Fresh");
+    const queue = page.getByRole("button", { name: "Queue message and resume the queue", exact: true });
+    await expect(queue).toHaveText("Queue");
+    await expect(queue).toHaveAccessibleDescription(/^Sends the queued message first, then this one\./);
+    await expect(page.locator("#chat-keyboard-hint")).toHaveText("Enter: queue and resume · Shift+Enter: new line");
     await send(page, "Fresh instruction");
     await expect(page.locator("#chat-items [data-chat-item-id]").last()).toContainText("Queued follow-up");
     await expect(page.locator("#chat-queue .is-held")).toHaveCount(1);

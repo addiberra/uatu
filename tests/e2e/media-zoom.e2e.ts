@@ -267,7 +267,9 @@ async function revealDiagram(page: Page): Promise<void> {
 
 async function hoverToolbarButton(frame: Locator, name: string): Promise<Locator> {
   await frame.hover();
-  const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true });
+  // A diagram's expand is hidden from the accessibility tree at fit, where the
+  // diagram itself is the button that opens the viewer.
+  const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true, includeHidden: true });
   await expect(button).toBeVisible();
   return button;
 }
@@ -341,7 +343,7 @@ async function expectControlsBeside(frame: Locator, names: string[]): Promise<vo
   // overflows it.
   const window = await frame.page().evaluate(() => ({ width: visualViewport?.width ?? innerWidth, height: visualViewport?.height ?? innerHeight }));
   for (const name of names) {
-    const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true });
+    const button = frame.locator(".media-zoom-toolbar").getByRole("button", { name, exact: true, includeHidden: true });
     await expect(button).toBeVisible();
     const b = (await button.boundingBox())!;
     const overlaps = b.x < box.x + box.width - 0.5 && b.x + b.width > box.x + 0.5 && b.y < box.y + box.height - 0.5 && b.y + b.height > box.y + 0.5;
@@ -1124,11 +1126,14 @@ test.describe("SVG media in the viewer", () => {
     await page.setViewportSize({ width: 600, height: 700 });
     await expect.poll(async () => (await readStageTransform(page))?.scale).toBeCloseTo((600 - 32) / 1000, 3);
 
-    await page.keyboard.press("+");
+    for (let step = 0; step < 3; step++) await page.keyboard.press("+");
     const zoomed = (await readStageTransform(page))!;
     await page.setViewportSize({ width: 900, height: 700 });
     await expect.poll(async () => (await page.locator(".media-viewer-viewport").boundingBox())?.width).toBe(900);
     expect((await readStageTransform(page))!.scale).toBeCloseTo(zoomed.scale, 3);
+    // A scale that a larger window puts below fit would show the image smaller than it opens there.
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await expect.poll(async () => (await readStageTransform(page))?.scale).toBeCloseTo((1600 - 32) / 1000, 3);
   });
 
   test("an SVG at 6× is laid out at base × scale, not scaled by transform", async ({ page }) => {
@@ -1266,7 +1271,7 @@ test.describe("inline zoom on desktop", () => {
       await expect(toolbar).toBeHidden();
       await frame.hover();
       for (const name of ["Zoom out", "Zoom in", "Fit", "Open fullscreen viewer"]) {
-        await expect(toolbar.getByRole("button", { name, exact: true })).toBeVisible();
+        await expect(toolbar.getByRole("button", { name, exact: true, includeHidden: true })).toBeVisible();
       }
       const evidence = surface.name === "a document PNG";
       if (evidence) await captureScreenshot(page, testInfo, "media-zoom-inline-toolbar");
@@ -1873,7 +1878,7 @@ test.describe("inline zoom on touch", () => {
       const frame = page.locator(surface.frame);
       await expectLaidOut(frame);
       const toolbar = frame.locator(".media-zoom-toolbar");
-      const expand = toolbar.getByRole("button", { name: "Open fullscreen viewer", exact: true });
+      const expand = toolbar.getByRole("button", { name: "Open fullscreen viewer", exact: true, includeHidden: true });
       const fit = toolbar.getByRole("button", { name: "Fit", exact: true });
       const atFit = async () => {
         await expect(fit).toBeHidden();

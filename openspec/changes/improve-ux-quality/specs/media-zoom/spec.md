@@ -18,6 +18,12 @@ Each zoomable media SHALL be reachable by keyboard as one named interactive elem
 - **THEN** focus moves through zoom out, zoom in and fit, and past expand
 - **AND** no control is nested inside another button or link
 
+#### Scenario: A diagram is one button to a screen reader
+- **WHEN** a rendered diagram is at fit
+- **THEN** the accessibility tree holds one button that opens it, the diagram's own
+- **WHEN** it is zoomed, so that activating the diagram no longer opens the viewer
+- **THEN** its expand control is there too
+
 #### Scenario: Arrow keys pan zoomed inline media
 - **WHEN** keyboard focus is on inline media zoomed past fit and the user presses an arrow key
 - **THEN** the media pans to show more of it in that direction
@@ -164,8 +170,19 @@ Zoomable media narrower than 200 CSS pixels SHALL show its inline toolbar outsid
 
 ## ADDED Requirements
 
+### Requirement: The open viewer follows its viewport
+When the visible viewport changes size while the viewer is open, as by a rotation, a fold or a window resize, the media SHALL be laid out again inside the new bounds without being reopened. Media at fit SHALL be at the new fit. Zoomed media SHALL keep its scale and the point at its centre, within the new pan bounds; a scale the new viewport puts below fit SHALL become fit.
+
+#### Scenario: A phone unfolds
+- **WHEN** a diagram is at fit in the viewer and the device unfolds, folds or rotates
+- **THEN** it is as large as the new viewport allows, centred, and its controls are inside the viewport
+
+#### Scenario: A reader is zoomed in
+- **WHEN** the reader is zoomed in on part of an image and rotates the device
+- **THEN** the image keeps its scale and that part stays in the middle
+
 ### Requirement: Touch shows the way into the viewer on a diagram
-On a device without hover, a rendered Preview diagram at fit SHALL show its expand control without being touched first, as a target of at least 44 × 44 px beside or over the diagram's edge.
+On a device without hover, a rendered Preview diagram at fit SHALL show its expand control without being touched first, as a target of at least 44 × 44 points beside or over the diagram's edge.
 
 #### Scenario: A wide diagram on a phone
 - **WHEN** a document with a wide Mermaid diagram is shown on a phone

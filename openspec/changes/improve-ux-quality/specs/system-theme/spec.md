@@ -39,6 +39,14 @@ Every text field of the workspace and the Hub pages SHALL draw its placeholder i
 - **WHEN** Chat's message field, a search field and a Hub form's field show their placeholder under the light or the dark scheme
 - **THEN** each placeholder has the same colour and reaches 4.5:1 against its field
 
+### Requirement: Selected segments and switches stand out from their surroundings
+The chosen part of a segmented control and the track of a switch SHALL have an edge or a fill with a contrast of at least 3:1 against what is around it, in both schemes, on and off, in the workspace and on the Hub pages. All segmented controls SHALL share one look for the chosen part.
+
+#### Scenario: Chosen segment and switch that is off
+- **WHEN** the view chooser and the Follow switch, off, are shown under the light or the dark scheme
+- **THEN** the chosen segment's edge reaches 3:1 against the control's background
+- **AND** the switch's track reaches 3:1 against the sidebar
+
 ## REMOVED Requirements
 
 ### Requirement: Themed surfaces read from the token palette

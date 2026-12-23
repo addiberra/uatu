@@ -29,35 +29,6 @@ The preview header SHALL show one Wrap button, last of the view options, using t
 - **WHEN** Wrap is on and the user copies wrapped content
 - **THEN** the copied text matches the unwrapped content (no inserted line breaks at wrap points)
 
-### Requirement: Wrap is a single global preference, persisted and default off
-
-The Wrap setting SHALL be a single global preference for every view that supports wrapping, persisted to `localStorage` under a key of its own and re-applied on reload. Until the reader has chosen, it SHALL be **off**, except that Markdown, AsciiDoc and plain text SHALL wrap in a preview of 640 px or less. The reader's choice SHALL win everywhere. Toggling Wrap MUST update the view in place from loaded content.
-
-#### Scenario: First visit defaults to off
-- **WHEN** the user opens a file in a wide preview, or a code file in any, for the first time on a fresh `localStorage`
-- **THEN** Wrap is off and long lines scroll horizontally
-
-#### Scenario: Preference persists across reload
-- **WHEN** the user turns Wrap on
-- **AND** reloads the page
-- **THEN** Wrap is on for wrappable views without further interaction
-
-#### Scenario: Toggling Wrap re-applies in place
-- **WHEN** the user toggles Wrap while a document is displayed
-- **THEN** the active view updates in place
-- **AND** no new document fetch is made and no empty-preview flash occurs
-
-#### Scenario: Single preference spans Source and Diff
-- **WHEN** the user turns Wrap on in Source view
-- **AND** switches to Diff view for the same or another document
-- **THEN** Diff view is also wrapped without a second toggle
-
-#### Scenario: Prose on a phone
-- **WHEN** a Markdown diff or its Source is shown on a phone and Wrap was never touched
-- **THEN** its lines wrap and the toggle shows Wrap as on
-- **WHEN** the reader turns Wrap off
-- **THEN** it is off for every file, there and after a reload
-
 ### Requirement: Wrap toggle is hidden where wrapping is not meaningful
 
 The Wrap toggle SHALL NOT appear in Rendered (Markdown / AsciiDoc body)
@@ -71,9 +42,42 @@ that hides unsupported view-mode segments.
 
 #### Scenario: Shown again when returning to a wrappable view
 - **WHEN** the user switches from Rendered to Source or Diff
-- **THEN** the Wrap toggle reappears reflecting the current global preference
+- **THEN** the Wrap toggle reappears, set as that kind of file is
 
 #### Scenario: Shown in the split layouts
 - **WHEN** the layout is Side by side or Stacked
 - **THEN** the Wrap toggle is shown
 - **AND** activating it wraps the lines of the Source pane
+
+## ADDED Requirements
+
+### Requirement: Prose wraps by default and code does not
+
+Until the reader has chosen, Markdown, AsciiDoc and plain text SHALL wrap in Source, Both and Diff at any width, and code SHALL NOT. The reader's choice SHALL be kept for prose and for code apart, each persisted to `localStorage` under a key of its own, re-applied on reload and used for every file of that kind. Toggling Wrap MUST update the view in place from loaded content.
+
+#### Scenario: First visit
+- **WHEN** a Markdown file and then a code file are shown in Source on a fresh `localStorage`, in a wide window or on a phone
+- **THEN** the Markdown lines wrap and the toggle shows Wrap as on
+- **AND** the code's long lines scroll sideways with the toggle off
+
+#### Scenario: A choice for code leaves prose alone
+- **WHEN** the reader turns Wrap on for a code file and off for a Markdown file
+- **THEN** every other code file wraps and every other prose file does not, also after a reload
+
+#### Scenario: Toggling Wrap re-applies in place
+- **WHEN** the user toggles Wrap while a document is displayed
+- **THEN** the active view updates in place
+- **AND** no new document fetch is made and no empty-preview flash occurs
+
+#### Scenario: One choice spans Source, Both and Diff
+- **WHEN** the user turns Wrap on in Source view
+- **AND** switches to Diff or Both for the same or another file of that kind
+- **THEN** its lines are also wrapped there without a second toggle
+
+## REMOVED Requirements
+
+### Requirement: Wrap is a single global preference, persisted and default off
+
+**Reason**: Prose reads badly unwrapped and code badly wrapped, and one shared choice could not serve both.
+
+**Migration**: `Prose wraps by default and code does not` replaces it. A stored choice carries over to code.

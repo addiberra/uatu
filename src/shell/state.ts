@@ -248,10 +248,12 @@ export const appState = {
   // shape) or "split" (side-by-side inside the diff component). Distinct
   // from `viewLayout` — applies only when viewMode === "diff".
   diffStyle: readDiffStylePreference(safeLocalStorage()) as DiffStyle,
-  // Soft word-wrap for the preview. Single global preference applied to
-  // whichever view supports wrapping (Source and Diff); ignored in
-  // Rendered. Resolved on boot from localStorage; defaults to off.
-  wrap: readPreviewWrapPreference(safeLocalStorage()),
+  // Soft word-wrap for Source and Diff, as the reader chose it for prose and
+  // for code; null until then (preview/view-mode.ts, wrapsNow).
+  wrap: {
+    prose: readPreviewWrapPreference(safeLocalStorage(), "prose"),
+    code: readPreviewWrapPreference(safeLocalStorage(), "code"),
+  },
   scope: { kind: "folder" } as Scope,
   // Opaque hash of the unscoped corpus, from the server snapshot. The Search
   // pane compares it across snapshots to notice out-of-scope documents

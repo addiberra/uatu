@@ -390,7 +390,7 @@ function layoutPanel(): void {
   const contentTop = Math.max(port.top, header ? header.getBoundingClientRect().bottom : port.top + 64, findBottom);
   const top = contentTop + 8;
 
-  panel.style.top = `${Math.round(top)}px`;
+  panel.style.top = `${top}px`;
   panel.style.right = `${Math.round(Math.max(0, window.innerWidth - shellRect.right) + EDGE_MARGIN)}px`;
   // As tall as its entries, up to the room there is.
   panel.style.maxHeight = `${Math.round(Math.max(120, (beside ? beside.getBoundingClientRect().bottom - 8 : usableBottom - EDGE_MARGIN) - top))}px`;
@@ -600,9 +600,11 @@ function setActiveLink(element: Element): void {
   }
   for (const child of Array.from(listElement.children)) {
     child.classList.remove("is-active");
+    child.removeAttribute("aria-current");
   }
   const active = linkForElement(element);
   active?.classList.add("is-active");
+  active?.setAttribute("aria-current", "location");
 }
 
 // Filter visible entries by case-insensitive substring. Filtering only toggles

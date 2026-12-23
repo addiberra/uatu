@@ -294,16 +294,19 @@ export function writeDiffStylePreference(
   }
 }
 
-// Soft word-wrap preference for the preview. A single global on/off applied
-// to whichever view supports wrapping (Source and Diff); meaningless in
-// Rendered view. Persisted to localStorage as the literal strings "on"/"off",
-// so a stray value never reads as truthy. Null until the reader chooses: then
-// the text and the preview's width decide (view-mode.ts, wrapsNow).
-export const PREVIEW_WRAP_STORAGE_KEY = "uatu:preview-wrap";
+// Soft word-wrap for Source and Diff, chosen once for prose and once for code:
+// they start out differently (view-mode.ts, wrapsNow), so one choice cannot
+// stand for both. Persisted to localStorage as the literal strings "on"/"off",
+// so a stray value never reads as truthy. Null until the reader chooses.
+export type WrapKind = "prose" | "code";
+export const PREVIEW_WRAP_STORAGE_KEYS: Record<WrapKind, string> = {
+  prose: "uatu:preview-wrap-prose",
+  code: "uatu:preview-wrap",
+};
 
-export function readPreviewWrapPreference(storage: ModeStorage | null | undefined): boolean | null {
+export function readPreviewWrapPreference(storage: ModeStorage | null | undefined, kind: WrapKind): boolean | null {
   try {
-    const raw = storage?.getItem(PREVIEW_WRAP_STORAGE_KEY);
+    const raw = storage?.getItem(PREVIEW_WRAP_STORAGE_KEYS[kind]);
     return raw === "on" ? true : raw === "off" ? false : null;
   } catch {
     return null;
@@ -312,11 +315,12 @@ export function readPreviewWrapPreference(storage: ModeStorage | null | undefine
 
 export function writePreviewWrapPreference(
   storage: ModeStorage | null | undefined,
+  kind: WrapKind,
   wrap: boolean,
 ): void {
   if (!storage) return;
   try {
-    storage.setItem(PREVIEW_WRAP_STORAGE_KEY, wrap ? "on" : "off");
+    storage.setItem(PREVIEW_WRAP_STORAGE_KEYS[kind], wrap ? "on" : "off");
   } catch {
     // best-effort persistence
   }

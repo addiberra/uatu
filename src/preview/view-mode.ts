@@ -5,7 +5,7 @@
 
 import { languageForName } from "../document/languages";
 import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
-import { writePreviewWrapPreference, type DocumentMeta, type ViewMode } from "../shared/types";
+import { writePreviewWrapPreference, type DocumentMeta, type ViewMode, type WrapKind } from "../shared/types";
 import { appState, safeLocalStorage } from "../shell/state";
 import { findDocumentById } from "../shell/storage";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
@@ -16,7 +16,7 @@ import { hideFileFactsStrip } from "./file-facts-strip";
 import { listedChange } from "./diff-input-key";
 import { prewarmDiffView, type DocumentDiffPayload } from "./diff-view";
 import { fitPanes } from "./both-panes";
-import { applyViewLayout, chosenSplitLayout, mountLayoutToolbar, previewIsNarrow } from "./layout";
+import { applyViewLayout, chosenSplitLayout, mountLayoutToolbar } from "./layout";
 import { syncLinkScroll } from "./link-scroll";
 import { applyDocumentPayload, documentViewCache, loadDocument } from "./mount";
 import { refreshOutline } from "./outline";
@@ -143,27 +143,20 @@ function splitShown(): boolean {
   return previewElement.classList.contains("is-split");
 }
 
-// Whether the text on screen wraps. Once chosen, the reader's Wrap holds for
-// every text. Until then prose wraps where the preview is narrow, since the end
-// of a sentence is where its change often is, and code never does.
+// Whether the text on screen wraps: as the reader chose for its kind. Until
+// then prose does, whose lines are often whole paragraphs, and code does not.
 export function wrapsNow(): boolean {
-  if (appState.wrap !== null) return appState.wrap;
+  const kind = wrapKind();
+  return appState.wrap[kind] ?? kind === "prose";
+}
+
+function wrapKind(): WrapKind {
   const doc = selectedDocument();
-  return previewIsNarrow() && doc !== null && isProse(doc);
+  const prose = doc?.kind === "markdown" || doc?.kind === "asciidoc" || (doc?.kind === "text" && !languageForName(doc.name));
+  return prose ? "prose" : "code";
 }
 
-function isProse(doc: DocumentMeta): boolean {
-  return doc.kind === "markdown" || doc.kind === "asciidoc" || (doc.kind === "text" && !languageForName(doc.name));
-}
-
-/** The preview became narrow, or wide: until Wrap is chosen its default follows. */
-export function refitWrap(): void {
-  if (appState.wrap !== null) return;
-  wrapToggleButton.setAttribute("aria-pressed", String(wrapsNow()));
-  applySourceWrap(previewElement, wrapsNow());
-}
-
-// Reflect the global wrap preference on the Wrap toggle, and show it only
+// Reflect the wrap preference on the Wrap toggle, and show it only
 // when what is on screen honors wrapping: a wrapping view, or the Source pane
 // of a split (`showsSource`). `effectiveMode` is null
 // when there is no view chooser on screen (non-document preview or a
@@ -321,12 +314,13 @@ function switchView(next: ViewMode): void {
   void loadDocument(appState.selectedId);
 }
 
-// Toggle the global wrap preference and re-apply it to the active view in
+// Set the wrap preference for this kind of text and re-apply it to the active view in
 // place. Mirrors `applyDiffStyle`: persist immediately, then re-render the
 // current representation from cache — no network round-trip, no full reload.
 export function applyWrap(next: boolean): void {
-  appState.wrap = next;
-  writePreviewWrapPreference(safeLocalStorage(), next);
+  const kind = wrapKind();
+  appState.wrap[kind] = next;
+  writePreviewWrapPreference(safeLocalStorage(), kind, next);
   wrapToggleButton.setAttribute("aria-pressed", String(next));
 
   if (appState.previewMode.kind !== "document" || !appState.selectedId) {

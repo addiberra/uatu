@@ -1112,7 +1112,7 @@ Every `appState` field has exactly one owning module: direct assignment (`appSta
 | `followEnabled` | `shell/follow.ts` (the four follow-mode rules) |
 | `roots`, `repositories`, `discovery`, `repositoryFreshness`, `unscopedFingerprint` | `shell/events.ts`; boot adopts a snapshot, live delivery applies ordered patches |
 | `scope` | `shell/watch-context.ts` |
-| `viewMode`, `wrap` | `preview/view-mode.ts` (`wrap` is null until chosen: prose then wraps in a pane of 640px or less, `wrapsNow`) |
+| `viewMode`, `wrap` | `preview/view-mode.ts` (`wrap` holds one choice for prose and one for code, null until made: prose then wraps and code does not, `wrapsNow`) |
 | `viewLayout`, `splitRatio` | `preview/layout.ts` (`single` outside Both; the arrangement Both returns to is its own key, `uatu:split-layout`. Two columns fit by the width the panes get, without margins and an open outline; short of that, Both stacks and Split diff is unified while the stored choices stay) |
 | `diffStyle` | `preview/diff.ts` |
 | `panes` | `sidebar/panes.ts` (heights fitted by `allocatePaneHeights` in `sidebar/pane-stack.ts` into the DOM only, so the stored heights stay the user's, every expanded pane keeping its header, toolbar and `MIN_PANE_CONTENT_PX`, and the sidebar scrolling when those do not fit; a pane the user has not sized has no stored height: Change Overview then asks for its content, and Files, or Search with results, gets a comfortable height first (`comfortableMinimum`); Search without a query is its input only, `data-compact`; both resize gestures share one drag, `tradePaneHeight`, that moves only the two panes at the boundary and stores the heights the next fit maps back to the same layout (`requestsForFittedHeights`); touch mode is an accordion whose one expanded pane is its own per-device key, `uatu:touch-expanded-pane`, apart from the desktop collapsed flags and heights; the expanded pane keeps a few rows' height and the stack scrolls when the folded headers leave less) |
@@ -2407,7 +2407,9 @@ the media, where focus returns, and for chat a `blob:`/same-origin source
 guard and a caption (the attachment's name). Focus returns from the viewer to
 the opener, or for framed media to its activator and on to expand when expand
 opened it (`viewerFocusReturn`, `inline.ts`), since a hidden toolbar control
-cannot take focus first. The adapters are `src/preview/media-zoom.ts` (document images, the
+cannot take focus first. The open viewer lays its media out again whenever its
+viewport changes size (a fold, a rotation, a window resize): media at fit goes
+to the new fit, zoomed media keeps its scale and its centre. The adapters are `src/preview/media-zoom.ts` (document images, the
 image file preview, Mermaid as it renders), `src/chat/visual-ui.ts` (inline
 zoom on assistant visuals) and `src/chat/media-viewer.ts` (chat's way into the
 viewer).

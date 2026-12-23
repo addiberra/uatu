@@ -13,9 +13,8 @@ import {
 } from "../shared/types";
 import { appState, safeLocalStorage } from "../shell/state";
 import { applyDocumentPayload, documentViewCache, loadDocument, type RenderedDocument } from "./mount";
-import { refitWrap, syncViewToggle } from "./view-mode";
+import { syncViewToggle } from "./view-mode";
 import { refitDiff } from "./diff";
-import { NARROW_PANE } from "../shell/preview-header-width";
 import { fitPanes } from "./both-panes";
 import { ensureLayoutToolbar, shownLayout, syncLayoutToolbar } from "./layout-toolbar";
 
@@ -189,13 +188,10 @@ export function attachSplitResizer(resizer: HTMLElement): void {
 // font. A short window gives a little: stacked, neither would show much. Narrower (a phone, or a preview squeezed
 // between the sidebar, the outline and Chat) a stored side-by-side renders
 // stacked and a stored split diff unified; the stored preferences are unchanged.
-// Beside an open outline the reader has chosen to give width away: there the
-// shorter measure holds too.
 const MIN_TWO_COLUMNS_REM = 50;
 const MIN_TWO_COLUMNS_SHORT_REM = 44;
 const SHORT_WINDOW_REM = 40;
 let twoColumnsFit = true;
-let narrowPane = false;
 
 // Measured by the observer below and only read here: asking for the width in
 // the middle of a mount would lay out a document whose images have no size
@@ -216,13 +212,7 @@ function measureColumns(): void {
     ? parseFloat(previewShellElement.style.getPropertyValue("--outline-gutter")) || 0 : 0;
   const width = outer - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - gutter;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  twoColumnsFit = width >= (docked || window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM) * rem;
-  narrowPane = outer <= NARROW_PANE;
-}
-
-/** Whether the preview is laid out as on a phone. Measured as the columns are. */
-export function previewIsNarrow(): boolean {
-  return narrowPane;
+  twoColumnsFit = width >= (window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM) * rem;
 }
 
 export function applyAutoStackIfNeeded(): void {
@@ -245,14 +235,13 @@ export function applyAutoStackIfNeeded(): void {
 export function attachAutoStackObserver(): void {
   measureColumns();
   const refit = (): void => {
-    const [fitted, narrow] = [twoColumnsFit, narrowPane];
+    const fitted = twoColumnsFit;
     measureColumns();
     applyAutoStackIfNeeded();
-    if (twoColumnsFit === fitted && narrowPane === narrow) return;
+    if (twoColumnsFit === fitted) return;
     const toolbar = previewShellElement.querySelector<HTMLElement>(".uatu-layout-toolbar");
     if (toolbar) syncLayoutToolbar(toolbar, appState.viewLayout, twoColumnsFit);
-    refitDiff(twoColumnsFit !== fitted);
-    if (narrowPane !== narrow) refitWrap();
+    refitDiff();
   };
   const observer = new ResizeObserver(refit);
   observer.observe(previewElement);

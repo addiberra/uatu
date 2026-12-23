@@ -55,10 +55,11 @@ export function shownLayout(current: ViewLayout, sideBySideFits: boolean): ViewL
 }
 
 // Reflect `current` on an existing toolbar's segments without touching the
-// elements themselves. Where Side by side does not fit there is nothing to choose.
+// elements themselves. Where Side by side does not fit there is nothing to
+// choose, and in a view other than Both nothing to arrange, at any width.
 export function syncLayoutToolbar(toolbar: HTMLElement, current: ViewLayout, sideBySideFits = true): void {
   const shown = shownLayout(current, sideBySideFits);
-  toolbar.toggleAttribute("hidden", !sideBySideFits);
+  toolbar.toggleAttribute("hidden", !sideBySideFits || toolbar.hasAttribute("data-withdrawn"));
   for (const button of toolbar.querySelectorAll<HTMLElement>(".uatu-layout-toolbar-segment")) {
     const value = button.getAttribute("data-layout-value");
     const isActive = value === shown;
@@ -78,6 +79,7 @@ export function ensureLayoutToolbar(
   sideBySideFits = true,
 ): void {
   const existing = options.querySelector<HTMLElement>(".uatu-layout-toolbar");
+  existing?.toggleAttribute("data-withdrawn", !show);
   if (!show) existing?.toggleAttribute("hidden", true);
   else if (existing) syncLayoutToolbar(existing, current, sideBySideFits);
   else options.prepend(renderLayoutToolbar(options.ownerDocument, current, onSelect, sideBySideFits));

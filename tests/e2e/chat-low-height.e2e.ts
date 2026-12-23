@@ -37,7 +37,9 @@ for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.fol
     const send = await box(page, "#chat-send");
     expect(Math.abs(middle(await box(page, "#chat-input")) - middle(send))).toBeLessThan(6);
     expect(Math.abs(middle(await box(page, "#chat-context")) - middle(await box(page, "#chat-conversation-select")))).toBeLessThan(6);
-    expect((await box(page, "#chat-composer")).height).toBeLessThanOrEqual(64);
+    // One row of finger-sized controls: 44 points, which the Duo draws 59 px high.
+    const oneRow = viewport === DUO.foldedLandscape.viewport ? 72 : 64;
+    expect((await box(page, "#chat-composer")).height).toBeLessThanOrEqual(oneRow);
     await captureScreenshot(page, testInfo, `chat-low-${viewport.width}`);
 
     // Send is pressed where it is: the row holds from press to release, so
@@ -47,7 +49,7 @@ for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.fol
     await page.locator("#chat-send").tap();
     await expect(page.locator("#chat-items")).toContainText("Then the changelog");
     await page.locator("#chat-timeline").tap({ position: { x: 10, y: 10 } });
-    await expect.poll(async () => (await box(page, "#chat-composer")).height).toBeLessThanOrEqual(64);
+    await expect.poll(async () => (await box(page, "#chat-composer")).height).toBeLessThanOrEqual(oneRow);
 
     // The configuration is one tap away from the resting row.
     await page.locator("#chat-configuration-trigger").tap();
@@ -84,7 +86,7 @@ for (const name of Object.keys(DUO) as (keyof typeof DUO)[]) {
   test(`iPhone Duo, ${name}: Chat's text is at least 11 points on the glass`, async ({ page, request }) => {
     await page.setViewportSize(DUO[name].viewport);
     await emulateDuoDevice(page);
-    await boot(page, request, [prompt, { id: "tool:t", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun test" }), output: "ok" }, reply, question]);
+    await boot(page, request, [prompt, { id: "tool:t", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun test" }), output: "ok" }, { id: "tool:u", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun run build" }), output: "ok" }, reply, question]);
     const small = await page.evaluate(rest => {
       const found = new Set<string>();
       const texts = document.createTreeWalker(document.querySelector("#chat-surface")!, NodeFilter.SHOW_TEXT);
@@ -97,5 +99,23 @@ for (const name of Object.keys(DUO) as (keyof typeof DUO)[]) {
       return [...found];
     }, DUO[name].rest);
     expect(small).toEqual([]);
+  });
+
+  test(`iPhone Duo, ${name}: Chat's controls are a finger's size on the glass`, async ({ page, request }) => {
+    await page.setViewportSize(DUO[name].viewport);
+    await emulateDuoDevice(page);
+    await boot(page, request, [prompt, { id: "tool:t", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun test" }), output: "ok" }, reply, question]);
+    const least = (selector: string) => page.locator(selector).evaluateAll((elements, rest) => Math.min(...elements
+      .map(element => element.getBoundingClientRect()).filter(box => box.width > 0).map(box => Math.min(box.width, box.height) * rest)), DUO[name].rest);
+    for (const selector of ["#chat-conversation-select", "#chat-rename-conversation", "#chat-new-conversation", "#chat-attach", "#chat-configuration-trigger", "#chat-send", ".chat-request-actions button"]) {
+      expect(await least(selector), selector).toBeGreaterThanOrEqual(43.5);
+    }
+    expect(await least(".chat-activity > summary")).toBeGreaterThanOrEqual(35.9);
+    // The header and the composer hold them side by side.
+    expect(await page.locator("#chat-composer, .chat-header").evaluateAll(elements => elements.map(element => element.scrollWidth - element.clientWidth))).toEqual([0, 0]);
+    await page.locator("#chat-configuration-trigger").tap();
+    for (const selector of ["#chat-configuration-done", "#chat-configuration-search", ".chat-configuration-model", ".chat-configuration-footer select"]) {
+      expect(await least(selector), selector).toBeGreaterThanOrEqual(35.9);
+    }
   });
 }

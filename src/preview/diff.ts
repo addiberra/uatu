@@ -183,7 +183,6 @@ export async function fetchDocumentDiff(documentId: string): Promise<DocumentDif
 
 let diffRenderGeneration = 0;
 // Whether the diff on screen was drawn with its lines wrapped.
-let shownWrapped = false;
 
 export async function renderDiffIntoPreview(
   documentId: string,
@@ -252,11 +251,10 @@ export async function renderDiffIntoPreview(
   const host = document.createElement("div");
   host.className = "uatu-diff-host";
   previewElement.appendChild(host);
-  shownWrapped = wrapsNow();
   await renderDocumentDiff(host, payload, languageHint, {
     diffStyle: appState.diffStyle,
     twoColumnsFit: sideBySideFits(),
-    wrap: shownWrapped,
+    wrap: wrapsNow(),
     onShowDocument: doc && doc.kind !== "binary" ? showDocumentInsteadOfDiff : undefined,
   });
 
@@ -330,13 +328,12 @@ export async function applyDiffStyle(next: DiffStyle): Promise<void> {
   await rerenderActiveDiff();
 }
 
-// The preview crossed the width two columns need, or that of a phone, where
-// prose wraps until the reader chooses. A stored split diff changes how it is
-// drawn; a unified one only gains or loses the toggle.
-export function refitDiff(columnsChanged: boolean): void {
+// The preview crossed the width two columns need. A stored split diff changes
+// how it is drawn; a unified one only gains or loses the toggle.
+export function refitDiff(): void {
   if (!previewElement.querySelector(".uatu-diff-host")) return;
   syncDiffStyleControl();
-  if (shownWrapped !== wrapsNow() || (shownDiff() && columnsChanged && appState.diffStyle === "split")) void rerenderActiveDiff();
+  if (shownDiff() && appState.diffStyle === "split") void rerenderActiveDiff();
 }
 
 // Re-render the active diff in place using the cached payload — no network

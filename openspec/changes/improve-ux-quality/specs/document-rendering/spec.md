@@ -108,7 +108,7 @@ On a device without hover, where a preview code block's Copy control is always v
 
 ### Requirement: The preview header stays pinned and opaque
 
-The preview header SHALL remain pinned to the top of the preview pane while the document scrolls beneath it, with the preview controls (view, wrap, actions) inside it. It SHALL be opaque with a hairline at its lower edge, so nothing that scrolls under it shows through. In touch mode a stacked header SHALL keep only its title and its toolbar on screen once scrolled.
+The preview header SHALL remain pinned to the top of the preview pane while the document scrolls beneath it, with the preview controls (view, wrap, actions) inside it. It SHALL be opaque with a hairline at its lower edge, so nothing that scrolls under it shows through. In touch mode a stacked header SHALL keep only its title and its controls on screen once scrolled.
 
 #### Scenario: Content passes under the pinned header
 - **WHEN** a document scrolls under the pinned header, in either theme
@@ -121,7 +121,8 @@ The preview header SHALL remain pinned to the top of the preview pane while the 
 
 #### Scenario: A phone reader scrolls down
 - **WHEN** a document on a phone is scrolled past the header's path and facts rows
-- **THEN** those rows pass under the title, and the title and the toolbar stay
+- **THEN** those rows pass under the title, and the title and the controls stay
+- **AND** on a 390 px wide phone what stays is two rows, at most 100 px high, in every view
 - **AND** the header's own box, the page's height and the document's position in it do not change
 - **WHEN** the reader returns to the top
 - **THEN** the rows are back
@@ -171,13 +172,16 @@ When a reader clicks any anchor whose target is anchored inside the current docu
 - **THEN** after the post-load scroll the resolved target block's top edge is at or below the bottom edge of the sticky preview header (plus a sub-pixel tolerance)
 - **AND** the target block's leading content is fully readable, not covered by the header
 
-### Requirement: Running text keeps a readable measure
-Paragraphs, lists, quotes and alerts in a rendered document SHALL be no wider than about 90 characters, scaled with the reader's text size. Headings, tables, code, diagrams and pictures SHALL be able to use the preview's whole width.
+### Requirement: A document reads in one centred column
+A rendered document's paragraphs, headings, rules, lists, quotes, code, tables and pictures SHALL share one column, centred in the card and no wider than about 90 characters at the reader's text size. A table or code block that needs more SHALL grow out of it to both sides, as far as the card allows; a diagram SHALL be centred on the same axis. A card narrower than the column SHALL be filled.
 
 #### Scenario: A wide window
-- **WHEN** a document with text, a code block and a wide table is shown in a 1920 px wide window
-- **THEN** its paragraphs are at most 680 px wide at the default text size
-- **AND** the code block and the table are as wide as the card allows
+- **WHEN** a document with text, a short code block and a small table is shown in a 1920 px wide window
+- **THEN** they share the same left and right edges, at most 680 px apart at the default text size, with equal room on both sides
+
+#### Scenario: A table that needs more
+- **WHEN** a table or a code line is wider than the column
+- **THEN** it extends equally to both sides of the column, never past the card's margins, and scrolls sideways if that is not enough
 
 ### Requirement: Content that goes on sideways says so
 A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be a fade into the block's own background over its full height. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
@@ -229,7 +233,42 @@ While the live connection has been down for more than two seconds, the preview h
 - **WHEN** the connection is live again
 - **THEN** the label is gone
 
+### Requirement: Code blocks and whole files can be copied
+Every code block in a rendered document SHALL have a copy control, which copies its text to the system clipboard and briefly confirms it. A whole file in Source SHALL have none of its own: the preview header's Copy, in the same place in every view, copies it. The control MUST NOT appear on Mermaid diagrams (which render as inline SVG, not `<pre><code>`).
+
+#### Scenario: A Markdown fenced code block exposes a copy control
+- **WHEN** a Markdown document containing a fenced code block is rendered in the preview
+- **THEN** the rendered `<pre>` contains a copy control
+
+#### Scenario: A code file has one copy control
+- **WHEN** a non-Markdown text file is shown in the preview
+- **THEN** its `<pre>` contains no copy control, and the preview header's Copy copies the file
+
+#### Scenario: Activating the copy control writes the code to the clipboard
+- **WHEN** a user activates a copy control on a code block
+- **THEN** the code block's textual contents are written to the system clipboard
+- **AND** the control briefly shows a confirmation label before reverting
+
+#### Scenario: Copying a Markdown code block omits the parser-synthesized trailing newline
+- **WHEN** a user activates the copy control on a rendered Markdown code block
+- **THEN** the single parser-synthesized trailing line break is omitted so single-line commands do not auto-execute when pasted into a terminal
+- **AND** internal line breaks and intentional extra trailing blank lines are preserved
+
+#### Scenario: Whole-file source views and AsciiDoc blocks copy verbatim
+- **WHEN** a user activates the copy control for a whole file in Source or on an AsciiDoc listing or literal block
+- **THEN** the clipboard receives the verbatim textual contents without stripping a trailing newline
+
+#### Scenario: Mermaid diagrams do not show a copy control
+- **WHEN** a Mermaid fenced block is rendered as a diagram
+- **THEN** no copy control is added to the diagram
+
 ## REMOVED Requirements
+
+### Requirement: Provide a copy-to-clipboard control on every code block
+
+**Reason**: A whole file in Source had two controls that copied the same text.
+
+**Migration**: `Code blocks and whole files can be copied` replaces it.
 
 ### Requirement: Keep the preview header visible while scrolling
 

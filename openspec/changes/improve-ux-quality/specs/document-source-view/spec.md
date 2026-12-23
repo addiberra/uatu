@@ -106,7 +106,7 @@ Activating a layout segment MUST NOT change selected document, push history, alt
 
 ### Requirement: Side-by-side auto-stacks at narrow widths without overwriting preference
 
-If the stored layout is **side-by-side** but each pane would be narrower than about 25 times the root text size (22 in a window less than 40 high, or beside an open outline), the system SHALL render **stacked** without changing the stored preference. The width SHALL be what the panes really get, without the preview's margins and an open outline's rail. With room again, it SHALL restore side-by-side without user action.
+If the stored layout is **side-by-side** but each pane would be narrower than about 25 times the root text size (22 in a window less than 40 high), the system SHALL render **stacked** without changing the stored preference. The width SHALL be what the panes really get, without the preview's margins and an open outline's rail. With room again, it SHALL restore side-by-side without user action.
 
 #### Scenario: Available width determines automatic fallback
 - **WHEN** side-by-side cannot fit two readable panes
@@ -135,8 +135,8 @@ If the stored layout is **side-by-side** but each pane would be narrower than ab
 - **THEN** the panes are side by side again
 
 #### Scenario: Two columns still fit beside the outline
-- **WHEN** side-by-side is shown in an 1100 px wide preview and the reader opens the outline
-- **THEN** the panes stay side by side beside it
+- **WHEN** side-by-side is shown in a 1300 px wide preview and the reader opens the outline
+- **THEN** the panes stay side by side beside it, each at least 25 times the root text size wide
 
 ### Requirement: View-mode preference is global and persisted
 
@@ -187,6 +187,72 @@ The view choice SHALL be global, persisted, and apply to the current and every l
 - **WHEN** a project search result opens in Source because Rendered cannot show the match
 - **THEN** the stored choice is unchanged and the next document opens in it
 
+### Requirement: Source view renders the file's raw text with the line-number gutter
+
+Single Source view and split Source panes SHALL display the active document's verbatim on-disk text as a file-kind-highlighted code block with line-number gutter, without Markdown/AsciiDoc parsing or transformation. Whole-file identification, wrapping, line-number alignment, and copying SHALL follow the rules below.
+
+#### Scenario: A whole-file Source block is mounted in single or split layout
+- **WHEN** Source is rendered in either layout
+- **THEN** its whole-file block MUST carry a distinguishing class so controls such as word-wrap can unambiguously distinguish it from fenced code blocks inside Markdown/AsciiDoc body content
+
+#### Scenario: Wrap changes visual rows without changing logical lines
+- **WHEN** Wrap is off, as it is for code until the reader turns it on
+- **THEN** long lines SHALL scroll horizontally with one visual row per logical line
+
+#### Scenario: Wrap on preserves logical line numbering
+- **WHEN** Wrap is on, as it is for prose until the reader turns it off
+- **THEN** long lines SHALL soft-wrap within available width, with each number aligned to its logical line's start, unnumbered continuation rows, and the next number aligned to the next logical line's start
+- **AND** the gutter MUST NOT renumber wrapped continuation rows
+
+#### Scenario: Source gutters remain synchronized in either Wrap mode
+- **WHEN** Source is displayed with Wrap on or off
+- **THEN** the gutter MUST NOT desynchronize from the code
+
+#### Scenario: Source text is selected or copied with either Wrap setting
+- **WHEN** the user selects or copies wrapped or unwrapped Source
+- **THEN** line numbers MUST be excluded from selection and clipboard content
+- **AND** copied source MUST preserve real file line breaks without inserting breaks at soft-wrap points
+
+#### Scenario: Markdown source view shows raw markdown text
+- **WHEN** a user views a Markdown document in single Source view
+- **THEN** the preview body shows a syntax-highlighted code block containing the file's raw text, including markup tokens (`#`, `**`, `[..](..)`, fences, etc.)
+- **AND** a line-number gutter is rendered beside the code
+
+#### Scenario: AsciiDoc source view shows raw asciidoc text
+- **WHEN** a user views an AsciiDoc document in single Source view
+- **THEN** the preview body shows a syntax-highlighted code block containing the file's raw text, including markup tokens
+- **AND** a line-number gutter is rendered beside the code
+
+#### Scenario: Whole-file source block is distinguishable
+- **WHEN** the source view is rendered for any file kind, in single Source view or in the Source pane of a split layout
+- **THEN** the whole-file source block carries a distinguishing class (or equivalent attribute) that does not appear on fenced code blocks rendered inside Markdown / AsciiDoc body content
+
+#### Scenario: Source pane in a split layout shows raw text with the line-number gutter
+- **WHEN** a user views a Markdown or AsciiDoc document in side-by-side or stacked layout
+- **THEN** the Source pane shows a code block containing the file's raw text
+- **AND** a line-number gutter is rendered beside the code
+
+#### Scenario: Wrap off scrolls long lines horizontally
+- **WHEN** Wrap is off and a source file has lines wider than the pane
+- **THEN** those lines do not wrap and the region scrolls horizontally
+- **AND** each line number aligns one-to-one with a single visual row
+
+#### Scenario: Wrap on keeps line numbers truthful to the code
+- **WHEN** Wrap is on and a source line is wide enough to wrap across multiple visual rows
+- **THEN** that line keeps its own number aligned to the start of the line
+- **AND** the continuation rows of that line carry no number
+- **AND** the following line's number aligns to where the following logical line begins (numbers do not drift or point at the wrong line)
+
+#### Scenario: Copying wrapped source excludes line numbers and soft-wrap breaks
+- **WHEN** Wrap is on and the user copies the source via the preview header's copy control
+- **THEN** the copied text contains the file's code without any line-number text
+- **AND** the copied text preserves the file's real line breaks and contains no breaks inserted at soft-wrap points
+
+#### Scenario: The file fills the card
+- **WHEN** a file is shown in Source, alone or beside Rendered
+- **THEN** its rows run edge to edge in the card, as a diff's do, without a second box around them
+- **AND** the only copy control for it is the preview header's
+
 ## ADDED Requirements
 
 ### Requirement: Changing the view keeps the reading place
@@ -215,7 +281,7 @@ While Both is the chosen view of a Markdown/AsciiDoc document, the header's view
 
 #### Scenario: Preview kind or view mode determines layout-chooser visibility
 - **WHEN** Rendered, Source or Diff is the chosen view, or a text/source document or a non-document preview (commit view, review-score view, empty state) is active
-- **THEN** the layout chooser SHALL NOT appear
+- **THEN** the layout chooser SHALL NOT appear, also when the preview's width changes, such as by Chat opening or closing
 
 #### Scenario: Both is chosen for a document
 - **WHEN** the reader chooses Both on a Markdown or AsciiDoc document in a wide preview
@@ -245,7 +311,7 @@ While Both shows a document with headings, choosing an outline entry SHALL bring
 - **THEN** the toggle is not offered and the panes scroll separately
 
 ### Requirement: Header controls keep their places
-Switching between Rendered, Both, Source and Diff SHALL leave the view chooser and the actions after it where they are in the header. What only some views can be set to (Side by side or Stacked, Link scrolling, Unified or Split, the changes, Wrap) SHALL be together in one place, the view options, in one style: below the toolbar, beside the path or, in a stacked header, in a row of its own. The title SHALL use the width the controls leave free.
+Switching between Rendered, Both, Source and Diff SHALL leave the view chooser and the actions after it where they are in the header. What only some views can be set to (Side by side or Stacked, Link scrolling, Unified or Split, the changes, Wrap) SHALL be together in one place, the view options, in one style: below the toolbar, beside the path or, in a stacked header, after the view chooser. The title SHALL use the width the controls leave free.
 
 #### Scenario: From Rendered to Source in a wide preview
 - **WHEN** the reader switches from Rendered to Source, where Wrap appears
