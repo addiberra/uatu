@@ -23,7 +23,11 @@ import { syncFileFactsStrip } from "./file-facts-strip";
 import { mountLayoutToolbar, sideBySideFits, syncLayoutChooser } from "./layout";
 import { keepDiffReading } from "../shell/split";
 import { documentDiffCache, documentViewCache, type RenderedDocument } from "./mount";
+import { previewBusy } from "./busy";
+import { shownDiff } from "./diff-navigation";
+import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
 import { refreshOutline } from "./outline";
+import { arriveInView, leaveView } from "./reading-place";
 import { setReloadNotice } from "./presented-render";
 import { extensionToLanguage, openInsteadOfEmptyDiff, showDocumentInsteadOfDiff, syncViewToggle, wrapsNow } from "./view-mode";
 import { getSelectionGeneration, setPreviewMode } from "../shell/selection";
@@ -130,6 +134,7 @@ export async function applyDiffForActiveDocument(documentId: string): Promise<vo
   // render exceed the show delay.
   const signal = loadingSignal();
   signal.start();
+  const settled = previewBusy();
   try {
     let payload = documentDiffCache.get(documentId);
     if (!payload) {
@@ -153,6 +158,7 @@ export async function applyDiffForActiveDocument(documentId: string): Promise<vo
     if (isCurrent() && await openInsteadOfEmptyDiff(documentId, payload)) return;
     await renderDiffIntoPreview(documentId, payload, isCurrent);
   } finally {
+    settled();
     // Generation-gated: only the newest invocation may settle, so a
     // superseded fetch finishing late (rapid file switching while Diff is
     // active) cannot clear the busy state for the request the user is
@@ -213,6 +219,7 @@ export async function renderDiffIntoPreview(
   // Pin previewMode to document so the header chrome (path, title, pin/follow
   // controls) keeps treating this as a document preview.
   setPreviewMode({ kind: "document" });
+  const leftView = leaveView(documentId, "diff");
 
   if (doc) {
     // The title the other views show, once one of them has loaded.
@@ -235,17 +242,12 @@ export async function renderDiffIntoPreview(
   previewElement.classList.remove("empty", "is-split", "is-split-h", "is-split-v");
   previewElement.removeAttribute("data-auto-stack");
   releasePreviewZoom();
-  // Diff view brings its own inline toolbar (Unified / Split) from the
-  // document-diff-view module; the markdown/asciidoc layout toolbar must
-  // not bleed across from a previous render of the same document.
+  // Side by side / Stacked is Both's.
   mountLayoutToolbar(false);
   refreshOutline(doc && doc.kind !== "binary" ? { id: documentId, kind: doc.kind, view: "diff" } : null);
 
   // Wrap the diff host so styles target `.uatu-diff-host` consistently
   // whether or not Pierre's Shadow DOM is in play.
-  // A click or arrow key on the style toggle rebuilds it: the focus goes to
-  // its successor.
-  const toggleFocused = previewElement.querySelector(".uatu-diff-toolbar")?.contains(document.activeElement) ?? false;
   previewElement.innerHTML = "";
   const host = document.createElement("div");
   host.className = "uatu-diff-host";
@@ -255,12 +257,8 @@ export async function renderDiffIntoPreview(
     diffStyle: appState.diffStyle,
     twoColumnsFit: sideBySideFits(),
     wrap: shownWrapped,
-    onDiffStyleChange: next => {
-      void applyDiffStyle(next);
-    },
     onShowDocument: doc && doc.kind !== "binary" ? showDocumentInsteadOfDiff : undefined,
   });
-  if (toggleFocused) host.querySelector<HTMLElement>('.uatu-diff-toolbar [aria-checked="true"]')?.focus({ preventScroll: true });
 
   // The Source / Rendered cache is cleared on every file selection, so
   // `currentRenderedPayload()` returns null while the diff view is the
@@ -271,6 +269,7 @@ export async function renderDiffIntoPreview(
   const choicePayload = doc ? renderedDocumentStubFromMeta(doc) : null;
   syncViewToggle(choicePayload);
   syncLayoutChooser(choicePayload);
+  arriveInView(documentId, leftView);
 }
 
 // One paint-cycle yield. Guarded for non-browser (unit test) environments
@@ -300,10 +299,34 @@ export function renderedDocumentStubFromMeta(meta: DocumentMeta): RenderedDocume
   };
 }
 
+// Unified / Split among the view options: offered with a diff drawn in rows,
+// where two columns fit.
+const styleControl = document.querySelector<HTMLElement>("#diff-style-control");
+
+export function syncDiffStyleControl(): void {
+  if (!styleControl) return;
+  styleControl.hidden = !shownDiff() || !sideBySideFits();
+  for (const segment of styleControl.querySelectorAll<HTMLElement>("[data-style-value]")) {
+    const chosen = segment.dataset.styleValue === appState.diffStyle;
+    segment.setAttribute("aria-checked", String(chosen));
+    segment.classList.toggle("is-active", chosen);
+  }
+  syncRadioTabStop(styleControl);
+}
+
+export function initDiffStyleControl(): void {
+  if (!styleControl) return;
+  attachRadioKeys(styleControl);
+  for (const segment of styleControl.querySelectorAll<HTMLElement>("[data-style-value]")) {
+    segment.addEventListener("click", () => void applyDiffStyle(segment.dataset.styleValue as DiffStyle));
+  }
+}
+
 export async function applyDiffStyle(next: DiffStyle): Promise<void> {
   if (appState.diffStyle === next) return;
   appState.diffStyle = next;
   writeDiffStylePreference(safeLocalStorage(), next);
+  syncDiffStyleControl();
   await rerenderActiveDiff();
 }
 
@@ -312,9 +335,8 @@ export async function applyDiffStyle(next: DiffStyle): Promise<void> {
 // drawn; a unified one only gains or loses the toggle.
 export function refitDiff(columnsChanged: boolean): void {
   if (!previewElement.querySelector(".uatu-diff-host")) return;
-  const toolbar = previewElement.querySelector<HTMLElement>(".uatu-diff-toolbar");
-  if (shownWrapped !== wrapsNow() || (toolbar && columnsChanged && appState.diffStyle === "split")) void rerenderActiveDiff();
-  else toolbar?.toggleAttribute("hidden", !sideBySideFits());
+  syncDiffStyleControl();
+  if (shownWrapped !== wrapsNow() || (shownDiff() && columnsChanged && appState.diffStyle === "split")) void rerenderActiveDiff();
 }
 
 // Re-render the active diff in place using the cached payload — no network

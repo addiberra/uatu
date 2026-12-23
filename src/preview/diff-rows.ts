@@ -7,6 +7,8 @@
 // Attributes and generated content only: the rows' text, which find, copy and
 // selection read, stays the file's.
 
+import { attachOverflowCue, syncOverflowCue } from "../shared/overflow-cue";
+
 // Read inside Pierre's shadow root (diff-view.ts passes it as unsafeCSS).
 // `content: "+" / attr(…)` shows the mark and speaks the attribute. An engine
 // without the alternative-text form drops that line and keeps the one before.
@@ -47,7 +49,23 @@ export const DIFF_ROWS_CSS = `
 :host([data-both-numbers]) [data-unified] [data-old-number]::after {
   content: attr(data-old-number);
   grid-area: 1 / 1;
-}`;
+}
+/* A line that goes on: the app's cue for it (shared/overflow-cue.ts). The
+   gutter draws it, being as tall as the rows and staying put as they scroll.
+   The scroller is a size container, so 100cqw is what is in view of it. */
+[data-code]:is([data-overflow-start], [data-overflow-end]) > [data-gutter]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 100cqw;
+  pointer-events: none;
+  background:
+    linear-gradient(to left, transparent, var(--diffs-bg)) var(--uatu-cue-from, 100%) 0 / var(--uatu-cue-start, 0px) 100% no-repeat,
+    linear-gradient(to right, transparent, var(--diffs-bg)) 100% 0 / var(--uatu-cue-end, 0px) 100% no-repeat;
+}
+[data-code][data-overflow-start] { --uatu-cue-start: 24px; }
+[data-code][data-overflow-end] { --uatu-cue-end: 24px; }`;
 
 export type DiffRow = { type: string; line: string; otherLine: string | null };
 
@@ -69,6 +87,10 @@ export function decorateDiffRows(container: HTMLElement): void {
       code.setAttribute("role", "group");
       code.setAttribute("aria-label", code.hasAttribute("data-deletions") ? "Old version" : "New version");
     }
+    const gutter = code.querySelector<HTMLElement>("[data-gutter]");
+    if (gutter) code.style.setProperty("--uatu-cue-from", `${gutter.offsetWidth}px`);
+    attachOverflowCue([code]);
+    syncOverflowCue(code);
     let last = 0;
     let old = false;
     let current = false;

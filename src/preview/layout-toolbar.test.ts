@@ -6,10 +6,10 @@ import { ensureLayoutToolbar } from "./layout-toolbar";
 
 function previewChrome() {
   const { document } = parseHTML(
-    `<html><body><div class="preview-bar"><div id="both-bar" hidden><div id="link"></div></div><div id="preview"></div></div></body></html>`,
+    `<html><body><div class="preview-bar"><div id="view-options"><div id="link"></div></div><div id="preview"></div></div></body></html>`,
   );
   const doc = document as unknown as Document;
-  const bar = doc.querySelector<HTMLElement>("#both-bar")!;
+  const bar = doc.querySelector<HTMLElement>("#view-options")!;
   const selected: ViewLayout[] = [];
   const onSelect = (next: ViewLayout) => selected.push(next);
   return { bar, selected, onSelect };
@@ -30,7 +30,7 @@ describe("ensureLayoutToolbar", () => {
     expect(toolbar).not.toBeNull();
     expect(toolbar!.getAttribute("role")).toBe("radiogroup");
     expect(bar.firstElementChild).toBe(toolbar);
-    expect(bar.hasAttribute("hidden")).toBe(false);
+    expect(toolbar!.hasAttribute("hidden")).toBe(false);
     const values = [...toolbar!.querySelectorAll("[data-layout-value]")].map(b => b.getAttribute("data-layout-value"));
     expect(values).toEqual(["split-h", "split-v"]);
     expect(checkedValues(bar)).toEqual(["split-v"]);
@@ -68,14 +68,15 @@ describe("ensureLayoutToolbar", () => {
     expect(selected).toEqual(["split-v"]);
   });
 
-  test("hiding hides the bar, and showing again updates the toolbar", () => {
+  test("hiding hides the toolbar, and showing again updates the toolbar", () => {
     const { bar, onSelect } = previewChrome();
     ensureLayoutToolbar(bar, true, "split-h", onSelect);
     ensureLayoutToolbar(bar, false, "single", onSelect);
-    expect(bar.hasAttribute("hidden")).toBe(true);
+    const toolbar = bar.querySelector(".uatu-layout-toolbar")!;
+    expect(toolbar.hasAttribute("hidden")).toBe(true);
 
     ensureLayoutToolbar(bar, true, "split-v", onSelect);
-    expect(bar.hasAttribute("hidden")).toBe(false);
+    expect(toolbar.hasAttribute("hidden")).toBe(false);
     expect(bar.querySelectorAll(".uatu-layout-toolbar")).toHaveLength(1);
     expect(checkedValues(bar)).toEqual(["split-v"]);
   });

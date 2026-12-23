@@ -18,10 +18,8 @@ const NARROW_WIDTH = 33;
 const NARROW_WIDTH_COARSE = 41;
 const TIGHT_WIDTH = 22;
 // A finger's toolbar with everything a document can bring to it. Narrower it
-// is short, and gives up what the view can do without; and where not even that
-// leaves room for a diff's controls (or, tight, for Wrap) they take a second row.
+// is short, and gives up what the view can do without.
 const FULL_TOOLBAR_COARSE = 33;
-const ONE_ROW_TOOLBAR_COARSE = 26.5;
 
 function stamp(element: HTMLElement, name: "pane" | "width" | "toolbar", value: string | null): void {
   if (value === null) delete element.dataset[name];
@@ -44,7 +42,7 @@ export function syncPreviewHeaderWidth(): void {
   const finger = coarsePointer() || uiMode() === "touch";
   const narrow = finger ? NARROW_WIDTH_COARSE : NARROW_WIDTH;
   stamp(header, "width", width >= narrow ? null : width >= TIGHT_WIDTH ? "narrow" : "tight");
-  stamp(header, "toolbar", !finger || width >= FULL_TOOLBAR_COARSE ? null : width >= ONE_ROW_TOOLBAR_COARSE ? "short" : "rows");
+  stamp(header, "toolbar", !finger || width >= FULL_TOOLBAR_COARSE ? null : "short");
   // How much of a stacked header may scroll away under its title: the rows
   // between the title and the toolbar (styles.css, .preview-heading). On the
   // root, whose scroll padding clears the header.
@@ -54,6 +52,16 @@ export function syncPreviewHeaderWidth(): void {
     const collapse = header.dataset.width ? `${Math.max(0, heading.offsetHeight - title.offsetHeight)}px` : "0px";
     const root = document.documentElement.style;
     if (root.getPropertyValue("--preview-header-collapse") !== collapse) root.setProperty("--preview-header-collapse", collapse);
+  }
+  // Stacked, the view options are a row more to clear when they are there and
+  // do not share the actions' row.
+  const options = header.querySelector<HTMLElement>(".view-options");
+  if (options) {
+    const actions = header.querySelector<HTMLElement>("#preview-action-bar");
+    const shared = actions !== null && actions.offsetTop < options.offsetTop + options.offsetHeight && options.offsetTop < actions.offsetTop + actions.offsetHeight;
+    const row = header.dataset.width && options.offsetHeight && !shared ? `${options.offsetHeight + parseFloat(getComputedStyle(header).rowGap || "0")}px` : "0px";
+    const root = document.documentElement.style;
+    if (root.getPropertyValue("--preview-options-row") !== row) root.setProperty("--preview-options-row", row);
   }
 }
 

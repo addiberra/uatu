@@ -5,6 +5,7 @@
 // `engine.ts`). Pointing the same bar at the preview and at the terminal is
 // what keeps ⌘F feeling like one feature rather than two that share a key.
 
+import { leadToMatch } from "../preview/both-panes";
 import { appState } from "../shell/state";
 import { materializeChatActivity, revealChatMatch } from "../chat/timeline-renderer";
 import { findDocument } from "../shared/types";
@@ -74,7 +75,7 @@ const previewFindSlot: HTMLElement = previewFindSlotMaybe;
 // enough that the counter still feels live.
 const SEARCH_DEBOUNCE_MS = 120;
 
-const previewEngine = createPreviewEngine(previewElement, previewShellElement, previewFindSlot);
+const previewEngine = createPreviewEngine(previewElement, previewShellElement, previewFindSlot, { prepareReveal: leadToMatch });
 function chatTarget(): HTMLElement {
   const floating = currentFloatingShellOutput();
   if (floating) return floating.owner.element;

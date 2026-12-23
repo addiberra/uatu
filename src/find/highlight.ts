@@ -159,6 +159,28 @@ export function revealRangeDelta(range: Range, container: HTMLElement): number |
   return rect.top - topLimit - (usable - rect.height) * REVEAL_BIAS;
 }
 
+// Room kept beside a match that was past the edge of its block.
+const SIDE_ROOM_PX = 48;
+
+// A line that is not wrapped goes on past the edge of its block, and a match
+// there is no more in view for its line being so. Every box between the match
+// and `container` that scrolls sideways is moved to it.
+function revealSideways(range: Range, container: HTMLElement): void {
+  let node: Node | null = range.startContainer;
+  while (node && node !== container) {
+    if (node instanceof HTMLElement && node.scrollWidth > node.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(node).overflowX)) {
+      const match = range.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      const [left, right] = [box.left + node.clientLeft, box.left + node.clientLeft + node.clientWidth];
+      // Back at the line's start (its number is there) where the match shows.
+      if (match.right + node.scrollLeft <= right - SIDE_ROOM_PX / 2) node.scrollLeft = 0;
+      else if (match.right > right) node.scrollLeft += Math.min(match.right - right + SIDE_ROOM_PX, match.left - left);
+      else if (match.left < left) node.scrollLeft -= left - match.left + SIDE_ROOM_PX;
+    }
+    node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+  }
+}
+
 // Scroll `container` so `range` is comfortably in view, and do nothing when it
 // already is. Ranges have no `scrollIntoView`, and scrolling the nearest
 // element instead would land on the top of a long code block rather than on
@@ -169,6 +191,7 @@ export function revealRangeDelta(range: Range, container: HTMLElement): number |
 // unconditionally, which is right on desktop and a silent no-op in touch mode
 // and the ≤900px stacked layout, where the page scrolls instead (#181).
 export function revealRange(range: Range, container: HTMLElement): void {
+  revealSideways(range, container);
   const delta = revealRangeDelta(range, container);
   if (delta === null || delta === 0) {
     return;

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { blockSpans, headingLines } from "./source-map";
+import { blockLines, blockSpans, headingLines } from "./source-map";
 
 const lines = (text: string) => text.split("\n");
 
@@ -30,6 +30,26 @@ describe("headingLines", () => {
     const source = lines("= Guide\n\n----\n== Not one\n----\n\n== {product} start\n\n=== Deep");
     const headings = [{ level: 1, text: "Guide" }, { level: 2, text: "Uatu start" }, { level: 3, text: "Deep" }];
     expect(headingLines("asciidoc", source, headings)).toEqual([1, 7, 9]);
+  });
+});
+
+describe("blockLines", () => {
+  const block = (text: string, level: number | null = null) => ({ level, text });
+
+  test("paragraphs, items, table rows and code go by their first words", () => {
+    const source = lines("# Guide\n\nThe **gateway** reads [its file](x.md)\nand starts.\n\n1. First step\n2. Second step\n\n| a | b |\n| - | - |\n| one | two |\n\n```sh\nbun run dev\n```");
+    const blocks = [block("Guide", 1), block("The gateway reads its file\nand starts."), block("First step"), block("Second step"), block("a\nb"), block("one\ntwo"), block("bun run dev\n")];
+    expect(blockLines("markdown", source, blocks)).toEqual([1, 3, 6, 7, 9, 11, 14]);
+  });
+
+  test("the same words in another section are not taken for a block that is not found", () => {
+    const source = lines("## One\n\ntext\n\n## Two\n\nSee below.");
+    expect(blockLines("markdown", source, [block("One", 2), block("See below."), block("Two", 2), block("See below.")])).toEqual([1, null, 5, 7]);
+  });
+
+  test("AsciiDoc items keep their order when they repeat", () => {
+    const source = lines("== List\n\n* same\n* same\n** deeper item");
+    expect(blockLines("asciidoc", source, [block("List", 2), block("same"), block("same"), block("deeper item")])).toEqual([1, 3, 4, 5]);
   });
 });
 

@@ -3,12 +3,13 @@
 
 import { shortcutsHeld } from "../shared/shortcut-hold";
 import { previewScrollRoot, scrollportRect } from "../shell/preview-scroll-root";
-import { groupChanges, stepChange } from "./diff-changes";
+import { groupChanges, stepChange, type Span } from "./diff-changes";
 
 const navigationMaybe = document.querySelector<HTMLElement>("#diff-navigation");
 const previousMaybe = document.querySelector<HTMLButtonElement>("#diff-previous-change");
 const nextMaybe = document.querySelector<HTMLButtonElement>("#diff-next-change");
 const statusMaybe = document.querySelector<HTMLElement>("#diff-change-status");
+const count = document.querySelector<HTMLElement>("#diff-change-count");
 
 if (!navigationMaybe || !previousMaybe || !nextMaybe || !statusMaybe) {
   throw new Error("uatu UI failed to initialize (preview/diff-navigation)");
@@ -25,9 +26,10 @@ const LEAD_PX = 56;
 // Near the end of a file a change cannot reach the line it is jumped to, and
 // the next step would find it again. While nothing has scrolled since the last
 // jump, a step counts from that change instead.
-let lastJump: { host: Element; scrollTop: number; index: number } | null = null;
+let lastJump: { host: Element; scrollTop: number; index: number; total: number } | null = null;
 
-function shownDiff(): HTMLElement | null {
+/** The diff on screen, where it is drawn in rows. */
+export function shownDiff(): HTMLElement | null {
   return document.querySelector<HTMLElement>("#preview .uatu-diff-body diffs-container");
 }
 
@@ -36,13 +38,26 @@ function shownDiff(): HTMLElement | null {
 export function syncDiffNavigation(documentShown: boolean): void {
   navigation.hidden = !documentShown || !shownDiff()?.shadowRoot?.querySelector("[data-line][data-line-type^=change-]");
   status.textContent = "";
+  lastJump = null;
+  showCount(navigation.hidden ? 0 : shownChanges().length);
+}
+
+// Between the buttons: how many changes there are, and which one the reader
+// was taken to for as long as they stay there.
+function showCount(total: number, index: number | null = null): void {
+  if (!count) return;
+  count.textContent = total === 0 ? "" : index === null ? `${total} ${total === 1 ? "change" : "changes"}` : `${index + 1} of ${total}`;
+}
+
+function shownChanges(): Span[] {
+  const rows = shownDiff()?.shadowRoot?.querySelectorAll<HTMLElement>("[data-line][data-line-type^=change-]") ?? [];
+  return groupChanges([...rows].map(row => row.getBoundingClientRect()));
 }
 
 function goToChange(direction: 1 | -1): void {
   const host = shownDiff();
-  if (!host?.shadowRoot) return;
-  const rows = [...host.shadowRoot.querySelectorAll<HTMLElement>("[data-line][data-line-type^=change-]")];
-  const changes = groupChanges(rows.map(row => row.getBoundingClientRect()));
+  if (!host) return;
+  const changes = shownChanges();
   if (changes.length === 0) return;
   const root = previewScrollRoot();
   const header = document.querySelector<HTMLElement>(".preview-header")?.getBoundingClientRect().bottom ?? 0;
@@ -51,13 +66,19 @@ function goToChange(direction: 1 | -1): void {
     ? (lastJump.index + direction + changes.length) % changes.length
     : stepChange(changes, line, direction);
   root.scrollTop += changes[index]!.top - line;
-  lastJump = { host, scrollTop: root.scrollTop, index };
+  lastJump = { host, scrollTop: root.scrollTop, index, total: changes.length };
+  showCount(changes.length, index);
   status.textContent = `Change ${index + 1} of ${changes.length}`;
 }
 
 export function initDiffNavigation(): void {
   previousButton.addEventListener("click", () => goToChange(-1));
   nextButton.addEventListener("click", () => goToChange(1));
+  document.addEventListener("scroll", () => {
+    if (!lastJump || Math.abs(lastJump.scrollTop - previewScrollRoot().scrollTop) < 2) return;
+    showCount(lastJump.total);
+    lastJump = null;
+  }, { capture: true, passive: true });
   document.addEventListener("keydown", event => {
     if (event.key !== "F7" || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
     // The terminal's own programs read F7.

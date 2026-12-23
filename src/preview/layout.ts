@@ -16,33 +16,34 @@ import { applyDocumentPayload, documentViewCache, loadDocument, type RenderedDoc
 import { refitWrap, syncViewToggle } from "./view-mode";
 import { refitDiff } from "./diff";
 import { NARROW_PANE } from "../shell/preview-header-width";
+import { fitPanes } from "./both-panes";
 import { ensureLayoutToolbar, shownLayout, syncLayoutToolbar } from "./layout-toolbar";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
 const previewShellElementMaybe = document.querySelector<HTMLElement>(".preview-shell");
-const bothBarElementMaybe = document.querySelector<HTMLElement>("#both-bar");
+const viewOptionsElementMaybe = document.querySelector<HTMLElement>("#view-options");
 
-if (!previewElementMaybe || !previewShellElementMaybe || !bothBarElementMaybe) {
+if (!previewElementMaybe || !previewShellElementMaybe || !viewOptionsElementMaybe) {
   throw new Error("uatu UI failed to initialize (preview/layout)");
 }
 
 const previewElement: HTMLElement = previewElementMaybe;
 const previewShellElement: HTMLElement = previewShellElementMaybe;
-const bothBarElement: HTMLElement = bothBarElementMaybe;
+const viewOptionsElement: HTMLElement = viewOptionsElementMaybe;
 
-// The layout chooser lives inline above `#preview` (see `mountLayoutToolbar`),
-// so there's no header element to keep in sync — its active segment is
+// The layout chooser is one of the view options (see `mountLayoutToolbar`),
+// so there's nothing else to keep in sync — its active segment is
 // refreshed on every render to reflect `appState.viewLayout`. The function is
 // kept as a no-op so existing call sites stay valid.
 export function syncLayoutChooser(_payload: RenderedDocument | null): void {
   // Intentional no-op: layout toolbar is rendered as part of #preview.
 }
 
-// Show Both's bar above #preview, or hide it, with its active segment matching
+// Show the arrangement chooser in the header's view options, or hide it, with its active segment matching
 // `appState.viewLayout`. An existing toolbar is updated in place rather than
 // rebuilt, so a render landing mid-click can't swallow the click.
 export function mountLayoutToolbar(show: boolean): void {
-  ensureLayoutToolbar(bothBarElement, show && appState.viewLayout !== "single", appState.viewLayout, applyViewLayout, sideBySideFits());
+  ensureLayoutToolbar(viewOptionsElement, show && appState.viewLayout !== "single", appState.viewLayout, applyViewLayout, sideBySideFits());
 }
 
 /** The arrangement Both opens in: the last one chosen. */
@@ -188,6 +189,8 @@ export function attachSplitResizer(resizer: HTMLElement): void {
 // font. A short window gives a little: stacked, neither would show much. Narrower (a phone, or a preview squeezed
 // between the sidebar, the outline and Chat) a stored side-by-side renders
 // stacked and a stored split diff unified; the stored preferences are unchanged.
+// Beside an open outline the reader has chosen to give width away: there the
+// shorter measure holds too.
 const MIN_TWO_COLUMNS_REM = 50;
 const MIN_TWO_COLUMNS_SHORT_REM = 44;
 const SHORT_WINDOW_REM = 40;
@@ -208,11 +211,12 @@ function measureColumns(): void {
   // 0 is a hidden Preview tab, not a narrow one.
   if (!(outer > 0)) return;
   const style = getComputedStyle(previewShellElement);
-  const gutter = previewShellElement.classList.contains("is-outline-docked")
+  const docked = previewShellElement.classList.contains("is-outline-docked");
+  const gutter = docked
     ? parseFloat(previewShellElement.style.getPropertyValue("--outline-gutter")) || 0 : 0;
   const width = outer - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - gutter;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  twoColumnsFit = width >= (window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM) * rem;
+  twoColumnsFit = width >= (docked || window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM) * rem;
   narrowPane = outer <= NARROW_PANE;
 }
 
@@ -222,16 +226,18 @@ export function previewIsNarrow(): boolean {
 }
 
 export function applyAutoStackIfNeeded(): void {
-  if (!previewElement.classList.contains("is-split") || appState.viewLayout !== "split-h") {
-    previewElement.removeAttribute("data-auto-stack");
-    return;
-  }
-  if (sideBySideFits()) {
-    previewElement.removeAttribute("data-auto-stack");
+  const split = previewElement.classList.contains("is-split");
+  if (split && appState.viewLayout === "split-h") {
+    if (sideBySideFits()) previewElement.removeAttribute("data-auto-stack");
+    else previewElement.setAttribute("data-auto-stack", "true");
+    applySplitRatioToDom();
   } else {
-    previewElement.setAttribute("data-auto-stack", "true");
+    previewElement.removeAttribute("data-auto-stack");
   }
-  applySplitRatioToDom();
+  // Stacked, each pane needs its least height. The preview's own box says what
+  // there is: it is the same with one pane in it as with two.
+  const height = previewElement.clientHeight;
+  fitPanes(!split || height === 0 || shownLayout(appState.viewLayout, sideBySideFits()) !== "split-v" || height >= 2 * MIN_PANE_SIZE);
 }
 
 // Install once at boot: a ResizeObserver on the preview body that applies the
@@ -250,4 +256,7 @@ export function attachAutoStackObserver(): void {
   };
   const observer = new ResizeObserver(refit);
   observer.observe(previewElement);
+  // The outline takes its room beside one pane or the whole preview, which the
+  // preview's own box does not always show.
+  new MutationObserver(refit).observe(previewShellElement, { attributes: true, attributeFilter: ["class", "style"] });
 }

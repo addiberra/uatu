@@ -72,6 +72,14 @@ export function previewScrollRoot(): HTMLElement {
   );
 }
 
+// The element that scrolls `node`, which is in the preview. In Both each pane
+// scrolls its own, and only the rendered one is what scrolls "the preview".
+export function previewScrollRootOf(node: Node): HTMLElement {
+  const element = node.nodeType === 1 ? node as Element : node.parentElement;
+  const pane = element?.closest<HTMLElement>(".preview-pane");
+  return pane && isScrollContainer(pane) ? pane : previewScrollRoot();
+}
+
 // Where to listen for that element's scroll events.
 //
 // Not the same thing as the element. When the viewport scroller scrolls, the
