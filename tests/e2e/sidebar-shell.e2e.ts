@@ -206,6 +206,8 @@ test.describe("an iPhone Duo", () => {
           return wrong;
         });
         expect(small).toEqual([]);
+        // The word beside the connection's dot is whole.
+        expect(await page.locator("#connection-state .connection-label").evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true);
         if (!terminal) return;
         await page.locator("#touch-tab-terminal").click();
         const keys = page.locator(".terminal-keybar-keys");

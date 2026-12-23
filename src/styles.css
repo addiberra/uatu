@@ -880,6 +880,8 @@ html.uatu-desktop-host
 
 .sidebar-header {
   display: flex;
+  /* With larger text the buttons go under the name instead of over it. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -891,7 +893,7 @@ html.uatu-desktop-host
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 8rem;
 }
 
 .brand-logo {
@@ -12082,7 +12084,8 @@ html[data-ui-mode="touch"] .connection-state { overflow: hidden; }
 html[data-ui-mode="touch"] .connection-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-ui-mode="touch"] :is(.brand-wordmark, .build-badge) { display: none; }
 html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
-@media (max-width: 430px) {
+/* A phone, and a folded iPhone Duo: the connection's word is whole. */
+@media (max-width: 640px) {
   html[data-ui-mode="touch"] .sidebar { --sidebar-inset: 0.75rem; }
   html[data-ui-mode="touch"] .sidebar-top,
   html[data-ui-mode="touch"] .sidebar-quick { gap: 0.15rem; }
