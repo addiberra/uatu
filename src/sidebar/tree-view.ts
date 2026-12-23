@@ -41,6 +41,7 @@ const TREE_TEXT_COLORS: Record<ColorScheme, Record<string, string>> = {
     "--trees-git-renamed-color-override": "#835f00",
     "--trees-git-deleted-color-override": "#c4122b",
     "--uatu-tree-meta-color": "#5f5f64",
+    "--trees-selected-fg-override": "#4a4a4f",
   },
   dark: {
     "--trees-git-modified-color-override": "",
@@ -49,6 +50,7 @@ const TREE_TEXT_COLORS: Record<ColorScheme, Record<string, string>> = {
     "--trees-git-renamed-color-override": "",
     "--trees-git-deleted-color-override": "",
     "--uatu-tree-meta-color": "#a0a0a6",
+    "--trees-selected-fg-override": "",
   },
 };
 
@@ -637,6 +639,32 @@ export class TreeView {
       this.syncDocumentSelection(this.requestedDocumentId, this.currentSelectedPath, false);
     });
     return true;
+  }
+
+  isFilterMember(doc: DocumentMeta): boolean {
+    return !this.filter || Boolean(this.filter.allowedByRoot.get(doc.rootId)?.has(doc.relativePath));
+  }
+
+  // Whether the rows shown include the open file only because it is open:
+  // Changed is on and the file has not changed.
+  hasUnchangedSelectionListed(): boolean {
+    const path = this.followOverridePath;
+    const doc = path === null ? undefined : this.documentsByPath.get(path);
+    return Boolean(this.filter && doc && this.renderedPaths.has(path!) && !this.isFilterMember(doc)
+      && (!this.query || matchesFileQuery(path!, this.query)));
+  }
+
+  // Moves keyboard focus to a listed file's row, scrolling it into the
+  // virtualized list first.
+  focusDocument(documentId: string): void {
+    const path = this.pathForDocumentId(documentId);
+    if (path === null || !this.tree) return;
+    this.tree.scrollToPath(path, { focus: true });
+    this.tree.focusPath(path);
+    const focusRow = () => this.container.shadowRoot
+      ?.querySelector<HTMLElement>(`[data-type="item"][data-item-path="${CSS.escape(path)}"]:not([data-file-tree-sticky-row])`)
+      ?.focus({ preventScroll: true });
+    requestAnimationFrame(() => requestAnimationFrame(focusRow));
   }
 
   hasFilterMembers(): boolean {

@@ -126,14 +126,16 @@ for (const engine of ["chromium", "webkit"] as const) {
     await browser.close();
   });
 
-  test(`${engine}: Changed query counts eligible files and the temporary active inclusion`, async ({ launchBrowser, serverPort, request }) => {
+  test(`${engine}: Changed query counts changed files only, not the temporary active inclusion`, async ({ launchBrowser, serverPort, request }) => {
     const browser = await launchBrowser(engine);
     const page = await browser.newPage({ baseURL: `http://127.0.0.1:${serverPort}` });
     await boot(page, request, true);
     await page.locator("#files-query").fill("setup.md");
     await treeRow(page, "guides/setup.md").click();
     await page.locator("#files-pane-filter-changed").click();
-    await expect(page.locator("#document-count")).toHaveText("1");
+    // setup.md has not changed: it stays listed because it is open.
+    await expect(page.locator("#document-count")).toHaveText("0");
+    await expect(page.locator("#tree-empty-message")).toContainText("No changed files match “setup.md”.");
     await expect(treeRow(page, "guides/setup.md")).toBeVisible();
     await page.locator("#files-query").fill("not-a-file");
     await expect(page.locator("#document-count")).toHaveAttribute("aria-label", "0 files");
@@ -203,7 +205,7 @@ for (const engine of ["chromium", "webkit"] as const) {
     await expect(page.locator('#tree [title^="Latest write."]')).toHaveText("◷");
     await page.locator("#files-query").fill("does not exist");
     await expect(page.locator("#document-count")).toHaveText("0");
-    await expect(page.locator("#tree-empty-message")).toHaveText("No matching files.");
+    await expect(page.locator("#tree-empty-message")).toHaveText("No files match “does not exist”.");
     await page.locator("#files-query-clear").click();
     expect(requests).toEqual([]);
     await browser.close();

@@ -8,7 +8,7 @@ They are not security isolation.
 ## Create from the workspace switcher
 
 1. Open the workspace switcher: the chip above the file tree, or the last
-   button in the touch tab bar.
+   button in the touch tab bar. Both show the workspace name with its branch.
 2. Select **+ New** in the **Checkouts** heading. It belongs to the current
    workspace's repository.
 3. Choose **New branch / worktree**, **Existing branch**, or **Register

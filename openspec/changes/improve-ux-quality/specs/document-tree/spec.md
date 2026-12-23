@@ -1,0 +1,34 @@
+## MODIFIED Requirements
+
+### Requirement: Display sidebar file count breakdown
+The sidebar SHALL display one quiet count of eligible file entries in the selected All, Recent, or Changed view after visibility, filename/path, and media-type filtering. Its accessible name SHALL identify it as a file/result count.
+
+#### Scenario: File count measures eligible entries rather than visible rows or subcounts
+- **WHEN** the sidebar count is computed
+- **THEN** it SHALL include eligible entries outside the viewport and exclude directories; All SHALL count files regardless of collapsed folders
+- **AND** Changed SHALL count changed files only, not an unchanged file listed because it is open
+- **AND** the count MUST NOT display binary subcounts, hidden counts, or N-of-M wording
+
+#### Scenario: Counter shows only the total when the tree is uniform
+- **WHEN** All contains three eligible text files
+- **THEN** the quiet count is 3 and its accessible label identifies three files
+
+#### Scenario: Counter surfaces the binary subcount
+- **WHEN** All contains a mix of text and binary files
+- **THEN** the count includes all eligible files without a binary subcount
+
+#### Scenario: Counter never includes a hidden segment
+- **WHEN** exposure or visibility rules omit files
+- **THEN** the count reflects the eligible set and has no hidden segment
+
+#### Scenario: Counter shows `N of M` form under the Changed filter
+- **WHEN** Changed contains 12 eligible entries in a workspace with 1,840 indexed entries
+- **THEN** the quiet count is 12 rather than 12 of 1,840
+
+#### Scenario: Binary subcount under filter reflects the visible binary count
+- **WHEN** two of Changed's 12 eligible files are binary
+- **THEN** the quiet count remains 12 with no separate binary statistic
+
+#### Scenario: Collapsed folders do not shrink the count
+- **WHEN** All contains 128 eligible files and most containing directories are collapsed
+- **THEN** the count remains 128 rather than counting mounted rows

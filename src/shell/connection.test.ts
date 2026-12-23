@@ -128,7 +128,7 @@ if (process.env[CHILD_PROCESS_FLAG] !== "1") {
       h.channel.confirm(h.channel.currentGeneration());
       expect(readIndicator()).toMatchObject({
         label: "Connected",
-        title: "Connected to the uatu backend",
+        title: "Connected to the UatuCode backend",
         live: true,
         reconnecting: false,
       });
@@ -143,7 +143,7 @@ if (process.env[CHILD_PROCESS_FLAG] !== "1") {
       h.sources.at(-1)!.fail();
       expect(readIndicator()).toMatchObject({
         label: "Reconnecting",
-        title: "Reconnecting to the uatu backend",
+        title: "Reconnecting to the UatuCode backend",
         reconnecting: true,
         live: false,
       });
@@ -207,9 +207,9 @@ if (process.env[CHILD_PROCESS_FLAG] !== "1") {
       h.sources.at(-1)!.fail();
 
       expect(readIndicator().label).toBe("Reconnecting");
-      expect(indicator.getAttribute("aria-label")).toBe("Reconnect to the uatu backend");
+      expect(indicator.getAttribute("aria-label")).toBe("Reconnect to the UatuCode backend");
       // The title still names the state — it is what hover is for.
-      expect(indicator.getAttribute("title")).toBe("Reconnecting to the uatu backend");
+      expect(indicator.getAttribute("title")).toBe("Reconnecting to the UatuCode backend");
     });
 
     test("is inert while the connection is confirmed live", () => {
@@ -323,7 +323,7 @@ if (process.env[CHILD_PROCESS_FLAG] !== "1") {
       // is back until state is applied.
       setCurrentSessionRunning(true);
       expect(readIndicator()).toMatchObject({ label: "Reconnecting", stopped: false, reconnecting: true });
-      expect(indicator.getAttribute("aria-label")).toBe("Reconnect to the uatu backend");
+      expect(indicator.getAttribute("aria-label")).toBe("Reconnect to the UatuCode backend");
       h.channel.confirm(h.channel.currentGeneration());
       expect(readIndicator()).toMatchObject({ label: "Connected", live: true });
     });
@@ -457,7 +457,7 @@ if (process.env[CHILD_PROCESS_FLAG] !== "1") {
       expect(indicator.classList.contains("is-attempting")).toBe(false);
       expect(indicator.hasAttribute("aria-busy")).toBe(false);
       expect(readIndicator().label).toBe("Reconnecting");
-      expect(indicator.getAttribute("aria-label")).toBe("Reconnect to the uatu backend");
+      expect(indicator.getAttribute("aria-label")).toBe("Reconnect to the UatuCode backend");
       expect(h.reloads()).toBe(0);
     });
 

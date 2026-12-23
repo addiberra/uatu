@@ -70,7 +70,8 @@ export type PaneState = Record<PaneId, { visible: boolean; collapsed: boolean; h
 
 function defaultPaneState(): PaneState {
   return {
-    "change-overview": { visible: true, collapsed: false, height: 210 },
+    // No fixed height: the pane takes what its content needs.
+    "change-overview": { visible: true, collapsed: false, height: null },
     // Hidden by default: search is opened on demand by ⇧⌘F, and a pane that
     // is empty until you ask it something should not take room from the tree.
     search: { visible: false, collapsed: false, height: 260 },

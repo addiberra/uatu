@@ -37,7 +37,6 @@ export type SwitcherHubFacts = {
   repository: string | null;
   // The checkout's name: its branch, or a plain workspace's display name.
   name: string;
-  branchLike: boolean;
   // What the Hub's list says about the current session; null when unknown.
   running: boolean | null;
   // Whether the chip's liveness dot shows the session live.
@@ -183,16 +182,15 @@ function renderChrome(): void {
   if (!facts) return;
   const spoken = switcherSpokenName({ repository: facts.repository, name: facts.name, badge: facts.badgeLabel, stopped: facts.running === false });
 
+  // Every face says which workspace this is, then its branch: the repository
+  // and the branch inside a repository family, a plain workspace's own name
+  // outside one.
+  const workspace = facts.repository ?? facts.name;
+  const branch = facts.repository ? facts.name : null;
+
   if (toggle) {
     const label = $<HTMLElement>("#hub-current");
-    if (label) {
-      if (facts.branchLike) {
-        const span = label.querySelector(".hub-toggle-branch") ?? document.createElement("span");
-        span.className = "hub-toggle-branch";
-        span.textContent = facts.name;
-        if (label.firstChild !== span || label.childNodes.length !== 1) label.replaceChildren(span);
-      } else if (label.textContent !== facts.name || label.children.length) label.textContent = facts.name;
-    }
+    if (label) paintNames(label, workspace, branch);
     const dot = toggle.querySelector<HTMLElement>(".indicator-dot");
     if (dot) dot.className = facts.live ? "indicator-dot is-live" : "indicator-dot";
     paintFace(toggle, facts, spoken, true);
@@ -201,13 +199,38 @@ function renderChrome(): void {
   if (button) {
     const name = button.querySelector<HTMLElement>(".touch-switcher-name");
     if (name) {
-      name.textContent = middleTruncate(facts.name, 18);
-      name.title = facts.name;
+      name.textContent = middleTruncate(workspace, 16);
+      name.title = workspace;
+    }
+    const detail = button.querySelector<HTMLElement>(".touch-switcher-branch");
+    if (detail) {
+      detail.hidden = branch === null;
+      detail.textContent = branch === null ? "" : middleTruncate(branch, 18);
+      detail.title = branch ?? "";
     }
     paintFace(button, facts, spoken, false);
   }
 
   if (rail) paintFace(rail, facts, spoken, true);
+}
+
+// The chip's two labels, each cut on its own when space runs out.
+function paintNames(label: HTMLElement, workspace: string, branch: string | null): void {
+  const part = (className: string, text: string | null) => {
+    let span = label.querySelector<HTMLElement>(`.${className}`);
+    if (text === null) {
+      span?.remove();
+      return;
+    }
+    if (!span) {
+      span = document.createElement("span");
+      span.className = className;
+      label.appendChild(span);
+    }
+    if (span.textContent !== text) span.textContent = text;
+  };
+  part("hub-toggle-name", workspace);
+  part("hub-toggle-branch", branch);
 }
 
 // What every switcher face (the desktop chip, the touch button, the rail's
@@ -435,6 +458,7 @@ function wirePanel(panel: HTMLElement): void {
   const search = panel.querySelector<HTMLInputElement>("#switcher-search");
   search?.addEventListener("input", () => {
     state.query = search.value;
+    state.active = null;
     renderPanel();
   });
   search?.addEventListener("keydown", event => {
@@ -462,6 +486,8 @@ function paintActive(): void {
   const search = $<HTMLInputElement>("#switcher-search");
   const options = visibleOptions();
   if (state.active !== null && !options.some(option => option.id === state.active)) state.active = null;
+  // While searching, the first match is preselected, so Enter opens it.
+  if (state.query.trim() !== "") state.active ??= options[0]?.id ?? null;
   for (const option of document.querySelectorAll<HTMLElement>("#switcher-checkouts [role=option]")) {
     const active = option.id === state.active;
     if (option.getAttribute("aria-selected") !== String(active)) option.setAttribute("aria-selected", String(active));

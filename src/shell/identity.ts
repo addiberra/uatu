@@ -45,13 +45,27 @@ export function identityHue(roots: RootGroup[]): number {
 }
 
 export function pageTitle(label: string | null): string {
-  return label === null ? "uatu" : `${label} — uatu`;
+  return label === null ? "UatuCode" : `${label} — UatuCode`;
 }
 
 // Fixed saturation/lightness keep every hue legible on light and dark tab
 // strips; only the hue varies per project.
 export function identityColor(hue: number): string {
   return `hsl(${hue}, 60%, 45%)`;
+}
+
+// White or black, whichever reads better on identityColor(hue). Yellow to cyan
+// hues are too light for white; with the two extremes to choose from, every
+// hue keeps at least 4.5:1.
+export function identityTextColor(hue: number): string {
+  const channel = (n: number) => {
+    // hsl(hue, 60%, 45%) → sRGB (CSS Color 4), then linear light.
+    const k = (n + hue / 30) % 12;
+    const value = 0.45 - 0.6 * 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(8) + 0.0722 * channel(4);
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? "#ffffff" : "#000000";
 }
 
 // Rounded square + the label's first character: color alone fails for
@@ -62,7 +76,7 @@ export function faviconSvg(label: string, hue: number): string {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
     `<rect width="64" height="64" rx="14" fill="${identityColor(hue)}"/>` +
     `<text x="32" y="34" dominant-baseline="central" text-anchor="middle" ` +
-    `font-family="system-ui, sans-serif" font-size="38" font-weight="700" fill="#ffffff">` +
+    `font-family="system-ui, sans-serif" font-size="38" font-weight="700" fill="${identityTextColor(hue)}">` +
     initial +
     `</text></svg>`
   );

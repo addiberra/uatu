@@ -11,7 +11,7 @@ import {
   filterEmptyStateCopy,
   renderChangeOverview,
 } from "./change-overview";
-import { filesQuery, syncFilesPaneFilterControl } from "./files-filter";
+import { applyFilesPaneFilter, filesQuery, syncFilesPaneFilterControl } from "./files-filter";
 import { renderGitLog } from "./git-log";
 import {
   renderPanelsMenu,
@@ -88,16 +88,68 @@ function syncFilesPresentation(): void {
   recentElement.hidden = !recent;
   if (recent) recentView.update(entries, appState.selectedId);
   const filterEmpty = appState.filesPaneFilter === "changed" && !view.hasFilterMembers();
-  const count = recent ? entries.length : filterEmpty ? 0 : view.getVisibleLeafCount();
+  const listed = recent ? entries.length : filterEmpty ? 0 : view.getVisibleLeafCount();
+  // Changed also lists the open file when it has not changed, so the reader
+  // does not lose it; that row is no changed file and is not counted.
+  const count = !recent && !filterEmpty && view.hasUnchangedSelectionListed() ? listed - 1 : listed;
   setResultCount(count);
   // The count is files only; unlisted ignored folder rows still need a tree.
   const folderRows = !recent && !filterEmpty && view.hasVisibleFolderRows();
-  treeElement.hidden = recent || count === 0 && !folderRows;
+  treeElement.hidden = recent || listed === 0 && !folderRows;
   treeEmptyMessageElement.hidden = count > 0 || folderRows;
-  if (count === 0 && !folderRows) treeEmptyMessageElement.textContent = filesQuery ? "No matching files."
+  if (count === 0 && !folderRows) showEmptyMessage(filesQuery ? emptyQueryCopy(filesQuery)
     : filterEmpty ? filterEmptyStateCopy(appState.repositories)
     : appState.discovery.status === "ready" ? "No files found in the watched roots."
-    : appState.discovery.status === "error" ? `Indexing failed: ${appState.discovery.message ?? "Unavailable"}` : "Indexing files…";
+    : appState.discovery.status === "error" ? `Indexing failed: ${appState.discovery.message ?? "Unavailable"}` : "Indexing files…",
+    Boolean(filesQuery) && appState.filesPaneFilter === "changed");
+}
+
+// Says what the filter searched: only the changed files under Changed.
+function emptyQueryCopy(query: string): string {
+  return appState.filesPaneFilter === "changed" ? `No changed files match “${query}”.` : `No files match “${query}”.`;
+}
+
+// The message is a live region of the pane: rewritten only when it changes.
+function showEmptyMessage(text: string, offerAll: boolean): void {
+  const signature = `${offerAll}:${text}`;
+  if (treeEmptyMessageElement.dataset.message === signature) return;
+  treeEmptyMessageElement.dataset.message = signature;
+  treeEmptyMessageElement.textContent = text;
+  if (!offerAll) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "tree-empty-action";
+  button.textContent = "Search all files";
+  button.addEventListener("click", () => {
+    applyFilesPaneFilter("all");
+    document.querySelector<HTMLInputElement>("#files-query")?.focus();
+  });
+  treeEmptyMessageElement.append(" ", button);
+}
+
+// ArrowDown and Enter from the filename filter: the first match in the order
+// the view lists them.
+export function focusFirstFileMatch(): void {
+  if (appState.filesPaneFilter === "recent") {
+    recentElement.querySelector<HTMLButtonElement>(".recent-file-open")?.focus();
+    return;
+  }
+  const first = firstFileMatch();
+  if (first) ensureTreeView().focusDocument(first.id);
+}
+
+export function openFirstFileMatch(): void {
+  const first = firstFileMatch();
+  if (first) applyUserRowClick(first.id);
+}
+
+function firstFileMatch() {
+  const documents = currentAuditionDocuments();
+  const view = ensureTreeView();
+  // The unchanged open file Changed keeps listed is not a match.
+  return appState.filesPaneFilter === "changed"
+    ? documents.find(doc => view.isFilterMember(doc))
+    : documents[0];
 }
 
 const SIDEBAR_COLLAPSED_KEY = "uatu:sidebar-collapsed";
@@ -146,7 +198,10 @@ export function renderSidebarPatch(patch: DocumentPatch): void {
   }
   syncFilesPresentation();
   documentCountElement.title = appState.discovery.status === "ready" ? "" : appState.discovery.message ?? "Indexing files…";
-  if (patch.repositories || patch.repositoryState) renderChangeOverview();
+  if (patch.repositories || patch.repositoryState) {
+    renderChangeOverview();
+    schedulePaneHeightNormalization();
+  }
   if (patch.repositories) {
     renderGitLog(); syncFilesPaneFilterControl();
     view.setGitStatus(collectGitStatusEntries(appState.repositories));

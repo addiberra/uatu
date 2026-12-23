@@ -80,15 +80,15 @@ function syncConnectionDisplay() {
     action = "Start the workspace session";
   } else if (state === "reconnecting") {
     label = "Reconnecting";
-    title = "Reconnecting to the uatu backend";
-    action = "Reconnect to the uatu backend";
+    title = "Reconnecting to the UatuCode backend";
+    action = "Reconnect to the UatuCode backend";
   } else if (state === "connecting") {
     label = "Connecting";
-    title = "Connecting to the uatu backend";
-    action = "Reconnect to the uatu backend";
+    title = "Connecting to the UatuCode backend";
+    action = "Reconnect to the UatuCode backend";
   } else {
     label = "Connected";
-    title = "Connected to the uatu backend";
+    title = "Connected to the UatuCode backend";
     action = title;
   }
   connectionLabelElement.textContent = label;
