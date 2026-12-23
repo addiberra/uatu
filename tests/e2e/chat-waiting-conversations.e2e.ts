@@ -44,14 +44,28 @@ test.describe("a conversation that waits on the reader", () => {
     await expect(page.locator("#chat-items")).toContainText("Notes");
     const option = page.locator(`#chat-conversation-select option[value="${waiting}"]`);
     await expect(option).toHaveText(/^Choose release cadence.* · Needs your answer/);
+    // What waits stands first, before any day.
+    const groups = () => page.locator("#chat-conversation-select optgroup").evaluateAll(nodes => nodes.map(node => [(node as HTMLOptGroupElement).label, node.children.length]));
+    expect((await groups())[0]).toEqual(["Needs your answer", 1]);
     const shortcut = page.locator("#chat-conversation-waiting");
+    for (const width of [1440, 1024, 800]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect(shortcut.locator(".chat-conversation-waiting-text")).toBeVisible();
+      const [pill, controls] = [(await shortcut.boundingBox())!, (await page.locator("#chat-new-conversation").boundingBox())!];
+      expect(pill.height).toBeGreaterThanOrEqual(24);
+      expect(pill.x + pill.width <= controls.x || pill.y + pill.height <= controls.y).toBe(true);
+    }
     await expect(shortcut).toHaveAccessibleName("Choose release cadence needs your answer. Open it");
     await captureScreenshot(page, testInfo, "chat-waiting-elsewhere");
     await shortcut.click();
     await expect(page.locator("#chat-conversation-select")).toHaveValue(waiting);
     await expect(shortcut).toBeHidden();
     await expect(option).toHaveText(/^Choose release cadence/);
+    // The shown one is listed there too, until it is answered.
+    expect((await groups())[0]).toEqual(["Needs your answer", 1]);
     await page.getByRole("button", { name: "Allow once" }).click();
+    await expect.poll(async () => (await groups()).some(([label]) => label === "Needs your answer")).toBe(false);
+    await expect(page.locator("#chat-conversation-select")).toHaveValue(waiting);
     await expect(strip).toHaveAttribute("aria-label", "Open chat panel");
   });
 

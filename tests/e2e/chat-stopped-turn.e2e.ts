@@ -116,6 +116,18 @@ test("a conversation stops reading Working in the chooser after its stop", async
   await expect(page.locator(`#chat-conversation-select option[value="${id}"]`)).not.toHaveText(/Working/);
 });
 
+test("a stopped reply leaves no empty place beside Send, also after a reload", async ({ page, request }) => {
+  await running(page, request);
+  await page.locator("#chat-stop").click();
+  for (const reloaded of [false, true]) {
+    if (reloaded) { await page.reload(); await openChatPanel(page); }
+    await expect(page.locator("#chat-items .chat-turn-status")).toHaveText("Stopped");
+    await expect(page.locator("#chat-stop")).toBeHidden();
+    const [picker, send] = [(await page.locator("#chat-configuration-trigger").boundingBox())!, (await page.locator("#chat-send").boundingBox())!];
+    expect(send.x - picker.x - picker.width).toBeLessThanOrEqual(8.5);
+  }
+});
+
 test.describe("touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

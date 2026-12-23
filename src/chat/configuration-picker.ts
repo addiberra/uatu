@@ -110,6 +110,8 @@ export type PickerGeometryInput = {
   surfacePadding?: { top: number; right: number; left: number };
   trigger: Rect;
   layoutHeight: number;
+  /** The root's text size, which the dialog's own heights follow. */
+  rootFontSize?: number;
   visualTop: number;
   visualHeight: number;
   /** The bar along the screen's bottom edge, if one shows. A sheet that stands on it covers it. */
@@ -128,7 +130,10 @@ export type PickerGeometry = {
 
 const DIALOG_GAP = 8;
 const DESKTOP_WIDTH = 420;
-const DESKTOP_MAX_HEIGHT = 480;
+const DESKTOP_MAX_REM = 30;
+// The search, the footer and about three models. A Chat too short for that, as
+// beside a tall terminal, does not bound the dialog: it stands on the window.
+const DESKTOP_MIN_REM = 26;
 
 export function chatConfigurationPickerGeometry(input: PickerGeometryInput): PickerGeometry {
   const surfaceLeft = Math.max(0, input.surface.left);
@@ -156,13 +161,13 @@ export function chatConfigurationPickerGeometry(input: PickerGeometryInput): Pic
   const minimumLeft = surfaceLeft + DIALOG_GAP;
   const maximumLeft = Math.max(minimumLeft, surfaceRight - DIALOG_GAP - width);
   const left = Math.min(maximumLeft, Math.max(minimumLeft, input.trigger.right - width));
-  return {
-    presentation: "desktop",
-    left,
-    width,
-    bottom: Math.max(0, input.layoutHeight - input.trigger.top + DIALOG_GAP),
-    maxHeight: Math.min(DESKTOP_MAX_HEIGHT, Math.max(0, input.trigger.top - input.surface.top - DIALOG_GAP * 2)),
-  };
+  const rem = input.rootFontSize ?? 16;
+  const above = input.trigger.top - input.surface.top - DIALOG_GAP * 2;
+  const room = above >= DESKTOP_MIN_REM * rem ? above : Math.max(0, input.layoutHeight - DIALOG_GAP * 2);
+  const maxHeight = Math.min(DESKTOP_MAX_REM * rem, room);
+  // On the control, or lower where the window's top would cut it.
+  const bottom = Math.min(input.layoutHeight - input.trigger.top + DIALOG_GAP, input.layoutHeight - DIALOG_GAP - maxHeight);
+  return { presentation: "desktop", left, width, bottom: Math.max(0, bottom), maxHeight };
 }
 
 export type ChatConfigurationPickerState = {
@@ -605,6 +610,7 @@ export function createChatConfigurationPicker(
       },
       trigger: elements.trigger.getBoundingClientRect(),
       layoutHeight,
+      rootFontSize: surfaceStyle ? px(getComputedStyle(document.documentElement).fontSize) || 16 : 16,
       visualTop: screen.top,
       visualHeight: screen.height,
       bottomBar: elements.bottomBar?.getBoundingClientRect(),

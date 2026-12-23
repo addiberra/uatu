@@ -30,7 +30,7 @@ import { activeInteractionRequests } from "./interaction-order";
 import { insertCommand, localHistoryOperation, matchingCommands, parsePromptSlashCommand, sideQuestionOperation, slashCommandQuery, type LocalHistoryOperation } from "./slash-commands";
 import { LatestRefresh } from "./latest-refresh";
 import { navigateWorkspaceFileReference, resolveWorkspaceFileReference } from "./file-references";
-import { READER_CLOSED, QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, decorateAttachmentImages, decorateFileLinks, toggleCodeWrap, formatElapsed, latestTodoEntries, questionStepLabel, statusLabel, subagentEntries, workingLabel } from "./timeline-renderer";
+import { READER_CLOSED, QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, decorateAttachmentImages, decorateFileLinks, codeWrapped, setCodeWrap, formatElapsed, latestTodoEntries, questionStepLabel, statusLabel, subagentEntries, workingLabel } from "./timeline-renderer";
 import { backgroundTasksByTool, runningBackgroundTasks } from "./background-tasks";
 import { pausedStatusLabel, pausedWakeups, pendingWakeups, scheduledStatusLabel, wakeupFireTime } from "./scheduled-wakeups";
 import { CompactDisclosure, compactWorkers, workerSummary, type CompactWorker } from "./compact-work";
@@ -75,7 +75,7 @@ import { codeBlockCopyText } from "../shared/code-copy";
 import { StoppedTurns, turnInProgress } from "./stopped-turns";
 import { onOwnWorkspaceAwaiting } from "../shell/attention-notice";
 import { announceConversationInventory, conversationMark, conversationRuns, markedTitle, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
-import { ConversationInventoryTracker, SerializedInventoryReconciler, conversationActivitySuffix, conversationDayGroup, dedupeConversationInventory, isConversationChooserActivationKey, patchConversationOptions, retainedPresentationConversationIds } from "./inventory-reconciler";
+import { ConversationInventoryTracker, SerializedInventoryReconciler, WAITING_GROUP, conversationActivitySuffix, conversationDayGroup, dedupeConversationInventory, isConversationChooserActivationKey, patchConversationOptions, retainedPresentationConversationIds } from "./inventory-reconciler";
 import { dateTime, nextLocalMidnight } from "./dates";
 import { watchPinnedDayLabels } from "./pinned-day";
 import { setSessionUrl } from "../shell/hub-return";
@@ -115,6 +115,8 @@ type Presentation = {
   // How the cost receipt is itemized. A reading preference, not a fact about
   // any one conversation, so it holds across conversations and reloads.
   receiptView?: ReceiptView;
+  // Whether code blocks wrap their long lines; on until the reader turns it off.
+  codeWrap?: boolean;
 };
 
 // A status line that also reports what it is currently saying, so an owner of
@@ -340,6 +342,7 @@ export function initChat(api = new ChatApiClient()): void {
   // global window while an in-flight read still owes us a save after pagehide.
   const presentationStorage = presentationLocalStorage();
   let presentation = readPresentation(presentationStorage);
+  setCodeWrap(presentation.codeWrap ?? true);
   let conversations: ConversationSummary[] = [];
   // Every offered agent with its availability, in server presentation order.
   let agentStatuses: AgentChatStatus[] = [];
@@ -1926,6 +1929,7 @@ export function initChat(api = new ChatApiClient()): void {
       return;
     }
     paintedRail = signature;
+    dropRailLabel();
     if (prompts.length < 2) {
       promptRail.hidden = true;
       promptRail.replaceChildren();
@@ -2023,9 +2027,22 @@ export function initChat(api = new ChatApiClient()): void {
     node.classList.add("is-jump-target");
   };
 
+  // A finger covers the dot and is gone again at once: the name outlasts it.
+  const RAIL_LABEL_LINGER_MS = 2_000;
+  let lingering: ReturnType<typeof setTimeout> | undefined;
+  const dropRailLabel = () => {
+    if (lingering !== undefined) { clearTimeout(lingering); lingering = undefined; }
+    railLabel.hidden = true;
+  };
+  document.addEventListener("pointerdown", event => {
+    if (lingering !== undefined && !promptRail?.contains(event.target as Node)) dropRailLabel();
+  }, { capture: true, passive: true });
   const nameDot = (dot: HTMLElement) => {
     const rect = dot.getBoundingClientRect();
-    railLabel.textContent = dot.dataset.prompt ?? "";
+    if (lingering !== undefined) { clearTimeout(lingering); lingering = undefined; }
+    const purpose = document.createElement("small");
+    purpose.textContent = "Jump to your message";
+    railLabel.replaceChildren(purpose, dot.dataset.prompt ?? "");
     railLabel.style.top = `${(rect.top + rect.bottom) / 2 - surface.getBoundingClientRect().top}px`;
     railLabel.hidden = false;
   };
@@ -2034,7 +2051,7 @@ export function initChat(api = new ChatApiClient()): void {
     const dot = (event.target as Element).closest<HTMLElement>("[data-prompt-target]");
     if (dot && !scrubbedDot) nameDot(dot);
   };
-  const unnameDot = () => { if (!scrubbedDot) railLabel.hidden = true; };
+  const unnameDot = () => { if (!scrubbedDot && lingering === undefined) railLabel.hidden = true; };
   // Only a pointer that moves asks for a name. A rail that appears or scrolls
   // under a resting one (Chat opened from the strip at the same edge) is
   // reported as a pointerover too, and as a move that went nowhere.
@@ -2086,7 +2103,8 @@ export function initChat(api = new ChatApiClient()): void {
   const endScrub = (event: PointerEvent) => {
     if (!promptRail?.hasPointerCapture(event.pointerId)) return;
     promptRail.releasePointerCapture(event.pointerId);
-    railLabel.hidden = true;
+    if (event.pointerType === "mouse") railLabel.hidden = true;
+    else lingering = setTimeout(() => { lingering = undefined; railLabel.hidden = true; }, RAIL_LABEL_LINGER_MS);
     promptRail.querySelector(".is-scrubbing")?.classList.remove("is-scrubbing");
     scrubEndedAt = performance.now();
     const dot = scrubbedDot;
@@ -3714,10 +3732,21 @@ export function initChat(api = new ChatApiClient()): void {
     const option = Array.from(select.options).find(candidate => candidate.value === conversation.id);
     if (option) option.text = conversationOptionLabel(conversation);
   };
+  const chooserGroup = (conversation: ConversationSummary) => isAwaiting(conversation) ? WAITING_GROUP : conversationDayGroup(conversation);
+  // Files the options anew without a new list: what waits, which conversation
+  // is shown, or the day changed. An option the list does not hold yet stays.
+  const refileChooser = () => {
+    const unlisted = Array.from(select.options).filter(option => option.value && !conversations.some(conversation => conversation.id === option.value));
+    const selected = select.value;
+    patchConversationOptions(select, conversations, conversationOptionLabel, chooserGroup);
+    if (unlisted.length === 0) return;
+    select.append(...unlisted);
+    select.value = selected;
+  };
   // The shown conversation is unmarked in the chooser and has no way to
   // itself beside it, so a change of selection renames the options.
   const syncSelectedInventory = () => {
-    for (const conversation of conversations) relabelConversationOption(conversation);
+    refileChooser();
     syncInventoryAwareness();
   };
   // "Today" becomes "Yesterday" at the reader's midnight without any
@@ -3728,7 +3757,7 @@ export function initChat(api = new ChatApiClient()): void {
     const now = Date.now();
     chooserDayTimer = setTimeout(() => {
       chooserDayTimer = undefined;
-      patchConversationOptions(select, conversations, conversationOptionLabel, conversationDayGroup);
+      refileChooser();
       scheduleChooserDayRollover();
     }, nextLocalMidnight(now) - now + 1_000);
   };
@@ -3741,7 +3770,7 @@ export function initChat(api = new ChatApiClient()): void {
       && selectedId && !conversations.some(conversation => conversation.id === selectedId)
       ? Array.from(select.options).find(option => option.value === selectedId)
       : undefined;
-    patchConversationOptions(select, conversations, conversationOptionLabel, conversationDayGroup);
+    patchConversationOptions(select, conversations, conversationOptionLabel, chooserGroup);
     scheduleChooserDayRollover();
     if (retainedStartupOption) select.append(retainedStartupOption);
     const genericPlaceholder = select.querySelector<HTMLOptionElement>("option[data-chat-inventory-placeholder]");
@@ -4345,21 +4374,29 @@ export function initChat(api = new ChatApiClient()): void {
     const draft = input?.value ?? "";
     const live = isLiveConversationStatus(projection?.status);
     const plain = !isListedCommand(draft) && currentPendingAttachments().length === 0;
+    // At rest a held list goes first, and the draft joins its end; only the
+    // replacement for an undone message goes ahead of it.
+    const heldBefore = live || projection?.reversibleHistory?.staged ? 0 : projection?.queued.length ?? 0;
+    const agentName = displayAgentName() ?? "The agent";
+    // Where an outcome is unconfirmed, nothing queued resumes by itself.
+    const resumes = heldBefore > 0 && !projection!.queued.some(entry => entry.unconfirmed);
+    const queueOnly = live && !steersWhileBusy(declares);
     const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && plain;
     // One decision for the button's word, its accessible name and the hint.
     const [verb, sendAction]: ["Ask" | "Send" | "Steer" | "Queue", string] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
       : localHistoryOperation(draft, commands, declares("reversible-history")) ? ["Send", "Send message"]
       : live && steersWhileBusy(declares) && plain || keyboardChoice ? ["Steer", "Send as steer; hold 2.5 seconds to queue"]
       : live ? ["Queue", steersWhileBusy(declares) ? "Send to queue" : "Queue message"]
+      : heldBefore > 0 ? ["Queue", resumes ? "Queue message and resume the queue" : "Queue message"]
       : ["Send", "Send message"];
     send?.setAttribute("aria-label", sendAction);
-    if (send) send.title = sendAction;
+    if (send) send.title = queueOnly && verb === "Queue" ? `${sendAction}: ${agentName} cannot be steered during a reply` : sendAction;
     if (sendLabel) setText(sendLabel, verb);
     const help = document.querySelector<HTMLElement>("#chat-send-help");
     const hint = document.querySelector<HTMLElement>("#chat-keyboard-hint");
     if (hint) {
       hint.hidden = !projection || !hardwareKeyboard && (touch || !window.matchMedia("(pointer: fine) and (hover: hover)").matches);
-      const submits = `${touch ? "Ctrl+Enter" : "Enter"}: ${verb.toLowerCase()}`;
+      const submits = `${touch ? "Ctrl+Enter" : "Enter"}: ${verb.toLowerCase()}${verb === "Queue" && resumes ? " and resume" : ""}`;
       setText(hint, [submits, keyboardChoice ? "Alt+Enter: queue" : "", touch ? "Enter: new line" : keyboardChoice ? "" : "Shift+Enter: new line"].filter(Boolean).join(" · "));
     }
     const discovery = document.querySelector<HTMLElement>("#chat-queue-discovery");
@@ -4372,8 +4409,10 @@ export function initChat(api = new ChatApiClient()): void {
     // What activating the button does with this draft, in the state it is in.
     const outcome = {
       Ask: "Asks the side question now.",
-      Steer: "Steers the running turn with this message.",
-      Queue: "Queues this message until the current turn ends.",
+      Steer: live ? "Steers the running turn with this message." : "Sends this message now. Queued messages follow it.",
+      Queue: resumes ? `Sends the ${heldBefore === 1 ? "queued message" : `${heldBefore} queued messages`} first, then this one.`
+        : heldBefore > 0 ? "Adds this message to the end of the queue."
+        : `Queues this message until the current turn ends.${queueOnly ? ` ${agentName} cannot be steered during a reply.` : ""}`,
       Send: "Sends this message now.",
     }[verb];
     if (help) setText(help, `${outcome} ${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`);
@@ -4582,10 +4621,12 @@ export function initChat(api = new ChatApiClient()): void {
         void copyChatText(target, codeBlockCopyText(pre, code), message => { copyStatus.textContent = message; });
         return;
       }
-      if (target instanceof HTMLButtonElement && target.dataset.chatWrap) {
+      if (target instanceof HTMLButtonElement && target.dataset.chatWrap !== undefined) {
         const itemId = target.closest<HTMLElement>("[data-chat-item-id]")?.dataset.chatItemId;
         if (itemId !== undefined) scroll.beforeMutation(itemId);
-        toggleCodeWrap(target);
+        presentation.codeWrap = !codeWrapped();
+        setCodeWrap(presentation.codeWrap);
+        save();
         return;
       }
       const source = sourceProjection();
@@ -6460,7 +6501,7 @@ export function initChat(api = new ChatApiClient()): void {
       if (pending) control?.setAttribute("aria-description", "Needs your answer");
       else control?.removeAttribute("aria-description");
     }
-    if (pending !== shownPending) { shownPending = pending; syncInventoryAwareness(); }
+    if (pending !== shownPending) { shownPending = pending; syncSelectedInventory(); }
   }
   let chatWasActive = false;
   const captureSurfaceAnchors = () => {
@@ -6674,6 +6715,7 @@ function readPresentation(storage: Storage | null): Presentation {
       selectedId: typeof value.selectedId === "string" ? value.selectedId : undefined,
       lastAgentId: typeof value.lastAgentId === "string" ? value.lastAgentId : undefined,
       receiptView: parseReceiptView(value.receiptView),
+      codeWrap: typeof value.codeWrap === "boolean" ? value.codeWrap : undefined,
       drafts: value.drafts && typeof value.drafts === "object" ? value.drafts : {},
       keptDrafts: value.keptDrafts && typeof value.keptDrafts === "object" ? value.keptDrafts : {},
       expanded: Array.isArray(value.expanded) ? value.expanded.filter(item => typeof item === "string") : [],

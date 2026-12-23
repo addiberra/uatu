@@ -125,6 +125,16 @@ describe("chatConfigurationPickerGeometry", () => {
       expect(chatConfigurationPickerGeometry({ ...touch, ...over }).coversBar).toBeUndefined();
     }
   });
+
+  it("leaves a Chat too short for the model list and stays within the window", () => {
+    const short = { mode: "desktop" as const, surface: { left: 600, top: 0, right: 1024, bottom: 300, width: 424, height: 300 }, trigger: { left: 640, top: 230, right: 860, bottom: 262, width: 220, height: 32 }, layoutHeight: 768, visualTop: 0, visualHeight: 768 };
+    const { bottom, maxHeight } = chatConfigurationPickerGeometry(short);
+    expect(maxHeight).toBe(480);
+    expect(short.layoutHeight - bottom! - maxHeight!).toBe(8);
+    // Enlarged text asks for more room, and the window is the limit.
+    const large = chatConfigurationPickerGeometry({ ...short, rootFontSize: 32 });
+    expect([large.bottom, large.maxHeight]).toEqual([8, 752]);
+  });
 });
 
 describe("renderInlineConfiguration", () => {

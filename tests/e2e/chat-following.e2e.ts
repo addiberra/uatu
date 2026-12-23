@@ -128,6 +128,22 @@ test("the prompt rail's width is there from the first message, and its label wai
 test.describe("touch", () => {
   test.use({ hasTouch: true, isMobile: true });
 
+  test("a tapped dot is named after the finger has left it", async ({ page, request }) => {
+    await page.setViewportSize(DUO.folded.viewport);
+    await emulateDuoDevice(page);
+    await boot(page, request, history(5));
+    const dot = page.locator("#chat-prompt-rail button").nth(1);
+    const box = (await dot.boundingBox())!;
+    // 36 points on the glass.
+    expect(Math.min(box.width, box.height) * DUO.folded.rest).toBeGreaterThanOrEqual(35.9);
+    await page.touchscreen.tap(box.x + 3, box.y + box.height / 2);
+    const label = page.locator(".chat-prompt-rail-label");
+    await expect(label).toHaveText(/^Jump to your message/);
+    await expect(label).toBeVisible();
+    await page.touchscreen.tap(100, 300);
+    await expect(label).toBeHidden();
+  });
+
   const displays = { ...DUO, phone: { viewport: { width: 390, height: 844 } }, "phone on its side": { viewport: { width: 844, height: 390 } } };
   for (const [name, display] of Object.entries(displays)) {
     test(`a sent message is followed by its whole reply: ${name}`, async ({ page, request }) => {

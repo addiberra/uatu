@@ -378,6 +378,9 @@ body {
      smaller, so both grow by the same share. At scale 1: 44px and 11px. */
   --touch-target: calc(44px / var(--rest-scale, 1));
   --touch-label: calc(11px / var(--rest-scale, 1));
+  /* A row that repeats, where 44 points each would push the reading away: 36
+     points on such a page, and still 44px elsewhere. */
+  --touch-target-tight: max(44px, calc(36px / var(--rest-scale, 1)));
   /* The one look of a dialog: the Hub's pages define the same values
      (hub/pages.ts), and the worktree dialog reads them on both.
      shared/dialog-tokens.test.ts holds the two lists equal. */
@@ -7906,17 +7909,17 @@ html[data-ui-mode="touch"] .chat-resizer {
   justify-content: center;
   gap: 0.4rem;
   flex: 1 1 auto;
-  width: 28px;
+  width: 32px;
   padding: 0.75rem 0;
   border: 0;
   border-left: 1px solid var(--border-soft);
   background: var(--surface-raised);
-  color: var(--text-subtle);
+  color: var(--text-strong);
   cursor: pointer;
   writing-mode: vertical-rl;
-  font-size: max(0.72em, 11px);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
 }
 
 .chat-expand-strip .chat-inventory-attention {
@@ -8105,6 +8108,7 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 
 .chat-header {
   container: chat-header / inline-size;
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -8133,8 +8137,13 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   #chat-new-conversation { display: grid; place-items: center; }
 }
 
+/* Narrower, the count of waiting conversations moves up beside the workspace's
+   name; on touch, where other things stand there, its word goes under its
+   number. */
 @container chat-header (max-width: 22rem) {
-  .chat-conversation-waiting-text { display: none; }
+  html[data-ui-mode="desktop"] .chat-conversation-waiting { position: absolute; top: 0.7rem; right: 1.5rem; height: 1.5rem; }
+  html[data-ui-mode="desktop"] .chat-identity:has(~ .chat-conversation-controls > .chat-conversation-waiting:not([hidden])) { padding-right: 6rem; }
+  html[data-ui-mode="touch"] .chat-conversation-waiting { gap: 2px; flex-direction: column; padding-inline: 0.2rem; }
 }
 
 .chat-header .eyebrow {
@@ -8231,7 +8240,7 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
   background: var(--notice-warn-bg);
   cursor: pointer;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: max(0.75rem, var(--touch-label));
   font-weight: 700;
   line-height: 1;
 }
@@ -8414,12 +8423,45 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
 }
 
 .chat-request[data-request-state="resolved"] > summary {
+  justify-content: flex-start;
+  column-gap: 0.55rem;
   color: var(--text-subtle);
   font-weight: 400;
 }
 
+/* The same arrow as a step's row. What was decided about is cut to the row,
+   and in a narrow one it has a line with the decision. */
+.chat-request[data-request-state="resolved"] > summary::before {
+  content: "▸";
+  content: "▸" / "";
+  flex: 0 0 auto;
+  font-size: 0.8em;
+}
+
+.chat-request[data-request-state="resolved"][open] > summary::before {
+  content: "▾";
+  content: "▾" / "";
+}
+
+.chat-request[data-request-state="resolved"] > summary > :is(span:first-child, .chat-request-more) {
+  flex: 0 0 auto;
+}
+
+.chat-request-subject {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: max-content;
+  overflow: hidden;
+  color: var(--text-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-request-subject ~ .chat-request-trace {
+  flex: 0 0 auto;
+}
+
 .chat-request-trace {
-  margin-left: 0.4rem;
   color: var(--text-subtle);
   font-weight: 500;
 }
@@ -8458,12 +8500,12 @@ html[data-ui-mode="touch"] .chat-request[data-request-state="resolved"] {
 }
 
 html[data-ui-mode="touch"] :is(.chat-request-actions button, .chat-question-tab) {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
 }
 
 html[data-ui-mode="touch"] .chat-request > summary {
-  min-height: 44px;
+  min-height: var(--touch-target-tight);
 }
 
 /* An open card has its own padding above and below: the target reaches into it. */
@@ -8657,7 +8699,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 
 @media (pointer: coarse) {
   .chat-reconnect-button {
-    min-height: 44px;
+    min-height: var(--touch-target);
     padding-inline: 0.9rem;
   }
 }
@@ -9058,21 +9100,18 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   position: relative;
 }
 
-/* Wrap and Copy lie in the block's top right corner. For a mouse, a first line
-   that ends before them shares their row; when the block is too narrow for that, the
-   code starts below them, so no character is covered. The renderer states the
-   first line's columns from the first streamed line on. A visual's source has
-   neither button. */
+/* Wrap and Copy have the block's first row to themselves. It is there from the
+   first streamed character, so they move nothing when they arrive. A visual's
+   source has neither button. */
 .chat-assistant-content pre:has(> code):not(.chat-visual *) {
   --chat-code-copy-size: 1.5rem;
-  --chat-code-copy-width: 2.75rem;
-  container-type: inline-size;
+  --chat-code-copy-width: max(2.75rem, var(--touch-target));
   padding: 0;
 }
 
 @media (hover: none), (pointer: coarse) {
   .chat-assistant-content pre:has(> code):not(.chat-visual *) {
-    --chat-code-copy-size: 2.75rem;
+    --chat-code-copy-size: max(2.75rem, var(--touch-target));
   }
 }
 
@@ -9090,48 +9129,51 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 
 @keyframes chat-code-fade-start {
   from { --chat-code-fade-start: 0px; }
-  to { --chat-code-fade-start: 24px; }
+  to { --chat-code-fade-start: 36px; }
 }
 
 @keyframes chat-code-fade-end {
-  from { --chat-code-fade-end: 24px; }
+  from { --chat-code-fade-end: 36px; }
   to { --chat-code-fade-end: 0px; }
 }
 
 /* The code scrolls sideways under buttons that stay. At an edge a line goes
-   on past, the code fades into the block over 24px; the block's own scroll
-   position drives it, so an edge the code ends at does not fade. */
+   on past, the code fades into the block and a line marks the cut; the block's
+   own scroll position drives both, so an edge the code ends at has neither. */
 .chat-assistant-content pre:not(.chat-visual *) > code {
-  --chat-code-first-line-overlap: calc(var(--chat-code-first-line, 0) * 1ch + 0.8rem + 0.4rem + 2 * var(--chat-code-copy-width) - 100cqw);
   display: block;
-  padding: 0.55rem 0.8rem 0.7rem;
-  padding-top: clamp(0.55rem, var(--chat-code-first-line-overlap) * 999, 1.9rem);
+  padding: 1.9rem 0.8rem 0.7rem;
   border-radius: 0;
   overflow-x: auto;
   scrollbar-width: thin;
 }
 
-.chat-assistant-content pre[data-wrapped] > code {
+html:not([data-chat-code-nowrap]) .chat-assistant-content pre:not(.chat-visual *) > code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 @supports (animation-timeline: scroll(self inline)) {
-  .chat-assistant-content pre:not([data-wrapped], .chat-visual *) > code {
-    mask-image: linear-gradient(to right, transparent, #000 var(--chat-code-fade-start), #000 calc(100% - var(--chat-code-fade-end)), transparent);
+  html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > code {
+    mask-image: linear-gradient(to right,
+      #000 calc(var(--chat-code-fade-start) / 12), transparent calc(var(--chat-code-fade-start) / 12), #000 var(--chat-code-fade-start),
+      #000 calc(100% - var(--chat-code-fade-end)), transparent calc(100% - var(--chat-code-fade-end) / 12), #000 calc(100% - var(--chat-code-fade-end) / 12));
+    background:
+      linear-gradient(var(--text-subtle) 0 0) left / calc(var(--chat-code-fade-start) / 12) 100% no-repeat,
+      linear-gradient(var(--text-subtle) 0 0) right / calc(var(--chat-code-fade-end) / 12) 100% no-repeat;
     animation: chat-code-fade-start linear both, chat-code-fade-end linear both;
     animation-timeline: scroll(self inline), scroll(self inline);
-    animation-range: 0px 24px, calc(100% - 24px) 100%;
+    animation-range: 0px 36px, calc(100% - 36px) 100%;
   }
 }
 
 /* Without scroll-driven animations a light shade behind the code says the
    same: the shades stay put, and the covers over them scroll with the code. */
 @supports not (animation-timeline: scroll(self inline)) {
-  .chat-assistant-content pre:not(.chat-visual *) > code {
+  html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > code {
     /* The block's own grey, from github-markdown-css. */
     --chat-code-bg: light-dark(#f6f8fa, #151b23);
-    --chat-code-shade: light-dark(rgb(31 35 40 / 12%), rgb(0 0 0 / 45%));
+    --chat-code-shade: light-dark(rgb(31 35 40 / 30%), rgb(0 0 0 / 70%));
     background:
       linear-gradient(to right, var(--chat-code-bg) 40%, transparent) left / 3rem 100% no-repeat local,
       linear-gradient(to left, var(--chat-code-bg) 40%, transparent) right / 3rem 100% no-repeat local,
@@ -9208,7 +9250,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   border-color: transparent;
   border-radius: 0.3rem;
   background: transparent;
-  font-size: 0.7rem;
+  font-size: max(0.7rem, var(--touch-label));
   font-weight: 500;
 }
 
@@ -9220,8 +9262,6 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   color: var(--accent);
 }
 
-/* A finger's target is taller than a line: the two have a row to themselves,
-   and the code starts below it. */
 @media (hover: none), (pointer: coarse) {
   .chat-code-copy {
     top: 0;
@@ -9275,9 +9315,9 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 
 @media (hover: none), (pointer: coarse) {
   .chat-copy-action:not(.chat-code-copy) {
-    width: 2.5rem;
-    height: 2.5rem;
-    min-height: 2.5rem;
+    width: calc(2.5rem / var(--rest-scale, 1));
+    height: calc(2.5rem / var(--rest-scale, 1));
+    min-height: calc(2.5rem / var(--rest-scale, 1));
   }
 }
 
@@ -9338,7 +9378,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 }
 
 html[data-ui-mode="touch"] .chat-empty-examples button {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .chat-empty-keys li + li {
@@ -10084,9 +10124,9 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
   align-items: center;
   justify-content: center;
   width: 3.5rem;
-  height: 2.75rem;
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  height: max(2.75rem, var(--touch-target));
+  min-height: max(2.75rem, var(--touch-target));
+  min-width: max(2.75rem, var(--touch-target));
   border-radius: 0.5rem;
   padding: 0;
 }
@@ -10097,13 +10137,13 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
   display: inline-flex;
   gap: 0.5rem;
   align-items: center;
-  height: 2.75rem;
+  height: max(2.75rem, var(--touch-target));
 }
 
 .chat-stop-button {
   width: 3.25rem;
-  min-width: 2.75rem;
-  height: 2.75rem;
+  min-width: max(2.75rem, var(--touch-target));
+  height: max(2.75rem, var(--touch-target));
   padding: 0;
   border: 1px solid var(--border-medium);
   border-radius: 0.5rem;
@@ -10177,12 +10217,12 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 }
 
 html[data-ui-mode="touch"] :is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])) {
-  --chat-latest-strip: 44px;
+  --chat-latest-strip: var(--touch-target);
 }
 
 html[data-ui-mode="touch"] .chat-latest {
   bottom: 0;
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 /* Pinned at the right edge, above the composer: with requests outstanding the
@@ -10222,7 +10262,7 @@ html[data-ui-mode="touch"] .chat-latest {
 
 html[data-ui-mode="touch"] .chat-latest:not([hidden]) + .chat-requests-jump {
   bottom: 0;
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .chat-transcript-area:has(> .chat-latest:not([hidden])) .chat-timeline,
@@ -10277,6 +10317,7 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .chat-composer {
   align-items: center;
   list-style: none;
   cursor: pointer;
+  min-height: 1.5rem;
   color: var(--text-subtle);
   font-size: 0.75em;
   white-space: nowrap;
@@ -11266,10 +11307,11 @@ html[data-ui-mode="touch"] .plan-meter {
   background: currentColor;
 }
 
-/* The transcript's marker says it. A step the stop cut off carries only its
-   square; the word stays for a screen reader. */
-.chat-surface:has(#chat-items > .chat-turn-status.is-interrupted) .chat-composer-status[data-state="stopped"]::before {
-  visibility: hidden;
+/* The transcript's marker says it, so the composer keeps no room for it. A
+   step the stop cut off carries only its square; the word stays for a screen
+   reader. */
+.chat-surface:has(#chat-items > .chat-turn-status.is-interrupted) .chat-composer-status[data-state="stopped"] {
+  display: none;
 }
 
 #chat-items:has(> .chat-turn-status.is-interrupted) .chat-activity.is-cancelled > summary > .chat-activity-status {
@@ -11366,6 +11408,11 @@ html[data-ui-mode="touch"] .plan-meter {
   flex-direction: column;
   padding: 0.75rem;
 }
+
+/* On a window too short for the whole dialog the sheet scrolls, and the list
+   keeps two models in view. */
+html[data-ui-mode="desktop"] .chat-configuration-sheet { overflow-y: auto; }
+html[data-ui-mode="desktop"] .chat-configuration-models-section:not([hidden]) { min-height: 14rem; }
 
 .chat-configuration-models-section > label,
 .chat-configuration-footer label {
@@ -11502,7 +11549,7 @@ html[data-ui-mode="touch"] .plan-meter {
    follow each other the targets share the leading between them; the letters
    of each stay its own. */
 html[data-ui-mode="touch"] .chat-file-change:has(button) {
-  line-height: 30px;
+  line-height: calc(30px / var(--rest-scale, 1));
 }
 
 html[data-ui-mode="touch"] .chat-inline-file-ref {
@@ -11516,12 +11563,12 @@ html[data-ui-mode="touch"] .chat-inline-file-ref::before {
   position: absolute;
   inset-inline: 0;
   top: 50%;
-  height: max(100%, 28px);
+  height: max(100%, calc(28px / var(--rest-scale, 1)));
   transform: translateY(-50%);
 }
 
 html[data-ui-mode="touch"] .chat-file-change button {
-  min-height: 30px;
+  min-height: calc(30px / var(--rest-scale, 1));
   margin-block: -8px;
   line-height: inherit;
 }
@@ -12101,7 +12148,7 @@ html[data-ui-mode="touch"] .chat-drilldown-header {
 }
 
 html[data-ui-mode="touch"] .chat-drilldown-back {
-  min-height: 2.5rem;
+  min-height: calc(2.5rem / var(--rest-scale, 1));
   padding-inline: 0.6rem 0.75rem;
 }
 
@@ -12151,7 +12198,7 @@ html[data-ui-mode="touch"] .chat-header .eyebrow {
 }
 
 html[data-ui-mode="touch"] .chat-header .eyebrow {
-  font-size: 0.6875rem;
+  font-size: max(0.6875rem, var(--touch-label));
 }
 
 html[data-ui-mode="touch"] .chat-conversation-picker {
@@ -12164,26 +12211,31 @@ html[data-ui-mode="touch"] .chat-conversation-picker {
 }
 
 html[data-ui-mode="touch"] .chat-conversation-controls select {
-  min-height: 44px;
+  min-height: var(--touch-target);
   /* macOS WebKit's native theme overrides min-height and padding, leaving
      even a 32px-font select only 43px tall. An explicit block size keeps
      the native control clickable throughout; the line + padding + border
      budget also grows with enlarged text instead of fixing it at 44px. */
-  block-size: max(44px, calc(1lh + 0.7rem + 2px));
+  block-size: max(var(--touch-target), calc(1lh + 0.7rem + 2px));
   padding-block: 0.35rem;
 }
 
 html[data-ui-mode="touch"] .chat-conversation-controls > button {
   flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
   max-width: 100%;
+}
+
+/* As tall as the picker, and so a button's shape. */
+html[data-ui-mode="touch"] .chat-conversation-waiting {
+  border-radius: 0.6rem;
 }
 
 html[data-ui-mode="touch"] #chat-new-conversation {
   display: grid;
   place-items: center;
-  width: 44px;
+  width: var(--touch-target);
   padding-inline: 0;
 }
 
@@ -12313,7 +12365,14 @@ html[data-ui-mode="touch"][data-chat-short] .chat-configuration-footer {
 }
 
 html[data-ui-mode="touch"] .chat-configuration-model {
-  min-height: 3rem;
+  min-height: max(3rem, var(--touch-target));
+}
+
+html[data-ui-mode="touch"] :is(.chat-configuration-models-section input, .chat-configuration-footer select) {
+  min-height: var(--touch-target);
+}
+html[data-ui-mode="touch"][data-chat-short] :is(.chat-configuration-models-section input, .chat-configuration-footer select) {
+  min-height: var(--touch-target-tight);
 }
 
 html[data-ui-mode="touch"][data-chat-keyboard] .touch-tab-bar {
@@ -12849,7 +12908,7 @@ html[data-ui-mode="touch"] .chat-work-dock.has-more-below::after { display: bloc
 }
 
 html[data-ui-mode="touch"] .chat-kept-draft button {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 /* A turn that failed on the login: the agent's own words under a plain
@@ -13000,8 +13059,8 @@ html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-colu
 }
 
 html[data-ui-mode="touch"] .chat-queued-action {
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  min-height: max(2.75rem, var(--touch-target));
+  min-width: max(2.75rem, var(--touch-target));
 }
 
 /* Question options are the primary action, so each is a full-width tap target
@@ -13493,8 +13552,8 @@ html[data-ui-mode="touch"][data-chat-answering] #chat-drilldown-timeline {
 .chat-background-task-inspect {
   border: 0;
   padding: 0;
-  min-height: 2.75rem;
-  min-width: 2.75rem;
+  min-height: max(2.75rem, var(--touch-target));
+  min-width: max(2.75rem, var(--touch-target));
   background: transparent;
   color: inherit;
   font: inherit;
@@ -13522,8 +13581,8 @@ html[data-ui-mode="touch"][data-chat-answering] #chat-drilldown-timeline {
 }
 .chat-drilldown-task-facts [data-task-result],
 .chat-task-stop {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
+  min-width: max(2.75rem, var(--touch-target));
+  min-height: max(2.75rem, var(--touch-target));
 }
 .chat-task-stop {
   flex: 0 0 auto;
@@ -13652,9 +13711,6 @@ html[data-ui-mode="touch"][data-chat-answering] #chat-drilldown-timeline {
 /* Sizes on the glass: a page that rests below scale 1 (an iPhone Duo at 0.75)
    shows 14px as 10.5 points. There the text keeps at least 12 points and what
    supports it 11, as elsewhere. */
-html[data-ui-mode="touch"] .chat-surface {
-  --chat-support-size: calc(11px / var(--rest-scale, 1));
-}
 html[data-ui-mode="touch"] .chat-timeline {
   padding: 0.6rem 0.75rem;
   --chat-timeline-inset-top: 0.6rem;
@@ -13669,16 +13725,19 @@ html[data-ui-mode="touch"] .chat-surface :is(
   .chat-configuration-model-identity, .chat-configuration-model-selected, .chat-configuration-note,
   .chat-activity-subject, .chat-question-option small
 ) {
-  font-size: max(0.75rem, var(--chat-support-size));
+  font-size: max(0.75rem, var(--touch-label));
+}
+html[data-ui-mode="touch"] .chat-surface :is(.chat-activity > summary, .chat-compact-workers > summary, .chat-pending-toggle) {
+  font-size: max(0.8125rem, var(--touch-label));
 }
 html[data-ui-mode="touch"] .chat-surface .chat-configuration-model-name {
   font-size: max(0.875rem, calc(12px / var(--rest-scale, 1)));
 }
 html[data-ui-mode="touch"] .chat-surface .chat-header .eyebrow {
-  font-size: max(0.6875rem, var(--chat-support-size));
+  font-size: max(0.6875rem, var(--touch-label));
 }
 html[data-ui-mode="touch"] .chat-surface :is(.chat-activity summary, .chat-request summary, .chat-request button) {
-  font-size: max(0.875rem, var(--chat-support-size));
+  font-size: max(0.875rem, var(--touch-label));
 }
 
 html[data-ui-mode="touch"] .chat-assistant-message {
@@ -13701,8 +13760,8 @@ html[data-ui-mode="touch"] .chat-assistant-message + .chat-activity {
 /* A finger's target: the row's own height, taken out of the space that used
    to separate it from its neighbours. */
 html[data-ui-mode="touch"] .chat-activity > summary {
-  min-height: 44px;
-  padding-block: calc((44px - 1.45 * 0.8125rem) / 2);
+  min-height: var(--touch-target-tight);
+  padding-block: calc((var(--touch-target-tight) - 1.45 * 0.8125rem) / 2);
   font-size: 0.8125rem;
   line-height: 1.45;
 }
@@ -13716,7 +13775,7 @@ html[data-ui-mode="touch"] .chat-user-message {
 }
 
 html[data-ui-mode="touch"] .chat-user-message:has(.chat-message-actions) {
-  margin-bottom: 2.5rem;
+  margin-bottom: calc(2.5rem / var(--rest-scale, 1));
 }
 
 html[data-ui-mode="touch"] .chat-message-actions {
@@ -13925,9 +13984,9 @@ html[data-ui-mode="touch"] .chat-group-items .chat-file-change {
 
 html[data-ui-mode="touch"] .chat-activity-group > summary,
 html[data-ui-mode="touch"] .chat-activity-group > .chat-group-line {
-  min-height: 44px;
-  padding-block: calc((44px - 1.45 * 0.8125rem) / 2);
-  font-size: 0.8125rem;
+  min-height: var(--touch-target-tight);
+  padding-block: calc((var(--touch-target-tight) - 1.45 * max(0.8125rem, var(--touch-label))) / 2);
+  font-size: max(0.8125rem, var(--touch-label));
   line-height: 1.45;
 }
 
@@ -13946,7 +14005,9 @@ html[data-ui-mode="touch"] .chat-group-dot {
 }
 
 html[data-ui-mode="touch"] .chat-surface {
-  --chat-rail-width: 1.5rem;
+  --chat-rail-width: calc(24px / var(--rest-scale, 1));
+  /* A finger's target reaches 12 points past the strip over the text's edge. */
+  --chat-rail-target: calc(36px / var(--rest-scale, 1));
 }
 
 .chat-prompt-rail {
@@ -13979,7 +14040,7 @@ html[data-ui-mode="touch"] .chat-surface {
 .chat-prompt-dot {
   display: grid;
   place-items: center;
-  width: 1.5rem;
+  width: var(--chat-rail-target, 1.5rem);
   height: var(--chat-rail-dot);
   min-height: 0.6rem;
   border: 0;
@@ -13992,7 +14053,7 @@ html[data-ui-mode="touch"] .chat-surface {
   width: 0.4rem;
   height: 0.4rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-subtle) 65%, transparent);
+  background: color-mix(in srgb, var(--text-subtle) 80%, transparent);
 }
 
 .chat-prompt-dot:is(:hover, :focus-visible)::before {
@@ -14017,7 +14078,7 @@ html[data-ui-mode="touch"] .chat-surface {
   padding: 0.2rem 0;
   border: 0;
   background: none;
-  font-size: 0.875em;
+  font-size: max(0.875em, var(--touch-label));
 }
 
 .chat-turn-status.is-interrupted::before {
@@ -14086,18 +14147,26 @@ html[data-ui-mode="touch"][data-split="side"] .chat-surface {
    from the surface's edge, so it steps in by the same amount. */
 html[data-ui-mode="touch"] .chat-prompt-rail {
   right: calc(var(--usable-right) + var(--chat-rail-clear, 0px));
-  --chat-rail-dot: 44px;
+  --chat-rail-dot: var(--touch-target-tight);
 }
 
 html[data-ui-mode="touch"] .chat-prompt-rail-label {
-  right: calc(var(--usable-right) + var(--chat-rail-clear, 0px) + 1.9rem);
-  max-width: min(70vw, 22rem, calc(100% - var(--usable-left) - var(--usable-right) - var(--chat-rail-clear, 0px) - 2.4rem));
+  right: calc(var(--usable-right) + var(--chat-rail-clear, 0px) + var(--chat-rail-target) + 0.25rem);
+  max-width: min(70vw, 22rem, calc(100% - var(--usable-left) - var(--usable-right) - var(--chat-rail-clear, 0px) - var(--chat-rail-target) - 0.75rem));
 }
 
 /* Scrub support: the rail owns its touches (no page scroll while sliding),
    and the label floats beside the finger with the prompt text. */
 .chat-prompt-rail {
   touch-action: none;
+}
+
+html[data-ui-mode="touch"] .chat-prompt-dot {
+  justify-items: end;
+}
+
+html[data-ui-mode="touch"] .chat-prompt-dot::before {
+  margin-right: calc((var(--chat-rail-width) - 0.4rem) / 2);
 }
 
 .chat-prompt-dot.is-scrubbing::before {
@@ -14119,11 +14188,18 @@ html[data-ui-mode="touch"] .chat-prompt-rail-label {
   background: var(--surface-raised);
   box-shadow: var(--shadow, 0 4px 14px rgb(0 0 0 / 18%));
   color: var(--text-strong);
-  font-size: 0.8em;
+  font-size: max(0.8em, calc(12px / var(--rest-scale, 1)));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* What the dots do. */
+.chat-prompt-rail-label > small {
+  display: block;
+  color: var(--text-subtle);
+  font-size: max(0.6875rem, var(--touch-label));
 }
 
 .chat-prompt-rail-label[hidden] {
@@ -14446,7 +14522,7 @@ html[data-ui-mode="touch"][data-chat-short] .chat-header .chat-identity {
   display: none;
 }
 html[data-ui-mode="touch"][data-chat-short] .chat-conversation-controls :is(select, button):not([hidden]) {
-  min-height: 2.75rem;
+  min-height: max(2.75rem, var(--touch-target));
 }
 
 /* On a low, wide screen the workspace's name stands in the picker's row. */
@@ -14486,6 +14562,10 @@ html[data-ui-mode="touch"] .chat-configuration-dialog {
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .chat-configuration-dialog {
   border-radius: 1rem;
 }
+/* A sheet as high as the surface would put its own corners under the glass. */
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .chat-configuration-sheet {
+  max-height: min(var(--chat-configuration-max-height) - 2 * var(--chat-glass, 0px), 42rem);
+}
 
 html[data-ui-mode="touch"][data-chat-wide-short] .chat-work-dock > :not(#chat-queue):not(#chat-compact-workers),
 html[data-ui-mode="touch"][data-chat-wide-short] .chat-queue-breakdown,
@@ -14521,8 +14601,8 @@ html[data-ui-mode="touch"] .chat-conversation-controls select { font-size: 1rem;
 html[data-ui-mode="touch"] #chat-configuration-trigger { display: none; }
 .chat-compact-workers[hidden] { display: none; }
 .chat-pending-toggle {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target-tight);
   border: 0;
   padding: 0;
   color: inherit;
@@ -14532,12 +14612,15 @@ html[data-ui-mode="touch"] #chat-configuration-trigger { display: none; }
   text-align: left;
   cursor: pointer;
 }
+/* A closed list that is paused still says what the next message does. */
+.chat-pending-toggle:has(.chat-pending-paused) { flex-wrap: wrap; column-gap: 8px; }
+.chat-pending-toggle .chat-queued-paused { color: var(--text-strong); font-size: inherit; }
 .chat-pending-toggle::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
 .chat-pending-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
 /* Every device uses the canonical occurrence list. */
 html[data-ui-mode="touch"] .chat-work-dock :is(#chat-task-list-items, #chat-scheduled-wakeups-items, .chat-reverted-items) { max-height: none; overflow: visible; }
 .chat-compact-workers { margin: 0 0.5rem; border: 1px solid var(--border-soft); border-radius: 0.65rem; background: var(--surface-raised); font-size: 0.875rem; }
-.chat-compact-workers > summary { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: 1.75rem; padding: 0 8px; background: var(--surface-raised); color: var(--text-subtle); cursor: pointer; font-size: 0.8125rem; line-height: 1.25rem; list-style: none; border-radius: inherit; }
+.chat-compact-workers > summary { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px; min-height: calc(1.75rem / var(--rest-scale, 1)); padding: 0 8px; background: var(--surface-raised); color: var(--text-subtle); cursor: pointer; font-size: 0.8125rem; line-height: 1.25rem; list-style: none; border-radius: inherit; }
 .chat-compact-workers > summary::-webkit-details-marker { display: none; }
 .chat-compact-workers > summary::marker { content: ""; }
 .chat-compact-workers > summary::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
@@ -14578,13 +14661,13 @@ html[data-ui-mode="desktop"][data-chat-has-work] .chat-work-dock { min-height: v
 .chat-work-dock:has(> .chat-queue[data-expanded="false"]):not(:has(> .chat-queue .is-replacement:not([hidden]))) { --chat-queue-share: var(--chat-queue-heading, 0px); }
 .chat-work-dock .chat-compact-workers { min-height: var(--chat-worker-floor, 30px); max-height: max(calc(var(--chat-card-space) / 2), calc(var(--chat-card-space) - var(--chat-queue-share, 0px))); }
 html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queue { max-height: max(calc(var(--chat-card-space) / 2), calc(var(--chat-card-space) - var(--chat-worker-share))); }
-html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queue-header { display: flex; position: static; flex: 0 0 auto; padding: 0 8px; min-height: 28px; border-radius: inherit; background: var(--surface-muted); color: var(--text-subtle); font-size: 0.8125rem; line-height: 1.25rem; }
-html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-pending-toggle { display: flex; align-items: center; gap: 6px; min-height: 28px; font-weight: 400; }
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queue-header { display: flex; position: static; flex: 0 0 auto; padding: 0 8px; min-height: calc(28px / var(--rest-scale, 1)); border-radius: inherit; background: var(--surface-muted); color: var(--text-subtle); font-size: 0.8125rem; line-height: 1.25rem; }
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-pending-toggle { display: flex; align-items: center; gap: 6px; min-height: calc(28px / var(--rest-scale, 1)); font-weight: 400; }
 .chat-queue-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; padding: 0 8px; scroll-padding-block: 4px; }
 .chat-queue-content[hidden] { display: none; }
 /* Batch actions live outside message cards, but need the same wrapping:
    enlarged fallback fonts must not create a horizontal Pending scrollport. */
-.chat-queue-batch .chat-queued-action { min-height: 44px; margin-block: 4px; max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
+.chat-queue-batch .chat-queued-action { min-height: var(--touch-target); margin-block: 4px; max-width: 100%; box-sizing: border-box; white-space: normal; overflow-wrap: anywhere; }
 .chat-queue-batch[hidden] { display: none; }
 /* One card, with a line between its messages. The heading counts them, so only
    a list that mixes deliveries names each one's. */
@@ -14643,13 +14726,13 @@ html[data-ui-mode="touch"] .chat-surface[data-work-overflow] .chat-transcript-ar
 /* Reserve Stop's keyboard ring without enlarging finished-only history. */
 #chat-compact-workers-items:has(.chat-task-stop) { padding-block: 2px; }
 .chat-worker-row { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.chat-worker-inspect { flex: 1 1 0; min-width: 0; min-height: 2.75rem; padding: 0.125rem 0; display: grid; grid-template-columns: 1rem minmax(0, 1fr); column-gap: 0.375rem; border: 0; border-radius: 0.25rem; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.chat-worker-inspect { flex: 1 1 0; min-width: 0; min-height: max(2.75rem, var(--touch-target)); padding: 0.125rem 0; display: grid; grid-template-columns: 1rem minmax(0, 1fr); column-gap: 0.375rem; border: 0; border-radius: 0.25rem; background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
 .chat-worker-glyph { grid-row: 1 / 3; align-self: center; color: var(--text-subtle); }
 .chat-worker-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.875rem; line-height: 1.25rem; }
 .chat-worker-meta { grid-column: 2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.8125rem; line-height: 1.125rem; color: var(--text-subtle); }
 .chat-worker-row[data-state="working"] .chat-worker-glyph { color: var(--accent); }
 .chat-worker-row[data-state="failed"] .chat-worker-glyph { color: var(--danger, #c44); }
-.chat-worker-row .chat-task-stop { flex: 0 0 auto; min-width: 2.75rem; min-height: 2.75rem; font-size: 0.8125rem; }
+.chat-worker-row .chat-task-stop { flex: 0 0 auto; min-width: max(2.75rem, var(--touch-target)); min-height: max(2.75rem, var(--touch-target)); font-size: 0.8125rem; }
 .chat-worker-row .chat-task-stop:focus-visible { outline-offset: -2px; }
 .chat-worker-inspect:focus-visible { outline-offset: -2px; }
 
@@ -14666,12 +14749,12 @@ html[data-ui-mode="touch"] .chat-surface[data-work-overflow] .chat-transcript-ar
 /* Pending inspection/mutations use the explicitly approved 32px density
    tradeoff. Send/Stop remain 44px; Remove keeps an independent 8px gap. */
 html[data-ui-mode="touch"] .chat-queue { container: chat-pending / inline-size; gap: 4px; padding-top: 0; }
-html[data-ui-mode="touch"] .chat-queue-header { top: 0; gap: 8px; padding-block: 0; min-height: 32px; }
-html[data-ui-mode="touch"] .chat-pending-toggle { min-height: 32px; }
+html[data-ui-mode="touch"] .chat-queue-header { top: 0; gap: 8px; padding-block: 0; min-height: calc(32px / var(--rest-scale, 1)); }
+html[data-ui-mode="touch"] .chat-pending-toggle { min-height: calc(32px / var(--rest-scale, 1)); }
 html[data-ui-mode="touch"] .chat-queued-message { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 4px 8px; }
 html[data-ui-mode="touch"] .chat-queued-heading { display: contents; }
 html[data-ui-mode="touch"] .chat-queued-badge { border: 0; padding: 0; font-size: 0.75rem; }
-html[data-ui-mode="touch"] .chat-queued-tag { font-size: 0.6875rem; }
+html[data-ui-mode="touch"] .chat-queued-tag { font-size: max(0.6875rem, var(--touch-label)); }
 html[data-ui-mode="touch"] .chat-queued-message > p { flex: 1 1 120px; font-size: 0.875rem; line-height: 1.25rem; }
 html[data-ui-mode="touch"] .chat-queued-message > .chat-message-attachments { flex: 1 1 100%; min-width: 0; }
 html[data-ui-mode="touch"] .chat-queued-message .chat-message-attachment { min-width: 0; max-width: 100%; }
@@ -14703,13 +14786,13 @@ html[data-ui-mode="touch"] .chat-attachments > .chat-attachment { flex: 0 0 auto
 html[data-ui-mode="touch"] .chat-attachment-count { grid-area: attachments; }
 html[data-ui-mode="touch"] .chat-composer textarea { grid-area: input; width: 100%; }
 html[data-ui-mode="touch"] .chat-composer-notices { grid-area: notices; min-width: 0; }
-html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-width: 0; min-height: 44px; gap: 8px; margin-top: 0.25rem; }
-html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; }
-html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: 44px; min-height: 44px; padding: 3px 18px 3px 6px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-width: 0; min-height: var(--touch-target); gap: 8px; margin-top: 0.25rem; }
+html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 var(--touch-target); width: var(--touch-target); height: var(--touch-target); align-items: center; justify-content: center; }
+html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: var(--touch-target); min-height: var(--touch-target); padding: 3px 18px 3px 6px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
 html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
-html[data-ui-mode="touch"] #chat-configuration-done { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
+html[data-ui-mode="touch"] #chat-configuration-done { flex: 0 0 auto; display: grid; place-items: center; width: var(--touch-target); height: var(--touch-target); padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
 html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
-html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--chat-support-size, 11px); line-height: max(16px, 1.2em); text-align: left; }
+html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--touch-label); line-height: max(16px, 1.2em); text-align: left; }
 /* The model gives way first; what then does not fit, the reasoning before the
    mode, wraps to a second line the box does not show. */
 html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap: wrap; align-content: flex-start; height: max(16px, 1.2em); }
@@ -14718,11 +14801,11 @@ html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap
 .chat-inline-part { flex: 0 0 auto; white-space: pre; }
 html[data-ui-mode="touch"] .chat-inline-context { color: var(--accent); }
 html[data-ui-mode="touch"] .chat-composer-status { display: none; }
-html[data-ui-mode="touch"] .chat-send-group { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-height: 44px; height: 44px; }
-html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 auto; width: max(44px, 3.9em); height: 44px; min-width: 44px; min-height: 44px; padding-inline: 2px; box-sizing: border-box; font-size: var(--chat-support-size, 11px); }
+html[data-ui-mode="touch"] .chat-send-group { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-height: var(--touch-target); height: var(--touch-target); }
+html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 auto; width: max(var(--touch-target), 3.9em); height: var(--touch-target); min-width: var(--touch-target); min-height: var(--touch-target); padding-inline: 2px; box-sizing: border-box; font-size: var(--touch-label); }
 /* The keys, while a hardware keyboard types: a line of its own below. */
 html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-keyboard-hint:not([hidden])) { flex-wrap: wrap; row-gap: 2px; }
-html[data-ui-mode="touch"] .chat-keyboard-hint { order: 2; font-size: max(0.75rem, var(--chat-support-size)); line-height: 1.35; }
+html[data-ui-mode="touch"] .chat-keyboard-hint { order: 2; font-size: max(0.75rem, var(--touch-label)); line-height: 1.35; }
 html[data-ui-mode="touch"]:is([data-chat-keyboard], [data-chat-composer-row]) .chat-keyboard-hint { display: none; }
 /* Occupancy is already in the picker pill on touch; retain desktop breakdown. */
 html[data-ui-mode="touch"] #chat-context-usage { display: none; }
@@ -14757,7 +14840,7 @@ html[data-ui-mode="touch"] .chat-plan-usage > .chat-plan-usage-summary {
 }
 html[data-ui-mode="touch"] .chat-plan-usage-summary::before {
   content: attr(data-pill-name) " " attr(data-pill-value) " \25BE";
-  font-size: 0.6875rem;
+  font-size: max(0.6875rem, var(--touch-label));
   line-height: 1.2;
 }
 /* The line is shorter than a 44px target: the hit area extends invisibly up
@@ -14774,20 +14857,20 @@ html[data-ui-mode="touch"] .chat-plan-usage[data-band="danger"] > .chat-plan-usa
    on the action row like the model pill. */
 /* The model pill gives way first (it only grows into free room), then this
    chip truncates, never below a 44px target; the name keeps the full words. */
-html[data-ui-mode="touch"] .chat-composer-actions > .chat-composer-chips { flex: 0 1 auto; min-width: 44px; overflow: hidden; }
+html[data-ui-mode="touch"] .chat-composer-actions > .chat-composer-chips { flex: 0 1 auto; min-width: var(--touch-target); overflow: hidden; }
 html[data-ui-mode="touch"] .chat-composer-actions .chat-plan-usage { min-width: 0; max-width: 100%; }
 html[data-ui-mode="touch"] .chat-composer-actions .chat-plan-usage > .chat-plan-usage-summary { max-width: 100%; }
 html[data-ui-mode="touch"] .chat-composer-actions .chat-plan-usage-summary::before { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-ui-mode="touch"] .chat-composer-actions .chat-plan-usage > .chat-plan-usage-summary {
   box-sizing: border-box;
-  min-width: 44px;
-  height: 44px;
+  min-width: var(--touch-target);
+  height: var(--touch-target);
   padding: 3px 8px;
   border: 1px solid var(--border-medium);
   border-radius: 0.4rem;
   background: var(--surface);
 }
-html[data-ui-mode="touch"] .chat-composer-actions .chat-plan-usage-summary::before { font-size: 11px; }
+html[data-ui-mode="touch"] .chat-composer-actions .chat-plan-usage-summary::before { font-size: var(--touch-label); }
 /* With the keyboard open it is hidden, rate limit or not: the band belongs to
    the draft. */
 html[data-ui-mode="touch"][data-chat-keyboard] .chat-composer-chips { display: none; }
@@ -14813,8 +14896,8 @@ html[data-ui-mode="touch"][data-chat-compact] .chat-attachment-count:not([hidden
 html[data-ui-mode="touch"] .chat-attachment-count:not([hidden]) {
   justify-self: start;
   align-items: center;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
   margin-bottom: 0.25rem;
   padding: 0 0.85rem;
   border: 1px solid var(--border-medium);
@@ -14833,7 +14916,7 @@ html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .ch
    so dropping it cannot flip the decision back. */
 html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-surface[data-chat-input-one-line] .chat-composer { padding-block: 0; }
 html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-actions { margin-top: 0; }
-html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-notices { max-height: 44px; }
+html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-notices { max-height: var(--touch-target); }
 html[data-ui-mode="touch"]:is([data-chat-compact], [data-chat-composer-row]) .chat-composer-notices > p { margin: 0; }
 /* Short landscape keeps Send beside the input; attachments still span the
    row directly above it, and a shown notice takes a middle column. */
@@ -14870,9 +14953,9 @@ html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-atta
 /* At rest the row is one line high, whatever the draft holds; the field takes
    its lines back with focus. */
 html[data-ui-mode="touch"][data-chat-composer-row]:not([data-chat-input-focused], [data-chat-keyboard]) .chat-composer textarea {
-  height: 44px !important;
-  min-height: 44px;
-  max-height: 44px;
+  height: var(--touch-target) !important;
+  min-height: var(--touch-target);
+  max-height: var(--touch-target);
   overflow: hidden;
   white-space: nowrap;
 }
@@ -14884,10 +14967,10 @@ html[data-ui-mode="touch"][data-chat-composer-row]:not([data-chat-input-focused]
 html[data-ui-mode="touch"][data-chat-answering] #chat-compact-workers { display: none; }
 /* Fixed physical target minima, not rem-scaled empty chrome, leave room for
    both headers and a whole selected action at enlarged landscape text. */
-html[data-ui-mode="touch"]:is([data-chat-wide-short], [data-chat-short]) .chat-conversation-controls :is(select, button):not([hidden]) { min-height: 44px; height: 44px; padding-block: 0; }
-html[data-ui-mode="touch"][data-chat-wide-short] :is(.chat-compact-workers > summary, .chat-workers-dismiss) { min-height: 28px; }
-html[data-ui-mode="touch"][data-chat-wide-short] .chat-worker-row .chat-task-stop { min-height: 44px; height: 44px; padding-block: 0; align-self: flex-start; }
-html[data-ui-mode="touch"] .chat-subagent-open { min-height: 2.75rem; }
+html[data-ui-mode="touch"]:is([data-chat-wide-short], [data-chat-short]) .chat-conversation-controls :is(select, button):not([hidden]) { min-height: var(--touch-target); height: var(--touch-target); padding-block: 0; }
+html[data-ui-mode="touch"][data-chat-wide-short] :is(.chat-compact-workers > summary, .chat-workers-dismiss) { min-height: calc(28px / var(--rest-scale, 1)); }
+html[data-ui-mode="touch"][data-chat-wide-short] .chat-worker-row .chat-task-stop { min-height: var(--touch-target); height: var(--touch-target); padding-block: 0; align-self: flex-start; }
+html[data-ui-mode="touch"] .chat-subagent-open { min-height: max(2.75rem, var(--touch-target)); }
 html[data-ui-mode="touch"] .chat-surface:has(#chat-work-dock > details[open]:not([hidden])) #chat-prompt-rail {
   visibility: hidden;
   pointer-events: none;
@@ -14918,7 +15001,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 .chat-worker-effort { flex: 0 0 auto; }
 .chat-worker-cost { text-align: right; font-variant-numeric: tabular-nums; }
 .chat-worker-tokens { text-align: right; font-variant-numeric: tabular-nums; }
-.chat-worker-row:is([data-state="working"], [data-state="unknown"]) .chat-worker-inspect { min-height: 44px; grid-template-rows: 1.25rem 1rem; row-gap: 0; }
+.chat-worker-row:is([data-state="working"], [data-state="unknown"]) .chat-worker-inspect { min-height: var(--touch-target-tight); grid-template-rows: 1.25rem 1rem; row-gap: 0; }
 .chat-worker-row:is([data-state="working"], [data-state="unknown"]) .chat-worker-glyph { grid-row: 1 / 3; }
 .chat-worker-row:is([data-state="working"], [data-state="unknown"]) .chat-worker-name { grid-column: 2 / -1; grid-row: 1; }
 .chat-worker-row:is([data-state="working"], [data-state="unknown"]) .chat-worker-meta { display: block; grid-column: 2; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-subtle); font-size: 0.8125rem; line-height: 1rem; }
@@ -14944,14 +15027,14 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 }
 .chat-workers-dismiss { flex: 0 0 auto; margin-left: auto; min-height: 1.75rem; padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 0.75rem; cursor: pointer; }
 .chat-workers-dismiss[hidden], #chat-aside-ready[hidden] { display: none; }
-.chat-worker-dismiss { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding: 4px 8px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.chat-worker-dismiss { flex: 0 0 auto; min-height: var(--touch-target); min-width: var(--touch-target); padding: 4px 8px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 0.8125rem; cursor: pointer; }
 .chat-worker-dismiss:focus-visible { outline-offset: -2px; }
 .chat-worker-dismiss:hover { text-decoration: underline; }
 .chat-worker-dismissal-notice { margin: 0; color: var(--text-subtle); font-size: 0.8125rem; line-height: 1.5; overflow-wrap: anywhere; }
 .chat-worker-dismissal-notice[hidden] { display: none; }
 .chat-worker-row:has(.chat-worker-dismiss) + .chat-worker-row,
 .chat-worker-row + .chat-worker-row:has(.chat-worker-dismiss) { margin-top: 8px; }
-.chat-worker-row:has(.chat-worker-dismiss) .chat-worker-inspect { min-height: 44px; }
+.chat-worker-row:has(.chat-worker-dismiss) .chat-worker-inspect { min-height: var(--touch-target); }
 .chat-aside-dialog { position: fixed; top: var(--chat-aside-top, 12px); left: 50%; bottom: auto; margin: 0; transform: translateX(-50%); box-sizing: border-box; width: min(42rem, calc(100vw - 24px)); max-width: calc(100vw - 24px); max-height: var(--chat-aside-height, calc(100dvh - 24px)); overflow: auto; overscroll-behavior: contain; color: var(--text); background: var(--surface-raised); border: 1px solid var(--border-soft); border-radius: 12px; padding: 16px; overflow-wrap: anywhere; }
 .chat-aside-dialog::backdrop { background: #0006; }
 .chat-aside-dialog { top: max(var(--chat-aside-top, 12px), var(--usable-top)); max-height: max(0px, min(var(--chat-aside-height, calc(100dvh - 24px)), calc(var(--chat-aside-bottom, calc(100dvh - 12px)) - max(var(--chat-aside-top, 12px), var(--usable-top)) - var(--usable-bottom)))); }
@@ -14973,9 +15056,9 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 .chat-aside-ready::before { content: ""; position: absolute; inset: 8px 0; z-index: -1; background: var(--surface-raised); border: 1px solid var(--border-soft); border-radius: 6px; box-shadow: var(--shadow, 0 3px 12px rgb(0 0 0 / 20%)); }
 .chat-aside-ready:disabled { cursor: default; color: var(--text-subtle); }
 .chat-aside-ready:focus-visible { outline-offset: -2px; }
-.chat-transcript-area:has(> #chat-aside-ready:not([hidden])) .chat-timeline { padding-bottom: 44px; scroll-padding-bottom: 44px; }
+.chat-transcript-area:has(> #chat-aside-ready:not([hidden])) .chat-timeline { padding-bottom: var(--touch-target); scroll-padding-bottom: var(--touch-target); }
 .chat-aside-note { color: var(--text-subtle); font-size: 12px; }
-#chat-aside-close, #chat-aside-ready { min-height: 44px; min-width: 44px; }
+#chat-aside-close, #chat-aside-ready { min-height: var(--touch-target); min-width: var(--touch-target); }
 
 /* A reading window, not another workspace pane. Only touch uses the existing
    modal backdrop. The composer and other app controls stay interactive. */
@@ -15005,8 +15088,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
   html[data-ui-mode="desktop"] .chat-composer-actions > .chat-keyboard-hint { flex: 1 1 0; order: 3; }
   html[data-ui-mode="desktop"] .chat-composer-actions > .chat-composer-chips { order: 4; }
   /* As high as the keys beside it, so its arrival moves nothing; the target is higher. */
-  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary { position: relative; height: 1rem; min-height: 1rem; }
-  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary::before { content: ""; position: absolute; inset: -4px 0; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary { margin-block: -0.25rem; }
 }
 /* Beside Stop, the model needs the state's room: the state joins the keys. */
 @container chat-composer (max-width: min(23rem, 600px)) {
