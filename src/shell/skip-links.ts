@@ -16,6 +16,11 @@ function focusFirst(...selectors: string[]): void {
   }
 }
 
+// A desktop terminal filling the work area covers Preview and Chat.
+function leaveFullscreenTerminal(): void {
+  if (uiMode() !== "touch") document.querySelector<HTMLElement>("#terminal-panel[data-display=fullscreen]:not([hidden]) #terminal-fullscreen")?.click();
+}
+
 const TARGETS: Record<string, () => void> = {
   files() {
     if (uiMode() === "touch") setActiveTab("files");
@@ -23,12 +28,16 @@ const TARGETS: Record<string, () => void> = {
     focusFirst("#files-query", "#files-pane-filter [aria-checked=true]", "#panels-toggle");
   },
   preview() {
+    leaveFullscreenTerminal();
     revealPreviewSurface();
     focusPreview();
   },
   chat() {
     if (uiMode() === "touch") setActiveTab("chat");
-    else if (!isChatPanelOpen()) setChatPanelOpen(true);
+    else {
+      leaveFullscreenTerminal();
+      if (!isChatPanelOpen()) setChatPanelOpen(true);
+    }
     focusFirst("#chat-input", "#chat-surface");
   },
   // The terminal's own shortcut handler lives behind its toggle.
