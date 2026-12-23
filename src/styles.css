@@ -177,7 +177,7 @@
   --notice-warn-bg: light-dark(#fff8dc, #271d05);
   /* Diff colors. These were previously only var() fallbacks at the usage
      sites; defining them here makes every usage scheme-aware at once. */
-  --diff-added-bg: light-dark(#e6ffec, #12261e);
+  --diff-added-bg: light-dark(#e6ffec, #0e1d17);
   --diff-deleted-bg: light-dark(#ffebe9, #2d1214);
   /* The changed words on those lines, and a diff's unchanged lines. Opaque, so
      preview/syntax-contrast.test.ts can hold every syntax colour at 4.5:1 on
@@ -212,6 +212,8 @@
      reach 4.5:1. */
   --diffs-bg-addition-override: var(--diff-added-bg);
   --diffs-bg-deletion-override: var(--diff-deleted-bg);
+  --diffs-bg-addition-number-override: var(--diff-added-bg);
+  --diffs-bg-deletion-number-override: var(--diff-deleted-bg);
   --diffs-bg-addition-emphasis-override: var(--diff-added-word-bg);
   --diffs-bg-deletion-emphasis-override: var(--diff-deleted-word-bg);
   --diffs-bg-context-override: var(--diff-context-bg);
@@ -3279,11 +3281,15 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   color: rgba(230, 237, 243, 0.55);
 }
 
+/* The header's own width arranges it, not the window's: the sidebar, Chat and
+   a right-docked terminal all narrow the preview.
+   shell/preview-header-width.ts stamps it as data-width; see the rules after .preview-toolbar. */
 .preview-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: 0.6rem 1.25rem;
   position: sticky;
   top: 0;
   z-index: 2;
@@ -3336,8 +3342,10 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 }
 
 .preview-heading {
+  flex: 1 1 0;
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.2rem;
 }
 
@@ -3346,11 +3354,12 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   text-transform: uppercase;
   letter-spacing: 0.22em;
   color: var(--text-subtle);
-  font-size: 0.62rem;
+  font-size: 0.7rem;
   font-weight: 600;
 }
 
 .preview-heading h2 {
+  overflow-wrap: anywhere;
   font-size: 1.05rem;
   font-weight: 600;
   color: var(--text-strong);
@@ -3360,9 +3369,35 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 #preview-path {
   color: var(--text-subtle);
   font-size: 0.78rem;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   background: transparent;
   padding: 0;
+}
+
+/* A file's path on one line: short of room, the folders give way first and the
+   file's name last. header.ts writes the two parts. */
+#preview-path.is-file {
+  display: flex;
+  min-width: 0;
+}
+
+.preview-path-folders,
+.preview-path-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+
+.preview-path-folders { flex: 0 1000 auto; }
+.preview-path-name { flex: 0 1 auto; }
+
+.preview-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .preview-meta {
@@ -3385,6 +3420,10 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   border-radius: 999px;
   text-transform: lowercase;
   flex-shrink: 0;
+}
+
+.preview-type[hidden] {
+  display: none;
 }
 
 /* File facts strip — the one-line repo-derived summary framing Rendered,
@@ -3559,6 +3598,35 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
    pill chrome entirely so an empty circle does not float in the toolbar
    slot. */
 .preview-toolbar:not(:has(> *:not([hidden]))) {
+  display: none;
+}
+
+/* Too narrow for the heading beside the toolbar: the toolbar takes a row of
+   its own, and the heading keeps to what fits on a line. */
+.preview-header[data-width] :is(.preview-heading, .preview-toolbar) {
+  flex: 1 1 100%;
+}
+
+.preview-header[data-width] .preview-toolbar {
+  flex-wrap: wrap;
+}
+
+.preview-header[data-width] :is(.eyebrow, .file-facts-sha, .file-facts-sep:has(+ .file-facts-sha)) {
+  display: none;
+}
+
+.preview-header[data-width] .file-facts-strip:not([hidden]) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.preview-header[data-width] .file-facts-author {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.preview-header[data-width="tight"] :is(.file-facts-author, .file-facts-author + .file-facts-sep) {
   display: none;
 }
 
@@ -4505,6 +4573,7 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
 }
 
 .code-copy {
+  min-height: 24px;
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
@@ -4544,9 +4613,24 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
   border-color: var(--danger);
 }
 
+/* Without hover the button always shows, so preview code starts below it. */
 @media (hover: none) {
   .code-copy {
     opacity: 1;
+  }
+
+  .preview pre:has(> .code-copy) {
+    padding-top: 2.75rem;
+  }
+
+  .preview .code-copy::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
 }
 
@@ -5665,11 +5749,13 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
 .view-segment {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   padding: 0.25rem 0.6rem;
   border: 0;
   background: transparent;
   color: var(--text-subtle);
   border-radius: 0.3rem;
+  font-family: inherit;
   font-size: 0.74rem;
   font-weight: 500;
   cursor: pointer;
@@ -6263,10 +6349,17 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   border: 1px solid var(--border-soft);
 }
 
+.uatu-diff-toolbar[hidden],
+.uatu-layout-toolbar-segment[hidden] {
+  display: none;
+}
+
 .uatu-diff-toolbar-segment,
 .uatu-layout-toolbar-segment {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
+  font-family: inherit;
   padding: 0.25rem 0.6rem;
   border: 0;
   background: transparent;
@@ -6298,6 +6391,26 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   outline-offset: 1px;
 }
 
+/* Touch mode: a 44px target on every preview control, drawn as an overlay so
+   the header stays short. The overlay reaches half the gap to a neighbour on
+   each side, so no two overlap. */
+html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon) {
+  position: relative;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 32px;
+}
+
+html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon)::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
 /* Position rules. Diff toolbar sits flush with the diff body inside its
    host; layout toolbar lives as a sibling above #preview in .preview-shell
    so the split layout's flex flow inside #preview stays untouched. */
@@ -6318,6 +6431,8 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
 
 .uatu-diff-state {
   display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   align-items: center;
   justify-content: center;
   min-height: 8rem;
@@ -6329,6 +6444,36 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   border: 1px dashed var(--border-soft);
   border-radius: 0.5rem;
   margin: 0.75rem;
+}
+
+.uatu-diff-state p {
+  margin: 0;
+}
+
+.uatu-diff-show-document {
+  min-height: 32px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.4rem;
+  background: var(--surface-raised);
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.uatu-diff-show-document:hover {
+  border-color: var(--accent);
+}
+
+.uatu-diff-show-document:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html[data-ui-mode="touch"] .uatu-diff-show-document {
+  min-height: 44px;
 }
 
 .uatu-diff-fallback {
@@ -13592,7 +13737,8 @@ html[data-ui-mode="touch"][data-status-corner] .terminal-panel-header {
 html[data-ui-mode="touch"][data-status-corner] .preview-header {
   box-sizing: border-box;
   min-height: var(--status-corner-height);
-  padding-right: max(1.75rem, var(--status-corner-width));
+  /* 2px more: how far the last button's tap overlay passes its box. */
+  padding-right: max(1.75rem, calc(var(--status-corner-width) + 2px));
 }
 
 /* Under a rail the surfaces end at the bottom safe edge, where the bottom

@@ -64,11 +64,15 @@ describe("identityHue", () => {
 
 describe("pageTitle", () => {
   it("prefixes the label", () => {
-    expect(pageTitle("my-project")).toBe("my-project — uatu");
+    expect(pageTitle("my-project")).toBe("my-project — UatuCode");
   });
 
-  it("falls back to plain uatu without a label", () => {
-    expect(pageTitle(null)).toBe("uatu");
+  it("puts the open file first, where a tab strip shows it", () => {
+    expect(pageTitle("my-project", "guide.md")).toBe("guide.md · my-project — UatuCode");
+  });
+
+  it("falls back to the product name without a label", () => {
+    expect(pageTitle(null)).toBe("UatuCode");
   });
 });
 

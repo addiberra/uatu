@@ -37,6 +37,9 @@ describe("diff syntax contrast", () => {
       expect(css).toContain(`--diffs-${name}-override: var(--${token});`);
       expect(pierre).toContain(`--diffs-${name}:var(--diffs-${name}-override,`);
     }
+    // ROW_COLORS_CSS turns Pierre's dilution off; diff-view.e2e.ts checks the
+    // painted result.
+    expect(pierre).toContain("--mix-light");
   });
 
   test.each([["light", 0], ["dark", 1]] as const)("every token of the %s theme reads at 4.5:1 on every row background", async (mode, at) => {

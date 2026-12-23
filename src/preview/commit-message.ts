@@ -7,21 +7,18 @@
 import { appUrl } from "../shared/app-url";
 import { escapeHtml } from "../shared/html";
 import type { RepositorySnapshot } from "../shared/types";
-import { clearPreviewType } from "./header";
+import { clearPreviewType, setPreviewHeading } from "./header";
 import { releasePreviewZoom } from "./media-zoom";
 import { hideViewToggle } from "./view-mode";
 import { commitAgesRendered, commitBylineHtml } from "../shell/commit-ages";
 import { releaseMediaPreview } from "../media/preview";
 import { setReloadNotice } from "./presented-render";
+import { leaveShownDocument } from "./scroll-memory";
 
-const previewTitleElementMaybe = document.querySelector<HTMLElement>("#preview-title");
-const previewPathElementMaybe = document.querySelector<HTMLElement>("#preview-path");
 const previewBaseElementMaybe = document.querySelector<HTMLBaseElement>("#preview-base");
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
 
 if (
-  !previewTitleElementMaybe ||
-  !previewPathElementMaybe ||
   !previewBaseElementMaybe ||
   !previewElementMaybe
 ) {
@@ -32,8 +29,6 @@ if (
 // throw-if-null guard above doesn't survive into function bodies (the
 // hoisted function declarations sit outside the if-block's control-flow
 // scope), so we re-alias to `T` here.
-const previewTitleElement: HTMLElement = previewTitleElementMaybe;
-const previewPathElement: HTMLElement = previewPathElementMaybe;
 const previewBaseElement: HTMLBaseElement = previewBaseElementMaybe;
 const previewElement: HTMLElement = previewElementMaybe;
 
@@ -41,11 +36,11 @@ export function renderCommitMessage(
   repository: RepositorySnapshot,
   commit: RepositorySnapshot["commitLog"][number],
 ) {
+  leaveShownDocument();
   releaseMediaPreview();
   releasePreviewZoom();
   setReloadNotice("hidden");
-  previewTitleElement.textContent = commit.subject;
-  previewPathElement.textContent = `${repository.label} · ${commit.sha}`;
+  setPreviewHeading(commit.subject, `${repository.label} · ${commit.sha}`, commit.subject);
   clearPreviewType();
   hideViewToggle();
   previewBaseElement.href = new URL(appUrl("/"), window.location.origin).toString();

@@ -4,6 +4,7 @@
 // Extracted from `app.ts` so the preview/ feature folder owns the entire
 // view pipeline (single, split, diff) in one place.
 
+import { languageForName } from "../document/languages";
 import { appUrl } from "../shared/app-url";
 import { contextualAppUrl } from "../shell/watch-context";
 import { findDocumentById } from "../shell/storage";
@@ -14,16 +15,16 @@ import { writeDiffStylePreference, type DiffStyle, type DocumentMeta } from "../
 import { appState, safeLocalStorage } from "../shell/state";
 import {
   clearPreviewType,
-  previewPathElement,
-  previewTitleElement,
+  setFileHeading,
   setPreviewBase,
+  setPreviewType,
 } from "./header";
 import { syncFileFactsStrip } from "./file-facts-strip";
-import { mountLayoutToolbar, syncLayoutChooser } from "./layout";
+import { mountLayoutToolbar, sideBySideFits, syncLayoutChooser } from "./layout";
 import { documentDiffCache, type RenderedDocument } from "./mount";
 import { refreshOutline } from "./outline";
 import { setReloadNotice } from "./presented-render";
-import { extensionToLanguage, syncViewToggle } from "./view-mode";
+import { extensionToLanguage, showDocumentInsteadOfDiff, syncViewToggle } from "./view-mode";
 import { getSelectionGeneration, setPreviewMode } from "../shell/selection";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -210,11 +211,14 @@ export async function renderDiffIntoPreview(
   setPreviewMode({ kind: "document" });
 
   if (doc) {
-    previewTitleElement.textContent = doc.name;
-    previewPathElement.textContent = doc.relativePath;
+    setFileHeading(doc.name, doc.relativePath);
     setPreviewBase(doc.relativePath);
   }
-  clearPreviewType();
+  if (doc && doc.kind !== "binary") {
+    setPreviewType({ kind: doc.kind, view: "diff", language: languageForName(doc.name) ?? null });
+  } else {
+    clearPreviewType();
+  }
   syncFileFactsStrip({
     kind: "diff",
     facts: payload.fileFacts,
@@ -234,17 +238,23 @@ export async function renderDiffIntoPreview(
 
   // Wrap the diff host so styles target `.uatu-diff-host` consistently
   // whether or not Pierre's Shadow DOM is in play.
+  // A click or arrow key on the style toggle rebuilds it: the focus goes to
+  // its successor.
+  const toggleFocused = previewElement.querySelector(".uatu-diff-toolbar")?.contains(document.activeElement) ?? false;
   previewElement.innerHTML = "";
   const host = document.createElement("div");
   host.className = "uatu-diff-host";
   previewElement.appendChild(host);
   await renderDocumentDiff(host, payload, languageHint, {
     diffStyle: appState.diffStyle,
+    twoColumnsFit: sideBySideFits(),
     wrap: appState.wrap,
     onDiffStyleChange: next => {
       void applyDiffStyle(next);
     },
+    onShowDocument: doc && doc.kind !== "binary" ? showDocumentInsteadOfDiff : undefined,
   });
+  if (toggleFocused) host.querySelector<HTMLElement>('.uatu-diff-toolbar [aria-checked="true"]')?.focus({ preventScroll: true });
 
   // The Source / Rendered cache is cleared on every file selection, so
   // `currentRenderedPayload()` returns null while the diff view is the
@@ -288,9 +298,22 @@ export async function applyDiffStyle(next: DiffStyle): Promise<void> {
   if (appState.diffStyle === next) return;
   appState.diffStyle = next;
   writeDiffStylePreference(safeLocalStorage(), next);
-  // Re-render the active diff in place using the cached payload — no
-  // network round-trip, no full document reload, just a Pierre re-mount
-  // with the new layout option.
+  await rerenderActiveDiff();
+}
+
+// The preview crossed the width two columns need. A stored split diff changes
+// how it is drawn; a unified one only gains or loses the toggle.
+export function refitDiffStyle(): void {
+  const toolbar = previewElement.querySelector<HTMLElement>(".uatu-diff-toolbar");
+  if (!toolbar) return;
+  if (appState.diffStyle === "split") void rerenderActiveDiff();
+  else toolbar.toggleAttribute("hidden", !sideBySideFits());
+}
+
+// Re-render the active diff in place using the cached payload — no network
+// round-trip, no full document reload, just a Pierre re-mount with the new
+// layout option.
+async function rerenderActiveDiff(): Promise<void> {
   if (
     appState.previewMode.kind !== "document"
     || !appState.selectedId

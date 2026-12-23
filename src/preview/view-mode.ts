@@ -3,8 +3,10 @@
 // Extracted from `app.ts` so the preview/ feature folder owns the entire
 // view-mode flow alongside layout and mount.
 
+import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
 import { writePreviewWrapPreference, type ViewMode } from "../shared/types";
 import { appState, safeLocalStorage } from "../shell/state";
+import { findDocumentById } from "../shell/storage";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
 import { applySourceWrap } from "./code-block";
 import { applyDiffForActiveDocument } from "./diff";
@@ -126,16 +128,20 @@ export function syncViewToggle(payload: ViewChooserPayload): void {
     button.setAttribute("aria-checked", String(active));
     button.classList.toggle("is-active", active);
   }
+  syncRadioTabStop(viewControlElement);
 
-  syncWrapToggle(effectiveMode);
+  // A split shows Source whichever of the two the chooser names.
+  const showsSource = appState.viewLayout !== "single" && available.has("rendered");
+  syncWrapToggle(effectiveMode, showsSource);
 }
 
 // Reflect the global wrap preference on the Wrap toggle, and show it only
-// when the effective view actually honors wrapping. `effectiveMode` is null
+// when what is on screen honors wrapping: a wrapping view, or the Source pane
+// of a split (`showsSource`). `effectiveMode` is null
 // when there is no view chooser on screen (non-document preview or a
 // document with no available views), in which case the toggle is hidden.
-export function syncWrapToggle(effectiveMode: ViewMode | null): void {
-  const show = effectiveMode !== null && WRAP_SUPPORTING_VIEWS.has(effectiveMode);
+function syncWrapToggle(effectiveMode: ViewMode | null, showsSource = false): void {
+  const show = effectiveMode !== null && (showsSource || WRAP_SUPPORTING_VIEWS.has(effectiveMode));
   wrapControlElement.hidden = !show;
   if (!show) {
     return;
@@ -164,8 +170,33 @@ export function applyViewMode(next: ViewMode): void {
   if (appState.viewMode === next) {
     return;
   }
-  appState.viewMode = next;
+  steppedOutOfDiffFor = null;
   persistPersonalWorkspaceState({ previewMode: next });
+  switchView(next);
+}
+
+// The document whose "Show document" stepped out of Diff. Diff is still the
+// reader's view: it is not written over, and the next document opens in it.
+let steppedOutOfDiffFor: string | null = null;
+
+export function showDocumentInsteadOfDiff(): void {
+  const doc = appState.selectedId ? findDocumentById(appState.selectedId) : null;
+  if (!doc || doc.kind === "binary" || appState.viewMode !== "diff") return;
+  steppedOutOfDiffFor = doc.id;
+  switchView(doc.kind === "text" ? "source" : "rendered");
+  // The button that was pressed goes with the diff.
+  previewElement.closest<HTMLElement>(".preview-shell")?.focus({ preventScroll: true });
+}
+
+// Called as a document is about to load: Diff again for any other one.
+export function resumeDiffFor(documentId: string): void {
+  if (steppedOutOfDiffFor === null || steppedOutOfDiffFor === documentId) return;
+  steppedOutOfDiffFor = null;
+  appState.viewMode = "diff";
+}
+
+function switchView(next: ViewMode): void {
+  appState.viewMode = next;
   // Re-render the active document in the new view. Prefer the cached
   // payload when both representations are already in memory — this is what
   // makes Source ↔ Rendered toggling feel instantaneous and avoids a flash
@@ -241,6 +272,7 @@ export function extensionToLanguage(name: string): string | null {
 
 // Boot-time wiring for the chooser's click handlers. Called once by app.ts.
 export function initViewModeControls(): void {
+  attachRadioKeys(viewControlElement);
   viewRenderedButton.addEventListener("click", () => applyViewMode("rendered"));
   viewSourceButton.addEventListener("click", () => applyViewMode("source"));
   viewDiffButton.addEventListener("click", () => applyViewMode("diff"));

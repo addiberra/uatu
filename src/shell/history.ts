@@ -11,6 +11,7 @@ import { appDocumentRelativePath, appUrl } from "../shared/app-url";
 import { carryNotificationTarget } from "../chat/notification-navigation";
 import { findDocumentById, findDocumentByRelativePath } from "./storage";
 import { loadDocument } from "../preview/mount";
+import { restoreDocumentScroll } from "../preview/scroll-memory";
 import { renderEmptyPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setFollowEnabled, syncFollowToggle } from "./follow";
@@ -204,7 +205,9 @@ export function attachPopstateHandler() {
         setSelectedId(fallbackId);
         setPreviewMode({ kind: "document" });
         renderSidebar();
-        void loadDocument(fallbackId);
+        void loadDocument(fallbackId).then(presented => {
+          if (presented && appState.selectedId === fallbackId) restoreDocumentScroll(fallbackId);
+        });
       } else {
         setSelectedId(null);
         setPreviewMode({ kind: "empty" });
@@ -226,7 +229,9 @@ export function attachPopstateHandler() {
       // this one landed (#698).
       void loadDocument(requestedDoc.id).then(presented => {
         if (!presented || appState.selectedId !== requestedDoc.id || appState.previewMode.kind !== "document") return;
-        if (window.location.hash) {
+        // Where the reader left it; a document not shown before has only the
+        // address's fragment to go by.
+        if (!restoreDocumentScroll(requestedDoc.id) && window.location.hash) {
           scrollToFragment(window.location.hash.slice(1));
         }
       });

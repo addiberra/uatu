@@ -14,8 +14,8 @@ test.afterEach(async ({ request }) => {
   await request.post("/__e2e/reset");
 });
 
-test("tab title carries the project label", async ({ page }) => {
-  await expect(page).toHaveTitle(/^watch-docs.* — uatu$/);
+test("tab title names the open file, the project and the product", async ({ page }) => {
+  await expect(page).toHaveTitle(/^README\.md · watch-docs.* — UatuCode$/);
 });
 
 test("dynamic favicon exists exactly once with the project initial and hue", async ({ page }) => {

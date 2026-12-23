@@ -78,4 +78,15 @@ describe("ensureLayoutToolbar", () => {
     expect(shell.querySelector(".uatu-layout-toolbar")?.nextElementSibling).toBe(preview);
     expect(checkedValues(shell)).toEqual(["split-v"]);
   });
+
+  test("without room for two columns Side by side is gone and shows as Stacked", () => {
+    const { shell, preview, onSelect } = previewChrome();
+    ensureLayoutToolbar(shell, preview, true, "split-h", onSelect, false);
+    expect(shell.querySelector("[data-layout-value='split-h']")!.hasAttribute("hidden")).toBe(true);
+    expect(checkedValues(shell)).toEqual(["split-v"]);
+
+    ensureLayoutToolbar(shell, preview, true, "split-h", onSelect, true);
+    expect(shell.querySelector("[data-layout-value='split-h']")!.hasAttribute("hidden")).toBe(false);
+    expect(checkedValues(shell)).toEqual(["split-h"]);
+  });
 });

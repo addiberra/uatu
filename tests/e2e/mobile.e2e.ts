@@ -864,7 +864,7 @@ test.describe("touch preview chrome", () => {
 
     // Split layouts nest their own .markdown-body panes that re-pin 16px —
     // the scale must reach them too.
-    await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+    await page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click();
     const paneSize = await page
       .locator(".preview-pane-rendered")
       .evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
@@ -878,6 +878,29 @@ test.describe("touch preview chrome", () => {
     }
     await expect(increase).toBeDisabled();
     await expect(decrease).toBeEnabled();
+  });
+
+  test("every preview control takes a tap 21px above and below its centre, in a one-row toolbar", async ({ page }) => {
+    const missed = () => page.evaluate(() => {
+      const controls = document.querySelectorAll<HTMLElement>(".preview-toolbar button, .uatu-layout-toolbar button");
+      const shown = [...controls].filter(control => control.getClientRects().length > 0);
+      const misses: string[] = [];
+      for (const control of shown) {
+        const box = control.getBoundingClientRect();
+        const x = box.left + box.width / 2;
+        const y = box.top + box.height / 2;
+        for (const [dx, dy] of [[0, 0], [0, -21], [0, 21], [-21, 0], [21, 0]] as const) {
+          const hit = document.elementFromPoint(x + dx, y + dy);
+          if (!hit || !control.contains(hit)) misses.push(`${control.id || control.dataset.layoutValue} at ${dx},${dy}`);
+        }
+      }
+      return { shown: shown.length, misses };
+    });
+    const result = await missed();
+    expect(result.shown).toBeGreaterThan(5);
+    expect(result.misses).toEqual([]);
+    const toolbar = (await page.locator(".preview-toolbar").boundingBox())!;
+    expect(toolbar.height).toBeLessThan(48);
   });
 
   test("a reload whose retries all fail keeps the document and offers a 44px Retry", async ({ page }) => {

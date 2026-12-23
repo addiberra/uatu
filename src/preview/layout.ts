@@ -11,7 +11,8 @@ import {
 import { appState, safeLocalStorage } from "../shell/state";
 import { applyDocumentPayload, documentViewCache, loadDocument, type RenderedDocument } from "./mount";
 import { syncViewToggle } from "./view-mode";
-import { ensureLayoutToolbar } from "./layout-toolbar";
+import { refitDiffStyle } from "./diff";
+import { ensureLayoutToolbar, shownLayout, syncLayoutToolbar } from "./layout-toolbar";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
 const previewShellElementMaybe = document.querySelector<HTMLElement>(".preview-shell");
@@ -36,11 +37,13 @@ export function syncLayoutChooser(_payload: RenderedDocument | null): void {
 // `appState.viewLayout`. An existing toolbar is updated in place rather than
 // rebuilt, so a render landing mid-click can't swallow the click.
 export function mountLayoutToolbar(show: boolean): void {
-  ensureLayoutToolbar(previewShellElement, previewElement, show, appState.viewLayout, applyViewLayout);
+  ensureLayoutToolbar(previewShellElement, previewElement, show, appState.viewLayout, applyViewLayout, sideBySideFits());
 }
 
 export function applyViewLayout(next: ViewLayout): void {
-  if (appState.viewLayout === next) {
+  // A side-by-side shown stacked for want of room already is what Stacked
+  // asks for: the stored preference stays for a wider preview.
+  if (shownLayout(appState.viewLayout, sideBySideFits()) === next) {
     return;
   }
   appState.viewLayout = next;
@@ -168,36 +171,51 @@ export function attachSplitResizer(resizer: HTMLElement): void {
   });
 }
 
-// Narrow-width auto-stack: when the stored preference is split-h but the
-// preview body is too narrow to render two readable panes, render as stacked.
-// The stored preference is unchanged. Threshold accounts for both panes at
-// their minimum size plus the resizer width.
-export const AUTO_STACK_THRESHOLD = 2 * MIN_PANE_SIZE + 8;
+// Two columns, a split's panes or a split diff's sides, are offered and shown
+// only where each keeps a readable width. Narrower (a phone, or a preview
+// squeezed between the sidebar and Chat) a stored side-by-side renders stacked
+// and a stored split diff unified; the stored preferences are unchanged.
+export const MIN_TWO_COLUMN_WIDTH = 480;
+let twoColumnsFit = true;
+
+// Measured by the observer below and only read here: asking for the width in
+// the middle of a mount would lay out a document whose images have no size
+// yet, and clamp the reader's scroll position to its height.
+export function sideBySideFits(): boolean {
+  return twoColumnsFit;
+}
+
+function measureColumns(): void {
+  const width = previewElement.getBoundingClientRect().width;
+  // 0 is a hidden Preview tab, not a narrow one.
+  if (width > 0) twoColumnsFit = width >= MIN_TWO_COLUMN_WIDTH;
+}
 
 export function applyAutoStackIfNeeded(): void {
-  if (!previewElement.classList.contains("is-split")) {
+  if (!previewElement.classList.contains("is-split") || appState.viewLayout !== "split-h") {
     previewElement.removeAttribute("data-auto-stack");
     return;
   }
-  if (appState.viewLayout !== "split-h") {
+  if (sideBySideFits()) {
     previewElement.removeAttribute("data-auto-stack");
-    return;
-  }
-  const width = previewElement.getBoundingClientRect().width;
-  const shouldStack = width > 0 && width < AUTO_STACK_THRESHOLD;
-  if (shouldStack) {
-    previewElement.setAttribute("data-auto-stack", "true");
   } else {
-    previewElement.removeAttribute("data-auto-stack");
+    previewElement.setAttribute("data-auto-stack", "true");
   }
   applySplitRatioToDom();
 }
 
-// Install once at boot: a ResizeObserver on the preview body that triggers
-// the auto-stack fallback when the width crosses the threshold.
+// Install once at boot: a ResizeObserver on the preview body that applies the
+// narrow fallbacks when the width crosses the threshold.
 export function attachAutoStackObserver(): void {
+  measureColumns();
   const observer = new ResizeObserver(() => {
+    const fitted = twoColumnsFit;
+    measureColumns();
     applyAutoStackIfNeeded();
+    if (twoColumnsFit === fitted) return;
+    const toolbar = previewShellElement.querySelector<HTMLElement>(".uatu-layout-toolbar");
+    if (toolbar) syncLayoutToolbar(toolbar, appState.viewLayout, twoColumnsFit);
+    refitDiffStyle();
   });
   observer.observe(previewElement);
 }

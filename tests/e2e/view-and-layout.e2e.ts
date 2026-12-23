@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import { workspacePath } from "./config";
 import { openTreeFile, treeRow } from "./tree-helpers";
 import { standardBeforeEach } from "./fixtures";
+import { captureScreenshot } from "./evidence";
 import type { StatePayload } from "../../src/shared/types";
 import type { Page } from "@playwright/test";
 
@@ -1028,4 +1029,71 @@ test("Dragging the stacked split resizer reallocates vertical space", async ({ p
   if (!finalBox) return;
   // Source pane has grown vertically by approximately the drag distance.
   expect(finalBox.height).toBeGreaterThan(initialBox.height + 30);
+});
+
+test("Side by side turns into Stacked on a phone's width and keeps the stored choice", async ({ page }) => {
+  const layout = (value: string) => page.locator(`.uatu-layout-toolbar [data-layout-value="${value}"]`);
+  await layout("split-h").click();
+  await expect(page.locator("#preview.is-split-h")).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(layout("split-h")).toBeHidden();
+  await expect(layout("split-v")).toHaveAttribute("aria-checked", "true");
+  const [source, rendered] = await Promise.all([".preview-pane-source", ".preview-pane-rendered"].map(pane => page.locator(pane).boundingBox()));
+  expect(source!.y + source!.height).toBeLessThanOrEqual(rendered!.y + 1);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(layout("split-h")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#preview.is-split-h")).toBeVisible();
+});
+
+test("the view and layout choosers follow the arrow keys with one Tab stop each", async ({ page }) => {
+  await page.locator("#view-rendered").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator("#view-source")).toBeFocused();
+  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator('#view-control [role="radio"][tabindex="0"]')).toHaveCount(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Tab");
+  await expect(page.locator('#view-control [role="radio"]:focus')).toHaveCount(0);
+
+  await page.locator('[data-layout-value="single"]').focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[data-layout-value="split-h"]')).toBeFocused();
+  await expect(page.locator("#preview.is-split-h")).toBeVisible();
+  await expect(page.locator('.uatu-layout-toolbar [tabindex="0"]')).toHaveCount(1);
+});
+
+test("the preview header never overlaps itself, however narrow the preview", async ({ page, request }, testInfo) => {
+  const file = "guides/architecture/decisions/a-rather-long-document-name.md";
+  await request.post("/__e2e/reset", { data: { git: true, dirty: { [file]: "# A rather long document title for one line\n\nText.\n" } } });
+  await page.goto(`/${file}`);
+  await expect(page.locator("#preview-path")).toHaveText(file);
+  await expect(page.locator("#file-facts-strip")).toBeVisible();
+  for (const width of [1440, 1024, 900, 800, 600, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const view of ["rendered", "source", "diff"]) {
+      await page.locator(`#view-${view}`).click();
+      await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
+      const problems = await page.locator(".preview-header").evaluate(header => {
+        const box = (element: Element) => element.getBoundingClientRect();
+        const heading = box(header.querySelector(".preview-heading")!);
+        const toolbar = box(header.querySelector(".preview-toolbar")!);
+        const found: string[] = [];
+        if (heading.bottom > toolbar.top + 0.5 && heading.right > toolbar.left + 0.5) found.push("the toolbar overlaps the heading");
+        const edge = box(header).right;
+        for (const element of header.querySelectorAll("h2, .preview-file > *, .file-facts-strip > *, .preview-toolbar > *")) {
+          if (box(element).width > 0 && box(element).right > edge + 0.5) found.push(`${element.id || element.className} passes the header's edge`);
+        }
+        // The name is what identifies the file: the folders shorten first.
+        const [folders, name] = [".preview-path-folders", ".preview-path-name"].map(selector => header.querySelector<HTMLElement>(selector)!);
+        if (name!.scrollWidth > name!.clientWidth + 1 && folders!.clientWidth > 24) found.push("the name shortened before the folders");
+        if (box(name!).height > 30) found.push("the path broke over lines");
+        return found;
+      });
+      expect(problems, `${view} at ${width}px`).toEqual([]);
+    }
+    await captureScreenshot(page, testInfo, `header-${width}`);
+  }
 });
