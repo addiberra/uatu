@@ -1807,7 +1807,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   white-space: nowrap;
   color: var(--text-subtle);
   /* As the tab labels: the button keeps three lines in the bar's height. */
-  font-size: min(0.6875rem, 3.4vw);
+  font-size: max(11px, min(0.6875rem, 3.4vw));
   line-height: 1.2;
 }
 
@@ -1821,7 +1821,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: min(0.7rem, 3.4vw);
+  font-size: max(11px, min(0.7rem, 3.4vw));
   font-weight: 700;
 }
 
@@ -10874,7 +10874,8 @@ html[data-ui-mode="touch"] .plan-meter {
 /* A file named in a sentence takes a finger: its target grows past its line,
    and lines that hold one stand far enough apart for two targets to meet
    without overlapping. The words keep their place and look. */
-html[data-ui-mode="touch"] :is(.markdown-body :is(p, li, td, th, dd, h1, h2, h3, h4, h5, h6), .chat-file-change):has(:is(.chat-inline-file-ref, a[data-file-ref], button)) {
+html[data-ui-mode="touch"] .chat-surface .markdown-body :is(p, li, td, th, dd, h1, h2, h3, h4, h5, h6):has(:is(.chat-inline-file-ref, a[data-file-ref])),
+html[data-ui-mode="touch"] .chat-file-change:has(button) {
   line-height: 30px;
 }
 
@@ -10985,7 +10986,7 @@ html[data-ui-mode="touch"] .touch-tab-bar {
 
 /* Six labels share the bar, so enlarged text stops growing where they would meet. */
 .touch-tab-label {
-  font-size: min(0.6875rem, 3.4vw);
+  font-size: max(11px, min(0.6875rem, 3.4vw));
   font-weight: 500;
 }
 
