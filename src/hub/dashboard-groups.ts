@@ -1,9 +1,35 @@
 /** Capability-scoped presentation; rows retain their existing action handlers. */
-export function createDashboardGroups() {
+export function createDashboardGroups(openMenu?: (options: { label: string; items: { label: string; danger?: boolean; choose: () => void }[] }, anchor: HTMLElement) => unknown) {
   type Workspace = { id: string; displayName?: string; branch?: string; detached?: boolean; parentId?: string; repositoryId?: string; running: boolean; createWorktree?: boolean; availability?: "missing" | "replaced" };
   const expanded = new Map<string, boolean>();
   const make = (tag: string, text = "", className = "") => {
     const node = document.createElement(tag); node.textContent = text; node.className = className; return node;
+  };
+  // Rare administration, folded into one labelled menu. The row's own buttons
+  // keep their handlers and leave the page; `standIn` is what those handlers
+  // show progress on, put errors beside and give focus back to.
+  type Folded = HTMLButtonElement & { standIn?: HTMLElement };
+  const labelOf = (button: HTMLElement) => button.getAttribute("aria-label") || button.textContent || "";
+  const isRename = (button: HTMLElement) => labelOf(button).startsWith("Rename workspace");
+  const isRare = (button: HTMLElement) => isRename(button) || /^(Remove |Delete worktree)/.test(labelOf(button));
+  const fold = (buttons: Folded[], name: string) => {
+    const more = make("button", "More") as HTMLButtonElement;
+    more.type = "button";
+    more.dataset.control = "more";
+    more.setAttribute("aria-label", `More actions for ${name}`);
+    more.setAttribute("aria-haspopup", "menu");
+    more.setAttribute("aria-expanded", "false");
+    for (const button of buttons) { button.remove(); button.standIn = more; }
+    more.onclick = () => openMenu?.({
+      label: `Actions for ${name}`,
+      items: buttons.map(button => ({
+        label: button.textContent!,
+        danger: button.classList.contains("danger"),
+        // Focused first, so a dialog the action opens hands focus back here.
+        choose: () => { more.focus({ preventScroll: true }); button.click(); },
+      })),
+    }, more);
+    return more;
   };
   // A worktree just created from here: its folds are opened, its row marked
   // and brought into view once. The mark outlasts the periodic repaints.
@@ -39,9 +65,14 @@ export function createDashboardGroups() {
       const heading = make("div", "", "row dashboard-group-heading");
       heading.append(make("h3", parent.displayName || parent.id, "row-title"));
       const actions = make("div", "", "row-actions");
-      for (const button of main.querySelectorAll<HTMLButtonElement>(".row-actions button")) {
-        if (button.getAttribute("aria-label")?.startsWith("Rename workspace") || button.getAttribute("aria-label")?.startsWith("Add worktree")) actions.append(button);
-      }
+      const name = parent.displayName || parent.id;
+      const buttons = [...main.querySelectorAll<HTMLButtonElement>(".row-actions button")];
+      const fork = buttons.find(button => labelOf(button).startsWith("Add worktree"));
+      if (fork) actions.append(fork);
+      // A missing or replaced checkout keeps its removal in the row, beside
+      // the warning that offers it.
+      const rare = buttons.filter(button => parent.availability ? isRename(button) : isRare(button));
+      if (rare.length) actions.append(fold(rare, name));
       heading.append(actions); group.append(heading);
       // W10: "Main checkout" is a truthful claim about repository ownership
       // — the Hub only sets createWorktree when this row's .git is a real
@@ -68,14 +99,24 @@ export function createDashboardGroups() {
       // it is everywhere else in the dashboard.
       const titleRow = main.querySelector<HTMLElement>(".row-title")!;
       const titleEl = titleRow.querySelector<HTMLElement>("a, strong") ?? titleRow;
-      titleEl.textContent = parent.detached ? "Detached HEAD" : parent.branch || "Branch unknown";
-      if (isMain || !missing) titleRow.replaceChildren(titleEl, make("span", isMain ? "Main checkout" : "Linked worktree", "chip"));
-      else titleRow.replaceChildren(titleEl);
+      // An ordinary folder has no branch and is no kind of checkout.
+      const checkout = isMain || Boolean(parent.branch || parent.detached || parent.repositoryId);
+      titleEl.textContent = parent.detached ? "Detached HEAD" : parent.branch || (checkout || missing ? "Branch unknown" : "Folder");
+      const kind = isMain ? "Main checkout" : checkout && !missing ? "Linked worktree" : "";
+      if (kind) (main.querySelector(".row-place") ?? titleRow).prepend(make("span", kind, "chip"));
+      // Every repository has a "main": out of context the link says whose.
+      const nameLink = (link: HTMLElement | null, text: string) => { if (link?.tagName === "A") link.setAttribute("aria-label", text); };
+      nameLink(titleEl, `${name}: ${titleEl.textContent}${isMain ? " (main checkout)" : ""}`);
       group.append(main);
       const count = children.filter(w => !w.running).length;
       const hidden = count ? details(`${parent.id}-stopped`, `${count} stopped worktree${count === 1 ? "" : "s"}`) : null;
       for (const child of children) {
-        const row = nodes.get(child.id); if (row) (hidden && !child.running ? hidden : group).append(row);
+        const row = nodes.get(child.id); if (!row) continue;
+        const link = row.querySelector<HTMLElement>(".row-title a");
+        nameLink(link, `${name}: ${link?.textContent} (worktree)`);
+        const own = child.availability ? [] : [...row.querySelectorAll<HTMLButtonElement>(".row-actions button")].filter(isRare);
+        if (own.length) row.querySelector(".row-actions")!.append(fold(own, link?.textContent || row.querySelector(".row-title")?.textContent || child.id));
+        (hidden && !child.running ? hidden : group).append(row);
       }
       if (hidden) group.append(hidden);
       if (!active) {
@@ -110,4 +151,4 @@ export function createDashboardGroups() {
 // all, in either color scheme. --surface-muted is defined in pages.ts's
 // SHARED_STYLE for both schemes and reads distinctly from .row:hover's
 // --surface-subtle.
-export const dashboardGroupsStyle = `.dashboard-repository{border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:flex-start;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 0 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}@media(max-width:600px){.dashboard-group-heading{flex-wrap:wrap}.dashboard-group-heading .row-actions{flex:1 0 100%}.dashboard-group-heading .row-actions{flex-wrap:nowrap}.dashboard-group-heading .row-actions button{padding-inline:.6rem}}`;
+export const dashboardGroupsStyle = `.dashboard-repository{border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:flex-start;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 0 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0;font-size:1.02rem}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}.dashboard-group-heading{flex-wrap:wrap}@media(max-width:600px){.dashboard-group-heading{column-gap:.5rem}.dashboard-group-heading .row-actions{gap:.5rem}.dashboard-repository .row-actions button{padding-inline:.6rem}.dashboard-group-heading .add-worktree svg{display:none}}`;

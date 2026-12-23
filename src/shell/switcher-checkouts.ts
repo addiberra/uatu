@@ -301,7 +301,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
     }
     for (const [id, label, dialog] of [
       ["delete", "Delete worktree", allowed.delete],
-      ["forget", "Remove from Uatu", allowed.forget],
+      ["forget", "Remove from UatuCode", allowed.forget],
     ] as const) {
       if (!api || !dialog) continue;
       // The dialog opens over the switcher, which stays open, and gives

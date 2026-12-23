@@ -212,21 +212,21 @@ describe("#504 a top-level row whose folder is missing", () => {
     await refresh();
     const main = document.querySelector('[data-workspace="atlas"]')!;
     expect(main.querySelector('[role="alert"]')!.textContent)
-      .toBe("Missing checkout. Restore the original checkout externally, then retry, or remove it from Uatu. Nothing will be recreated.");
-    expect(actionsOf(document, "atlas")).toEqual(["Rename workspace Atlas", "Remove Atlas from Uatu", "Retry refresh"]);
-    await (main.querySelector('[aria-label="Remove Atlas from Uatu"]') as any).onclick();
+      .toBe("Missing checkout. Restore the original checkout externally, then retry, or remove it from UatuCode. Nothing will be recreated.");
+    expect(actionsOf(document, "atlas")).toEqual(["Rename workspace Atlas", "Remove Atlas from UatuCode", "Retry refresh"]);
+    await (main.querySelector('[aria-label="Remove Atlas from UatuCode"]') as any).onclick();
     expect(calls).toEqual([]);
     expect(opened).toEqual([expect.objectContaining({ view: "forget", id: "atlas", label: "Atlas", availability: "missing", dependents: 1, checkout: true })]);
   });
 
-  test("with nothing under it, it is still removed from Uatu through the confirmation, never unregistered on one click", async () => {
+  test("with nothing under it, it is still removed from UatuCode through the confirmation, never unregistered on one click", async () => {
     const { document, refresh, opened, calls } = harness([{ id: "docs", displayName: "Docs", availability: "missing" }]);
     await refresh();
     const row = document.querySelector('[data-workspace="docs"]')!;
     expect(row.querySelector('[role="alert"]')!.textContent)
-      .toBe("Missing folder. Restore the original folder externally, then retry, or remove it from Uatu. Nothing will be recreated.");
-    expect(actionsOf(document, "docs")).toEqual(["Rename workspace Docs", "Remove Docs from Uatu", "Retry refresh"]);
-    await (row.querySelector('[aria-label="Remove Docs from Uatu"]') as any).onclick();
+      .toBe("Missing folder. Restore the original folder externally, then retry, or remove it from UatuCode. Nothing will be recreated.");
+    expect(actionsOf(document, "docs")).toEqual(["Rename workspace Docs", "Remove Docs from UatuCode", "Retry refresh"]);
+    await (row.querySelector('[aria-label="Remove Docs from UatuCode"]') as any).onclick();
     expect(calls).toEqual([]);
     expect(opened).toEqual([expect.objectContaining({ view: "forget", id: "docs", label: "Docs", availability: "missing", dependents: 0, checkout: false })]);
   });
@@ -235,15 +235,15 @@ describe("#504 a top-level row whose folder is missing", () => {
   // (the child keeps an unlinked cwd) is a running row. Running rows had no
   // Remove button to relabel, so the warning promised a removal the row did
   // not offer. The forget route stops the workspace itself (stop: true).
-  test("still running, it offers Remove from Uatu beside Stop, through the same confirmation", async () => {
+  test("still running, it offers Remove from UatuCode beside Stop, through the same confirmation", async () => {
     const { document, refresh, opened, calls } = harness([{ id: "docs", displayName: "Docs", running: true, availability: "missing" }]);
     await refresh();
     const row = document.querySelector('#sessions [data-workspace="docs"]')!;
     expect(row.querySelector('[role="alert"]')!.textContent)
-      .toBe("Missing folder. Restore the original folder externally, then retry, or remove it from Uatu. Nothing will be recreated.");
-    expect(actionsOf(document, "docs")).toEqual(["Stop Docs", "Rename workspace Docs", "Remove Docs from Uatu", "Retry refresh"]);
-    const remove = row.querySelector('[aria-label="Remove Docs from Uatu"]') as any;
-    expect(remove.textContent).toBe("Remove from Uatu");
+      .toBe("Missing folder. Restore the original folder externally, then retry, or remove it from UatuCode. Nothing will be recreated.");
+    expect(actionsOf(document, "docs")).toEqual(["Stop Docs", "Rename workspace Docs", "Remove Docs from UatuCode", "Retry refresh"]);
+    const remove = row.querySelector('[aria-label="Remove Docs from UatuCode"]') as any;
+    expect(remove.textContent).toBe("Remove from UatuCode");
     // It keeps every file, so it is not coloured as destructive.
     expect(remove.className).not.toContain("danger");
     await remove.onclick();
@@ -257,10 +257,10 @@ describe("#504 a top-level row whose folder is missing", () => {
       { id: "atlas-a", parentId: "atlas", repositoryId: "r", branch: "feature/a", running: true, availability: "missing" },
     ]);
     await refresh();
-    expect(actionsOf(document, "atlas")).toEqual(["Stop Atlas", "Rename workspace Atlas", "Remove Atlas from Uatu", "Retry refresh"]);
-    expect(actionsOf(document, "atlas-a")).toEqual(["Stop feature/a", "Remove feature/a from Uatu", "Retry refresh"]);
-    await (document.querySelector('[aria-label="Remove Atlas from Uatu"]') as any).onclick();
-    await (document.querySelector('[aria-label="Remove feature/a from Uatu"]') as any).onclick();
+    expect(actionsOf(document, "atlas")).toEqual(["Stop Atlas", "Rename workspace Atlas", "Remove Atlas from UatuCode", "Retry refresh"]);
+    expect(actionsOf(document, "atlas-a")).toEqual(["Stop feature/a", "Remove feature/a from UatuCode", "Retry refresh"]);
+    await (document.querySelector('[aria-label="Remove Atlas from UatuCode"]') as any).onclick();
+    await (document.querySelector('[aria-label="Remove feature/a from UatuCode"]') as any).onclick();
     expect(opened).toEqual([
       expect.objectContaining({ view: "forget", id: "atlas", availability: "missing", dependents: 1, checkout: true }),
       expect.objectContaining({ view: "forget", id: "atlas-a", availability: "missing", checkout: true }),
@@ -274,11 +274,11 @@ describe("#504 a top-level row whose folder is missing", () => {
     expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Stop Docs", "Rename workspace Docs"]);
   });
 
-  test("a present ordinary folder keeps its one-step Remove from Hub", async () => {
+  test("a present ordinary folder keeps its one-step Remove from UatuCode", async () => {
     const { document, refresh, opened, calls } = harness([{ id: "docs", displayName: "Docs" }]);
     await refresh();
-    expect(actionsOf(document, "docs")).toEqual(["Start Docs", "Rename workspace Docs", "Remove Docs from Hub"]);
-    await (document.querySelector('[aria-label="Remove Docs from Hub"]') as any).onclick();
+    expect(actionsOf(document, "docs")).toEqual(["Start Docs", "Rename workspace Docs", "Remove Docs from UatuCode"]);
+    await (document.querySelector('[aria-label="Remove Docs from UatuCode"]') as any).onclick();
     expect(calls).toEqual(["/api/hub/workspaces/docs/forget"]);
     expect(opened).toEqual([]);
   });
@@ -297,9 +297,9 @@ test("dashboard rows disclose a linked worktree's inherited parent credentials",
   await refresh();
   const details = Object.fromEntries([...document.querySelectorAll(".row")].map(node => [node.querySelector(".row-title")!.textContent, node.querySelector(".row-detail")!.textContent]));
   expect(details).toEqual({
-    "Repo": "🔑 Auth: key-a · ✎ Signing: gpg-b · no shells",
+    "Repo": "🔑 Auth: key-a · ✎ Signing: gpg-b",
     "feature/x": "🔑 Auth: key-a · ✎ Signing: gpg-b · inherited from Repo",
-    "feature/live": "🔑 Auth: key-a · ✎ Signing: gpg-b · inherited from Repo · no shells",
+    "feature/live": "🔑 Auth: key-a · ✎ Signing: gpg-b · inherited from Repo",
     "Bare": "⊘ No credentials assigned",
     "feature/y": "⊘ No credentials assigned · inherited from Bare",
     "plain": "⊘ No credentials assigned",
@@ -316,9 +316,9 @@ test("dashboard marks a running session whose credentials changed after it start
   await refresh();
   const details = Object.fromEntries([...document.querySelectorAll(".row")].map(node => [node.querySelector(".row-title")!.textContent, node.querySelector(".row-detail")!.textContent]));
   expect(details).toEqual({
-    "Repo": "🔑 Auth: key-b · Restart required · no shells",
-    "feature/live": "🔑 Auth: key-b · inherited from Repo · Restart required · no shells",
-    "Steady": "⊘ No credentials assigned · no shells",
+    "Repo": "🔑 Auth: key-b · Restart required",
+    "feature/live": "🔑 Auth: key-b · inherited from Repo · Restart required",
+    "Steady": "⊘ No credentials assigned",
   });
 });
 
@@ -578,7 +578,7 @@ describe("authenticated Hub pages", () => {
     expect(html).toContain("prepareWorkspaceResume(w, target)");
     expect(html).toContain('label: "Start"');
     expect(html).toContain('label: "Rename workspace"');
-    expect(html).toContain('label: "Remove from Hub"');
+    expect(html).toContain('label: "Remove from UatuCode"');
     expect(html).not.toContain('label: "Resume"');
     expect(html).not.toContain('label: "Forget"');
     // Rows title by mutable display name with the path as secondary detail.
@@ -657,9 +657,6 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
     expect(html).not.toContain("worktreeConfigureNavigation");
     expect(html).not.toContain('" credentials and shared settings"');
     expect(html).not.toContain('el("button", null, "Configure")');
-    // The heading still collects what remains.
-    expect(html).toContain('button.getAttribute("aria-label")?.startsWith("Rename workspace")');
-    expect(html).toContain('button.getAttribute("aria-label")?.startsWith("Add worktree")');
   });
 
   // Decision F10 (2026-09-19): the repository heading's actions sit at the
@@ -668,12 +665,8 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
   test("the repository heading pushes its actions to the row's trailing edge", () => {
     expect(dashboardGroupsStyle).toContain(".dashboard-group-heading .row-actions{margin-inline-start:auto}");
     expect(dashboardGroupsStyle).toContain(".dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}");
-    // Narrow viewports wrap the actions under the name, still right-aligned.
-    expect(dashboardGroupsStyle).toContain(".dashboard-group-heading .row-actions{flex:1 0 100%}");
-    // The heading collects the name first, then its actions, fork last.
-    const source = createDashboardGroups.toString();
-    expect(source.indexOf('heading.append(make("h3"')).toBeLessThan(source.indexOf("heading.append(actions)"));
-    expect(source.indexOf('startsWith("Rename workspace")')).toBeLessThan(source.indexOf('startsWith("Add worktree")'));
+    // The actions drop under a name too long to share the line, still right-aligned.
+    expect(dashboardGroupsStyle).toContain(".dashboard-group-heading{flex-wrap:wrap}");
   });
 
   // Decision F11 (2026-09-19): one sideways fork glyph, defined once on the
@@ -946,7 +939,7 @@ describe("clone page", () => {
       { path: "/api/hub/folders/rename", body: { path: "/work/group", name: "team", stop: true } },
     ]);
     expect(confirmations[0]).toContain('"alpha", "nested-beta"');
-    expect(confirmations[0]).toContain("shells and agent work will be terminated");
+    expect(confirmations[0]).toContain("terminals will be closed and their agents stopped");
   });
 
   test("cancelling a needsStop prompt sends no mutation retry", async () => {

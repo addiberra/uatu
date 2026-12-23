@@ -94,7 +94,7 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     const { document, render, row } = setup();
     const standalone = row("solo", "solo", false);
     document.getElementById("sessions")!.append(standalone);
-    const workspaces: Workspace[] = [{ id: "solo", displayName: "solo", running: false }];
+    const workspaces: Workspace[] = [{ id: "solo", displayName: "solo", branch: "topic", running: false }];
     render(workspaces, new Map([["solo", standalone]]));
     expect(standalone.querySelector(".chip")!.textContent).toBe("Linked worktree");
   });
@@ -181,5 +181,69 @@ describe("grouping and disclosure (unchanged behavior, sanity-checked alongside 
     expect(document.getElementById("sessions")!.contains(main)).toBe(true);
     expect(document.querySelector('[data-repository="atlas"]')!.contains(child)).toBe(true);
     expect(document.querySelectorAll("#workspaces > details").length).toBe(0);
+  });
+});
+
+describe("rare actions fold into one More menu", () => {
+  type Menu = { label: string; items: { label: string; danger?: boolean; choose: () => void }[] };
+  const mounted = (workspaces: Workspace[], labels: Record<string, string[]>) => {
+    const { document, row } = setup();
+    const opened: Menu[] = [];
+    const pressed: string[] = [];
+    const render = createDashboardGroups(options => opened.push(options));
+    const nodes = new Map(workspaces.map(workspace => {
+      const node = row(workspace.id, workspace.branch ?? workspace.id, workspace.createWorktree === true);
+      for (const label of labels[workspace.id] ?? []) {
+        const button = document.createElement("button");
+        button.textContent = label;
+        if (label === "Delete worktree") button.className = "danger";
+        button.addEventListener("click", () => { pressed.push(`${workspace.id}: ${label}`); });
+        node.querySelector(".row-actions")!.append(button);
+      }
+      document.getElementById(workspace.running ? "sessions" : "workspaces")!.append(node);
+      return [workspace.id, node] as const;
+    }));
+    render(workspaces, nodes);
+    const press = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click();
+    return { document, nodes, opened, pressed, press };
+  };
+  const shown = (node: Element) => [...node.querySelectorAll(".row-actions button")].map(button => button.textContent || button.getAttribute("aria-label"));
+
+  test("a repository's go to its heading, a worktree's stay on its row, and each still runs its own action", () => {
+    const page = mounted([
+      { id: "atlas", displayName: "Atlas", branch: "main", repositoryId: "r", running: true, createWorktree: true },
+      { id: "child", parentId: "atlas", branch: "topic", repositoryId: "r", running: true },
+    ], { atlas: ["Open", "Stop", "Rename workspace"], child: ["Open", "Stop", "Delete worktree"] });
+    expect(shown(page.document.querySelector(".dashboard-group-heading")!)).toEqual(["Add worktree to main", "More"]);
+    expect(shown(page.nodes.get("atlas")!)).toEqual(["Open", "Stop"]);
+    expect(shown(page.nodes.get("child")!)).toEqual(["Open", "Stop", "More"]);
+    page.press('[aria-label="More actions for Atlas"]');
+    page.press('[aria-label="More actions for topic"]');
+    expect(page.opened.map(menu => menu.items.map(item => [item.label, item.danger]))).toEqual([[["Rename workspace", false]], [["Delete worktree", true]]]);
+    for (const menu of page.opened) menu.items[0]!.choose();
+    expect(page.pressed).toEqual(["atlas: Rename workspace", "child: Delete worktree"]);
+  });
+
+  test("a missing checkout keeps its removal beside the warning, and nothing rare means no menu", () => {
+    const page = mounted([
+      { id: "gone", displayName: "Gone", branch: "main", running: false, availability: "missing" },
+      { id: "other", displayName: "Other", branch: "main", repositoryId: "r", running: true, createWorktree: true },
+      { id: "child", parentId: "other", branch: "topic", repositoryId: "r", running: true },
+    ], { gone: ["Rename workspace", "Remove from UatuCode", "Retry refresh"], child: ["Open", "Stop"] });
+    expect(shown(page.nodes.get("gone")!)).toEqual(["Remove from UatuCode", "Retry refresh"]);
+    expect(shown(page.nodes.get("child")!)).toEqual(["Open", "Stop"]);
+  });
+
+  test("links say whose checkout they open, and an ordinary folder is not called a worktree", () => {
+    const page = mounted([
+      { id: "atlas", displayName: "Atlas", branch: "main", repositoryId: "r", running: true, createWorktree: true },
+      { id: "child", parentId: "atlas", branch: "topic", repositoryId: "r", running: true },
+      { id: "docs", displayName: "Docs", running: true },
+    ], {});
+    const link = (id: string) => page.nodes.get(id)!.querySelector("a")!;
+    expect([link("atlas"), link("child"), link("docs")].map(node => [node.textContent, node.getAttribute("aria-label")])).toEqual([
+      ["main", "Atlas: main (main checkout)"], ["topic", "Atlas: topic (worktree)"], ["Folder", "Docs: Folder"],
+    ]);
+    expect(page.nodes.get("docs")!.querySelector(".chip")).toBeNull();
   });
 });

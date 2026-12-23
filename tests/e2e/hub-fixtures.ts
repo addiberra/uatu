@@ -322,6 +322,13 @@ export async function childChatControl(workspace: HubE2EWorkspace, body: Record<
   return response.json();
 }
 
+// Picks a rare action of a dashboard row or repository heading from its More
+// menu. The dashboard's poll repaints rows, but never under an open menu.
+export async function chooseMore(scope: Locator, action: string): Promise<void> {
+  await scope.getByRole("button", { name: /^More actions for / }).click();
+  await scope.page().getByRole("menuitem", { name: action, exact: true }).click();
+}
+
 // Opens a session tab and waits for the shell to be live: tree mounted,
 // the brokered stream confirmed, the default document rendered.
 export async function openSessionTab(context: BrowserContext, workspace: HubE2EWorkspace): Promise<Page> {

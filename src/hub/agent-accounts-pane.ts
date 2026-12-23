@@ -280,16 +280,16 @@ export function createAgentAccountsPane(
   }
 
   function agentSummary(agent: Agent): { text: string; chip: string; ok: boolean } {
-    if (agent.state === "not-installed") return { text: "Not installed", chip: "Not installed", ok: false };
+    if (agent.state === "not-installed") return { text: "Not found on this machine", chip: "Not installed", ok: false };
     if (agent.state === "unavailable") return { text: agent.message ?? "Unavailable", chip: "Unavailable", ok: false };
     if (agent.state !== "ready" && !agent.claude && agent.targets.length === 0) return { text: "Checking…", chip: "Checking", ok: false };
     if (agent.agent === "claude") {
       const source = agent.claude?.source;
       const ok = source !== undefined && source !== "none" && source !== "unknown";
-      return { text: claudeSummary(agent), chip: ok ? "Logged in" : "Not logged in", ok };
+      return { text: source === "none" ? "Log in to use Claude Code" : claudeSummary(agent), chip: ok ? "Logged in" : "Not logged in", ok };
     }
     const count = loggedInTargets(agent).length;
-    const text = count === 0 ? "No provider logged in" : count === 1 ? "1 provider logged in" : count + " providers logged in";
+    const text = count === 0 ? "Log in to a provider to use its models" : count === 1 ? "1 provider logged in" : count + " providers logged in";
     return { text, chip: count === 0 ? "Not logged in" : "Logged in", ok: count > 0 };
   }
 

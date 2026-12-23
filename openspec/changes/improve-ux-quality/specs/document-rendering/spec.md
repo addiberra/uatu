@@ -159,7 +159,7 @@ Paragraphs, lists, quotes and alerts in a rendered document SHALL be no wider th
 - **AND** the code block and the table are as wide as the card allows
 
 ### Requirement: Content that goes on sideways says so
-A code block, a table or a Source view that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue MUST NOT take a pointer press or change what is copied.
+A code block, a table or a Source view that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be a fade into the block's own background over its full height. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
 
 #### Scenario: Scrolling a long line
 - **WHEN** a code block's line is longer than the block

@@ -205,10 +205,11 @@ test.describe("an image change while the shown document's images are unknown", (
     await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
   }
 
+  // Diff needs a changed README: an unchanged one opens as a document.
   async function resetWithEmbeddedImage(request: Parameters<Parameters<typeof test>[1]>[0]["request"], view: "source" | "diff") {
     await request.post("/__e2e/reset", {
       data: {
-        ...(view === "diff" ? { git: true } : {}),
+        ...(view === "diff" ? { git: true, dirty: { "README.md": `# Uatu\n\nChanged.\n\n<img src="./hero.svg" alt="hero" />\n` } } : {}),
         extras: {
           "hero.svg": `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"></svg>`,
           // README stays the newest document, so Follow's catch-up keeps it.

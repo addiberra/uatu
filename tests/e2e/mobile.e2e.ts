@@ -806,11 +806,6 @@ test.describe("touch preview chrome", () => {
   });
 
   test("the header stacks: toolbar below the heading, no horizontal overflow", async ({ page }) => {
-    const direction = await page
-      .locator(".preview-header")
-      .evaluate(el => getComputedStyle(el).flexDirection);
-    expect(direction).toBe("column");
-
     const heading = await page.locator(".preview-heading").boundingBox();
     const toolbar = await page.locator(".preview-toolbar").boundingBox();
     expect((toolbar?.y ?? 0)).toBeGreaterThan((heading?.y ?? 0) + (heading?.height ?? 0) - 1);
@@ -844,6 +839,20 @@ test.describe("touch preview chrome", () => {
     // Wider than a phone, the same touch device gets the card back.
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect.poll(async () => (await card(preview)).border).toBe("1px");
+  });
+
+  test("text-size steps reach a diff", async ({ page, request }) => {
+    await request.post("/__e2e/reset", { data: { git: true, dirty: { "links-demo.md": "# Changed\n\nText.\n" } } });
+    await page.goto("/links-demo.md");
+    await page.locator("#view-diff").tap();
+    const line = page.locator("[data-line]").first();
+    const size = () => line.evaluate(element => Number.parseFloat(getComputedStyle(element).fontSize));
+    await expect(line).toBeVisible();
+    const initial = await size();
+    const rowHeight = (await line.boundingBox())!.height;
+    await page.locator("#preview-text-decrease").tap();
+    await expect.poll(size).toBeLessThan(initial);
+    expect((await line.boundingBox())!.height).toBeLessThan(rowHeight);
   });
 
   test("text-size steps reflow the document, persist, and stop at the bounds", async ({ page }) => {

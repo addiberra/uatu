@@ -2,7 +2,7 @@
 
 ### Requirement: Diff view degrades gracefully in non-git, unchanged, and binary cases
 
-For `unsupported-no-git`, `unchanged`, or `binary`, Diff SHALL replace diff content with one explanatory muted preview-body card, without loading or invoking `@pierre/diffs`, and SHALL keep Diff selected. Without Git history or changes, the card SHALL offer **Show document**.
+When the reader chooses Diff for a file that is `unsupported-no-git`, `unchanged`, or `binary`, Diff SHALL replace diff content with one explanatory muted preview-body card, without loading or invoking `@pierre/diffs`, and SHALL keep Diff selected. Without Git history or changes, the card SHALL offer **Show document**.
 
 #### Scenario: State cards explain the exact non-text outcome
 - **WHEN** the active file returns a non-text diff kind
@@ -30,7 +30,7 @@ For `unsupported-no-git`, `unchanged`, or `binary`, Diff SHALL replace diff cont
 #### Scenario: Show document leaves the Diff preference alone
 - **WHEN** the reader activates Show document on an unchanged file's card
 - **THEN** that file opens in Rendered, or in Source when it has no Rendered view
-- **AND** the stored preference remains Diff, so the next file and a reload open in Diff
+- **AND** the stored preference remains Diff, so the next changed file opens in Diff
 
 ### Requirement: Diff view exposes a Unified / Split layout toggle inside the diff body
 

@@ -892,7 +892,7 @@ export class FolderManager {
     } catch (error) {
       throw new FolderManagerError(
         "conflict",
-        "Uatu could not establish whether moving this folder would break Git worktree links, so the rename was refused. Nothing was moved.",
+        "UatuCode could not establish whether moving this folder would break Git worktree links, so the rename was refused. Nothing was moved.",
         { cause: error },
       );
     }

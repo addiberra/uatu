@@ -13,6 +13,7 @@ import { cornerTopAllowance, keepClearOfCorners } from "../shared/corner-allowan
 import { keepTextControlsZoomFree } from "../shared/zoom-free-text";
 import { BUILD } from "../shared/version";
 import { createHubReturnRules, writeWhileShown } from "../shared/hub-return";
+import { AWAITING_CHAT_SEARCH } from "../shared/app-url";
 import { sessionBasePath } from "../session-contract/paths";
 import { PWA_ICON_VERSION } from "../pwa/icons";
 import { worktreeDialogScript } from "../shell/worktree-dialog";
@@ -228,7 +229,21 @@ const SHARED_STYLE = `
   .row-detail a { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; font-weight: 600; white-space: nowrap; }
   .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
   .row[data-workspace] .row-title a, .row[data-workspace] .row-title strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
-  @media(max-width:600px) { :is(#sessions, #workspaces) .row, .row[data-workspace] { flex-wrap: wrap; } :is(#sessions, #workspaces) .row-main, .row[data-workspace] .row-main { flex-basis: calc(100% - 2rem); } :is(#sessions, #workspaces) .row-actions, .row[data-workspace] .row-actions { flex: 1 0 100%; } }
+  /* A checkout's row leads with its name, state and Open on one line, in that
+     order for the eye and for Tab; where and with what it runs is below. The
+     actions drop under a name too long to share the line, and that name leaves
+     room for the dot, a hair more than it takes so rounding cannot wrap it. */
+  .workspace-row { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.1rem; }
+  .workspace-row > .row-title { flex: 1 1 auto; max-width: calc(100% - 1.31rem); }
+  .workspace-row > .row-main { flex: 1 0 100%; padding-left: 1.3rem; }
+  .row-place { display: flex; flex-wrap: wrap; align-items: center; column-gap: 0.5rem; row-gap: 0.1rem; min-width: 0; }
+  .row-place > .row-path { flex: 1 1 9rem; min-width: 0; }
+  @media (max-width: 600px) { .workspace-row { column-gap: 0.5rem; } .workspace-row > .row-title { max-width: calc(100% - 1.06rem); } .workspace-row > .row-main { padding-left: 1.05rem; } }
+  .row-state { flex-shrink: 0; font-size: 0.72rem; font-weight: 600; }
+  .row-state.is-working { color: var(--accent); }
+  a.row-state { display: inline-flex; align-items: center; min-height: 1.5rem; }
+  a.row-state:hover { text-decoration: none; }
+  a.row-state:hover .chip { background: var(--surface-muted); text-decoration: underline; }
 
   /* Indicator dot — mirrors .indicator-dot/.connection-state. */
   .indicator-dot {
@@ -247,7 +262,13 @@ const SHARED_STYLE = `
     0%, 100% { opacity: 1; transform: scale(1); }
     50%      { opacity: 0.45; transform: scale(1.25); }
   }
-  @media (prefers-reduced-motion: reduce) { .indicator-dot.is-live { animation: none; } }
+  /* Its agent is working: the switcher's spinner in place of the dot. */
+  .indicator-dot.is-live.is-working {
+    width: 11px; height: 11px; margin-inline: calc((0.55rem - 11px) / 2);
+    background: transparent; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent);
+    animation: uatu-spin 0.9s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .indicator-dot.is-live, .indicator-dot.is-live.is-working { animation: none; } }
 
   /* Chips for git status. */
   .chip {
@@ -260,7 +281,6 @@ const SHARED_STYLE = `
     color: var(--text-subtle);
   }
   .chip.is-warn, .chip.is-attention { border-color: var(--attention); color: var(--attention-text); }
-  .row-awaiting { align-self: flex-start; }
 
   /* Buttons — quiet by default, like the SPA's chrome. */
   button, a.button {
@@ -326,6 +346,7 @@ const SHARED_STYLE = `
   @media (any-pointer: coarse), (max-width: 600px) {
     button, a.button { min-height: 44px; padding-inline: 0.9rem; }
     .row-title a, .row-detail a { min-width: 44px; min-height: 44px; line-height: 44px; }
+    a.row-state { min-height: 44px; }
     .hub-nav a { display: inline-flex; align-items: center; min-height: 44px; }
     .row-actions { gap: 0.75rem; }
     input[type="file"] { min-height: 44px; padding-block: 0.6rem; box-sizing: border-box; }
@@ -341,7 +362,7 @@ const SHARED_STYLE = `
   .form-stack label > input, .form-stack label > textarea, .form-stack label > select { display: block; margin-top: 0.2rem; }
   .form-stack .choice-row > input { margin-top: 0; }
   .choice-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-  .choice-row label, label.choice-row { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 1.5rem; color: var(--text-strong); }
+  .choice-row label, label.choice-row { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 1.75rem; color: var(--text-strong); cursor: pointer; }
   #personal-chat-preferences-form { gap: 0.4rem; }
   #personal-chat-preferences-form p { margin: 0; }
   #personal-chat-preferences-form .personal-chat-switch { display: flex; gap: 0.65rem; align-items: center; min-height: 44px; color: var(--text-strong); font-size: 0.85rem; cursor: pointer; }
@@ -381,6 +402,7 @@ const SHARED_STYLE = `
   .assignment-add .assignment-help { grid-column: 1 / -1; margin: 0; color: var(--text-subtle); font-size: 0.7rem; }
   .assignment-add > button { justify-self: start; }
   .workspace-credential-section { padding: 0 1rem 0.75rem; border-top: 1px solid var(--border-soft); background: var(--surface-subtle); }
+  .workspace-credential-section:not([open]) { padding-bottom: 0; }
   .workspace-credential-section > summary { cursor: pointer; margin-inline: -1rem; padding: 0.75rem 1rem; color: var(--text-strong); font-size: 0.78rem; font-weight: 700; }
   .workspace-credential-section > .credential-summary { margin-left: 1.1rem; }
   .workspace-assignment-list { margin-top: 0.6rem; border: 1px solid var(--border-soft); border-radius: 0.375rem; background: var(--surface); }
@@ -607,7 +629,7 @@ export function loginPage(options: { error?: string; next?: string; name?: strin
   <form method="post" action="${escapeHtml(action)}" style="padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
     ${error}${next}
     <label style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem; font-weight: 600; color: var(--text-strong);">
-      User
+      User name
       <input type="text" name="name" autocomplete="username"${name}${nameFocus} />
     </label>
     <label style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem; font-weight: 600; color: var(--text-strong);">
@@ -895,7 +917,7 @@ ${content}
 </div>
 <script>
 ${worktreeDialogScript}
-const renderDashboardGroups = (${createDashboardGroups.toString()})();
+const renderDashboardGroups = (${createDashboardGroups.toString()})(openWorktreeMenu);
 const dashboardGroupsStyle = document.createElement("style");
 dashboardGroupsStyle.textContent = ${JSON.stringify(dashboardGroupsStyle)};
 document.head.append(dashboardGroupsStyle);
@@ -995,16 +1017,20 @@ async function askConfirm(options) { return (await hubDialog(options)) === true;
 // them, which is not the same as none.
 function stopConsequences(w) {
   const lines = [];
-  if (!w.shells) lines.push("Any open shells will be terminated.");
-  else if (w.shells.length) lines.push(w.shells.length === 1 ? "Its open shell will be terminated." : "Its " + w.shells.length + " open shells will be terminated.");
+  if (!w.shells) lines.push("Any open terminals will be closed, with whatever runs in them.");
+  else if (w.shells.length) lines.push(w.shells.length === 1 ? "Its terminal will be closed, with whatever runs in it." : "Its " + w.shells.length + " terminals will be closed, with whatever runs in them.");
   if (w.awaiting) lines.push("An agent is waiting for your answer; it will be stopped.");
   else if (w.working) lines.push("Its running agent work will be stopped.");
   return lines;
 }
+// A workspace's terminals in words, naming what runs in each; nothing when it
+// has none, or when the Hub could not count them.
 function shellSummary(shells) {
-  if (!shells || shells.length === 0) return "no shells";
-  const labels = shells.map(s => s.label + (s.attached ? "" : " · detached"));
-  return labels.join(", ");
+  const count = (list, state) => list.length
+    ? list.length + (list.length === 1 ? " terminal " : " terminals ") + state + " (" + list.map(shell => shell.label).join(", ") + ")"
+    : "";
+  const all = shells || [];
+  return [count(all.filter(shell => shell.attached), "open"), count(all.filter(shell => !shell.attached), "running in the background")].filter(Boolean).join(" · ");
 }
 function credentialAssignmentSummary(assignments) {
   const authentication = assignments?.authentication || [];
@@ -1026,12 +1052,27 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-function row({ title, href, titleClick, path, detail, detailLink, owner, live, chip, chipWarn, button, buttons, awaiting }) {
-  const div = el("div", "row");
+// What a workspace's agents are doing, as the switcher says it. A waiting
+// answer comes first and leads to it: the workspace opens on the conversation
+// that waits, as the in-app notice's Open does.
+function agentState(w) {
+  if (w.awaiting) {
+    const link = el("a", "row-state is-awaiting");
+    link.href = sessionUrl(w.id) + ${JSON.stringify(AWAITING_CHAT_SEARCH)};
+    link.setAttribute("aria-label", "Awaiting you: open the waiting conversation in " + workspaceLabel(w));
+    link.appendChild(el("span", "chip is-attention", "Awaiting you"));
+    return link;
+  }
+  return w.working ? el("span", "row-state is-working", "Working") : null;
+}
+// A checkout's row (workspace set) puts its actions right after its name and
+// state, before the rest: see .workspace-row.
+function row({ title, href, titleClick, path, detail, detailLink, activity, owner, live, chip, chipWarn, button, buttons, workspace }) {
+  const div = el("div", "row" + (workspace ? " workspace-row" : ""));
   // Who the row is about: what a repaint finds the same row by.
   if (owner) div.setAttribute(owner[0], owner[1]);
   if (live !== undefined) {
-    const dot = el("span", "indicator-dot" + (live ? " is-live" : ""));
+    const dot = el("span", "indicator-dot" + (live ? " is-live" : "") + (workspace?.working && !workspace.awaiting ? " is-working" : ""));
     div.appendChild(dot);
   }
   const main = el("div", "row-main");
@@ -1048,8 +1089,14 @@ function row({ title, href, titleClick, path, detail, detailLink, owner, live, c
     titleRow.appendChild(el("strong", null, title));
   }
   if (chip) titleRow.appendChild(el("span", "chip" + (chipWarn ? " is-warn" : ""), chip));
-  main.appendChild(titleRow);
-  if (path) main.appendChild(el("div", "row-path", path));
+  (workspace ? div : main).appendChild(titleRow);
+  const state = workspace && agentState(workspace);
+  if (state) div.appendChild(state);
+  if (path) {
+    const place = workspace ? main.appendChild(el("div", "row-place")) : main;
+    place.appendChild(el("div", "row-path", path));
+  }
+  if (activity) main.appendChild(el("div", "row-detail", activity));
   if (detail) {
     const line = el("div", "row-detail", detail);
     if (detailLink) {
@@ -1060,8 +1107,7 @@ function row({ title, href, titleClick, path, detail, detailLink, owner, live, c
     }
     main.appendChild(line);
   }
-  if (awaiting) main.appendChild(el("span", "chip is-attention row-awaiting", "Awaiting you"));
-  div.appendChild(main);
+  if (!workspace) div.appendChild(main);
   const specs = buttons ?? (button ? [button] : []);
   const actions = el("div", "row-actions");
   for (const spec of specs) {
@@ -1071,7 +1117,8 @@ function row({ title, href, titleClick, path, detail, detailLink, owner, live, c
     action.onclick = () => spec.onClick(action);
     actions.appendChild(action);
   }
-  if (specs.length) div.appendChild(actions);
+  if (specs.length || workspace) div.appendChild(actions);
+  if (workspace) div.appendChild(main);
   return div;
 }
 // Session starts (a real server spawn) take seconds; a silent button reads
@@ -1566,7 +1613,7 @@ function sessionUrl(id) { return "/s/" + encodeURIComponent(id) + "/"; }
 function openSession(id) {
   const overlay = el("div", "nav-overlay");
   overlay.appendChild(el("div", "nav-overlay-spinner"));
-  overlay.appendChild(el("div", "nav-overlay-label", "Opening " + id + "…"));
+  overlay.appendChild(el("div", "nav-overlay-label", "Opening " + workspaceLabel(workspaceById(id)) + "…"));
   document.body.appendChild(overlay);
   location.href = sessionUrl(id);
 }
@@ -1813,7 +1860,7 @@ async function requestFolderMutation(endpoint, request) {
     if (!error.payload?.needsStop) throw error;
     const workspaceIds = error.payload.workspaceIds || [];
     const names = workspaceIds.length ? workspaceIds.map(id => '"' + id + '"').join(", ") : "the affected workspaces";
-    if (!(await askConfirm({ title: "Stop " + names + " and continue?", body: ["Their shells and agent work will be terminated."], confirm: "Stop and continue", danger: true }))) {
+    if (!(await askConfirm({ title: "Stop " + names + " and continue?", body: ["Their terminals will be closed and their agents stopped."], confirm: "Stop and continue", danger: true }))) {
       return null;
     }
     return api(endpoint, { ...request, stop: true });
@@ -1858,6 +1905,37 @@ async function openFolder(target) {
   announce("Showing " + browsePath + ", " + (count === 1 ? "1 folder" : count + " folders"));
   if (document.activeElement === document.body) (browser.querySelector("a") || document.getElementById("browse-path")).focus();
 }
+// What a folder offers as a workspace: Add when it is not one, else Open or
+// Start.
+function folderAction(dir, folder) {
+  const name = dir.displayName || dir.name;
+  if (!dir.registeredId) return { label: "Add workspace", ariaLabel: "Add workspace for " + dir.name, onClick: () => openAddWorkspaceDialog(folder, dir.name, dir.git) };
+  if (dir.running) return { label: "Open", ariaLabel: "Open " + name, onClick: () => openSession(dir.registeredId) };
+  return { label: "Start", ariaLabel: "Start " + name, onClick: button => startRegisteredWorkspace(workspaceById(dir.registeredId), button, document.getElementById("browser-error")) };
+}
+// The folder being shown can itself be added, not only the ones in it. Its
+// parent's listing is what says whether it is a workspace or a repository; a
+// folder that listing leaves out can be added all the same, and is asked
+// about Git then. The filesystem root has no name and is not offered.
+async function currentFolder(listing) {
+  if (!listing.parent) return null;
+  const name = listing.path.split(/[\\\\/]/).filter(Boolean).pop();
+  const response = await fetch("/api/hub/browse?path=" + encodeURIComponent(listing.parent)).catch(() => null);
+  const around = response?.ok ? await response.json().catch(() => null) : null;
+  return around?.dirs.find(dir => dir.name === name) || { name, git: true, registeredId: null, unlisted: true };
+}
+function currentFolderRow(listing, current) {
+  const action = folderAction(current, listing.path);
+  if (!current.registeredId) { action.label = "Add this folder"; action.ariaLabel = "Add this folder: " + current.name; }
+  return row({
+    title: current.name,
+    owner: ["data-current-folder", listing.path],
+    detail: current.registeredId ? "This folder is a workspace" : "The folder you are in",
+    chip: current.unlisted ? undefined : current.registeredId ? (current.running ? "running" : "stopped") : (current.git ? "git" : "no git"),
+    chipWarn: !current.registeredId && !current.git,
+    button: action,
+  });
+}
 async function loadBrowser({ fallbackToParent = false, target = browsePath } = {}) {
   let listing;
   try {
@@ -1880,6 +1958,7 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
     setLocalError(document.getElementById("browser-error"), error.message || "This folder could not be refreshed. Check the Hub connection.");
     return false;
   }
+  const current = await currentFolder(listing);
   // A repaint of the same folder leaves a path being typed alone.
   const pathField = document.getElementById("browse-path");
   if (target !== browsePath || pathField.value === "" || pathField.value === browsePath) pathField.value = listing.path;
@@ -1897,6 +1976,7 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
     up.onclick = event => { event.preventDefault(); openFolder(listing.parent); };
     rows.push(up);
   }
+  if (current) rows.push(currentFolderRow(listing, current));
   for (const dir of listing.dirs) {
     const folder = childFolderPath(listing.path, dir.name);
     const registered = Boolean(dir.registeredId);
@@ -1911,19 +1991,7 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
       chip: registered ? (dir.running ? "running" : "stopped") : (dir.git ? "git" : "no git"),
       chipWarn: !registered && !dir.git,
       buttons: [
-        registered
-          ? (dir.running
-            ? { label: "Open", ariaLabel: "Open " + (dir.displayName || dir.name), onClick: () => openSession(dir.registeredId) }
-            : {
-              label: "Start",
-              ariaLabel: "Start " + (dir.displayName || dir.name),
-              onClick: button => startRegisteredWorkspace(workspaceById(dir.registeredId), button, document.getElementById("browser-error")),
-            })
-          : {
-            label: "Add workspace",
-            ariaLabel: "Add workspace for " + dir.name,
-            onClick: () => openAddWorkspaceDialog(folder, dir.name, dir.git),
-          },
+        folderAction(dir, folder),
         { label: "Rename folder", ariaLabel: "Rename folder " + dir.name, className: "quiet", onClick: button => openRenameFolder(folder, dir.name, button) },
         {
           label: "Remove folder",
@@ -1934,7 +2002,9 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
       ],
     }));
   }
-  renderInto(document.getElementById("browser"), rows, "No subfolders here.");
+  const browser = document.getElementById("browser");
+  renderInto(browser, rows, "");
+  if (listing.dirs.length === 0) browser.appendChild(el("p", "empty", "No folders in here."));
   return true;
 }
 // The dashboard has no session channel. While a worktree dialog is open,
@@ -2005,15 +2075,15 @@ function initDashboardWorktreeLive() {
 }
 async function refresh(force) {
   if (!force && uiBusy > 0) return;
-  if (!force && document.querySelector('dialog[open], [role="menu"][aria-label="Create worktree"]')) return;
+  if (!force && document.querySelector('dialog[open], [role="menu"]')) return;
   let state;
   try {
     state = await readHubState();
   } catch { return; }
   if (!state) return;
-  // A dialog may have opened while the request was out; a repaint would pull
+  // A dialog or menu may have opened while the request was out; a repaint would pull
   // the row out from under it.
-  if (!force && (uiBusy > 0 || document.querySelector("dialog[open]"))) return;
+  if (!force && (uiBusy > 0 || document.querySelector('dialog[open], [role="menu"]'))) return;
 
   // Capture at render time, not before the request: the user may have moved
   // focus while it was in flight. Rebuilt rows are matched by owner + action.
@@ -2033,11 +2103,12 @@ async function refresh(force) {
       title: workspaceLabel(w),
       href: sessionUrl(w.id),
       path: w.path,
-      detail: workspaceCredentialSummary(w) + " · " + shellSummary(w.shells),
+      detail: workspaceCredentialSummary(w),
+      activity: shellSummary(w.shells),
       detailLink: assignCredentialsLink(w),
       owner: ["data-workspace", w.id],
       live: true,
-      awaiting: w.awaiting,
+      workspace: w,
       buttons: [
         {
           label: "Open",
@@ -2062,11 +2133,11 @@ async function refresh(force) {
         {
           label: "Rename workspace",
           ariaLabel: "Rename workspace " + workspaceLabel(w),
-          onClick: button => renameWorkspace(w, button, () => refresh(true)),
+          onClick: button => renameWorkspace(w, button.standIn || button, () => refresh(true)),
         },
       ],
     })),
-    "No workspaces running — start one below.",
+    "No workspaces running. Start one below.",
   );
 
   const stopped = state.workspaces.filter(w => !w.running);
@@ -2078,6 +2149,7 @@ async function refresh(force) {
       detailLink: assignCredentialsLink(w),
       owner: ["data-workspace", w.id],
       live: false,
+      workspace: w,
       buttons: [
         {
           label: "Start",
@@ -2088,19 +2160,19 @@ async function refresh(force) {
         {
           label: "Rename workspace",
           ariaLabel: "Rename workspace " + workspaceLabel(w),
-          onClick: button => renameWorkspace(w, button, () => refresh(true)),
+          onClick: button => renameWorkspace(w, button.standIn || button, () => refresh(true)),
         },
         {
-          // Remove from Hub unregisters only; the folder stays on disk.
-          label: "Remove from Hub",
-          ariaLabel: "Remove " + workspaceLabel(w) + " from Hub",
+          // Unregisters only; the folder stays on disk.
+          label: "Remove from UatuCode",
+          ariaLabel: "Remove " + workspaceLabel(w) + " from UatuCode",
           onClick: async button => {
-            const errorTarget = actionErrorFor(button);
+            const errorTarget = actionErrorFor(button.standIn || button);
             setLocalError(errorTarget, "");
             try {
               await api("/api/hub/workspaces/" + encodeURIComponent(w.id) + "/forget");
               await refresh();
-              announce(workspaceLabel(w) + " removed from the Hub. Its folder is unchanged.");
+              announce(workspaceLabel(w) + " removed from UatuCode. Its folder is unchanged.");
             } catch (error) { setLocalError(errorTarget, error.message); }
           },
         },
@@ -2110,7 +2182,7 @@ async function refresh(force) {
   renderInto(
     document.getElementById("workspaces"),
     rows,
-    "No stopped workspaces — use Add workspace to configure one.",
+    "No stopped workspaces. Use Add workspace to add one.",
   );
   if (state.worktreeApi) {
     const nodes = new Map();
@@ -2134,11 +2206,10 @@ async function refresh(force) {
           },
         };
         const actions = node.querySelector(".row-actions");
-        if (!w.parentId && w.branch) node.querySelector(".row-title").append(el("span", "chip", w.branch));
         const action = (label, view) => {
           const button = el("button", null, label);
           if (view === "delete") button.className = "danger";
-          button.onclick = () => openWorktreeDialog({ ...target, view, id: w.id }, button);
+          button.onclick = () => openWorktreeDialog({ ...target, view, id: w.id }, button.standIn || button);
           actions.append(button); return button;
         };
         // F9: no per-repository Configure button. It only ever navigated to
@@ -2151,7 +2222,7 @@ async function refresh(force) {
         // button of its own. It is offered one: the forget route stops the
         // workspace before unregistering it, as its dialog says.
         if (!forget && w.availability) {
-          forget = el("button", null, "Remove from Uatu");
+          forget = el("button", null, "Remove from UatuCode");
           actions.append(forget);
         }
         // Capability is Hub-wide, not proof that this row is a repository.
@@ -2165,16 +2236,16 @@ async function refresh(force) {
         const allowed = worktreeRowActions(w, dashboardWorkspaces, workspaceLabel(w));
         const checkout = workspaceIsCheckout(w, dashboardWorkspaces);
         if (forget && allowed.forget) {
-          forget.textContent = "Remove from Uatu";
-          forget.setAttribute("aria-label", "Remove " + workspaceLabel(w) + " from Uatu");
-          forget.onclick = () => openWorktreeDialog({ ...target, ...allowed.forget }, forget);
+          forget.textContent = "Remove from UatuCode";
+          forget.setAttribute("aria-label", "Remove " + workspaceLabel(w) + " from UatuCode");
+          forget.onclick = () => openWorktreeDialog({ ...target, ...allowed.forget }, forget.standIn || forget);
         }
         if (w.availability) {
           // A top-level row with no worktree and no .git left may have been
           // a plain docs folder; it is not called a checkout.
           const noun = checkout ? "checkout" : "folder";
           const state = w.availability === "missing" ? "Missing " + noun : "Identity conflict — path replaced";
-          const warning = el("p", "action-error", state + ". Restore the original " + noun + " externally, then retry, or remove it from Uatu. Nothing will be recreated.");
+          const warning = el("p", "action-error", state + ". Restore the original " + noun + " externally, then retry, or remove it from UatuCode. Nothing will be recreated.");
           warning.setAttribute("role", "alert");
           // W3: appended to .row directly, the warning took width as a flex
           // item in .row's row-direction flexbox and squeezed .row-main
@@ -2207,8 +2278,8 @@ async function refresh(force) {
           // a tree Uatu did not create reads "External worktree", never
           // "origin unknown".
           const provenance = el("span", "worktree-provenance", worktreeProvenanceLabel(w));
-          provenance.style.cssText = "font-size:11px;font-weight:400;color:var(--text-subtle);overflow-wrap:anywhere";
-          node.querySelector(".row-title").append(provenance);
+          provenance.style.cssText = "font-size:0.6875rem;font-weight:400;color:var(--text-subtle);overflow-wrap:anywhere";
+          (node.querySelector(".row-place") || node.querySelector(".row-title")).prepend(provenance);
           // F8: no inset. The Active-groups repository heading and the
           // main checkout's own row already place a child, exactly as
           // the switcher's repository headings do, so every row in a
@@ -2231,10 +2302,10 @@ async function refresh(force) {
 // What a rebuilt list needs to give a control its focus back: whose row or
 // card it was in, what it was, and the pane around it.
 function focusAnchor(node) {
-  const keys = ["data-workspace", "data-disclosure", "data-repository", "data-credential-id", "data-folder"];
+  const keys = ["data-workspace", "data-disclosure", "data-repository", "data-credential-id", "data-folder", "data-current-folder"];
   const owner = node.closest(keys.map(key => "[" + key + "]").join(", "));
   const key = owner && keys.find(name => owner.hasAttribute(name));
-  return { node, key, value: key && owner.getAttribute(key), tag: node.tagName, label: node.getAttribute("aria-label") || node.textContent, pane: node.closest(".pane") };
+  return { node, key, value: key && owner.getAttribute(key), tag: node.tagName, label: node.dataset.control || node.getAttribute("aria-label") || node.textContent, pane: node.closest(".pane") };
 }
 // Inside a closed disclosure a control can still have a box, so that alone
 // does not say it is on screen.
@@ -2250,7 +2321,7 @@ function restoreFocus(anchor) {
   if (canFocus(anchor.node)) { anchor.node.focus({ preventScroll: true }); return; }
   const owner = anchor.key && Array.from(document.querySelectorAll("[" + anchor.key + "]")).find(node => node.getAttribute(anchor.key) === anchor.value);
   const controls = owner ? Array.from(owner.querySelectorAll("button, a[href], summary")).filter(canFocus) : [];
-  const same = controls.find(node => node.tagName === anchor.tag && (anchor.tag === "SUMMARY" || (node.getAttribute("aria-label") || node.textContent) === anchor.label));
+  const same = controls.find(node => node.tagName === anchor.tag && (anchor.tag === "SUMMARY" || (node.dataset.control || node.getAttribute("aria-label") || node.textContent) === anchor.label));
   if (!same && anchor.key === "data-workspace" && focusStart(anchor.value)) return;
   const target = same || controls[0] || (anchor.pane && anchor.pane.querySelector("h2"));
   if (!target) return;
@@ -2512,7 +2583,7 @@ addWorkspaceDialog.addEventListener("cancel", event => {
 // onboarding result, or null when the user declined or an error was shown;
 // the form is preserved for correction on failure.
 function gitInitQuestion(folder) {
-  return { title: "Initialize a Git repository?", body: ['"' + folder + '" is not a Git repository. Uatu can run git init there and add it.'], confirm: "Initialize and add" };
+  return { title: "Initialize a Git repository?", body: ['"' + folder + '" is not a Git repository. UatuCode can run git init there and add it.'], confirm: "Initialize and add" };
 }
 async function submitAddWorkspace(start) {
   if (!pendingAddWorkspace) return null;
@@ -2594,7 +2665,7 @@ function showAddedWorkspace(result) {
     status.hidden = false;
     announce(status.textContent);
   }
-  const node = Array.from(document.querySelectorAll("[data-folder]")).find(entry => entry.getAttribute("data-folder") === result.workspace.path);
+  const node = Array.from(document.querySelectorAll("[data-folder], [data-current-folder]")).find(entry => (entry.dataset.folder || entry.dataset.currentFolder) === result.workspace.path);
   const start = node && node.querySelector('button[aria-label^="Start "]');
   if (start) start.focus();
 }

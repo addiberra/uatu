@@ -31,7 +31,13 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const created = page.locator(".row.is-new", { hasText: `${size.name}/ux-test` });
     await expect(created).toBeVisible();
     await expect(created).toBeInViewport();
-    await expect(created.getByRole("button", { name: "Delete worktree", exact: true })).toHaveClass(/danger/);
+    await created.getByRole("button", { name: `More actions for ${size.name}/ux-test`, exact: true }).click();
+    // The one that deletes files is the red one, keeping the files is not.
+    const red = await page.locator(".hub-header").evaluate(node => { const probe = document.createElement("i"); probe.style.color = "var(--danger)"; node.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; });
+    await expect(page.getByRole("menuitem", { name: "Delete worktree", exact: true })).toHaveCSS("color", red);
+    await expect(page.getByRole("menuitem", { name: "Remove from UatuCode", exact: true })).not.toHaveCSS("color", red);
+    await page.keyboard.press("Escape");
+    await expect(created.getByRole("button", { name: /^More actions/ })).toBeFocused();
     await captureScreenshot(page, info, `worktree-created-${size.name}`);
     // It leaves by itself.
     await expect(toast).toHaveCount(0, { timeout: 15_000 });

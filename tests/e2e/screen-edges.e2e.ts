@@ -459,7 +459,7 @@ test.describe("a rounded corner no inset covers", () => {
     await page.locator("#touch-tab-preview").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "off");
     expect(await padding(page, ".app-shell", "Top")).toBe(0);
-    await expectAtTop(".preview-header", ".preview-header .eyebrow", "#outline-toggle");
+    await expectAtTop(".preview-header", "#preview-title", "#outline-toggle");
     expect(await underInsets(page, tab, ["top", "right", "left"]), "Preview").toEqual([]);
   });
 

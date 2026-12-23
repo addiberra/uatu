@@ -131,7 +131,7 @@ export async function planWorktreeCreation(input: WorktreeCreationInput): Promis
     destination = fallback;
     disambiguated = true;
     if (await input.occupied(fallback)) {
-      refuse("destination-occupied", "The destination folder already exists. Existing content was preserved; resolve the collision outside Uatu.");
+      refuse("destination-occupied", "The destination folder already exists. Existing content was preserved; resolve the collision outside UatuCode.");
     }
   }
   assertGitArgumentSafe(destination, "destination");
@@ -212,7 +212,7 @@ export function classifyWorktreeAddFailure(stderr: string, plan: WorktreeCreatio
     return WorktreeOperationError.of("permission-denied", `The checkout could not be created: ${stderr}`);
   }
   if (/already exists/.test(text)) {
-    return WorktreeOperationError.of("destination-occupied", "The destination folder already exists. Existing content was preserved; resolve the collision outside Uatu.");
+    return WorktreeOperationError.of("destination-occupied", "The destination folder already exists. Existing content was preserved; resolve the collision outside UatuCode.");
   }
   return WorktreeOperationError.of("conflict", `Git refused to create the worktree: ${stderr}`, { phase: "creating" });
 }
@@ -244,7 +244,7 @@ export async function runWorktreeAdd(
 // documented unsupported set).
 export function mainCheckoutPathFor(commonDirectory: string): string {
   if (path.basename(commonDirectory) !== ".git") {
-    refuse("git-unsupported", "This repository layout cannot host Uatu worktree destinations.");
+    refuse("git-unsupported", "This repository layout cannot host UatuCode worktree destinations.");
   }
   return path.dirname(commonDirectory);
 }
