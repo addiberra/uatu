@@ -24,6 +24,7 @@ import {
 } from "./url";
 import { previewScrollRoot } from "./preview-scroll-root";
 import { setSessionUrl } from "./hub-return";
+import { followChatReturn } from "./chat-return";
 
 // Local query for the preview body. We can't import this from `../app`
 // without widening the type to `HTMLElement | null` for consumers — the
@@ -160,11 +161,14 @@ export function attachPopstateHandler() {
     for (const interceptor of [...backInterceptors].reverse()) {
       if (interceptor(event)) return;
     }
+    const returnedToChat = followChatReturn(event.state);
     // Same-document hash-only navigation: the user clicked an in-page anchor
     // (e.g. a TOC entry) which pushed a `#fragment` history entry, then hit
     // back. Pathname is unchanged so we MUST NOT reload the document, and we
     // MUST NOT disable follow mode — TOC navigation is not a document switch.
     if (isSameDocumentHashOnlyNavigation()) {
+      // Chat came back over the document it named: Preview stays where it was.
+      if (returnedToChat) return;
       if (window.location.hash) {
         scrollToFragment(window.location.hash.slice(1));
       } else {
