@@ -4,7 +4,7 @@
 // view-mode flow alongside layout and mount.
 
 import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
-import { writePreviewWrapPreference, type ViewMode } from "../shared/types";
+import { writePreviewWrapPreference, type DocumentMeta, type ViewMode } from "../shared/types";
 import { appState, safeLocalStorage } from "../shell/state";
 import { findDocumentById } from "../shell/storage";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
@@ -12,10 +12,12 @@ import { applySourceWrap } from "./code-block";
 import { applyDiffForActiveDocument } from "./diff";
 import { syncDiffNavigation } from "./diff-navigation";
 import { hideFileFactsStrip } from "./file-facts-strip";
-import { prewarmDiffView } from "./diff-view";
+import { listedChange } from "./diff-input-key";
+import { prewarmDiffView, type DocumentDiffPayload } from "./diff-view";
 import { applyViewLayout, mountLayoutToolbar } from "./layout";
 import { applyDocumentPayload, documentViewCache, loadDocument } from "./mount";
 import { refreshOutline } from "./outline";
+import { chooseView, documentView, openingView, restoredChoice, storedView, type ViewChoice } from "./view-choice";
 
 const viewControlElementMaybe = document.querySelector<HTMLDivElement>("#view-control");
 const viewRenderedButtonMaybe = document.querySelector<HTMLButtonElement>("#view-rendered");
@@ -181,13 +183,40 @@ export function hideViewToggle(): void {
   refreshOutline(null);
 }
 
+// The reader's choice; `appState.viewMode` is the view it comes to for the
+// file on screen.
+let choice: ViewChoice = restoredChoice(appState.viewMode);
+
+export function restoreViewChoice(stored: ViewMode): void {
+  choice = restoredChoice(stored);
+  appState.viewMode = stored;
+}
+
+function selectedDocument(): DocumentMeta | null {
+  return appState.previewMode.kind === "document" && appState.selectedId ? findDocumentById(appState.selectedId) : null;
+}
+
 export function applyViewMode(next: ViewMode): void {
   const alone = next !== "diff" && splitShown() && appState.viewLayout !== "single";
   if (appState.viewMode === next && !alone) {
     return;
   }
-  steppedOutOfDiffFor = null;
-  persistPersonalWorkspaceState({ previewMode: next });
+  diffCarriedTo = null;
+  choice = chooseView(choice, next, selectedDocument()?.kind ?? null);
+  persistPersonalWorkspaceState({ previewMode: storedView(choice) });
+  showView(next, alone);
+}
+
+// Source for the file on screen only: a search result that Rendered cannot
+// show. It is not the reader's choice, and the next file opens in that.
+export function showSourceOnce(): void {
+  const alone = splitShown() && appState.viewLayout !== "single";
+  if (appState.viewMode === "source" && !alone) return;
+  diffCarriedTo = null;
+  showView("source", alone);
+}
+
+function showView(next: ViewMode, alone: boolean): void {
   if (alone) {
     // Out of the split, to the chosen view alone.
     appState.viewMode = next;
@@ -197,24 +226,43 @@ export function applyViewMode(next: ViewMode): void {
   switchView(next);
 }
 
-// The document whose "Show document" stepped out of Diff. Diff is still the
-// reader's view: it is not written over, and the next document opens in it.
-let steppedOutOfDiffFor: string | null = null;
-
 export function showDocumentInsteadOfDiff(): void {
-  const doc = appState.selectedId ? findDocumentById(appState.selectedId) : null;
+  const doc = selectedDocument();
   if (!doc || doc.kind === "binary" || appState.viewMode !== "diff") return;
-  steppedOutOfDiffFor = doc.id;
-  switchView(doc.kind === "text" ? "source" : "rendered");
+  diffCarriedTo = null;
+  switchView(documentView(choice, doc.kind));
   // The button that was pressed goes with the diff.
   previewElement.closest<HTMLElement>(".preview-shell")?.focus({ preventScroll: true });
 }
 
-// Called as a document is about to load: Diff again for any other one.
-export function resumeDiffFor(documentId: string): void {
-  if (steppedOutOfDiffFor === null || steppedOutOfDiffFor === documentId) return;
-  steppedOutOfDiffFor = null;
-  appState.viewMode = "diff";
+// The file that opened in Diff because the reader reads diffs, until its diff
+// shows or they choose a view for it. Without changes it opens as itself.
+let diffCarriedTo: string | null = null;
+
+// The change list trails a write by a moment.
+const CHANGE_LIST_SETTLES_MS = 60_000;
+
+// Called as another file is about to load. A reload keeps the view on screen.
+export function openViewFor(documentId: string): void {
+  diffCarriedTo = null;
+  const doc = findDocumentById(documentId);
+  if (!doc) return;
+  let change = listedChange(documentId, appState.repositories, appState.compareTarget);
+  if (change === "unchanged" && Date.now() - doc.mtimeMs < CHANGE_LIST_SETTLES_MS) change = "unknown";
+  appState.viewMode = openingView(choice, doc.kind, change);
+  if (appState.viewMode === "diff") diffCarriedTo = documentId;
+}
+
+// A diff arrived for `documentId`. True when it is empty and the reader did not
+// ask for this file's diff: its document loads instead.
+export async function openInsteadOfEmptyDiff(documentId: string, payload: DocumentDiffPayload): Promise<boolean> {
+  const carried = diffCarriedTo === documentId;
+  diffCarriedTo = null;
+  const doc = findDocumentById(documentId);
+  if (!carried || !doc || (payload.kind !== "unchanged" && payload.kind !== "unsupported-no-git")) return false;
+  appState.viewMode = documentView(choice, doc.kind);
+  await loadDocument(documentId);
+  return true;
 }
 
 function switchView(next: ViewMode): void {

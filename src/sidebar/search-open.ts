@@ -10,7 +10,7 @@
 // exists, because that is what was searched.
 
 import { applyUserRowClick } from "../shell/follow";
-import { applyViewMode } from "../preview/view-mode";
+import { showSourceOnce } from "../preview/view-mode";
 import { appState } from "../shell/state";
 import { revealExternalMatch } from "../find/reveal";
 import { refreshServerStateForContext } from "../shell/events";
@@ -90,11 +90,11 @@ export async function openSearchResult(
   // occurrence ordinal is exact.
   if (appState.viewMode !== "source") {
     // Observe before triggering: when the source payload is already cached,
-    // `applyViewMode` swaps the preview synchronously, and an observer
+    // `showSourceOnce` swaps the preview synchronously, and an observer
     // installed afterward would miss the mutation and sit out the full
     // fallback timeout.
     const mounted = nextMount();
-    applyViewMode("source");
+    showSourceOnce();
     await mounted;
     revealExternalMatch(matchText, occurrence);
   }

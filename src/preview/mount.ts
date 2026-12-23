@@ -47,7 +47,7 @@ import { refreshOutline } from "./outline";
 import { clearUpdateSignal, signalActiveDocumentUpdated, syncFileFactsStrip } from "./file-facts-strip";
 import { attachMetadataCardToggleListener, renderMetadataCard } from "./metadata-card";
 import { documentShown, leaveShownDocument } from "./scroll-memory";
-import { resumeDiffFor, syncViewToggle } from "./view-mode";
+import { openViewFor, syncViewToggle } from "./view-mode";
 import { getSelectedDestination, getSelectionActivation, getSelectionGeneration, setPreviewMode } from "../shell/selection";
 import { createDocumentLoadGuard } from "./load-generation";
 import { documentRevisionKey } from "../shell/document-state";
@@ -523,8 +523,10 @@ export async function loadDocument(
 // False when the fetch failed (the preview shows why, or keeps the render the
 // reload failed to replace) or a newer load overtook this one.
 async function executeLoadDocument(documentId: string, trigger: DocumentLoadTrigger): Promise<boolean> {
-  if (lastLoadedDocumentId !== documentId) leaveShownDocument();
-  resumeDiffFor(documentId);
+  if (lastLoadedDocumentId !== documentId) {
+    leaveShownDocument();
+    openViewFor(documentId);
+  }
   const requestedView = appState.viewMode;
   const requestedLayout = appState.viewLayout;
   const loadToken = documentLoadGuard.begin(documentId, requestedView, requestedLayout);

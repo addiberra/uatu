@@ -16,7 +16,7 @@ import { adoptCompareTarget } from "../sidebar/change-overview";
 import { setPaneState } from "../sidebar/panes";
 import { setFollowEnabled, syncFollowToggle } from "./follow";
 import { isPreviewableFile, type StatePayload } from "../shared/types";
-import { applyViewMode } from "../preview/view-mode";
+import { restoreViewChoice } from "../preview/view-mode";
 import { renderBuildBadge } from "./connection";
 import { adoptBootSnapshot, connectEvents } from "./events";
 import { watchPageLifecycle } from "./live";
@@ -73,7 +73,7 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   }
 
   adoptCompareTarget(personalState.compareTarget ?? "base");
-  if (personalState.previewMode) applyViewMode(personalState.previewMode);
+  if (personalState.previewMode) restoreViewChoice(personalState.previewMode);
   if (payload.compareTarget !== appState.compareTarget || (payload.showIgnored ?? true) !== appState.showIgnored) {
     const contextualResponse = await fetch(applyWatchContext(new URL(appUrl("/api/state"), window.location.href), {
       scope: payload.scope, compareTarget: appState.compareTarget, showIgnored: appState.showIgnored,
