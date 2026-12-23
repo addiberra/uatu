@@ -21,7 +21,7 @@ import { timelineGeometry } from "./scroll-geometry";
 import { parseMarkdownAnchorKey } from "./markdown-anchor-key";
 import { ChatViewportController } from "./viewport";
 import { revealCaret, revealsAfterRefit } from "./caret";
-import { notificationAwaiting, notificationConversation } from "./notification-navigation";
+import { notificationAwaiting, notificationConversation, notificationWorking } from "./notification-navigation";
 import { setActiveTab } from "../shell/tab-bar";
 import { expandChatPanel } from "./surface";
 import { CHAT_SURFACE_ACTIVE_EVENT, chatSurfaceInView } from "./surface-visibility";
@@ -74,7 +74,7 @@ import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
 import { StoppedTurns, turnInProgress } from "./stopped-turns";
 import { onOwnWorkspaceAwaiting } from "../shell/attention-notice";
-import { announceConversationInventory, conversationMark, markedTitle, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
+import { announceConversationInventory, conversationMark, conversationRuns, markedTitle, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
 import { ConversationInventoryTracker, SerializedInventoryReconciler, conversationActivitySuffix, conversationDayGroup, dedupeConversationInventory, isConversationChooserActivationKey, patchConversationOptions, retainedPresentationConversationIds } from "./inventory-reconciler";
 import { dateTime, nextLocalMidnight } from "./dates";
 import { watchPinnedDayLabels } from "./pinned-day";
@@ -140,6 +140,23 @@ export function initChat(api = new ChatApiClient()): void {
   let awaitingLookup: Promise<string | null | undefined> | null = !notificationTarget && notificationAwaiting(window.location?.search ?? "")
     ? api.awaiting().catch(() => undefined) : null;
   let awaitingAnswered = false;
+  // Opened from the Hub dashboard's Working (?working=1): the inventory says
+  // which conversation runs, the most recent first. With none left running,
+  // Chat opens as it does anywhere else.
+  let workingRequested = !notificationTarget && !awaitingLookup && notificationWorking(window.location?.search ?? "");
+  const resolveWorking = () => {
+    if (!workingRequested) return;
+    workingRequested = false;
+    const id = conversations.find(conversationRuns)?.id ?? null;
+    notificationTarget ??= id;
+    if (window.location) settleDestination("working", id);
+  };
+  const settleDestination = (request: "awaiting" | "working", id: string | null) => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete(request);
+    if (id) url.searchParams.set("conversation", id);
+    setSessionUrl("replace", window.history.state, url);
+  };
   const resolveAwaiting = async () => {
     if (!awaitingLookup) return;
     const found = await awaitingLookup;
@@ -149,12 +166,7 @@ export function initChat(api = new ChatApiClient()): void {
     else awaitingAnswered = found === null;
     // The destination is settled: the URL now names what was chosen, as a
     // push notification's would, and a reload does not ask again.
-    if (window.location) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("awaiting");
-      if (id) url.searchParams.set("conversation", id);
-      setSessionUrl("replace", window.history.state, url);
-    }
+    if (window.location) settleDestination("awaiting", id);
   };
   const surface = document.querySelector<HTMLElement>("#chat-surface");
   const timeline = document.querySelector<HTMLElement>("#chat-timeline");
@@ -6353,6 +6365,7 @@ export function initChat(api = new ChatApiClient()): void {
       newButton.disabled = false;
       announce(conversations.length ? "" : "No conversations yet. Create one to start.");
       await resolveAwaiting();
+      resolveWorking();
       // A selection made mid-bootstrap is the user's; the initial chooser
       // pass must not replace it with this snapshot's newest entry.
       if (startupOwnsSelection && selectionGeneration === selectionAtStart) installInitialChooser();
@@ -6517,7 +6530,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (bootstrapped) void selectConversation(id);
     else notificationTarget = id;
   });
-  if (notificationTarget || awaitingLookup) revealNotificationChat();
+  if (notificationTarget || awaitingLookup || workingRequested) revealNotificationChat();
   handleChatSurfaceState();
 }
 
