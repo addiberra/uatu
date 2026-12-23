@@ -317,6 +317,13 @@ test.describe("narrow fine-pointer window", () => {
     expect(bar.y + bar.height).toBeGreaterThan(844 - 24);
     expect(bar.x).toBeGreaterThanOrEqual(0);
     expect(bar.x + bar.width).toBeLessThanOrEqual(390);
+    // Its text ends before its first button, whatever the text is allowed to overflow.
+    const clear = await offer(page).evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element.querySelector(".layout-offer-text")!);
+      return element.querySelector("[data-layout-offer-switch]")!.getBoundingClientRect().left - range.getBoundingClientRect().right;
+    });
+    expect(clear).toBeGreaterThanOrEqual(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await centreMiss(page.locator("#preview-path"))).toBeNull();
 
