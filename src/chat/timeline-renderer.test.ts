@@ -740,7 +740,7 @@ describe("TimelineRenderer", () => {
 
     expect(host.querySelector("form[data-question-form]")).toBeNull();
     // The outcome recedes into the summary; the form is gone.
-    expect(host.querySelector(".chat-request-trace")!.textContent).toBe("Answered");
+    expect(host.querySelector(".chat-request-trace")!.textContent).toBe("Answered: a");
     expect(host.querySelector("details.chat-request")!.hasAttribute("open")).toBe(false);
     expect(host.querySelector("[data-question-custom-toggle]")).toBeNull();
   });
@@ -2163,7 +2163,7 @@ describe("dialogs and elicitations reuse the question card", () => {
 
     renderer.render(host, projectionWith([{ ...elicitation, status: "resolved", outcome: { kind: "answered", answers: [["octocat"], ["No"]] } } as ConversationItem]), new Set());
     const resolved = host.querySelector('[data-chat-item-id="question:el-1"]')!;
-    expect(resolved.querySelector(".chat-request-trace")?.textContent).toBe("Answered");
+    expect(resolved.querySelector(".chat-request-trace")?.textContent).toBe("Answered: Your login: octocat · verbose: No");
     expect(resolved.querySelector(".chat-request-raw")).toBeNull();
   });
 });

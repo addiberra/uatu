@@ -65,12 +65,14 @@ import {
 } from "./projection";
 import type { AgentChatStatus, ChatAgent, ChatCapability, ChatMode, ChatAvailability, ChatCommand, ChatLoginState, ChatModel, ConversationConfiguration, ConversationItem, ConversationSnapshot, ConversationSummary, ContextReportItem, MessageDelivery, ModelSelection, PermissionOutcome, QuestionOutcome, SessionTotals } from "./types";
 import { formatDiagnostics } from "./diagnostics";
-import { collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
+import { markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
 import { agentControlledModelLabel, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController } from "./configuration-picker";
 import { loginActionElement, loginActionFor, type LoginAction } from "./login-action";
 import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
-import { announceConversationInventory, renderConversationInventoryAwareness, renderSelectedConversationDeleted } from "./inventory-presentation";
+import { StoppedTurns, turnInProgress } from "./stopped-turns";
+import { onOwnWorkspaceAwaiting } from "../shell/attention-notice";
+import { announceConversationInventory, conversationMark, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
 import { ConversationInventoryTracker, SerializedInventoryReconciler, conversationActivitySuffix, conversationDayGroup, dedupeConversationInventory, isConversationChooserActivationKey, patchConversationOptions, retainedPresentationConversationIds } from "./inventory-reconciler";
 import { dateTime, nextLocalMidnight } from "./dates";
 import { watchPinnedDayLabels } from "./pinned-day";
@@ -80,6 +82,7 @@ const PRESENTATION_KEY = "uatu:chat-presentation";
 const TOO_LATE = "Too late — already delivered";
 const SAVE_DEBOUNCE_MS = 400;
 const MAX_EXPANDED_ENTRIES = 400;
+const MAX_STOPPED_TURNS = 50;
 const REFRESH_RETRY_INITIAL_MS = 100;
 // How long a loaded-range refresh waits for the live stream to deliver the
 // events up to its newest read before it gives the read up for a retry.
@@ -94,6 +97,9 @@ type Presentation = {
   // Standalone saved worker entry IDs, per conversation — dismissal is a
   // user statement that must survive reload.
   dismissedSubagents: Record<string, string[]>;
+  // The user messages whose replies this device saw stopped, by conversation:
+  // the status that says so lasts only until the next turn.
+  stoppedTurns: Record<string, string[]>;
   // The agent the user last conversed with; the default for the next
   // creation (spec: last used, then the server default).
   lastAgentId?: string;
@@ -113,7 +119,7 @@ type Announcer = ((message: string, error?: boolean) => void) & {
   spoken: Set<() => void>;
 };
 
-const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {} };
+const EMPTY_PRESENTATION: Presentation = { drafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {} };
 
 export function initChat(api = new ChatApiClient()): void {
   let notificationTarget = notificationConversation(window.location?.search ?? "");
@@ -370,11 +376,30 @@ export function initChat(api = new ChatApiClient()): void {
   // recovery when another caller's read installs.
   let recoveryResyncs = 0;
   const inventoryTracker = new ConversationInventoryTracker();
+  // What this workspace's own activity says while Chat has no inventory yet:
+  // the strip and the tab announce a waiting conversation before Chat opens.
+  let workspaceAwaiting = false;
+  // The conversations a request waits in, read with every list.
+  let awaitingIds: ReadonlySet<string> = new Set();
+  const readInventory = async (): Promise<ConversationSummary[]> => {
+    const [listed] = await Promise.all([
+      api.conversations(),
+      Promise.resolve().then(() => api.awaitingConversations()).then(ids => { awaitingIds = new Set(ids); }, () => undefined),
+    ]);
+    return listed;
+  };
+  // The shown conversation's requests are read from its live projection: the
+  // list is only as fresh as its last read.
+  const isAwaiting = (conversation: ConversationSummary) => projection?.conversationId === conversation.id
+    ? projection.items.some(item => (item.type === "permission" || item.type === "question") && item.status === "pending")
+    : awaitingIds.has(conversation.id);
   const syncInventoryAwareness = (announceIncrease = false) => {
-    renderConversationInventoryAwareness(document, inventoryTracker.unseenCount);
+    const waiting = conversations.filter(isAwaiting);
+    renderConversationInventoryAwareness(document, inventoryTracker.unseenCount, bootstrapped ? waiting.length > 0 : workspaceAwaiting);
+    renderWaitingElsewhere(document, waiting.filter(conversation => conversation.id !== activeConversationId())
+      .map(conversation => ({ ...conversation, title: displayConversationTitle(conversation) })));
     announceConversationInventory(document, announceIncrease ? inventoryTracker.unseenCount : 0);
   };
-  syncInventoryAwareness();
   // Viewing child X of parent Y. A subagent transcript is a drill-down into a
   // turn, not a conversation: this state never reaches the picker, the
   // inventory, or the stored per-conversation presentation, so returning to
@@ -753,6 +778,7 @@ export function initChat(api = new ChatApiClient()): void {
       }
       node.textContent = message;
       target.classList.toggle("is-error", error);
+      target.removeAttribute("data-said-at-question");
       for (const listener of [...spoken]) listener();
       target.hidden = !message && target.childElementCount === 0;
     };
@@ -1044,6 +1070,7 @@ export function initChat(api = new ChatApiClient()): void {
       for (const key of Object.keys(presentation.anchors)) if (!known.has(key)) delete presentation.anchors[key];
       for (const key of Object.keys(presentation.workingSince)) if (!known.has(key)) delete presentation.workingSince[key];
       for (const key of Object.keys(presentation.dismissedSubagents)) if (!known.has(key)) delete presentation.dismissedSubagents[key];
+      for (const key of Object.keys(presentation.stoppedTurns)) if (!known.has(key)) delete presentation.stoppedTurns[key];
     }
     while (expanded.size > MAX_EXPANDED_ENTRIES) {
       const oldest = expanded.values().next().value;
@@ -2004,7 +2031,7 @@ export function initChat(api = new ChatApiClient()): void {
     const focusLossBeforeRender = renderedRequestFocusLoss;
     const focusedRequestId = focusedBeforeRender && items.contains(focusedBeforeRender)
       ? focusedBeforeRender.closest(".chat-request[data-chat-item-id]")?.getAttribute("data-chat-item-id") : null;
-    const dirty = renderer.render(items, projection, expanded, declares("subagents"), declares("reversible-history"), turnStartedAt(projection));
+    const dirty = renderer.render(items, presentedProjection(projection, stoppedTurns, projection ? new Set(presentation.stoppedTurns[projection.conversationId]) : undefined), expanded, declares("subagents"), declares("reversible-history"), turnStartedAt(projection));
     if (focusedBeforeRender && focusedRequestId && focusLossBeforeRender === renderedRequestFocusLoss
       && !focusedBeforeRender.isConnected && document.activeElement === document.body) {
       renderedRequestFocusLoss.set(focusedBeforeRender, focusedRequestId);
@@ -2061,6 +2088,7 @@ export function initChat(api = new ChatApiClient()): void {
       node.querySelectorAll<HTMLFormElement>("form[data-question-form]").forEach(syncQuestionForm);
     }
     applyFocusAfterPaint(renderer, items);
+    settleAnsweredFocus();
     reconcileAnswerAfterPaint();
     measureWorkAfterRender();
     restorePendingScroll();
@@ -3003,8 +3031,20 @@ export function initChat(api = new ChatApiClient()): void {
     });
     syncAttachControl();
     syncControls();
+    syncOpeningLine();
   };
 
+  // The opening line of a conversation just created names what it runs, for as
+  // long as it is still on screen: it follows a change of model or mode.
+  let openingLine: { conversationId: string; text: string } | null = null;
+  const syncOpeningLine = () => {
+    if (!openingLine) return;
+    if (projection?.conversationId !== openingLine.conversationId || announce.current() !== openingLine.text) { openingLine = null; return; }
+    const text = newConversationAnnouncement(displayedConfiguration());
+    if (text === openingLine.text) return;
+    openingLine.text = text;
+    announce(text);
+  };
   const newConversationAnnouncement = (configuration: ConversationConfiguration): string => {
     // Declared defaults ARE the active choice for an unset value, same
     // story renderConfiguration tells.
@@ -3114,11 +3154,31 @@ export function initChat(api = new ChatApiClient()): void {
     return resync.sequence <= received ? "behind" : "ahead";
   };
 
+  // Undo also interrupts, and takes the message it stopped with it; a staged
+  // Undo is not a stopped reply.
+  const noteStoppedTurn = () => {
+    if (projection?.status !== "interrupted" || projection.reversibleHistory?.revertedMessages.length) return;
+    const turn = turnInProgress(projection.items);
+    const noted = presentation.stoppedTurns[projection.conversationId] ?? [];
+    if (turn === undefined || noted.includes(turn)) return;
+    presentation.stoppedTurns[projection.conversationId] = [...noted, turn].slice(-MAX_STOPPED_TURNS);
+    save();
+  };
+  // The projection as the transcript shows it, with stopped turns closed.
+  const stoppedTurns = new StoppedTurns(), childStoppedTurns = new StoppedTurns();
+  const NO_TURNS: ReadonlySet<string> = new Set();
+  const presentedProjection = (source: ChatProjection | null, turns: StoppedTurns, remembered: ReadonlySet<string> = NO_TURNS): ChatProjection | null => {
+    if (!source) return null;
+    const presented = turns.present(source.items, source.reversibleHistory?.revertedMessages.length ? "idle" : source.status, remembered);
+    return presented === source.items ? source : { ...source, items: presented };
+  };
+
   const installConversationSnapshot = (snapshot: ConversationSnapshot, acceptedDrafts: ChatProjection["acceptedDrafts"], token: number) => {
     resetWorkerView();
     projection = composer.acceptSnapshot(snapshot, acceptedDrafts);
     const carried = removedRows.get(snapshot.conversation.id);
     if (carried) projection = { ...projection, removedIds: carried };
+    noteStoppedTurn();
     projectionEpoch += 1;
     conversations = conversations.map(item => item.id === snapshot.conversation.id ? snapshot.conversation : item);
     renderConfiguration();
@@ -3155,6 +3215,7 @@ export function initChat(api = new ChatApiClient()): void {
         if (projection.removedIds) removedRows.set(conversationId, projection.removedIds);
         if (event.type === "conversation.configuration") renderConfiguration();
         if (event.type === "conversation.status") {
+          noteStoppedTurn();
           if (event.status === "failed") setComposerError(event.message || "The active turn failed.");
           else if (isLiveConversationStatus(event.status)) setComposerError(null);
           statusMessages.set(conversationId, event.message);
@@ -3424,6 +3485,7 @@ export function initChat(api = new ChatApiClient()): void {
     save();
     resetWorkerView();
     projection = null;
+    syncSelectedInventory();
     parentScroll.restorePosition(positionFromStored(presentation.anchors[id]));
     scheduleRender(false, false);
     // Not a clear: the incoming conversation may hold a refusal that landed
@@ -3466,11 +3528,20 @@ export function initChat(api = new ChatApiClient()): void {
     const title = agentStatuses.length > 1 && conversation.agent
       ? `${displayConversationTitle(conversation)} · ${conversation.agent.name}`
       : displayConversationTitle(conversation);
-    return `${title}${conversationActivitySuffix(conversation)}`;
+    // The shown conversation states its own condition below; its title keeps
+    // the closed chooser's width.
+    const mark = conversation.id === presentation.selectedId ? "" : conversationMark(conversation, isAwaiting(conversation));
+    return `${mark}${title}${conversationActivitySuffix(conversation)}`;
   };
   const relabelConversationOption = (conversation: ConversationSummary) => {
     const option = Array.from(select.options).find(candidate => candidate.value === conversation.id);
     if (option) option.text = conversationOptionLabel(conversation);
+  };
+  // The shown conversation is unmarked in the chooser and has no way to
+  // itself beside it, so a change of selection renames the options.
+  const syncSelectedInventory = () => {
+    for (const conversation of conversations) relabelConversationOption(conversation);
+    syncInventoryAwareness();
   };
   // "Today" becomes "Yesterday" at the reader's midnight without any
   // inventory change, so the headings are refiled then.
@@ -3534,9 +3605,12 @@ export function initChat(api = new ChatApiClient()): void {
       void selectConversation(target);
       return;
     }
-    const selected = conversations.some(item => item.id === presentation.selectedId)
-      ? presentation.selectedId!
-      : conversations[0]?.id ?? null;
+    const remembered = conversations.some(item => item.id === presentation.selectedId) ? presentation.selectedId! : null;
+    // A reload continues what the reader had open. Any other opening leads to
+    // a conversation that waits on them, at the request it waits with.
+    const waiting = remembered !== null && isPageReload() ? null : waitingConversationToOpen(conversations, awaitingIds, remembered);
+    if (waiting) delete presentation.anchors[waiting];
+    const selected = waiting ?? remembered ?? conversations[0]?.id ?? null;
     patchChooser(selected);
     if (!selected) {
       if (startupOwnsSelection) pendingStartupId = presentation.selectedId ?? null;
@@ -3553,6 +3627,21 @@ export function initChat(api = new ChatApiClient()): void {
   };
   document.querySelector<HTMLButtonElement>("#chat-conversation-unseen-count")
     ?.addEventListener("click", acknowledgeInventory);
+  document.querySelector<HTMLButtonElement>("#chat-conversation-waiting")?.addEventListener("click", event => {
+    const id = (event.currentTarget as HTMLElement).dataset.conversation;
+    if (!id || !conversations.some(conversation => conversation.id === id)) return;
+    delete presentation.anchors[id];
+    patchChooser(id);
+    void selectConversation(id).then(() => {
+      // The button that was pressed is gone; the request takes its place.
+      const request = document.activeElement === document.body && projection?.conversationId === id
+        ? activeInteractionRequests(projection.items, id)[0] : undefined;
+      if (request) jumpToRequestCard(request.id);
+    });
+  });
+  // The marks are read again as the reader reaches for the chooser: a turn
+  // that starts in another conversation does not announce itself.
+  for (const type of ["pointerenter", "focus"]) select.addEventListener(type, () => { if (bootstrapped) void inventoryReconciler.request(); });
   select.addEventListener("pointerdown", event => {
     if (event.button === 0) acknowledgeInventory();
   });
@@ -3626,7 +3715,7 @@ export function initChat(api = new ChatApiClient()): void {
   };
 
   const inventoryReconciler = new SerializedInventoryReconciler(
-    () => api.conversations(),
+    readInventory,
     applyConversationInventory,
     error => announce(messageOf(error), true),
   );
@@ -3797,7 +3886,9 @@ export function initChat(api = new ChatApiClient()): void {
       patchChooser(snapshot.conversation.id);
       if (await selectConversation(snapshot.conversation.id, undefined, outgoingSelectionId)) {
         input.focus();
-        announce(newConversationAnnouncement(projection?.configuration ?? snapshot.configuration));
+        const text = newConversationAnnouncement(projection ? displayedConfiguration() : snapshot.configuration);
+        announce(text);
+        openingLine = { conversationId: snapshot.conversation.id, text };
       }
     } catch (error) {
       announce(messageOf(error), true);
@@ -4045,6 +4136,13 @@ export function initChat(api = new ChatApiClient()): void {
   }
   queueDockElement.addEventListener("scroll", syncQueueOverflow, { passive: true, capture: true });
 
+  // Where focus goes when the control that held it is gone: the message field,
+  // or on touch the transcript, since focusing the field opens the keyboard.
+  function focusConversation(): void {
+    if (document.documentElement.dataset.uiMode === "touch" || !input || input.disabled) timeline?.focus({ preventScroll: true });
+    else input.focus({ preventScroll: true });
+  }
+
   // Fixed keyboard delivery; Alt+Enter queues this submission only.
   let requestedDelivery: MessageDelivery | undefined;
   function deliveryChoiceOffered(): boolean {
@@ -4059,17 +4157,24 @@ export function initChat(api = new ChatApiClient()): void {
   }
   function syncSendDescription(): void {
     const touch = document.documentElement.dataset.uiMode === "touch";
-    const sendAction = sideQuestionOperation(input?.value ?? "") ? "Ask side question" : localHistoryOperation(input?.value ?? "", commands, declares("reversible-history")) ? "Send message" : isLiveConversationStatus(projection?.status)
-      ? steersWhileBusy(declares) && !isListedCommand(input?.value ?? "") && currentPendingAttachments().length === 0 ? "Send as steer; hold 2.5 seconds to queue" : steersWhileBusy(declares) ? "Send to queue" : "Queue message"
-      : "Send message";
+    const draft = input?.value ?? "";
+    const live = isLiveConversationStatus(projection?.status);
+    const plain = !isListedCommand(draft) && currentPendingAttachments().length === 0;
+    const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && plain;
+    // One decision for the button's word, its accessible name and the hint.
+    const [verb, sendAction] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
+      : localHistoryOperation(draft, commands, declares("reversible-history")) ? ["Send", "Send message"]
+      : live && steersWhileBusy(declares) && plain || keyboardChoice ? ["Steer", "Send as steer; hold 2.5 seconds to queue"]
+      : live ? ["Queue", steersWhileBusy(declares) ? "Send to queue" : "Queue message"]
+      : ["Send", "Send message"];
     send?.setAttribute("aria-label", sendAction);
     if (send) send.title = sendAction;
+    if (sendLabel) setText(sendLabel, verb);
     const help = document.querySelector<HTMLElement>("#chat-send-help");
     const hint = document.querySelector<HTMLElement>("#chat-keyboard-hint");
-    const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && !isListedCommand(input?.value ?? "") && currentPendingAttachments().length === 0;
     if (hint) {
       hint.hidden = !projection || touch || !window.matchMedia("(pointer: fine) and (hover: hover)").matches;
-      setText(hint, keyboardChoice ? "Enter: steer · Alt+Enter: queue" : "Enter: send · Shift+Enter: new line");
+      setText(hint, keyboardChoice ? "Enter: steer · Alt+Enter: queue" : `Enter: ${verb.toLowerCase()} · Shift+Enter: new line`);
     }
     const discovery = document.querySelector<HTMLElement>("#chat-queue-discovery");
     if (discovery) discovery.hidden = !queueDiscovery.visible(!send?.disabled && isLiveConversationStatus(projection?.status)
@@ -4184,23 +4289,58 @@ export function initChat(api = new ChatApiClient()): void {
   const announceFailureFor = (source: ChatProjection) =>
     child && source.conversationId === child.conversationId ? announceChild : announce;
 
+  // The card being answered holds focus on its summary while the answer is on
+  // its way, since its buttons are disabled; once it is settled, focus goes to
+  // the next request or back to the conversation. A reader who moved on in the
+  // meantime is left where they are.
+  let answeredCard: { conversationId: string; itemId: string } | null = null;
+  const holdAnsweredFocus = (source: ChatProjection, itemId: string): (() => void) => {
+    const held = document.activeElement;
+    const card = held instanceof HTMLElement ? held.closest<HTMLElement>(`.chat-request[data-chat-item-id="${CSS.escape(itemId)}"]`) : null;
+    if (!card || !(held instanceof HTMLElement)) return () => {};
+    const summary = card.querySelector<HTMLElement>(":scope > summary");
+    summary?.focus({ preventScroll: true });
+    answeredCard = { conversationId: source.conversationId, itemId };
+    return () => {
+      answeredCard = null;
+      if (document.activeElement === summary || document.activeElement === document.body) held.focus({ preventScroll: true });
+    };
+  };
+  function settleAnsweredFocus(): void {
+    if (!answeredCard) return;
+    const { conversationId, itemId } = answeredCard;
+    const inChild = child?.conversationId === conversationId;
+    const source = inChild ? child?.projection : projection;
+    if (source?.conversationId !== conversationId) { answeredCard = null; return; }
+    if (source.items.some(item => item.id === itemId && (item.type === "permission" || item.type === "question") && item.status === "pending")) return;
+    answeredCard = null;
+    const focus = document.activeElement;
+    if (focus && focus !== document.body && !focus.closest(`[data-chat-item-id="${CSS.escape(itemId)}"]`)) return;
+    if (inChild) { drilldownTimeline?.focus({ preventScroll: true }); return; }
+    const next = activeInteractionRequests(source.items, conversationId)[0];
+    if (next) jumpToRequestCard(next.id);
+    else focusConversation();
+  }
+
   const resolvePermission = async (source: ChatProjection, itemId: string, outcome: PermissionOutcome, choiceId?: string) => {
     const item = source.items.find(candidate => candidate.id === itemId);
     if (!item || item.type !== "permission" || item.status !== "pending") return;
+    const restoreFocus = holdAnsweredFocus(source, itemId);
     disableCard(itemId, true);
     // Addressed to the conversation that owns the request, not the one on
     // screen: a subagent's request shown in its parent must be answered for the
     // subagent, so the child's requirePending guard and receipt key govern it.
     try { await api.permission(item.conversationId ?? source.conversationId, item.requestId, newRequestId(), outcome, choiceId); }
-    catch (error) { announceFailureFor(source)(messageOf(error), true); disableCard(itemId, false); }
+    catch (error) { announceFailureFor(source)(messageOf(error), true); disableCard(itemId, false); restoreFocus(); }
   };
 
   const resolveQuestion = async (source: ChatProjection, itemId: string, outcome: QuestionOutcome): Promise<boolean> => {
     const item = source.items.find(candidate => candidate.id === itemId);
     if (!item || item.type !== "question" || item.status !== "pending") return false;
+    const restoreFocus = holdAnsweredFocus(source, itemId);
     disableCard(itemId, true);
     try { await api.question(item.conversationId ?? source.conversationId, item.requestId, newRequestId(), outcome); return true; }
-    catch (error) { announceFailureFor(source)(messageOf(error), true); disableCard(itemId, false); return false; }
+    catch (error) { announceFailureFor(source)(messageOf(error), true); disableCard(itemId, false); restoreFocus(); return false; }
   };
 
   /**
@@ -4447,6 +4587,14 @@ export function initChat(api = new ChatApiClient()): void {
       const wasRecovering = owner.isShowingOwned();
       spoken(message, true);
       if (wasRecovering || owner.hasDown()) owner.keepRecoveryVisible();
+      // The question says it beside its options; the line is then only spoken,
+      // unless it also carries the way to reconnect.
+      else spoken.target?.setAttribute("data-said-at-question", "");
+    };
+    const pointAtMissing = (form: HTMLFormElement, index: number) => {
+      const itemId = form.closest<HTMLElement>("[data-chat-item-id]")?.dataset.chatItemId;
+      if (itemId !== undefined) scroll.beforeMutation(itemId);
+      markQuestionMissing(form, index)?.focus();
     };
 
     // Name each owed step: the renderer's step-label selection — the short
@@ -4528,6 +4676,7 @@ export function initChat(api = new ChatApiClient()): void {
           // reader is standing on.
           const outstanding = outstandingRequired(questionForm, item);
           speakOwedAnswer(source, item, `Still to answer: ${owedStepNames(outstanding, item)}`);
+          pointAtMissing(questionForm, activeIndex);
           return;
         }
         // The advance retires the line only by the whole form's standing —
@@ -4546,6 +4695,7 @@ export function initChat(api = new ChatApiClient()): void {
       if (missing.length > 0) {
         showQuestionPanel(questionForm, missing[0]!);
         speakOwedAnswer(source, item, `Still to answer: ${owedStepNames(missing, item)}`);
+        pointAtMissing(questionForm, missing[0]!);
         return;
       }
       // Every answer is collected; but the question is not resolved yet —
@@ -4594,7 +4744,7 @@ export function initChat(api = new ChatApiClient()): void {
     childRenderer.permissionScopeNote = agent?.permissionScopeNote;
     childRenderer.loginAction = contextLoginAction();
     childRenderer.conversationTitle = child?.label;
-    const dirty = childRenderer.render(drilldownItems, child?.projection ?? null, expanded, declares("subagents"), false, turnStartedAt(child?.projection));
+    const dirty = childRenderer.render(drilldownItems, presentedProjection(child?.projection ?? null, childStoppedTurns), expanded, declares("subagents"), false, turnStartedAt(child?.projection));
     childRenderer.setShellOutputsHidden(false);
     syncWorkingTimer();
     if (drilldownOlder) drilldownOlder.hidden = !child?.projection?.olderCursor;
@@ -4609,6 +4759,7 @@ export function initChat(api = new ChatApiClient()): void {
       node.querySelectorAll<HTMLFormElement>("form[data-question-form]").forEach(syncQuestionForm);
     }
     applyFocusAfterPaint(childRenderer, drilldownItems);
+    settleAnsweredFocus();
     reconcileAnswerAfterPaint();
   };
 
@@ -5253,6 +5404,8 @@ export function initChat(api = new ChatApiClient()): void {
       if (!await confirmChatAction("Stop parent?", "Stops the parent and its still-blocking foreground work. Detached workers continue; their later notifications can wake the parent again.", "Stop parent", stop)) return;
       if (projection?.conversationId !== conversationId || !isLiveConversationStatus(projection.status) || cancelling) return;
     }
+    // Stop is about to be disabled, which would drop the focus it holds.
+    if (document.activeElement === stop || document.activeElement === document.body) focusConversation();
     cancelling = true;
     setComposerError(null, conversationId);
     noteComposer("Cancelling...");
@@ -5607,6 +5760,7 @@ export function initChat(api = new ChatApiClient()): void {
   // cookie 401, a transient status error — leave the bootstrap re-runnable:
   // it retries on the next Chat activation and on credential refresh.
   let bootstrapped = false;
+  syncInventoryAwareness();
   let bootstrapping = false;
   let bootstrapRead: number | null = null;
 
@@ -5990,7 +6144,7 @@ export function initChat(api = new ChatApiClient()): void {
       // chooser must not wait on the latter — healthy conversations render
       // as soon as the inventory answers.
       const contextReady = applyAgentContext(preferred.agent.id);
-      const nextConversations = await api.conversations();
+      const nextConversations = await readInventory();
       seedUsageFromInventory();
       conversations = dedupeConversationInventory([...conversations, ...nextConversations]);
       // Bootstrap is the silent page-local baseline. The stream starts only
@@ -6044,6 +6198,7 @@ export function initChat(api = new ChatApiClient()): void {
   function chatSurfaceActive() {
     return chatSurfaceInView();
   }
+  let shownPending = false;
   function syncChatAttention() {
     const pending = [projection, child?.projection].some(source => source?.items.some(item =>
       (item.type === "permission" || item.type === "question") && item.status === "pending"));
@@ -6052,6 +6207,7 @@ export function initChat(api = new ChatApiClient()): void {
       if (pending) control?.setAttribute("aria-description", "Needs your answer");
       else control?.removeAttribute("aria-description");
     }
+    if (pending !== shownPending) { shownPending = pending; syncInventoryAwareness(); }
   }
   let chatWasActive = false;
   const captureSurfaceAnchors = () => {
@@ -6114,6 +6270,17 @@ export function initChat(api = new ChatApiClient()): void {
   const surfaceObserver = new MutationObserver(handleChatSurfaceState);
   surfaceObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-chat-panel", "data-active-tab", "data-ui-mode", "data-notification-chat", "data-split-primary"] });
   document.addEventListener("visibilitychange", handleChatSurfaceState);
+  const noteWorkspaceAwaiting = (awaiting: boolean) => {
+    if (workspaceAwaiting === awaiting) return;
+    workspaceAwaiting = awaiting;
+    if (!bootstrapped) syncInventoryAwareness();
+  };
+  onOwnWorkspaceAwaiting(noteWorkspaceAwaiting);
+  // Read once where Chat starts out of view: a session outside a Hub reports
+  // no activity, and a Hub's first report may precede this page.
+  if (!chatSurfaceActive()) {
+    void Promise.resolve().then(() => api.awaitingConversations()).then(ids => { if (ids.length) noteWorkspaceAwaiting(true); }).catch(() => undefined);
+  }
   onWorkspaceCredentialRefresh(() => {
     if (bootstrapped) {
       startInventoryStream();
@@ -6175,6 +6342,12 @@ const REQUEST_ANSWER_CONTROLS = [
 /** Writes text only when it differs: rewriting the same words still costs a layout. */
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
+}
+
+/** The browser re-opened this document in place, rather than the user arriving at it. */
+function isPageReload(): boolean {
+  if (typeof performance.getEntriesByType !== "function") return false;
+  return (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined)?.type === "reload";
 }
 
 function isTextEditingControl(value: Element | null): boolean {
@@ -6247,6 +6420,7 @@ function readPresentation(storage: Storage | null): Presentation {
       anchors: parseStoredPositions(value.anchors),
       workingSince: parseStoredTimestamps(value.workingSince),
       dismissedSubagents: parseStoredIdLists(value.dismissedSubagents),
+      stoppedTurns: parseStoredIdLists(value.stoppedTurns),
     };
   } catch { return structuredClone(EMPTY_PRESENTATION); }
 }

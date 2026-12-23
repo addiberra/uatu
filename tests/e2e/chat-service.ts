@@ -1053,8 +1053,10 @@ export class FakeE2EChatService implements WorkspaceChatService {
       this.notificationFeed.publish({ type: "notification", notification: {
         id, conversationId, sourceId: item.id, kind: item.type === "question" ? "question-pending" : "permission-pending", createdAt: Date.now(),
       } });
+      this.inventory.invalidate();
     } else if (item.status !== "pending" && pending) {
       this.notificationFeed.publish({ type: "resolved", id, conversationId });
+      this.inventory.invalidate();
     }
   }
 

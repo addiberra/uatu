@@ -269,6 +269,11 @@ test.describe("desktop", () => {
     await next.click();
     await expect(card.locator('[data-question-panel="1"]')).toBeHidden();
     await expect(page.locator("#chat-state")).toContainText("Still to answer");
+    // The question says so at its options, and focus is there to answer it.
+    const owed = card.locator('[data-question-panel="0"]');
+    await expect(owed.locator("[data-question-missing]")).toBeVisible();
+    await expect(owed).toHaveAccessibleDescription("This question needs an answer.");
+    await expect(owed.locator("input").first()).toBeFocused();
     // Tabbing to the optional step without answering the required one keeps
     // the owed message alive — it names what is still outstanding.
     await card.locator('[data-question-tab="1"]').click();
@@ -285,7 +290,7 @@ test.describe("desktop", () => {
     await expect(next).toHaveText("Answer");
     expect(await next.isDisabled()).toBe(false);
     await next.click();
-    await expect(card.locator(".chat-request-trace")).toHaveText("Answered");
+    await expect(card.locator(".chat-request-trace")).toContainText("Answered: ");
     // A settled form drops the answered options: no residual selection state.
     await expect(card.locator(".chat-question-option input:checked")).toHaveCount(0);
   });
@@ -337,7 +342,7 @@ test.describe("desktop", () => {
     await next.click();
     await expect(card.locator('[data-question-panel="2"]')).toBeVisible();
     await next.click();
-    await expect(card.locator(".chat-request-trace")).toHaveText("Answered");
+    await expect(card.locator(".chat-request-trace")).toContainText("Answered: ");
   });
 
   // A required validation error leaves the owed line on the status region.

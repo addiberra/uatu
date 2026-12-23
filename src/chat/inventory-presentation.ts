@@ -1,4 +1,5 @@
 import { setChatInert } from "./inert";
+import { isLiveConversationStatus, type ConversationSummary } from "./types";
 
 const deletedConversationInert = {};
 const DELETED_OPTION_ATTRIBUTE = "data-chat-deleted-conversation";
@@ -44,10 +45,44 @@ function markRenameUnavailable(button: HTMLButtonElement | null, unavailable: bo
   button.removeAttribute(PREVIOUS_DISABLED_ATTRIBUTE);
 }
 
-export function renderConversationInventoryAwareness(root: Document, count: number): void {
+/** What the chooser says about a conversation the reader is not looking at, before its title so a long title cannot cut it off. */
+export function conversationMark(conversation: ConversationSummary, awaiting: boolean): string {
+  if (awaiting) return "Needs your answer · ";
+  return isLiveConversationStatus(conversation.status) || conversation.status === "background" ? "Working · " : "";
+}
+
+/**
+ * The conversation Chat opens instead of the remembered one: the most recent
+ * that waits on the user, unless the remembered one waits too. Only for a
+ * fresh opening; once Chat is open nothing moves the reader.
+ */
+export function waitingConversationToOpen(conversations: readonly ConversationSummary[], awaiting: ReadonlySet<string>, remembered: string | null): string | null {
+  const waiting = conversations.filter(conversation => awaiting.has(conversation.id));
+  return waiting.some(conversation => conversation.id === remembered) ? null : waiting[0]?.id ?? null;
+}
+
+/** The header's way to a conversation that waits while another one is shown. */
+export function renderWaitingElsewhere(root: Document, waiting: readonly ConversationSummary[]): void {
+  const button = root.querySelector<HTMLButtonElement>("#chat-conversation-waiting");
+  if (!button) return;
+  button.hidden = waiting.length === 0;
+  const count = String(waiting.length);
+  const number = button.querySelector<HTMLElement>(".chat-conversation-waiting-number");
+  if (number && number.textContent !== count) number.textContent = count;
+  if (waiting.length === 0) { delete button.dataset.conversation; return; }
+  button.dataset.conversation = waiting[0]!.id;
+  const label = waiting.length === 1
+    ? `${waiting[0]!.title} needs your answer. Open it`
+    : `${waiting.length} conversations need your answer. Open ${waiting[0]!.title}`;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+}
+
+export function renderConversationInventoryAwareness(root: Document, count: number, waiting = false): void {
   const unseenCount = normalizedCount(count);
   const hasUnseen = unseenCount > 0;
   const countLabel = hasUnseen ? conversationCountLabel(unseenCount) : "";
+  const attention = [waiting ? "a conversation needs your answer" : "", countLabel].filter(Boolean).join(", ");
   const visibleCount = root.querySelector<HTMLButtonElement>("#chat-conversation-unseen-count");
   const visibleNumber = visibleCount?.querySelector<HTMLElement>(".chat-conversation-unseen-number");
   const touchTab = root.querySelector<HTMLElement>("#touch-tab-chat");
@@ -65,10 +100,12 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
       visibleCount.removeAttribute("title");
     }
   }
-  touchTab?.toggleAttribute("data-chat-inventory-attention", hasUnseen);
-  touchTab?.setAttribute("aria-label", hasUnseen ? `Chat, ${countLabel}` : "Chat");
-  expandStrip?.toggleAttribute("data-chat-inventory-attention", hasUnseen);
-  const expandLabel = hasUnseen ? `Open chat panel, ${countLabel}` : "Open chat panel";
+  for (const entry of [touchTab, expandStrip]) {
+    entry?.toggleAttribute("data-chat-inventory-attention", hasUnseen || waiting);
+    entry?.toggleAttribute("data-chat-waiting", waiting);
+  }
+  touchTab?.setAttribute("aria-label", attention ? `Chat, ${attention}` : "Chat");
+  const expandLabel = attention ? `Open chat panel, ${attention}` : "Open chat panel";
   expandStrip?.setAttribute("aria-label", expandLabel);
   expandStrip?.setAttribute("title", expandLabel);
 }
