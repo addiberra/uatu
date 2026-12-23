@@ -2275,6 +2275,7 @@ export function initChat(api = new ChatApiClient()): void {
       if (chatTitle) chatTitle.textContent = displayConversationTitle(accepted.conversation);
     },
     heldByHold: () => queueDiscovery.accepted(true),
+    intoTranscript: () => parentScroll.latest(),
   });
   const currentPendingAttachments = () => composer.pendingAttachments();
   const currentUnavailableAttachments = () => composer.unavailableAttachments();

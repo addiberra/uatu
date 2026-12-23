@@ -986,17 +986,17 @@ test.describe("timeline reading position", () => {
     await expect(page.locator("#chat-latest")).toBeVisible();
   });
 
-  test("sending a message preserves a paused reading position", async ({ page, request }) => {
+  test("sending a message ends a paused reading position and shows the message", async ({ page, request }) => {
     await seedLong(page, request);
     const timeline = page.locator("#chat-timeline");
     await timeline.evaluate(el => { el.scrollTop = el.scrollHeight - el.clientHeight - 150; el.dispatchEvent(new Event("scroll")); });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const readingTop = await timeline.evaluate(el => el.scrollTop);
     await page.locator("#chat-input").fill("hello there");
     await page.locator("#chat-input").press("Enter");
     await expect(page.locator("#chat-items")).toContainText("hello there");
-    await expect(page.locator("#chat-latest")).toBeVisible();
-    await expect.poll(() => timeline.evaluate((el, top) => Math.abs(el.scrollTop - top), readingTop)).toBeLessThan(2);
+    await expect(page.locator("#chat-items").getByText("hello there")).toBeInViewport();
+    await expect.poll(() => timeline.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    await expect(page.locator("#chat-latest")).toBeHidden();
   });
 
   test("a reading position saved just above the end survives a reload and the next update", async ({ page, request }) => {

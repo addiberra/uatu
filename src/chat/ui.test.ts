@@ -1756,7 +1756,7 @@ describe("chat reversible-history composer", () => {
     }
   });
 
-  for (const mode of ["desktop", "touch"] as const) test(`${mode} sending while reading keeps the paused position until Latest is chosen`, async () => {
+  for (const mode of ["desktop", "touch"] as const) test(`${mode} sending while reading shows the sent message and follows again`, async () => {
     const { document, window } = parseHTML(html);
     installDomGlobals(document, window);
     document.documentElement.setAttribute("data-ui-mode", mode);
@@ -1782,14 +1782,10 @@ describe("chat reversible-history composer", () => {
       timeline.dispatchEvent(Object.assign(new window.Event("wheel"), { deltaY: -100 }));
       timeline.scrollTop = 650;
       timeline.dispatchEvent(new window.Event("scroll"));
-      submit(document.querySelector<HTMLFormElement>("#chat-composer")!, document.querySelector<HTMLTextAreaElement>("#chat-input")!, "Send without losing my place");
+      submit(document.querySelector<HTMLFormElement>("#chat-composer")!, document.querySelector<HTMLTextAreaElement>("#chat-input")!, "Show me what I sent");
       await waitUntil(() => sent === 1);
-      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      expect(timeline.scrollTop).toBe(650);
-      const latest = document.querySelector<HTMLButtonElement>("#chat-latest")!;
-      expect(latest.hidden).toBe(false);
-      latest.click();
       await waitUntil(() => timeline.scrollTop === 1600);
+      expect(document.querySelector<HTMLButtonElement>("#chat-latest")!.hidden).toBe(true);
     } finally {
       window.dispatchEvent(new window.Event("pagehide"));
       document.documentElement.setAttribute("data-chat-panel", "collapsed");
@@ -2045,8 +2041,9 @@ describe("chat reversible-history composer", () => {
         item: { id: "message:a-tail", type: "assistant_message", createdAt: 3, markdown: "Later A tail" } }, "later-a-tail");
       await waitUntil(() => { drain(); return container.textContent!.includes("Later A tail"); });
       expect({ firstReplyTop, grownReplyTop, restoredATop, laterATop: timeline.scrollTop, aLatestHidden: latest.hidden }).toEqual({
-        firstReplyTop: entry === "pending chooser pause" ? 0 : 400,
-        grownReplyTop: entry === "pending chooser pause" ? 0 : 1200,
+        // The prompt sent into B ends a pause made while B was still loading.
+        firstReplyTop: 400,
+        grownReplyTop: 1200,
         restoredATop: paused ? 950 : 1900,
         laterATop: paused ? 950 : 2300,
         aLatestHidden: !paused,

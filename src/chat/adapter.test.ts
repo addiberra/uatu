@@ -6701,7 +6701,7 @@ describe("Dock wiring (src/chat/adapter/dock.ts)", () => {
       agentId: () => "fake", refreshCommands: () => {}, configuration: () => ({ value: {}, stage: undefined }), consumeConfiguration: () => {},
       imageSupport: () => ({ supported: true }), refresh: async () => true, historyEnded: () => {},
     }, client, { read: id => texts.get(id) ?? "", write: (id, text) => { texts.set(id, text); } }, {
-      changed: () => {}, error: message => { errors.push(message); }, note: () => {}, announce: () => {}, accepted: () => {}, heldByHold: () => {},
+      changed: () => {}, error: message => { errors.push(message); }, note: () => {}, announce: () => {}, accepted: () => {}, heldByHold: () => {}, intoTranscript: () => {},
     }, { create: () => "blob:preview", release: () => {}, id: () => "request-1" });
     try {
       composer.edit("Steer that the agent refuses");

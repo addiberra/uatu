@@ -67,6 +67,8 @@ export interface ComposerPresentation {
   announce(message: string, error?: boolean): void;
   accepted(result: Awaited<ReturnType<ChatApiClient["prompt"]>>): void;
   heldByHold(): void;
+  /** The user's own message is about to join the transcript, not the dock. */
+  intoTranscript(): void;
 }
 
 /** An operation-owned, one-shot confirmation. Presentation owns showing or
@@ -403,6 +405,8 @@ export class Composer {
       ? current.reversibleHistory?.staged === true || delivery === "steer" && (isLiveConversationStatus(current.status) || current.queued.length > 0)
       : delivery === "steer" && isLiveConversationStatus(current.status));
     this.update(id, p => addAcceptedDraft(p, { requestId, messageId: `pending:${requestId}`, text, ...(refs.length ? { attachments: refs } : {}) }));
+    // Held for later, it shows in the dock and the reader stays where they are.
+    if (!isLiveConversationStatus(current.status) || nativeSteer && !this.conversation.declares("steering")) this.presentation.intoTranscript();
     this.putAttachments(id, []); this.putUnavailable(id, []); this.presentation.note("Sending..."); this.changed("submit", id);
     const agentId = this.conversation.agentId();
     const reload = agentId && /^\/reload(?:\s|$)/.test(text.trim()) ? { agentId } as { agentId: string; messageId?: string } : undefined;
