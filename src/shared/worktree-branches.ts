@@ -10,10 +10,27 @@
 // property keys, never by concatenating independently minified identifiers.
 export function createWorktreeBranchRules() {
   const WORKTREE_BRANCH_NAME_MAX_LENGTH = 64;
+  /** Why Git or Uatu would refuse the name, in words for the field's hint;
+   *  null for a usable name. */
+  function worktreeBranchProblem(branch: string): string | null {
+    if (!branch) return "Enter a branch name.";
+    if ([...branch].length > WORKTREE_BRANCH_NAME_MAX_LENGTH) return `Branch names are limited to ${WORKTREE_BRANCH_NAME_MAX_LENGTH} characters in Uatu.`;
+    if (/\s/.test(branch)) return `Branch names cannot contain spaces. Try ${branch.trim().replace(/\s+/g, "-")}.`;
+    if (branch === "@") return "A branch cannot be named @.";
+    if (/^[-/]/.test(branch)) return `Branch names cannot start with ${branch[0]}.`;
+    const character = /[\x00-\x1f\x7f~^:?*\\\[]/.exec(branch)?.[0];
+    if (character !== undefined) return character < " " || character === "\x7f" ? "Branch names cannot contain control characters." : `Branch names cannot contain ${character}.`;
+    const sequence = /\.\.|@\{|\/\//.exec(branch)?.[0];
+    if (sequence) return `Branch names cannot contain ${sequence}.`;
+    if (/[/.]$/.test(branch)) return `Branch names cannot end with ${branch.slice(-1)}.`;
+    for (const part of branch.split("/")) {
+      if (part.startsWith(".")) return "No part of a branch name can start with a dot.";
+      if (part.endsWith(".lock")) return "No part of a branch name can end with .lock.";
+    }
+    return null;
+  }
   function validWorktreeBranch(branch: string): boolean {
-    return Boolean(branch) && branch !== "@" && [...branch].length <= WORKTREE_BRANCH_NAME_MAX_LENGTH
-      && !/^[-/]|[\s\x00-\x1f\x7f~^:?*\\\[]|\.\.|@\{|\/\//.test(branch)
-      && !/[/.]$/.test(branch) && branch.split("/").every(part => !part.startsWith(".") && !part.endsWith(".lock"));
+    return worktreeBranchProblem(branch) === null;
   }
   function initialWorktreeBase(local: readonly string[], remote: readonly string[]): string {
     if (local.includes("main")) return "local:main";
@@ -24,12 +41,13 @@ export function createWorktreeBranchRules() {
     const separator = remoteRef.indexOf("/");
     return separator < 0 ? remoteRef : remoteRef.slice(separator + 1);
   }
-  return { WORKTREE_BRANCH_NAME_MAX_LENGTH, validWorktreeBranch, initialWorktreeBase, localTrackingBranch };
+  return { WORKTREE_BRANCH_NAME_MAX_LENGTH, worktreeBranchProblem, validWorktreeBranch, initialWorktreeBase, localTrackingBranch };
 }
 const branchRules = createWorktreeBranchRules();
 
 export const WORKTREE_BRANCH_NAME_MAX_LENGTH = branchRules.WORKTREE_BRANCH_NAME_MAX_LENGTH;
 export const validWorktreeBranch = branchRules.validWorktreeBranch;
+export const worktreeBranchProblem = branchRules.worktreeBranchProblem;
 export const initialWorktreeBase = branchRules.initialWorktreeBase;
 export const localTrackingBranch = branchRules.localTrackingBranch;
 

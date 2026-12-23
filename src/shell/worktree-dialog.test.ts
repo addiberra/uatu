@@ -1206,32 +1206,28 @@ describe("registration and forgetting", () => {
     }
   });
 
-  test("forget is stop-then-unregister only, and needs its confirmation", async () => {
+  test("forget is stop-then-unregister only, confirmed by its one button", async () => {
     const h = harness({
       "/": () => inventory([mainCheckout(), checkout()]),
       "/forget": () => ({ ok: true, operationId: "op", kind: "forget", phase: "complete", registered: false, started: false }),
     });
     await open(h, { view: "forget", id: "atlas-child" });
     expect(h.text()).toContain("Remove from Uatu");
-    expect(h.text()).toContain("Checkout, branch, files and creation provenance remain.");
+    expect(h.text()).toContain("Your files and branch stay on disk.");
     expect([...h.main().querySelectorAll("button")].map(node => (node.textContent ?? "").trim()))
-      .toEqual(["Keep registration", "Remove from Uatu"]);
-    // The confirming action is styled as the destructive one, like Delete.
-    expect(h.button("Remove from Uatu")!.classList.contains("danger")).toBe(true);
-    expect(h.button("Keep registration")!.classList.contains("danger")).toBe(false);
+      .toEqual(["Cancel", "Remove from Uatu"]);
+    // It keeps every file, so it is neutral; only deletion is red. Its one
+    // button is the confirmation.
+    expect(h.button("Remove from Uatu")!.classList.contains("danger")).toBe(false);
+    expect(h.main().querySelector("input[type=checkbox]")).toBeNull();
     // The dashboard's own danger style: red text as well as a red border.
     expect(worktreeDialogStyle()).toContain(".wt-content .danger{border-color:var(--danger);color:var(--danger)}");
-    h.submit();
-    await settle();
-    expect(h.requests.some(request => request.path === "/forget")).toBe(false);
-    expect(h.main().querySelector("[role=alert]")!.textContent).toContain("Confirm to continue. Nothing changed.");
-    h.main().querySelector<HTMLInputElement>("[name=confirm]")!.checked = true;
     h.submit();
     await settle();
     expect(h.requests.find(request => request.path === "/forget")!.body)
       .toEqual({ sourceWorkspaceId: "atlas", reference: "atlas-child" });
     expect(h.document.querySelector("[data-worktree-confirmation]")!.textContent)
-      .toContain("Removed from Uatu. Checkout, branch and files were kept.");
+      .toContain("Removed from Uatu. Your files and branch stay on disk.");
   });
 });
 
@@ -1451,8 +1447,7 @@ describe("#504 Remove from Uatu when the repository can no longer be read", () =
     expect(h.text()).toContain("Atlas / feature/a");
     expect(h.text()).toContain("folder no longer exists");
     expect(h.text()).toContain("No files are changed.");
-    expect(h.text()).not.toContain("files and creation provenance remain");
-    h.main().querySelector<HTMLInputElement>("[name=confirm]")!.checked = true;
+    expect(h.text()).not.toContain("Your files and branch stay on disk");
     h.submit();
     await settle();
     expect(h.requests.find(request => request.path === "/forget")!.body)
@@ -1485,7 +1480,6 @@ describe("#504 Remove from Uatu when the repository can no longer be read", () =
     // The opener knew of no worktrees, so only the Hub's own guard can refuse.
     await open(h, { view: "forget", id: "atlas", dependents: 0 });
     expect(h.main().querySelector("p strong")!.textContent).toBe("Atlas");
-    h.main().querySelector<HTMLInputElement>("[name=confirm]")!.checked = true;
     h.submit();
     await settle();
     expect(h.main().querySelector("[role=alert]")!.textContent).toContain("worktrees from Uatu first");
@@ -1504,7 +1498,6 @@ describe("#504 Remove from Uatu when the repository can no longer be read", () =
   test("a stand-in the opener reports missing says its folder was already gone", async () => {
     const h = harness({ "/": unreadable, "/forget": forgotten });
     await open(h, { view: "forget", id: "atlas-child", label: "feature/a", availability: "missing" });
-    h.main().querySelector<HTMLInputElement>("[name=confirm]")!.checked = true;
     h.submit();
     await settle();
     expect(h.document.querySelector("[data-worktree-confirmation]")!.textContent)
@@ -1519,7 +1512,7 @@ describe("#504 Remove from Uatu when the repository can no longer be read", () =
     const h = harness({ "/": unreadable, "/forget": forgotten });
     await open(h, { view: "forget", id: "atlas", label: "Atlas", availability: "missing", dependents: 0, checkout: false });
     const body = h.main().querySelector("form p")!.textContent!;
-    expect(body).toBe("This workspace's folder is already gone. Stop this workspace and remove Hub registration, assignments and personal state. Uatu changes nothing on disk.");
+    expect(body).toBe("This workspace's folder is already gone. This stops the workspace and removes it from Uatu, together with its credential assignments and your saved view of it. Nothing on disk is changed.");
     expect(h.text()).not.toContain("repository");
     expect(h.text()).not.toContain("checkout's");
   });
@@ -1529,8 +1522,8 @@ describe("#504 Remove from Uatu when the repository can no longer be read", () =
       const h = harness({ "/": unreadable, "/forget": forgotten });
       await open(h, { view: "forget", id, availability: "missing", checkout: true, ...extra });
       expect(h.main().querySelector("form p")!.textContent)
-        .toBe("This checkout's folder is already gone. Stop this workspace and remove Hub registration, assignments and personal state. Uatu changes nothing on disk.");
-      expect(h.main().querySelector("label.check")!.textContent).toBe("Stop Uatu activity and remove only the Hub registration.");
+        .toBe("This checkout's folder is already gone. This stops the workspace and removes it from Uatu, together with its credential assignments and your saved view of it. Nothing on disk is changed.");
+      expect(h.main().querySelector("label.check")).toBeNull();
       expect(h.text()).not.toContain("folder no longer exists");
       for (const [key, value] of savedGlobals) Reflect.set(globalThis, key, value);
       savedGlobals.clear();
@@ -1576,14 +1569,14 @@ describe("#504 a repository with registered worktrees explains that they go firs
     const h = harness({ "/": () => inventory([mainCheckout(), independent]) });
     await open(h, { view: "forget", id: "atlas" });
     expect(h.main().querySelector("[role=alert]")).toBeNull();
-    expect(h.main().querySelector("[name=confirm]")).toBeTruthy();
+    expect(h.main().querySelector('form[data-operation="forget"]')).toBeTruthy();
   });
 
   test("a worktree, or a repository with none left, still offers the confirmation", async () => {
     for (const [id, checkouts] of [["atlas-child", [mainCheckout(), checkout()]], ["atlas", [mainCheckout()]]] as const) {
       const h = harness({ "/": () => inventory([...checkouts]) });
       await open(h, { view: "forget", id, dependents: 3 });
-      expect(h.main().querySelector("[name=confirm]")).toBeTruthy();
+      expect(h.main().querySelector('form[data-operation="forget"]')).toBeTruthy();
       for (const [key, value] of savedGlobals) Reflect.set(globalThis, key, value);
       savedGlobals.clear();
     }
@@ -1601,9 +1594,8 @@ describe("#504 Remove from Uatu for a missing checkout in a readable repository"
     });
     await open(h, { view: "forget", id: "atlas-child" });
     expect(h.text()).toContain("This checkout's folder is already gone.");
-    expect(h.text()).toContain("Uatu changes nothing on disk.");
-    expect(h.text()).not.toContain("Checkout, branch, files and creation provenance remain.");
-    h.main().querySelector<HTMLInputElement>("[name=confirm]")!.checked = true;
+    expect(h.text()).toContain("Nothing on disk is changed.");
+    expect(h.text()).not.toContain("Your files and branch stay on disk.");
     h.submit();
     await settle();
     const confirmation = h.document.querySelector("[data-worktree-confirmation]")!.textContent!;

@@ -139,7 +139,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
   branches: ReturnType<typeof createWorktreeBranchRules>,
   parsers: typeof worktreeParsers,
 ) {
-  const { WORKTREE_BRANCH_NAME_MAX_LENGTH, validWorktreeBranch, initialWorktreeBase, localTrackingBranch } = branches;
+  const { WORKTREE_BRANCH_NAME_MAX_LENGTH, worktreeBranchProblem, validWorktreeBranch, initialWorktreeBase, localTrackingBranch } = branches;
   async function readResponse<T>(response: Response, parse: (value: unknown) => T): Promise<T> {
     if (!response.ok) throw new Error("Request failed. Nothing was retried automatically.");
     try { return parse(await response.json()); }
@@ -189,11 +189,11 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     return `<style>
 .wt-content{line-height:1.5}
 .wt-branches{max-height:264px;overflow:auto;border:1px solid var(--border-soft);border-radius:8px}.wt-branch{display:flex;gap:8px;align-items:center;padding:10px 12px;min-height:44px;cursor:pointer}.wt-branch span:first-child{flex:1;overflow-wrap:anywhere}.wt-branch small{font-size:11px;border:1px solid var(--border-medium);padding:1px 5px;border-radius:4px;color:var(--text-subtle)}.wt-branch[data-active]{background:var(--surface-hover,#8882)}.wt-branch[aria-selected=true]{box-shadow:inset 3px 0 var(--accent);color:var(--accent)}.wt-branch[aria-selected=true]:after{content:'✓'}.wt-creation .wt-actions{justify-content:flex-end;margin:0}.wt-creation h2{margin-bottom:16px}
-.wt-content *{box-sizing:border-box}.wt-heading{margin:0 0 .4rem;font-size:1.35rem}.wt-lead,.wt-muted{color:var(--text-subtle)}.wt-muted{font-size:.85rem;overflow-wrap:anywhere}
+.wt-content *{box-sizing:border-box}.wt-heading{margin:0 0 .4rem;font-size:1.35rem}.wt-lead,.wt-muted{color:var(--text-subtle)}.wt-muted{font-size:.85rem;overflow-wrap:anywhere}.wt-content .wt-invalid{color:var(--danger);margin:-.6rem 0 0}
 .wt-toolbar,.wt-actions{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;margin:.9rem 0}.wt-card{padding:1rem;border:1px solid var(--border-soft);border-radius:8px;margin:8px 0}.wt-card h3{margin:0;font-size:1rem;overflow-wrap:anywhere}.wt-card-top{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}.wt-path{font: .8rem var(--mono-font-family);overflow-wrap:anywhere}
 .wt-card-path{font: .8rem var(--mono-font-family);color:var(--text-subtle);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .wt-form p{overflow-wrap:anywhere}
-.wt-button,.wt-content button{display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--border-medium);border-radius:6px;padding:.45rem .7rem;background:transparent;color:inherit;text-decoration:none;font:inherit}.wt-button.primary,.wt-content button.primary{background:var(--accent);color:white}.wt-content button:disabled{opacity:.5;cursor:wait}.wt-content .danger{border-color:var(--danger);color:var(--danger)}
+.wt-button,.wt-content button{display:inline-flex;align-items:center;min-height:40px;border:1px solid var(--border-medium);border-radius:6px;padding:.45rem .7rem;background:transparent;color:inherit;text-decoration:none;font:inherit}.wt-button.primary,.wt-content button.primary{background:light-dark(#0969da,#1f6feb);color:white}.wt-content button:disabled{opacity:.5;cursor:wait}.wt-content .danger{border-color:var(--danger);color:var(--danger)}
 .wt-notice{padding:1rem;border:1px solid var(--accent);border-radius:8px;margin:1rem 0;overflow-wrap:anywhere}.wt-notice.error{border-color:var(--danger)}.wt-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.wt-form{display:grid;gap:1rem}.wt-form label{display:grid;gap:.35rem;font-weight:600;font-size:.9rem}.wt-form label.check{display:flex;align-items:start;font-weight:400}.wt-form input:not([type=checkbox]),.wt-form select{width:100%;min-width:0;background:var(--surface,#fff);color:inherit;border:1px solid var(--border-medium);border-radius:5px;padding:.55rem}.wt-form fieldset{border:1px solid var(--border-soft);border-radius:6px;min-width:0}.wt-form legend{font-weight:600}.wt-summary{display:grid;grid-template-columns:8rem 1fr;gap:.55rem}.wt-summary dd{margin:0;overflow-wrap:anywhere}.wt-summary dt{color:var(--text-subtle)}.wt-content :focus-visible{outline:2px solid var(--accent);outline-offset:3px}.wt-content [hidden]{display:none!important}
 @media(max-width:600px){.wt-grid{grid-template-columns:1fr}.wt-content button,.wt-button{min-height:44px}.wt-summary{grid-template-columns:1fr;gap:.2rem}.wt-summary dd{margin-bottom:.7rem}}
 </style>`;
@@ -338,7 +338,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
   function worktreeRowPrimary(row: WorktreeDialogRow): string {
     const h = worktreeEscape;
     if (row.availability) {
-      return `<p role="alert">${h(worktreeRowState(row))}. Restore the original checkout externally, then retry refresh. Nothing will be recreated.</p>`
+      return `<p role="alert">${h(worktreeRowState(row))}. Restore the original folder outside Uatu, then retry refresh. Nothing will be recreated.</p>`
         + `<button data-action="refresh">Retry refresh</button>`;
     }
     if (!row.registered) {
@@ -416,11 +416,9 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       const query = draft.query ?? branches.find(({ ref, kind }) => `${kind}:${ref}` === selection)?.ref ?? "";
       const heading = `${existing ? "Existing branch" : "New branch / worktree"} · ${m.source.name}`;
       const name = existing ? "" : `<label>Name<input name="branch" value="${h(draft.branch ?? "")}" required></label>`
-        // W2: a name over the shared 64-character ceiling is refused before
-        // Git ever runs. updateWorktreeCreate() keeps this in sync with the
-        // input as the user types; it starts hidden because an untouched
-        // field is never too long.
-        + `<p class="wt-muted" data-branch-name-hint role="status" hidden></p>`;
+        // updateWorktreeCreate() keeps this in sync with the input as the
+        // user types; it starts hidden.
+        + `<p class="wt-muted wt-invalid" data-branch-name-hint role="status" hidden></p>`;
       const options = branches.map(({ ref, kind }, index) =>
         `<div id="wt-branch-${index}" class="wt-branch" role="option" aria-selected="${selection === `${kind}:${ref}`}" data-value="${h(`${kind}:${ref}`)}" data-search="${h(ref)}"><span>${h(ref)}</span><small>${kind === "remote" ? "Remote" : "Local"}</small></div>`).join("");
       const field = `<input type="hidden" name="selection" value="${h(selection)}">`
@@ -478,15 +476,15 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       // ("Missing checkout" / "Missing folder"): the Hub's reason cannot say
       // whether a folder that is gone held a repository. A listed row is a
       // checkout by definition. Removal stops a running workspace first.
-      const removal = "Stop this workspace and remove Hub registration, assignments and personal state.";
+      const removal = "This stops the workspace and removes it from Uatu, together with its credential assignments and your saved view of it.";
       const gone = m.selected?.availability === "missing"
         ? `This ${m.unreadable !== undefined && m.checkout !== true ? "workspace" : "checkout"}'s folder is already gone.`
         : undefined;
       const consequence = gone !== undefined
-        ? `${gone} ${removal} <strong>Uatu changes nothing on disk.</strong>`
+        ? `${gone} ${removal} <strong>Nothing on disk is changed.</strong>`
         : m.unreadable !== undefined
           ? `${h(m.unreadable)} ${removal} <strong>No files are changed.</strong>`
-          : `${removal} <strong>Checkout, branch, files and creation provenance remain.</strong>`;
+          : `${removal} <strong>Your files and branch stay on disk.</strong>`;
       const dependents = m.dependents ?? 0;
       // The Hub refuses to remove a main workspace while worktrees inherit
       // its settings; say so before offering a confirmation it would refuse.
@@ -496,7 +494,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Remove from Uatu</h2>${identity}`
         + (m.loading ? pendingWith("Loading checkout…") : !m.selected ? notFound("That workspace could not be found. Close and try again.")
           : dependents > 0 ? `<p role="alert" tabindex="-1">${h(blocker)}</p><div class="wt-actions" style="justify-content:flex-end">${cancel}</div>`
-          : `<form class="wt-form" data-operation="forget" data-pending="Stopping workspace → removing Hub registration only…"><p>${consequence}</p><label class="check"><input type="checkbox" name="confirm" required>Stop Uatu activity and remove only the Hub registration.</label>${notice}<div class="wt-actions" style="justify-content:flex-end"><button type="button" data-cancel>Keep registration</button><button class="danger">Remove from Uatu</button></div></form>`)
+          : `<form class="wt-form" data-operation="forget" data-pending="Stopping and removing the workspace…"><p>${consequence}</p>${notice}<div class="wt-actions" style="justify-content:flex-end">${cancel}<button>Remove from Uatu</button></div></form>`)
         + `</section>`;
     } else {
       body = `<section data-compact><h2 class="wt-heading" tabindex="-1">Open worktree</h2>${identity}`
@@ -515,13 +513,13 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     if (!button) return;
     const name = root.querySelector<HTMLInputElement>('[name="branch"]');
     const selection = root.querySelector<HTMLInputElement>('[name="selection"]');
-    // W2: the one invalid-name reason worth naming inline — the others
-    // (option-like, traversal, …) are refused just as silently as before.
+    // Why Create is disabled, said as soon as the typed name is unusable. An
+    // untouched field says nothing.
     const hint = root.querySelector<HTMLElement>('[data-branch-name-hint]');
     if (hint) {
-      const tooLong = Boolean(name) && [...name!.value].length > WORKTREE_BRANCH_NAME_MAX_LENGTH;
-      hint.hidden = !tooLong;
-      hint.textContent = tooLong ? `Branch names are limited to ${WORKTREE_BRANCH_NAME_MAX_LENGTH} characters in Uatu.` : "";
+      const problem = name?.value ? worktreeBranchProblem(name.value) : null;
+      hint.hidden = !problem;
+      hint.textContent = problem ?? "";
     }
     button.disabled = Boolean((root as Element).hasAttribute?.("data-operation-busy") || root.querySelector('[data-operation-busy]')) || !selection?.value || Boolean(name && !validWorktreeBranch(name.value));
   }
@@ -673,10 +671,21 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     check.setAttribute("aria-hidden", "true");
     check.style.cssText = "flex-shrink:0;font-weight:700;color:var(--success-strong,var(--success,#1a7f37))";
     notice.append(check);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let held = false;
     const label = document.createElement("span"); label.textContent = message; label.style.cssText = "min-width:0;overflow-wrap:anywhere"; notice.append(label);
-    if (open) { const button = document.createElement("button"); button.type = "button"; button.textContent = "Open"; button.style.cssText = "flex-shrink:0;min-width:44px;min-height:44px;padding:8px;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;font-weight:600;text-decoration:underline"; button.onclick = () => open(button); notice.append(button); }
+    if (open) { const button = document.createElement("button"); button.type = "button"; button.textContent = "Open"; button.style.cssText = "flex-shrink:0;min-width:44px;min-height:44px;padding:8px;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;font-weight:600;text-decoration:underline"; button.onclick = () => { held = true; clearTimeout(timer); open(button); }; notice.append(button); }
     const dismiss = document.createElement("button"); dismiss.type = "button"; dismiss.textContent = "\u00d7"; dismiss.setAttribute("aria-label", "Dismiss confirmation"); dismiss.style.cssText = "flex-shrink:0;min-width:44px;min-height:44px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer"; dismiss.onclick = () => notice.remove(); notice.append(dismiss);
     document.body.append(notice);
+    // It leaves on its own, but never from under a pointer or keyboard focus,
+    // nor while Open is at work or reporting why it failed.
+    const linger = () => { clearTimeout(timer); if (!held) timer = setTimeout(() => notice.remove(), 8000); };
+    const stay = () => clearTimeout(timer);
+    notice.addEventListener("pointerenter", stay);
+    notice.addEventListener("focusin", stay);
+    notice.addEventListener("pointerleave", () => { if (!notice.contains(document.activeElement)) linger(); });
+    notice.addEventListener("focusout", event => { if (!notice.contains(event.relatedTarget as Node | null)) linger(); });
+    linger();
   }
 
   /** The three-item creation/discovery menu a main checkout's fork control
@@ -1086,7 +1095,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     // navigation back to the source rather than a toast over a dead session.
     function committed(text: string, openId?: string, removedId?: string): void {
       close();
-      window.dispatchEvent(new Event("uatu:worktrees-changed"));
+      window.dispatchEvent(new CustomEvent("uatu:worktrees-changed", { detail: { createdId: openId } }));
       if (removedId !== undefined && location.pathname.startsWith(`/s/${encodeURIComponent(removedId)}/`)) {
         location.assign(`/s/${encodeURIComponent(source.id)}/`);
         return;
@@ -1326,18 +1335,12 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     async function submitForget(form: HTMLFormElement): Promise<void> {
       const row = model().selected;
       if (!row) return;
-      if (form.querySelector<HTMLInputElement>('[name="confirm"]')?.checked !== true) {
-        message = "Confirm to continue. Nothing changed.";
-        error = true;
-        render();
-        return;
-      }
       // Said as it was shown: a folder already gone was not "kept".
       const outcomeText = row.availability === "missing"
         ? "Removed from Uatu. Its folder was already gone; nothing on disk was changed."
         : model().unreadable !== undefined
           ? "Removed from Uatu. No files were changed."
-          : "Removed from Uatu. Checkout, branch and files were kept.";
+          : "Removed from Uatu. Your files and branch stay on disk.";
       const status = startBusy(form.dataset.pending ?? "Working…");
       try {
         const outcome = await request(`${api}/forget`, value => parsers.parseWorktreeEndpointResult(value, "forget"), { reference: row.id });
