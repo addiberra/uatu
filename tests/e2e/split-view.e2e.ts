@@ -1619,6 +1619,8 @@ test.describe("unfolded iPhone Duo in portrait", () => {
   });
 
   test("a terminal hidden under Preview's find keeps its grid, and a reply that lands in a hidden Chat waits to be seen", async ({ page, request }) => {
+    // Turns are counted in a file: a hidden terminal with no height left does not draw.
+    const directory = await fs.mkdtemp("/tmp/uatu-turns-");
     await boot(page, request, display);
     await openLong(page);
     await page.locator("#touch-tab-terminal").click();
@@ -1627,12 +1629,11 @@ test.describe("unfolded iPhone Duo in portrait", () => {
     await waitForShell(page);
     const host = page.locator(".terminal-pane-host").first();
     // A program that prints its terminal's rows whenever they change, and
-    // counts its turns on one line. The typed line holds neither marker. It
-    // looks every 20 ms, so a size the terminal had for two frames is seen.
-    await typeInTerminal(page, "n=0; p=; while :; do s=$(stty size); [ \"$s\" = \"$p\" ] || { echo; echo \"grid-${s% *}x\"; p=$s; }; sleep 0.02; n=$((n+1)); printf '\\rturn-%s ' $n; done");
+    // counts its turns. The typed line does not hold the marker. It looks
+    // every 20 ms, so a size the terminal had for two frames is seen.
+    await typeInTerminal(page, "n=0; p=; while :; do s=$(stty size); [ \"$s\" = \"$p\" ] || { echo; echo \"grid-${s% *}x\"; p=$s; }; sleep 0.02; n=$((n+1)); echo $n > " + `${directory}/n; done`);
     const shown = async () => await host.locator(".xterm").textContent() ?? "";
-    // The last count: a size that changed leaves an older one on a line above.
-    const turn = async () => Number((await shown()).match(/turn-(\d+)/g)?.at(-1)?.slice(5) ?? -1);
+    const turn = async () => Number(await fs.readFile(`${directory}/n`, "utf8").catch(() => "-1"));
     const grids = async () => (await shown()).match(/grid-\d+x/g) ?? [];
     /** The program has been round its loop twice more, so it has seen the size its terminal has now. */
     const twoTurns = async () => {
@@ -1674,6 +1675,7 @@ test.describe("unfolded iPhone Duo in portrait", () => {
     await expect(page.locator("html")).toHaveAttribute("data-split", "stacked");
     await page.locator(".terminal-pane-host .xterm-helper-textarea").first().focus();
     await page.keyboard.press("Control+c");
+    await fs.rm(directory, { recursive: true, force: true });
 
     // The same state with Chat under Preview: a reply that lands is not seen yet.
     await page.locator("#touch-tab-chat").click();

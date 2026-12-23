@@ -95,11 +95,11 @@ export type PaneSide = { height: number; minimum: number };
 
 // The one boundary drag both resize gestures share: `grown` takes `delta`
 // pixels from `partner` (a negative delta gives them back), each stopping at
-// its own minimum and their sum unchanged. Null when the two cannot both
-// keep their minimums: then the boundary does not move.
+// its own minimum and their sum unchanged. Null when neither has more than its
+// minimum to give: then the boundary does not move.
 export function tradePaneHeight(grown: PaneSide, partner: PaneSide, delta: number): { grown: number; partner: number } | null {
   const total = grown.height + partner.height;
-  if (total < grown.minimum + partner.minimum) return null;
+  if (total <= grown.minimum + partner.minimum) return null;
   const next = Math.max(grown.minimum, Math.min(total - partner.minimum, grown.height + delta));
   return { grown: next, partner: total - next };
 }

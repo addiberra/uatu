@@ -3,7 +3,7 @@
 
 import { expect, test } from "./hub-fixtures";
 
-test.use({ hubWorkspaces: ["atlas"] });
+test.use({ hubWorktrees: true, hubWorkspaces: ["atlas"] });
 
 const WATCHED = [".sidebar", "#hub-control", "#follow-toggle", "#sidebar-search", ".sidebar-terminal-row", "#sidebar-chat-toggle", '[data-pane-id="change-overview"]', '[data-pane-id="files"] > .pane-header', '[data-pane-id="git-log"]', ".sidebar-rail", "#rail-switcher", "#rail-follow-toggle", "#rail-chat-toggle", "#touch-tab-files", "#touch-tab-terminal", "#switcher-button"];
 

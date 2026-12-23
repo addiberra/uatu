@@ -1339,7 +1339,7 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
 }
 
 .switcher-status-value .switcher-status-branch {
-  flex-shrink: 20;
+  flex-shrink: 1000;
 }
 
 /* A branch too short to cut stays whole. */
@@ -11944,7 +11944,9 @@ html[data-ui-mode="touch"] .sidebar-pane {
   max-height: none;
 }
 
+/* One pane is expanded at a time, and it fills the tab from the first paint. */
 html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) {
+  flex: 1 1 auto;
   min-height: calc(var(--touch-target) + 6rem);
 }
 
@@ -12054,7 +12056,7 @@ html[data-ui-mode="touch"] .sidebar-top {
 html[data-ui-mode="touch"] .sidebar-header { display: contents; }
 html[data-ui-mode="touch"] .sidebar-quick { flex: 1 0 auto; display: flex; gap: 0.25rem; }
 html[data-ui-mode="touch"] .sidebar-quick > * { min-width: 0; margin: 0; padding: 0; }
-html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; flex: 1 0 calc(6.6rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; flex: 1 0 calc(6.4rem * var(--touch-scale)); }
 html[data-ui-mode="touch"] .sidebar-tools-row { flex: 0 0 auto; }
 /* The tab bar has Chat's entry here, as it has the terminal's. */
 html[data-ui-mode="touch"] #sidebar-chat-toggle { display: none; }
@@ -12085,6 +12087,7 @@ html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
   html[data-ui-mode="touch"] .sidebar-top,
   html[data-ui-mode="touch"] .sidebar-quick { gap: 0.15rem; }
   html[data-ui-mode="touch"] .brand { gap: 0.2rem; }
+  html[data-ui-mode="touch"] .follow-switch { padding-inline: 0.3rem; }
 }
 @container files-top (min-width: 31rem) {
   html[data-ui-mode="touch"] .brand { flex-basis: 14rem; }

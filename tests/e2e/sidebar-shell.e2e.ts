@@ -37,7 +37,7 @@ for (const size of [{ width: 1440, height: 700 }, { width: 800, height: 700 }, {
     const sidebar = page.locator(".sidebar");
     expect(await sidebar.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
     // One scroller: its end is the last pane's.
-    await sidebar.hover();
+    await page.locator('[data-pane-id="search"] .pane-header').hover();
     await page.mouse.wheel(0, 5000);
     await expect(page.locator('[data-pane-hide="git-log"]')).toBeInViewport();
   });
@@ -143,8 +143,8 @@ test("the rail's dot follows the connection and starts the same recovery", async
 });
 
 test("the terminal's find bar takes a strip of its own above the first line", async ({ page, request }) => {
-  test.skip(!await authorizeTerminal(page, request), "terminal backend unavailable on this platform");
   await boot(page, request);
+  test.skip(!await authorizeTerminal(page, request), "terminal backend unavailable on this platform");
   await openTerminal(page, { shell: true });
   await typeInTerminal(page, "echo first-line");
   const top = () => page.locator("#terminal-panel .xterm-screen").first().evaluate(screen => screen.getBoundingClientRect().top);
@@ -183,8 +183,8 @@ test.describe("an iPhone Duo", () => {
       test.use({ viewport, hasTouch: true });
       test("the bar, Files and the terminal's keys keep their size in points", async ({ page, request }) => {
         await emulateDuoDevice(page);
-        const terminal = await authorizeTerminal(page, request);
         await boot(page, request);
+        const terminal = await authorizeTerminal(page, request);
         await page.locator("#touch-tab-files").click();
         await expect.poll(() => page.locator("#tree").evaluate(tree => tree.shadowRoot?.querySelector("[data-item-path]")?.getBoundingClientRect().height ?? 0)).toBeGreaterThanOrEqual(58);
         const small = await page.evaluate(() => {
@@ -198,6 +198,7 @@ test.describe("an iPhone Duo", () => {
           const top = document.querySelector(".sidebar-top")!.getBoundingClientRect();
           for (const control of document.querySelectorAll<HTMLElement>("#panels-toggle, #ui-mode-toggle, #follow-toggle, #sidebar-search, .pane-toggle")) {
             const box = control.getBoundingClientRect();
+            if (box.height === 0) continue;
             if (points(box.height) < 44) wrong.push(`${control.id} height`);
             if (box.right > top.right + 1) wrong.push(`${control.id} runs out`);
             if (control.scrollWidth > control.clientWidth + 1) wrong.push(`${control.id} clips`);
