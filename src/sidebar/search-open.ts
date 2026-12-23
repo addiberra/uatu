@@ -12,7 +12,9 @@
 import { applyUserRowClick } from "../shell/follow";
 import { showSourceOnce } from "../preview/view-mode";
 import { appState } from "../shell/state";
-import { revealExternalMatch } from "../find/reveal";
+import { countOccurrences, revealDiagram, revealExternalMatch } from "../find/reveal";
+import { documentSource } from "../preview/mount";
+import { blockSpans } from "../preview/source-map";
 import { refreshServerStateForContext } from "../shell/events";
 import { setClientScope } from "../shell/watch-context";
 
@@ -70,6 +72,16 @@ export async function openSearchResult(
     return;
   }
 
+  // A diagram shows none of its source: a match in one is that diagram.
+  const beside = await besideDiagrams(target, matchText);
+  if (appState.selectedId !== target.documentId) return;
+  if (beside?.diagram) {
+    // Source, where it is on screen as well, marks the text itself.
+    if (document.querySelector("#preview .preview-pane-source")) revealExternalMatch(matchText, occurrence, options?.sourceTotal);
+    revealDiagram(beside.diagram);
+    return;
+  }
+
   // Try where the reader already is. Forcing Rendered would override a
   // deliberate global preference on every single result click.
   //
@@ -82,7 +94,9 @@ export async function openSearchResult(
   // does not. The refusal falls through to Source below, where the ordinal is
   // exact because source is what was searched. An extra view flip when the
   // counts diverge is the price of never lying about which hit was opened.
-  if (revealExternalMatch(matchText, occurrence, options?.sourceTotal)) {
+  if (beside && options?.sourceTotal !== undefined
+    ? revealExternalMatch(matchText, occurrence - beside.before, options.sourceTotal - beside.total)
+    : revealExternalMatch(matchText, occurrence, options?.sourceTotal)) {
     return;
   }
 
@@ -98,6 +112,37 @@ export async function openSearchResult(
     await mounted;
     revealExternalMatch(matchText, occurrence);
   }
+}
+
+// The drawn diagram that holds the hit or, for a hit beside diagrams, how many
+// occurrences their sources hold before it and altogether: the page shows none
+// of those, so they are not counted there. Null where no diagram on screen
+// holds the text.
+async function besideDiagrams(
+  target: SearchResultTarget,
+  matchText: string,
+): Promise<{ diagram: HTMLElement | null; before: number; total: number } | null> {
+  const preview = document.querySelector<HTMLElement>("#preview");
+  const diagrams = [...preview?.querySelectorAll<HTMLElement>(".mermaid") ?? []];
+  const sources = diagrams.map(diagram => diagram.dataset.mermaidSource ?? diagram.textContent ?? "");
+  if (!sources.some(source => source.includes(matchText))) return null;
+  const text = await documentSource(target.documentId);
+  if (text === null) return null;
+  const lines = text.split("\n");
+  const spans = blockSpans(lines, sources);
+  const at = spans.findIndex(span => span !== null && span.start <= target.line && target.line <= span.end);
+  if (at >= 0) return { diagram: diagrams[at]!, before: 0, total: 0 };
+  // In a split the Source pane is searched, and shows them all.
+  if (preview?.querySelector(".preview-pane-source")) return null;
+  let before = 0;
+  let total = 0;
+  for (const span of spans) {
+    if (!span) continue;
+    const held = countOccurrences(lines.slice(span.start - 1, span.end).join("\n"), matchText);
+    total += held;
+    if (span.end < target.line) before += held;
+  }
+  return { diagram: null, before, total };
 }
 
 function isDocumentInScope(documentId: string): boolean {

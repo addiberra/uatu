@@ -29,6 +29,7 @@ import { coarsePointer, onUiModeChange } from "../shell/ui-mode";
 import { presentationLocalStorage } from "../shell/presentation-storage";
 import { tabBarBottomInset } from "../shell/tab-bar";
 import { copySourceButton, outlineToggleButton } from "./header";
+import { showHeadingSource } from "./link-scroll";
 import { collectHeadings, spyTriggerOffset, type OutlineHeading } from "./outline-headings";
 import {
   maxRailWidth,
@@ -123,8 +124,8 @@ function ensurePanel(): HTMLElement {
 
   // Width drag handle on the left edge — the panel docks on the right, so its
   // left edge resizes horizontally, mirroring the app's other side panels
-  // (sidebar, right-docked terminal). Height is always full, so there is no
-  // vertical resize, fit, or reset to manage.
+  // (sidebar, right-docked terminal). Height follows the entries, so there is
+  // no vertical resize, fit, or reset to manage.
   const resizer = document.createElement("div");
   resizer.className = "uatu-outline-resizer";
   resizer.setAttribute("role", "separator");
@@ -239,12 +240,18 @@ function previewArea(): PreviewArea | null {
   const previewPadLeft = preview ? parseFloat(getComputedStyle(preview).paddingLeft) || 0 : 0;
   return {
     width,
-    height: scrollportRect(previewScrollRoot()).height,
+    height: outlinePort().height,
     documentPadding:
       (parseFloat(shellStyle.paddingLeft) || 0)
       + (parseFloat(shellStyle.paddingRight) || 0)
       + previewPadLeft * 2,
   };
+}
+
+// The visible box the panel belongs to. In a split that is both panes, not the
+// Rendered one that scrolls: stacked, it has half the height and starts lower.
+function outlinePort(): { top: number; bottom: number; height: number } {
+  return scrollportRect(document.querySelector<HTMLElement>("#preview.is-split") ?? previewScrollRoot());
 }
 
 // Resolved per call, never cached — the available width changes on rotation, a
@@ -318,7 +325,7 @@ function layoutPanel(): void {
   panel.dataset.presentation = presentation;
 
   const shellRect = shell.getBoundingClientRect();
-  const port = scrollportRect(previewScrollRoot());
+  const port = outlinePort();
   // The lowest the panel may reach: the scrollport's own bottom, or the top of
   // the fixed bottom chrome, whichever comes first.
   const usableBottom = Math.min(port.bottom, window.innerHeight - bottomChromeInset());
@@ -341,7 +348,7 @@ function layoutPanel(): void {
     // the sheet's stylesheet rules and win.
     panel.style.removeProperty("top");
     panel.style.removeProperty("right");
-    panel.style.removeProperty("height");
+    panel.style.removeProperty("max-height");
     panel.style.removeProperty("width");
     // A sheet covers the preview rather than sitting beside it, so it reserves
     // nothing. This is also what releases the gutter when a rail becomes a
@@ -363,7 +370,8 @@ function layoutPanel(): void {
 
   panel.style.top = `${Math.round(top)}px`;
   panel.style.right = `${Math.round(Math.max(0, window.innerWidth - shellRect.right) + EDGE_MARGIN)}px`;
-  panel.style.height = `${Math.round(Math.max(120, usableBottom - top - EDGE_MARGIN))}px`;
+  // As tall as its entries, up to the room there is.
+  panel.style.maxHeight = `${Math.round(Math.max(120, usableBottom - top - EDGE_MARGIN))}px`;
 
   // Clamp the drawn width so the readable measure survives beside it.
   //
@@ -455,6 +463,7 @@ function endJump(): void {
 
 function jumpTo(heading: Element): void {
   heading.scrollIntoView({ behavior: "smooth", block: "start" });
+  showHeadingSource(heading);
   endJump();
   jumpingTo = heading;
   // Engines without `scrollend`, and a jump that had nowhere to scroll.
@@ -501,7 +510,6 @@ function setOpen(next: boolean): void {
 function teardownOutline(): void {
   detachScrollSpy();
   currentHeadings = [];
-  outlineToggleButton.hidden = true;
   outlineToggleButton.setAttribute("aria-pressed", "false");
   open = false;
   if (panel) {
@@ -766,13 +774,22 @@ export type OutlineDocument = {
 // Called from mount.ts after every render. `doc` is null for non-document
 // previews (commit / empty), which hide the whole bar.
 export function refreshOutline(doc: OutlineDocument | null): void {
-  const isDocKind = doc !== null && (doc.kind === "markdown" || doc.kind === "asciidoc");
-  const renderedVisible = doc !== null && doc.view === "rendered";
-
-  // Both copy-source and the outline are Rendered-view affordances for
-  // markdown / asciidoc. Outside that, hide the bar entirely.
-  if (!doc || !isDocKind || !renderedVisible) {
-    copySourceButton.hidden = true;
+  copySourceButton.hidden = doc === null;
+  outlineToggleButton.hidden = doc === null;
+  // In place but unavailable where there is nothing to outline, so the header's
+  // controls stay where they are from one view, and one file, to the next.
+  const setOutlineAvailable = (unavailable: string | null): void => {
+    outlineToggleButton.disabled = unavailable !== null;
+    outlineToggleButton.title = unavailable ?? "Toggle outline";
+  };
+  if (!doc) {
+    currentDocId = null;
+    teardownOutline();
+    return;
+  }
+  if (doc.view !== "rendered" || doc.kind === "text") {
+    currentDocId = doc.id;
+    setOutlineAvailable(doc.kind === "text" ? "This file has no outline" : "The outline is shown with Rendered");
     teardownOutline();
     return;
   }
@@ -782,20 +799,18 @@ export function refreshOutline(doc: OutlineDocument | null): void {
   // one, or every save would dismiss an open sheet.
   const documentChanged = currentDocId !== doc.id;
   currentDocId = doc.id;
-  copySourceButton.hidden = false;
 
   const roots = resolveRoots();
   const headings = roots ? collectHeadings(roots.headingsRoot) : [];
 
-  // A document with no headings has nothing to outline — keep copy-source but
-  // hide the outline toggle (and close the panel if it was open).
   if (!roots || headings.length === 0) {
+    setOutlineAvailable("This document has no headings");
     teardownOutline();
     return;
   }
 
   currentHeadings = headings;
-  outlineToggleButton.hidden = false;
+  setOutlineAvailable(null);
   buildList(headings);
   applyFilter();
   attachScrollSpy(roots.scrollRoot, previewScrollEventTarget());

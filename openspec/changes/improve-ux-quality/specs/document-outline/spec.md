@@ -24,6 +24,55 @@ The outline panel SHALL come directly after the Preview in the document's order,
 
 ## MODIFIED Requirements
 
+### Requirement: Outline enumerates rendered document headings
+
+The system SHALL build the outline by enumerating the heading elements
+(`h1` through `h6`) in the rendered preview DOM, capturing each heading's level,
+text, and element reference. This SHALL work identically for Markdown and
+AsciiDoc documents without renderer-specific logic.
+
+#### Scenario: Markdown document with headings
+- **WHEN** a Markdown document containing multiple heading levels is rendered
+- **THEN** the outline lists one entry per heading in document order
+- **AND** each entry is indented according to its heading level
+
+#### Scenario: AsciiDoc document with headings
+- **WHEN** an AsciiDoc document containing multiple heading levels is rendered
+- **THEN** the outline lists one entry per heading in document order using the
+  same enumeration path as Markdown
+
+#### Scenario: Document with no headings
+- **WHEN** a rendered document contains no heading elements
+- **THEN** the outline is not available and its toggle is disabled
+
+### Requirement: Outline is docked beside the content
+
+In the rail presentation the outline SHALL be docked at the right of the preview area, as tall as its headings need and no taller than the visible preview. The document SHALL reflow to reserve space beside it so the panel covers no content. Closing the outline SHALL release that space. The sheet presentation SHALL reserve no space and SHALL NOT reflow the document, since it covers the preview rather than sitting beside it.
+
+#### Scenario: Docking reflows the document
+- **WHEN** the outline is open in the rail presentation
+- **THEN** the document reflows so its content is not covered by the panel
+
+#### Scenario: Closing releases reserved space
+- **WHEN** the user closes the outline in the rail presentation
+- **THEN** the document returns to full width
+
+#### Scenario: The sheet reserves no space
+- **WHEN** the outline is open in the sheet presentation
+- **THEN** the document reserves no gutter and its text column is unchanged
+  from when the outline was closed
+
+#### Scenario: Crossing the threshold releases the gutter
+- **WHEN** an open rail becomes a sheet because the available width shrank
+- **THEN** the reserved gutter is released and the document returns to full
+  width
+
+#### Scenario: A short outline
+- **WHEN** the rail lists three headings in a tall window
+- **THEN** the panel ends just below the third one
+- **WHEN** it lists more headings than fit
+- **THEN** it ends at the bottom of the visible preview and its list scrolls
+
 ### Requirement: Outline supports filtering headings
 
 The outline SHALL provide a text input that filters the visible heading entries

@@ -4,7 +4,8 @@
 // Steps are a bounded ladder persisted per device; chrome is untouched.
 //
 // The step math is pure so bounds/persistence are unit-testable; the init
-// half wires the two action-bar buttons (CSS-shown on coarse pointers only).
+// half wires the action bar's Text size button and the two steps under it
+// (CSS-shown on coarse pointers only).
 
 import { presentationLocalStorage } from "../shell/presentation-storage";
 
@@ -65,5 +66,32 @@ export function initPreviewTextSize(): void {
 
   decrease.addEventListener("click", () => stepBy(-1));
   increase.addEventListener("click", () => stepBy(1));
+  initSteps();
   apply();
+}
+
+// The steps open under their button and stay open while the reader tries
+// sizes: a press elsewhere, Escape or focus moving on closes them.
+function initSteps(): void {
+  const toggle = document.getElementById("preview-text-size");
+  const steps = document.getElementById("preview-text-steps");
+  const control = toggle?.parentElement;
+  if (!toggle || !steps || !control) return;
+  const setOpen = (open: boolean): void => {
+    steps.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  };
+  toggle.addEventListener("click", () => setOpen(steps.hasAttribute("hidden")));
+  control.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || steps.hidden) return;
+    event.stopPropagation();
+    setOpen(false);
+    toggle.focus({ preventScroll: true });
+  });
+  control.addEventListener("focusout", event => {
+    if (event.relatedTarget instanceof Node && !control.contains(event.relatedTarget)) setOpen(false);
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!steps.hidden && !control.contains(event.target as Node)) setOpen(false);
+  }, true);
 }

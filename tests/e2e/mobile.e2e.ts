@@ -23,6 +23,7 @@ import {
   readStageTransform,
   transformsClose,
 } from "./transform-helpers";
+import { chooseLayout } from "./view-helpers";
 
 // iPhone 13 Pro portrait. hasTouch + isMobile make Chromium report a coarse
 // pointer, which is what defaults the UI mode to touch.
@@ -802,6 +803,7 @@ test.describe("touch preview chrome", () => {
     await expect(line).toBeVisible();
     const initial = await size();
     const rowHeight = (await line.boundingBox())!.height;
+    await page.locator("#preview-text-size").tap();
     await page.locator("#preview-text-decrease").tap();
     await expect.poll(size).toBeLessThan(initial);
     expect((await line.boundingBox())!.height).toBeLessThan(rowHeight);
@@ -810,6 +812,10 @@ test.describe("touch preview chrome", () => {
   test("text-size steps reflow the document, persist, and stop at the bounds", async ({ page }) => {
     const increase = page.locator("#preview-text-increase");
     const decrease = page.locator("#preview-text-decrease");
+    const open = page.locator("#preview-text-size");
+    await expect(increase).toBeHidden();
+    await open.click();
+    await expect(open).toHaveAttribute("aria-expanded", "true");
     await expect(increase).toBeVisible();
 
     const sizeOf = () =>
@@ -827,14 +833,16 @@ test.describe("touch preview chrome", () => {
 
     // Split layouts nest their own .markdown-body panes that re-pin 16px —
     // the scale must reach them too.
-    await page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click();
+    await chooseLayout(page, "split-v");
     const paneSize = await page
       .locator(".preview-pane-rendered")
       .evaluate(el => Number.parseFloat(getComputedStyle(el).fontSize));
     expect(paneSize).toBeGreaterThan(initial + 2);
-    await page.locator(".uatu-layout-toolbar [data-layout-value='single']").click();
+    await chooseLayout(page, "single");
 
     // Ride to the ceiling: the control disables at the bound.
+    await expect(increase).toBeHidden();
+    await open.click();
     for (let i = 0; i < 6; i += 1) {
       if (await increase.isDisabled()) break;
       await increase.click();

@@ -335,6 +335,19 @@ export function keepReading(change: () => void): void {
   scrollToReading(root, kept);
 }
 
+/** The same for a diff drawn anew, whose rows are other elements: the line at the reading line is found again by its number. */
+export async function keepDiffReading(redraw: () => Promise<void>): Promise<void> {
+  const preview = previewElement();
+  const root = previewScrollRoot();
+  const kept = preview && root.scrollTop > 0 ? findReading(preview, root) : null;
+  const row = kept?.block.closest("[data-line]");
+  await redraw();
+  if (!kept || !row) return;
+  const { line, lineType } = (row as HTMLElement).dataset;
+  const again = preview?.querySelector("diffs-container")?.shadowRoot?.querySelector(`[data-line="${line}"][data-line-type="${lineType}"]`);
+  if (again) scrollToReading(previewScrollRoot(), { block: again, offset: kept.offset });
+}
+
 /** Scroll the block to where it was from the reading line. A stacked header is
  *  shorter once scrolled, which moves the line, so a move from the top of the
  *  document is measured again. */

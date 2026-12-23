@@ -1867,13 +1867,19 @@ test.describe("inline zoom on touch", () => {
   });
 
   for (const surface of TOUCH_SURFACES) {
-    test(`${surface.name}: a pinch zooms the media and not the page; fit and expand show only when zoomed`, async ({ page }) => {
+    test(`${surface.name}: a pinch zooms the media and not the page; fit shows only when zoomed, expand also on a diagram at fit`, async ({ page }) => {
       await openTouchFile(page, surface.file);
       if (surface.diagram) await revealDiagram(page);
       const frame = page.locator(surface.frame);
       await expectLaidOut(frame);
       const toolbar = frame.locator(".media-zoom-toolbar");
-      await expect(toolbar).toBeHidden();
+      const expand = toolbar.getByRole("button", { name: "Open fullscreen viewer", exact: true });
+      const fit = toolbar.getByRole("button", { name: "Fit", exact: true });
+      const atFit = async () => {
+        await expect(fit).toBeHidden();
+        await expect(expand).toBeVisible({ visible: Boolean(surface.diagram) });
+      };
+      await atFit();
 
       const cdp = await page.context().newCDPSession(page);
       await pinch(cdp, await centreOf(frame), 40, 120);
@@ -1882,8 +1888,8 @@ test.describe("inline zoom on touch", () => {
       await afterAnimationFrames(page);
       expect(await pageScale(page)).toBe(1);
 
-      await expect(toolbar.getByRole("button", { name: "Fit", exact: true })).toBeVisible();
-      await expect(toolbar.getByRole("button", { name: "Open fullscreen viewer", exact: true })).toBeVisible();
+      await expect(fit).toBeVisible();
+      await expect(expand).toBeVisible();
       await expect(toolbar.getByRole("button", { name: "Zoom in", exact: true })).toBeHidden();
       await expect(toolbar.getByRole("button", { name: "Zoom out", exact: true })).toBeHidden();
 
@@ -1892,9 +1898,9 @@ test.describe("inline zoom on touch", () => {
       await afterAnimationFrames(page);
       await expectViewerClosed(page);
 
-      await toolbar.getByRole("button", { name: "Fit", exact: true }).tap();
+      await fit.tap();
       expectClose(await readInlineTransform(frame), FIT);
-      await expect(toolbar).toBeHidden();
+      await atFit();
 
       // At fit, a tap opens the viewer.
       await frame.tap();

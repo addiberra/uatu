@@ -55,6 +55,13 @@ A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTAN
 - **THEN** the item shows one checked, read-only checkbox and no bullet
 - **AND** the checkbox's accessible name is `Done`, without the text of any task nested in it
 
+### Requirement: AsciiDoc admonitions look like Markdown alerts
+An AsciiDoc `NOTE`, `TIP`, `IMPORTANT`, `WARNING` or `CAUTION` admonition SHALL have the bar, the title and the colours that the Markdown alert of the same kind has, in both themes.
+
+#### Scenario: The same warning in both formats
+- **WHEN** a Markdown file and an AsciiDoc file each hold a warning
+- **THEN** both show a bar at the left and the title `Warning` in the same colour, without a table around the text
+
 ### Requirement: Render AsciiDoc callouts as markers
 Callout numbers in an AsciiDoc listing SHALL render as markers after the code they annotate, in highlighted and plain listings. Their HTML MUST NOT appear as text. The sanitizer SHALL admit only the `conum` class on that element.
 
@@ -180,6 +187,10 @@ The room around and inside the preview's card, and the width of its line-number 
 
 ### Requirement: The preview tells apart why no document shows
 With no document shown, the preview SHALL say whether the file list is still being read, no file has been chosen, or the workspace has no files yet. For a workspace without files it SHALL say that new files appear by themselves, and SHALL offer Chat, and the terminal when there is one.
+
+#### Scenario: The first document is on its way
+- **WHEN** the page opens and the file list has not arrived
+- **THEN** the preview says that it is loading, and never `No document selected`
 
 #### Scenario: Empty workspace
 - **WHEN** a workspace without files opens

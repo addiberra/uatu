@@ -168,7 +168,10 @@ src/
 │                   the appState singleton
 ├── preview/        the right pane — mounting rendered HTML, view-mode
 │                   chooser, view-choice (the pure rule for which view a
-│                   document opens in), layout (split/stacked), diff view,
+│                   document opens in), layout (Both's arrangement, and
+│                   whether two columns fit), source-map (which source line
+│                   makes a rendered heading or block), link-scroll (Both's
+│                   two panes kept on one section), diff view,
 │                   svg-images (visibility-bound image loading and suspension),
 │                   mermaid (theme, lazy-render re-observation), media-zoom
 │                   (inline zoom and the viewer for preview images and

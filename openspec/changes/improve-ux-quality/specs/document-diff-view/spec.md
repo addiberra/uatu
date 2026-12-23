@@ -71,7 +71,7 @@ Pierre-path Diff SHALL expose an in-host Unified/Split toggle with one global pe
 - **THEN** no in-host Unified / Split toggle is rendered
 
 #### Scenario: A phone shows Split as Unified
-- **WHEN** the stored preference is Split and the preview is narrower than 480 px
+- **WHEN** the stored preference is Split and the preview is too narrow for Source and Rendered side by side
 - **THEN** the diff renders unified and the toggle is hidden
 - **WHEN** the preview is wide enough again
 - **THEN** the diff renders side by side without user action

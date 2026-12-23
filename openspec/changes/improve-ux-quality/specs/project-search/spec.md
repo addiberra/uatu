@@ -24,3 +24,45 @@ While the results list continues below its pane's edge, its last lines SHALL fad
 #### Scenario: Scrolling to the end
 - **WHEN** more results are listed than the pane shows
 - **THEN** the lines at the bottom edge fade until the user has scrolled to the last one
+
+## MODIFIED Requirements
+
+### Requirement: Activating a result opens the document at the match
+
+Activating a result SHALL open its document in the reader's current view and reveal the match with preview find's highlight-and-reveal behavior. A match in a diagram's source SHALL reveal and mark the rendered diagram. Where the view cannot show the matched text, as for link URLs, heading markers and code-fence syntax, it SHALL fall back to Source, where the match is always present. Activation SHALL move keyboard focus to the preview.
+
+#### Scenario: Match present in the current view
+
+- **WHEN** the user activates a result whose matched text appears in the view they are already in
+- **THEN** the document opens in that view, scrolls to the match, and highlights it
+
+#### Scenario: A Source-view reader is not moved to Rendered
+
+- **WHEN** a reader working in Source view activates any result
+- **THEN** the document opens in Source view, because forcing Rendered would override a deliberate global preference on every result click
+
+#### Scenario: Match inside a diagram
+- **WHEN** a Rendered reader activates a result on a line of a Mermaid block
+- **THEN** the document stays in Rendered, scrolls to that diagram and marks it
+- **WHEN** the reader activates a result for the same word in the text beside the diagram
+- **THEN** the word in the text is highlighted, and no diagram is marked
+
+#### Scenario: Match absent from the rendered view
+
+- **WHEN** the user activates a result matching a link's URL, which the rendered view does not display
+- **THEN** the document opens in Source view at that line with the match highlighted
+
+#### Scenario: The rendered view holds fewer occurrences than the source
+
+- **WHEN** the source contains occurrences the rendered view drops, so the activated result's ordinal exceeds what the rendered view offers
+- **THEN** the view falls back to Source rather than highlighting a different occurrence, because without a source-to-rendered position map the correct one cannot be identified
+
+#### Scenario: Focus follows activation
+
+- **WHEN** the user activates a result
+- **THEN** keyboard focus moves to the preview scroll container positioned at the match
+
+#### Scenario: Keyboard traversal of results
+
+- **WHEN** the user moves through results with the arrow keys and presses Enter
+- **THEN** the focused result is activated

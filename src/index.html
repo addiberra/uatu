@@ -626,11 +626,11 @@
       <main class="preview-shell" tabindex="-1">
         <header class="preview-header">
           <div class="preview-heading">
-            <h2 id="preview-title">No document selected</h2>
+            <h2 id="preview-title">Loading…</h2>
             <div class="preview-details">
               <div class="preview-meta">
                 <span class="preview-file">
-                  <code id="preview-path">Waiting for the file list</code>
+                  <code id="preview-path">&nbsp;</code>
                   <span id="preview-type" class="preview-type" hidden></span>
                 </span>
                 <span id="preview-stale" class="preview-stale" role="status"></span>
@@ -645,51 +645,6 @@
             </div>
           </div>
           <div class="preview-toolbar" role="group" aria-label="Preview controls">
-            <div
-              id="view-control"
-              class="view-control"
-              role="radiogroup"
-              aria-label="View"
-              title="Switch between Rendered, Source, and Diff view"
-              hidden
-            >
-              <button
-                id="view-rendered"
-                class="view-segment"
-                type="button"
-                role="radio"
-                aria-checked="true"
-                data-view-value="rendered"
-                title="Rendered view"
-              >Rendered</button>
-              <button
-                id="view-source"
-                class="view-segment"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-view-value="source"
-                title="Source view (raw text with line numbers)"
-              >Source</button>
-              <button
-                id="view-diff"
-                class="view-segment"
-                type="button"
-                role="radio"
-                aria-checked="false"
-                data-view-value="diff"
-                title="Diff view (changes against the compare base)"
-              >Diff</button>
-            </div>
-            <div id="wrap-control" class="view-control wrap-control" hidden>
-              <button
-                id="wrap-toggle"
-                class="view-segment"
-                type="button"
-                aria-pressed="false"
-                title="Wrap long lines"
-              >Wrap</button>
-            </div>
             <div id="diff-navigation" class="preview-action-bar" role="group" aria-label="Changes" hidden>
               <button
                 id="diff-previous-change"
@@ -716,6 +671,61 @@
                 </svg>
               </button>
               <span id="diff-change-status" class="sr-only" role="status"></span>
+            </div>
+            <div id="wrap-control" class="view-control wrap-control" hidden>
+              <button
+                id="wrap-toggle"
+                class="view-segment"
+                type="button"
+                aria-pressed="false"
+                title="Wrap long lines"
+              >Wrap</button>
+            </div>
+            <div
+              id="view-control"
+              class="view-control"
+              role="radiogroup"
+              aria-label="View"
+              title="Switch between Rendered, Source, both together, and Diff view"
+              hidden
+            >
+              <button
+                id="view-rendered"
+                class="view-segment"
+                type="button"
+                role="radio"
+                aria-checked="true"
+                data-view-value="rendered"
+                title="Rendered view"
+              >Rendered</button>
+              <button
+                id="view-both"
+                class="view-segment"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-view-value="both"
+                aria-label="Both, Source and Rendered together"
+                title="Source and Rendered together"
+              >Both</button>
+              <button
+                id="view-source"
+                class="view-segment"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-view-value="source"
+                title="Source view (raw text with line numbers)"
+              >Source</button>
+              <button
+                id="view-diff"
+                class="view-segment"
+                type="button"
+                role="radio"
+                aria-checked="false"
+                data-view-value="diff"
+                title="Diff view (changes against the compare base)"
+              >Diff</button>
             </div>
             <div
               id="preview-action-bar"
@@ -758,23 +768,37 @@
                   />
                 </svg>
               </button>
-              <!-- Preview text-size stepper. Coarse-pointer devices only
+              <!-- Preview text size. Coarse-pointer devices only
                    (CSS-gated): touch browsers have no Cmd+/− and pinch zoom
-                   scales the whole layout instead of reflowing the text. -->
-              <button
-                id="preview-text-decrease"
-                class="action-icon text-size-action"
-                type="button"
-                title="Smaller text"
-                aria-label="Decrease preview text size"
-              >A−</button>
-              <button
-                id="preview-text-increase"
-                class="action-icon text-size-action"
-                type="button"
-                title="Larger text"
-                aria-label="Increase preview text size"
-              >A+</button>
+                   scales the whole layout instead of reflowing the text.
+                   The steps open under one button (preview/text-size.ts). -->
+              <div class="text-size-control">
+                <button
+                  id="preview-text-size"
+                  class="action-icon text-size-action"
+                  type="button"
+                  title="Text size"
+                  aria-label="Text size"
+                  aria-expanded="false"
+                  aria-controls="preview-text-steps"
+                >Aa</button>
+                <div id="preview-text-steps" class="text-size-steps" role="group" aria-label="Preview text size" hidden>
+                  <button
+                    id="preview-text-decrease"
+                    class="action-icon text-size-action"
+                    type="button"
+                    title="Smaller text"
+                    aria-label="Decrease preview text size"
+                  >A−</button>
+                  <button
+                    id="preview-text-increase"
+                    class="action-icon text-size-action"
+                    type="button"
+                    title="Larger text"
+                    aria-label="Increase preview text size"
+                  >A+</button>
+                </div>
+              </div>
             </div>
           </div>
         </header>
@@ -864,8 +888,20 @@
         </div>
         </div>
 
-        <article id="preview" class="preview markdown-body empty">
-          <p>Add a directory with supported documents or save a file to get started.</p>
+        <!-- What belongs to Both only: how its two panes are arranged
+             (preview/layout-toolbar.ts) and whether they scroll together. -->
+        <div id="both-bar" class="both-bar" hidden>
+          <div id="link-scroll-control" class="view-control wrap-control" hidden>
+            <button
+              id="link-scroll-toggle"
+              class="view-segment"
+              type="button"
+              aria-pressed="true"
+              title="Scroll Source and Rendered together"
+            >Link scrolling</button>
+          </div>
+        </div>
+        <article id="preview" class="preview markdown-body empty" aria-busy="true">
         </article>
       </main>
         <div

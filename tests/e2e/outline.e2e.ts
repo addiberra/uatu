@@ -168,7 +168,7 @@ async function panelSize(page: import("@playwright/test").Page): Promise<{ w: nu
   return { w: Math.round(box.width), h: Math.round(box.height) };
 }
 
-test("outline docks: reflows the document and fills the preview height", async ({ page }) => {
+test("outline docks: reflows the document and stays inside the preview", async ({ page }) => {
   await openTreeFile(page, "asciidoc-cheatsheet.adoc");
   await page.locator("#outline-toggle").click();
   await expect(page.locator(".uatu-outline")).toBeVisible();
@@ -182,14 +182,12 @@ test("outline docks: reflows the document and fills the preview height", async (
     if (!panel || !shell || !heading) return null;
     return {
       clears: heading.getBoundingClientRect().right <= panel.left + 1,
-      bottomNearShell: panel.bottom <= shell.bottom + 1 && panel.bottom > shell.bottom - 48,
-      tall: panel.height > shell.height * 0.6,
+      insideShell: panel.top >= shell.top && panel.bottom <= shell.bottom + 1,
     };
   });
   expect(layout).not.toBeNull();
   expect(layout!.clears).toBe(true);
-  expect(layout!.bottomNearShell).toBe(true);
-  expect(layout!.tall).toBe(true);
+  expect(layout!.insideShell).toBe(true);
 });
 
 test("left-edge resizer changes the width (docked edge fixed); width persists", async ({ page }) => {
@@ -267,21 +265,19 @@ test("outline stays over the preview when the terminal is right-docked", async (
     .toBe(true);
 });
 
-test("action bar is gated to Rendered view", async ({ page }) => {
+test("Source keeps Copy, and shows the outline as unavailable", async ({ page }) => {
   await openTreeFile(page, "asciidoc-cheatsheet.adoc");
   await expect(page.locator("#outline-toggle")).toBeVisible();
   await expect(page.locator("#copy-source-action")).toBeVisible();
 
-  // Source view: both action-bar buttons hide (no rendered headings, and the
-  // outline/copy affordances are Rendered-view only).
+  // Source has no headings to list. The actions keep their places, so nothing
+  // moves under the pointer when the view changes.
   await page.locator("#view-source").click();
-  await expect(page.locator("#outline-toggle")).toBeHidden();
-  await expect(page.locator("#copy-source-action")).toBeHidden();
+  await expect(page.locator("#outline-toggle")).toBeDisabled();
+  await expect(page.locator("#copy-source-action")).toBeEnabled();
 
-  // Back to Rendered: both return.
   await page.locator("#view-rendered").click();
-  await expect(page.locator("#outline-toggle")).toBeVisible();
-  await expect(page.locator("#copy-source-action")).toBeVisible();
+  await expect(page.locator("#outline-toggle")).toBeEnabled();
 });
 
 test("copy-source copies the raw document text to the clipboard", async ({ page }) => {

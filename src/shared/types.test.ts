@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 
 import {
   DEFAULT_DIFF_STYLE,
-  DEFAULT_PREVIEW_WRAP,
   DEFAULT_SPLIT_RATIO,
   DEFAULT_VIEW_LAYOUT,
   DEFAULT_VIEW_MODE,
@@ -530,10 +529,9 @@ describe("readDiffStylePreference", () => {
 });
 
 describe("readPreviewWrapPreference", () => {
-  test("defaults to off (false)", () => {
-    expect(DEFAULT_PREVIEW_WRAP).toBe(false);
-    expect(readPreviewWrapPreference(null)).toBe(false);
-    expect(readPreviewWrapPreference(new MemoryStorage())).toBe(false);
+  test("is unset until the reader chooses", () => {
+    expect(readPreviewWrapPreference(null)).toBeNull();
+    expect(readPreviewWrapPreference(new MemoryStorage())).toBeNull();
   });
 
   test("round-trips on and off via the on/off encoding", () => {
@@ -546,9 +544,9 @@ describe("readPreviewWrapPreference", () => {
     expect(readPreviewWrapPreference(storage)).toBe(false);
   });
 
-  test("falls back to off for an unrecognized stored value", () => {
+  test("an unrecognized stored value is no choice", () => {
     const storage = new MemoryStorage();
     storage.setItem(PREVIEW_WRAP_STORAGE_KEY, "true");
-    expect(readPreviewWrapPreference(storage)).toBe(false);
+    expect(readPreviewWrapPreference(storage)).toBeNull();
   });
 });

@@ -29,7 +29,7 @@ When the preview header itself is narrow, it SHALL stack its heading above a wra
 
 #### Scenario: Split layouts
 - **WHEN** Stacked or Side by side is shown in a narrow preview
-- **THEN** every header control is inside the preview, as in Single
+- **THEN** every header control is inside the preview, as with one view
 
 #### Scenario: Compact heading
 - **WHEN** the header is stacked
@@ -37,12 +37,16 @@ When the preview header itself is narrow, it SHALL stack its heading above a wra
 - **AND** the short SHA is hidden and the facts stay on one line
 
 ### Requirement: Touch devices can adjust the preview text size
-On coarse-pointer devices the preview action bar SHALL provide decrease/increase text-size controls that scale the preview document content only — application chrome is unaffected — by stepping a bounded scale (roughly 85% to 150%) with layout reflow (a text-size change, not a zoom). The chosen step SHALL persist per device across reloads and documents. A diff SHALL follow the scale and offer the controls too. The controls SHALL NOT appear on fine-pointer devices.
+On coarse-pointer devices the preview action bar SHALL provide a text-size control (`Aa`) that opens decrease and increase steps and stays open while they are used. They SHALL scale the document only, by a bounded scale (roughly 85% to 150%) with layout reflow, not a zoom. The step SHALL persist per device across reloads and documents. A diff SHALL follow the scale and offer the control too. The control SHALL NOT appear on fine-pointer devices.
 
 #### Scenario: Larger reading text on a phone
-- **WHEN** a user on a coarse-pointer device taps the increase-text-size control twice
+- **WHEN** a user on a coarse-pointer device opens the text-size control and taps increase twice
 - **THEN** the document body text renders two steps larger with lines re-wrapped to the viewport
 - **AND** the preview header and sidebar chrome are unchanged
+
+#### Scenario: Leaving the steps
+- **WHEN** the steps are open and the reader taps elsewhere or presses Escape
+- **THEN** they close
 
 #### Scenario: Smaller text in a diff
 - **WHEN** the reader taps the decrease-text-size control while Diff is shown
@@ -62,13 +66,38 @@ On coarse-pointer devices the preview action bar SHALL provide decrease/increase
 
 ## ADDED Requirements
 
+### Requirement: Actions keep their places across views
+
+Copy-source SHALL be offered in every view of a document. The outline toggle SHALL keep its place there too, disabled with the reason as its description where there is nothing to list: in Source and Diff, and for a document without headings. Both SHALL be hidden when no document is shown. A toolbar too short for everything in touch mode SHALL leave out a disabled outline toggle, and Copy where Wrap needs the room.
+
+#### Scenario: Source and Diff
+- **WHEN** the user switches to Source view or Diff view
+- **THEN** copy-source stays available where the toolbar has room for it
+- **AND** the outline toggle is shown disabled, in the same place, and says that the outline needs the rendered view
+
+#### Scenario: Outline toggle without headings
+- **WHEN** a rendered document has no headings
+- **THEN** the outline toggle is disabled while copy-source remains available
+
+#### Scenario: Source on a phone
+- **WHEN** Source is shown on a phone
+- **THEN** the view chooser, Wrap and the text-size control share one row, and the source block's own Copy button copies the text
+
+#### Scenario: No document
+- **WHEN** a commit view or the empty state is shown
+- **THEN** neither button is shown
+
 ### Requirement: Preview controls are large enough to hit
-In touch mode every control in the preview toolbar, the layout chooser and the Diff style toggle SHALL take a tap across at least 44 × 44 px. In desktop mode each SHALL be at least 24 px in both directions.
+In touch mode every control in the preview toolbar, the bar over Both's panes and the Diff style toggle SHALL take a tap across at least 44 × 44 px of its own, not shared with a neighbour. In desktop mode each SHALL be at least 24 px in both directions.
 
 #### Scenario: Phone toolbar
 - **WHEN** a Markdown document is shown on a 390 px wide phone
 - **THEN** a tap 21 px from a control's centre, in any direction, reaches that control
 - **AND** the whole toolbar fits on one row
+
+#### Scenario: Controls in the document
+- **WHEN** a document with metadata and a code block is shown on a phone
+- **THEN** the metadata card's heading and the code block's Copy button each take a tap across 44 px in both directions
 
 ### Requirement: Opening a neighbour does not make the preview header flicker
 When Chat, the sidebar or the terminal opens, closes or changes its dock, the preview header SHALL be laid out for its new width in the first frame painted with it. Where the title and the toolbar still fit beside each other, the header SHALL keep its height.
@@ -77,3 +106,11 @@ When Chat, the sidebar or the terminal opens, closes or changes its dock, the pr
 - **WHEN** the reader opens or closes Chat beside a document
 - **THEN** the header and the top of the document stay at the same height
 - **AND** no frame shows the header in the arrangement of the previous width
+
+## REMOVED Requirements
+
+### Requirement: Action bar is gated to applicable views and documents
+
+**Reason**: Copy and Outline came and went with the view, so the controls moved under the pointer.
+
+**Migration**: `Actions keep their places across views` replaces it.

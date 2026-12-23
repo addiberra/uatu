@@ -8,6 +8,7 @@ import { standardBeforeEach } from "./fixtures";
 import { captureScreenshot } from "./evidence";
 import type { StatePayload } from "../../src/shared/types";
 import type { Page } from "@playwright/test";
+import { chooseLayout } from "./view-helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await standardBeforeEach(page, request);
@@ -53,30 +54,33 @@ test("View-mode preference persists across reload", async ({ page }) => {
   await expect(page.locator("pre.uatu-source-pre")).toBeVisible();
 });
 
-test("Layout chooser is visible for Markdown / AsciiDoc and hidden for source files", async ({ page }) => {
-  // README.md is markdown — chooser is visible alongside the view toggle.
+test("Both is offered for Markdown / AsciiDoc and not for source files", async ({ page }) => {
+  // The arrangement is only a question while both views show.
+  await expect(page.locator("#view-both")).toBeVisible();
+  await expect(page.locator(".uatu-layout-toolbar")).toBeHidden();
+  await chooseLayout(page, "split-h");
   await expect(page.locator(".uatu-layout-toolbar")).toBeVisible();
 
-  // Switch to a code/text file: the layout chooser hides (split layouts
-  // pair Source + Rendered, and source files have no separate Rendered).
-  // The view chooser stays visible since the Diff segment introduced the
-  // Source / Diff chooser for text files.
+  // A code/text file has no separate Rendered view, so it offers Source and
+  // Diff only.
   await fs.writeFile(workspacePath("split-chooser.json"), "{\"key\": \"value\"}\n", "utf8");
   const codeFile = treeRow(page, "split-chooser.json");
   await expect(codeFile).toBeVisible();
   await codeFile.click();
   await expect(page.locator("#view-control")).toBeVisible();
   await expect(page.locator("#view-rendered")).toBeHidden();
+  await expect(page.locator("#view-both")).toBeHidden();
   await expect(page.locator(".uatu-layout-toolbar")).toBeHidden();
 
-  // Back to README.md — both controls return.
+  // Back to README.md: both views return.
   await treeRow(page, "README.md").click();
+  await expect(page.locator("#view-both")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator(".uatu-layout-toolbar")).toBeVisible();
 });
 
 test("Side-by-side layout renders Source left, Rendered right, with both visible", async ({ page }) => {
   // Default is single layout; activate side-by-side.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
 
   // Two panes plus a resizer between them.
@@ -90,15 +94,13 @@ test("Side-by-side layout renders Source left, Rendered right, with both visible
   await expect(page.locator("#preview .preview-pane-source pre.uatu-source-pre")).toBeVisible();
 
   // The view chooser stays visible in split so Diff remains reachable —
-  // Diff replaces both panes and would be unreachable otherwise. Clicking
-  // Source or Rendered in split is a no-op visually (the persisted
-  // preference updates for the next return to single).
+  // Diff replaces both panes and would be unreachable otherwise.
   await expect(page.locator("#view-control")).toBeVisible();
   await expect(page.locator("#view-diff")).toBeVisible();
 });
 
 test("Stacked layout renders Source on top, Rendered below", async ({ page }) => {
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click();
+  await chooseLayout(page, "split-v");
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-v']")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#preview.is-split.is-split-v")).toBeVisible();
 
@@ -117,10 +119,10 @@ test("Stacked layout renders Source on top, Rendered below", async ({ page }) =>
 
 test("Layout preference persists across reload and across documents", async ({ page }) => {
   // Default is single.
-  await expect(page.locator(".uatu-layout-toolbar [data-layout-value='single']")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
 
   // Activate side-by-side, then open another markdown doc — layout sticks.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
   await treeRow(page, "diagram.md").click();
   await expect(page.locator("#preview-path")).toHaveText("diagram.md");
@@ -132,27 +134,18 @@ test("Layout preference persists across reload and across documents", async ({ p
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
 });
 
-test("Switching to single layout preserves the Source / Rendered preference", async ({ page }) => {
+test("Both is the one chosen view while both show, and Source leaves it", async ({ page }) => {
   // Set Source as the active view-mode preference.
   await page.locator("#view-source").click();
   await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
 
-  // Enter side-by-side; the chooser stays visible (so Diff stays
-  // reachable) and the persisted Source preference is preserved.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
-  // Wait for the split to actually mount. Entering split fetches the missing
-  // Rendered view and then rebuilds the layout toolbar; a click on Single
-  // that is still in progress when that rebuild lands is dropped (mousedown
-  // and mouseup hit different buttons), leaving the preview in split.
+  await chooseLayout(page, "split-h");
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
   await expect(page.locator("#view-control")).toBeVisible();
-  // Both views are on screen, so neither is the choice.
-  await expect(page.locator("#view-source")).toHaveClass(/is-shown/);
-  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator('#view-control [aria-checked="true"]')).toHaveText(["Both"]);
 
-  // Return to single — the preference must still be Source.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='single']").click();
+  await page.locator("#view-source").click();
   await expect(page.locator("#view-control")).toBeVisible();
   await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
   // And the body is in source view, not rendered.
@@ -552,7 +545,7 @@ for (const layout of ["split-h", "split-v"] as const) {
       return "continue";
     });
     await openTreeFile(page, "links-demo.md");
-    await page.locator(`.uatu-layout-toolbar [data-layout-value='${layout}']`).click();
+    await chooseLayout(page, layout);
     const split = page.locator(`#preview.is-split.is-${layout}`);
     await expect(split.locator(".preview-pane-source")).toContainText("External links are unaffected");
     await expect(split.locator(".preview-pane-rendered")).toContainText("External links are unaffected");
@@ -581,7 +574,7 @@ test("A split layout that fell back to one pane keeps that pane when a later rel
   await routeLinksDemoViews(page, async view => view === "source" || reloading ? 500 : "continue");
   await openTreeFile(page, "links-demo.md");
   await expect(page.locator("#preview")).toContainText("External links are unaffected");
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#preview")).not.toHaveClass(/is-split/);
   await expect(page.locator("#preview")).toContainText("External links are unaffected");
@@ -607,9 +600,9 @@ test("Choosing a split while a single-pane reload fails keeps the pane and shows
   const notice = page.locator("#preview-reload-notice");
   await expect(notice).toBeVisible();
 
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator(".uatu-layout-toolbar [data-layout-value='single']")).toHaveAttribute("aria-checked", "false");
+  await expect(page.locator("#view-both")).toHaveAttribute("aria-checked", "true");
   await expect(notice.locator(".preview-reload-message")).toHaveText("This file couldn't be reloaded. Retrying…");
   await expect(page.locator("#preview")).toContainText("External links are unaffected");
   // Source and Diff stay reachable from the kept pane.
@@ -630,7 +623,7 @@ test("A split's fallback pane retries when only the second view fails to reload"
     return sourceFails ? 500 : "continue";
   });
   await openTreeFile(page, "links-demo.md");
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview")).not.toHaveClass(/is-split/);
   await expect(page.locator("#preview")).toContainText("External links are unaffected");
 
@@ -672,7 +665,7 @@ test("Layout and view switches while a split reload fails keep the split on scre
     return 500;
   });
   await openTreeFile(page, "links-demo.md");
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   const split = page.locator("#preview.is-split");
   await expect(split.locator(".preview-pane-rendered")).toContainText("External links are unaffected");
   await expect(split.locator(".preview-pane-source")).toContainText("External links are unaffected");
@@ -688,11 +681,11 @@ test("Layout and view switches while a split reload fails keep the split on scre
     await expect(split.locator(".preview-pane-rendered")).toContainText("External links are unaffected");
     await expect(split.locator(".preview-pane-source")).toContainText("External links are unaffected");
   };
-  await switchDuringOutage(page, () => failures, () => page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click());
+  await switchDuringOutage(page, () => failures, () => chooseLayout(page, "split-v"));
   await expectSplitKept();
   await switchDuringOutage(page, () => failures, () => page.locator("#view-source").click());
   await expectSplitKept();
-  await expect(page.locator(".uatu-layout-toolbar [data-layout-value='single']")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
 
   // Once the server answers, the scheduled retry lands in the layout and
   // view chosen during the outage.
@@ -714,14 +707,14 @@ test("Returning to the kept split's layout during an outage restores the toolbar
     return 500;
   });
   await openTreeFile(page, "links-demo.md");
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split .preview-pane-source")).toContainText("External links are unaffected");
   failing = true;
   await editLinksDemo();
   await expect(page.locator("#preview-reload-notice")).toBeVisible();
 
-  await switchDuringOutage(page, () => failures, () => page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click());
-  await switchDuringOutage(page, () => failures, () => page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click());
+  await switchDuringOutage(page, () => failures, () => chooseLayout(page, "split-v"));
+  await switchDuringOutage(page, () => failures, () => chooseLayout(page, "split-h"));
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#view-control")).toBeVisible();
   await expect(page.locator("#view-diff")).toBeVisible();
@@ -938,7 +931,7 @@ test("An OK document answer that does not parse is final, not retried", async ({
   expect(reads).toBe(1);
 });
 
-test("A layout click survives a render that lands between mousedown and mouseup", async ({ page }) => {
+test("A view click survives a render that lands between mousedown and mouseup", async ({ page }) => {
   await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
   // Hold the Source fetch that entering side-by-side needs, so the render it
   // triggers can be released at a chosen moment inside the next click.
@@ -951,13 +944,13 @@ test("A layout click survives a render that lands between mousedown and mouseup"
     });
   });
 
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await sourceHeld;
 
-  // Press on Single, let the split render land, then release. The render
-  // must not replace the button under the pointer, or the browser fires no
-  // click and the switch back to single is lost.
-  const single = page.locator(".uatu-layout-toolbar [data-layout-value='single']");
+  // Press on Rendered, let the split render land, then release. The render
+  // must not replace or move the button under the pointer, or the browser
+  // fires no click and the switch back is lost.
+  const single = page.locator("#view-rendered");
   const box = await single.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
@@ -973,7 +966,7 @@ test("A layout click survives a render that lands between mousedown and mouseup"
 });
 
 test("Dragging the split resizer reallocates space between panes", async ({ page }) => {
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
 
   // Measure the source pane's initial width, then drag the resizer right.
@@ -1001,7 +994,7 @@ test("Dragging the split resizer reallocates space between panes", async ({ page
 });
 
 test("Dragging the stacked split resizer reallocates vertical space", async ({ page }) => {
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click();
+  await chooseLayout(page, "split-v");
   await expect(page.locator("#preview.is-split-v")).toBeVisible();
 
   const sourcePane = page.locator("#preview .preview-pane-source");
@@ -1033,12 +1026,14 @@ test("Dragging the stacked split resizer reallocates vertical space", async ({ p
 
 test("Side by side turns into Stacked on a phone's width and keeps the stored choice", async ({ page }) => {
   const layout = (value: string) => page.locator(`.uatu-layout-toolbar [data-layout-value="${value}"]`);
-  await layout("split-h").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(layout("split-h")).toBeHidden();
-  await expect(layout("split-v")).toHaveAttribute("aria-checked", "true");
+  // Only one arrangement fits, so there is nothing to choose.
+  await expect(page.locator(".uatu-layout-toolbar")).toBeHidden();
+  await expect(page.locator("#view-both")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator('#preview[data-auto-stack="true"]')).toBeVisible();
   const [source, rendered] = await Promise.all([".preview-pane-source", ".preview-pane-rendered"].map(pane => page.locator(pane).boundingBox()));
   expect(source!.y + source!.height).toBeLessThanOrEqual(rendered!.y + 1);
 
@@ -1049,19 +1044,21 @@ test("Side by side turns into Stacked on a phone's width and keeps the stored ch
 
 test("the view and layout choosers follow the arrow keys with one Tab stop each", async ({ page }) => {
   await page.locator("#view-rendered").focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator("#view-source")).toBeFocused();
-  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator('#view-control [role="radio"][tabindex="0"]')).toHaveCount(1);
+  for (const next of ["both", "source"]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator(`#view-${next}`)).toBeFocused();
+    await expect(page.locator(`#view-${next}`)).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator('#view-control [role="radio"][tabindex="0"]')).toHaveCount(1);
+  }
   await page.keyboard.press("ArrowLeft");
-  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#view-both")).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Tab");
   await expect(page.locator('#view-control [role="radio"]:focus')).toHaveCount(0);
 
-  await page.locator('[data-layout-value="single"]').focus();
+  await page.locator('[data-layout-value="split-h"]').focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator('[data-layout-value="split-h"]')).toBeFocused();
-  await expect(page.locator("#preview.is-split-h")).toBeVisible();
+  await expect(page.locator('[data-layout-value="split-v"]')).toBeFocused();
+  await expect(page.locator("#preview.is-split-v")).toBeVisible();
   await expect(page.locator('.uatu-layout-toolbar [tabindex="0"]')).toHaveCount(1);
 });
 
@@ -1098,12 +1095,11 @@ test("the preview header never overlaps itself, however narrow the preview", asy
   }
 });
 
-test("every header control stays inside the preview in Stacked, and both shown views are marked", async ({ page }) => {
+test("every header control stays inside the preview with both views shown, and Both is the marked view", async ({ page }) => {
   for (const [width, height] of [[1440, 900], [800, 700], [390, 844], [320, 568]] as const) {
     await page.setViewportSize({ width, height });
     for (const layout of ["single", "split-v"]) {
-      await page.locator(`.uatu-layout-toolbar [data-layout-value="${layout}"]`).click();
-      await expect(page.locator(`.uatu-layout-toolbar [data-layout-value="${layout}"]`)).toHaveAttribute("aria-checked", "true");
+      await chooseLayout(page, layout);
       await expect(page.locator("#preview.is-split")).toHaveCount(layout === "single" ? 0 : 1);
       const outside = await page.locator(".preview-header").evaluate(header => {
         const pane = header.closest(".preview-shell")!.getBoundingClientRect();
@@ -1114,12 +1110,7 @@ test("every header control stays inside the preview in Stacked, and both shown v
       });
       expect(outside, `${layout} at ${width}px`).toEqual([]);
     }
-    await expect(page.locator("#view-control .is-shown")).toHaveText(["Rendered", "Source"]);
-    // Polled: the segments change colour in a short transition.
-    await expect.poll(() => page.evaluate(() => {
-      const [shown, chosen] = ["#view-source", '[data-layout-value="split-v"]'].map(selector => getComputedStyle(document.querySelector(selector)!).backgroundColor);
-      return shown === chosen;
-    })).toBe(true);
+    await expect(page.locator('#view-control [aria-checked="true"]')).toHaveText(["Both"]);
   }
 });
 

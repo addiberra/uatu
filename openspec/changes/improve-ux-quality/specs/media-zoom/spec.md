@@ -1,5 +1,44 @@
 ## MODIFIED Requirements
 
+### Requirement: Touch inline zoom uses pinch and one-finger pan
+On touch, a two-finger pinch on zoomable inline media SHALL zoom that media, anchored on the midpoint between the fingers, and MUST NOT zoom the page. At fit, a one-finger drag on the media SHALL scroll the page. Once the media is zoomed past fit, a one-finger drag SHALL pan the media, and the fit and expand controls SHALL be shown. A drag that reaches the media's top or bottom edge SHALL scroll the page with the rest of its movement.
+
+#### Scenario: Pinching media zooms the media, not the page
+- **WHEN** the user pinches outward with two fingers on an inline image
+- **THEN** the image zooms within its box
+- **AND** the page's own zoom level and layout are unchanged
+
+#### Scenario: One finger scrolls the page at fit
+- **WHEN** inline media is at fit and the user drags one finger vertically across it
+- **THEN** the page scrolls
+- **AND** the media's zoom and pan are unchanged
+
+#### Scenario: One finger pans zoomed media
+- **WHEN** inline media is zoomed past fit and the user drags one finger across it, within the media's edges
+- **THEN** the media pans within its box
+- **AND** the page does not scroll
+
+#### Scenario: A pan past the media's edge scrolls the page
+- **WHEN** inline media is zoomed past fit and the user drags one finger up further than the media extends below its box
+- **THEN** the media stops with its bottom edge aligned to the box
+- **AND** the page scrolls by the rest of the finger's movement
+
+#### Scenario: A finger left after a pinch back to fit scrolls the page
+- **WHEN** the user pinches inline media back to fit, also in a pinch that began on media already zoomed, and lifts one finger
+- **THEN** a drag of the finger that stays scrolls the page by its movement until it lifts
+- **AND** the media stays at fit
+
+#### Scenario: Zoomed media shows fit and expand controls
+- **WHEN** inline media on touch is zoomed past fit
+- **THEN** fit and expand controls are shown on it
+- **AND** activating fit returns the media to fit and hides them, except the expand control of a diagram
+
+#### Scenario: A pinch on a touchscreen laptop shows fit and expand
+- **WHEN** on a device whose primary pointer hovers, the user pinches inline media past fit with two fingers and nothing hovers it
+- **THEN** its fit and expand controls are shown, and not zoom in or zoom out, as on a touch screen
+- **AND** its toolbar is placed for the controls shown, from that first pinch
+- **AND** whenever the controls shown change, as hover or focus brings the zoom steps back and takes them away again, the toolbar is placed again for the controls then shown
+
 ### Requirement: Inline controls never hide narrow media
 Zoomable media narrower than 200 CSS pixels SHALL show its inline toolbar outside its box, at fit and zoomed: above it, else below it, else beside it at the top of its visible part, whichever is in view. That toolbar SHALL stay within the visible area and MUST NOT cover the media, unless no such place is in view; it then SHALL sit over the top of the visible part. A wider diagram in the Preview SHALL show it on its top edge, clear of the drawing; other wider media, over its top-right corner.
 
@@ -88,3 +127,14 @@ Zoomable media narrower than 200 CSS pixels SHALL show its inline toolbar outsid
 #### Scenario: Narrow media at the top of the view shows its toolbar below it
 - **WHEN** narrow media sits just below the top of the visible area, such as under the preview's sticky header, and the pointer hovers it
 - **THEN** its toolbar is shown just below the media, inside the visible area
+
+## ADDED Requirements
+
+### Requirement: Touch shows the way into the viewer on a diagram
+On a device without hover, a rendered Preview diagram at fit SHALL show its expand control without being touched first, as a target of at least 44 × 44 px beside or over the diagram's edge.
+
+#### Scenario: A wide diagram on a phone
+- **WHEN** a document with a wide Mermaid diagram is shown on a phone
+- **THEN** the diagram's expand control is visible
+- **WHEN** the reader taps it
+- **THEN** the fullscreen viewer opens with that diagram
