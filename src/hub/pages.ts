@@ -92,6 +92,11 @@ const SHARED_STYLE = `
     font-display: swap;
   }
   * { box-sizing: border-box; }
+  /* These pages are laid out in rem, so where a page rests below scale 1 one
+     rule brings all of their text, room and controls back to size. The
+     worktree dialog, which on a workspace page does that for itself, is told
+     that rem has grown already. */
+  :root { font-size: calc(100% / var(--rest-scale, 1)); --rem-scale: 1; }
   /* Controls speak in the interface's face, and focus is drawn one way: both
      rules are the workspace page's (styles.css). A control whose surroundings
      clip an outside ring sets only outline-offset: -2px. */
@@ -123,7 +128,7 @@ const SHARED_STYLE = `
     --usable-left: var(--device-safe-left);
   }
   body {
-    margin: 0; font-size: 14px; line-height: 1.5; min-height: 100vh;
+    margin: 0; font-size: 0.875rem; line-height: 1.5; min-height: 100vh;
     padding: var(--usable-top) var(--device-safe-right) var(--device-safe-bottom) var(--device-safe-left);
   }
   body::before {
@@ -144,33 +149,40 @@ const SHARED_STYLE = `
      transparent titlebar/tab bar and announces the covered height as
      --titlebar-inset on <html>; pad below it so nothing renders under the
      native chrome. Plain browsers see the 0px default. */
-  main { position: relative; max-width: 680px; margin: 0 auto; padding: calc(1.25rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
+  main { position: relative; max-width: 42.5rem; margin: 0 auto; padding: calc(1.25rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
   /* Rows of names, states, paths and actions use a desktop's width; the other
      pages are forms, and keep a readable line. */
-  main:has(> [data-hub-page="dashboard"]) { max-width: 1040px; }
-  .hub-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem; margin: 0 0 1.25rem; }
+  main:has(> [data-hub-page="dashboard"]) { max-width: 65rem; }
+  .hub-nav { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; row-gap: 0.35rem; margin: 0 0 1.25rem; }
+  .hub-nav > * + * { margin-left: 0.35rem; }
   .hub-nav a { padding: 0.3rem 0.65rem; border-radius: 0.375rem; color: var(--text-subtle); font-size: 0.78rem; font-weight: 600; }
   .hub-nav a:hover { background: var(--surface-muted); color: var(--text-strong); text-decoration: none; }
   .hub-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
   /* Notification enrollment mounts another action at runtime. Wrap rather
      than widening the page (and shifting fixed dialogs off phone screens). */
-  @media (max-width: 600px) {
-    .hub-nav { gap: 0; }
-    #stopped-start { flex: 1 0 100%; }
-    .hub-nav a, .hub-nav button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 0.4rem; }
-  }
-  .sign-out { margin: 0; }
+  @container (max-width: 35rem) { #stopped-start { flex: 1 0 100%; } }
+  /* It ends the session, so a rule keeps it apart from the pages. */
+  .hub-nav > .sign-out { position: relative; margin: 0 0 0 1.5rem; }
+  .sign-out::before { content: ""; position: absolute; left: -0.75rem; top: calc(50% - 0.6rem); height: 1.2rem; border-left: 1px solid var(--border-medium); }
   .sign-out button {
     background: transparent;
     border-color: transparent;
     color: var(--text-subtle);
     font-weight: 500;
   }
+  /* A phone, or a Duo's cover: all four on one line, as long as they fit. */
+  @container (max-width: 32rem) {
+    .hub-nav a, .hub-nav button { padding-inline: 0.28rem; }
+    .hub-nav > * + * { margin-left: 0; }
+    .hub-nav > .sign-out { margin-left: 0.6rem; }
+    .sign-out::before { left: -0.3rem; }
+  }
   .sign-out button:hover { color: var(--text-strong); background: var(--surface-muted); }
 
   /* Brand header — the watcher, centered, wordmark beneath. */
   .hub-header { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0 0 0.75rem; }
-  .brand-logo { display: block; width: 40px; height: 40px; flex-shrink: 0; }
+  .hub-header + .pane { margin-top: 1.25rem; }
+  .brand-logo { display: block; width: 2.5rem; height: 2.5rem; flex-shrink: 0; }
   .brand-logo path[fill="#0a1c38"] { fill: light-dark(#0a1c38, #dbe4f0); }
   .brand-logo #eye {
     transform-box: view-box;
@@ -194,6 +206,9 @@ const SHARED_STYLE = `
     background: var(--surface);
     overflow: hidden;
     margin-bottom: 1.25rem;
+    /* What is in it lays out by its own width, not the screen's: an iPhone
+       Duo's cover counts 621px and has a phone's room. */
+    container-type: inline-size;
   }
   .pane-header {
     display: flex;
@@ -251,6 +266,8 @@ const SHARED_STYLE = `
   .row-detail { color: var(--text-subtle); font-size: 0.72rem; }
   .row-detail a { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; font-weight: 600; white-space: nowrap; }
   .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
+  #devices .row-title { flex-wrap: wrap; row-gap: 0; }
+  #devices .row-title strong { white-space: normal; }
   .row[data-workspace] .row-title a, .row[data-workspace] .row-title strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
   /* A checkout's row leads with its name, state and Open on one line, in that
      order for the eye and for Tab; where and with what it runs is below. The
@@ -273,7 +290,7 @@ const SHARED_STYLE = `
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 999px;
-    background: var(--border-medium);
+    background: light-dark(#afb8c1, #6e7681);
     flex-shrink: 0;
   }
   .indicator-dot.is-live {
@@ -286,7 +303,7 @@ const SHARED_STYLE = `
   }
   /* Its agent is working: the switcher's spinner in place of the dot. */
   .indicator-dot.is-live.is-working {
-    width: 11px; height: 11px; margin-inline: calc((0.55rem - 11px) / 2);
+    width: 0.6875rem; height: 0.6875rem; margin-inline: calc((0.55rem - 0.6875rem) / 2);
     background: transparent; border: 2px solid color-mix(in srgb, var(--accent) 30%, transparent); border-top-color: var(--accent);
     animation: uatu-spin 0.9s linear infinite;
   }
@@ -361,25 +378,28 @@ const SHARED_STYLE = `
   input[type="file"] { min-height: 1.75rem; font-weight: 400; }
   textarea { min-height: 6rem; resize: vertical; font-family: var(--mono-font-family); }
   select { width: 100%; }
+  /* A button beside a field is as tall as the field. */
+  input[type="text"], input[type="password"], select, :where(.folder-create-form, .clone-response) button { min-height: 2.125rem; }
   summary { min-height: 1.5rem; }
   /* The link after it wraps onto its own line here. */
-  @media (max-width: 600px) { .detail-separator { display: none; } }
+  @container (max-width: 35rem) { .detail-separator { display: none; } }
   summary:focus-visible { outline-offset: -2px; }
-  /* A finger's targets: 44px, and room between an action and its opposite. */
+  /* A finger's targets, and room between an action and its opposite. */
   @media (any-pointer: coarse), (max-width: 600px) {
     :root {
-      --dialog-button-height: 44px;
+      --dialog-button-height: var(--touch-target);
     }
-    button, a.button { min-height: 44px; padding-inline: 0.9rem; }
-    .row-title a, .row-detail a { min-width: 44px; min-height: 44px; line-height: 44px; }
-    a.row-state { min-height: 44px; }
-    .hub-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+    button, a.button { min-height: var(--touch-target); padding-inline: 0.9rem; }
+    .row-title a, .row-detail a { min-width: var(--touch-target); min-height: var(--touch-target); line-height: var(--touch-target); }
+    a.row-state { min-height: var(--touch-target); }
+    .hub-nav a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
     .row-actions { gap: 0.75rem; }
-    input[type="file"] { min-height: 44px; padding-block: 0.6rem; box-sizing: border-box; }
-    .choice-row label { min-height: 44px; }
-    summary { min-height: 44px; }
-    input[type="text"], input[type="password"], select { min-height: 44px; }
+    input[type="file"] { min-height: var(--touch-target); padding-block: 0.6rem; box-sizing: border-box; }
+    .choice-row label { min-height: var(--touch-target); }
+    summary { min-height: var(--touch-target); }
+    input[type="text"], input[type="password"], select { min-height: var(--touch-target); }
     summary, .credential-create > summary, .credential-card > summary, .workspace-credential-section > summary, details.dialog-options > summary { padding-block: 0.8rem; }
+    .advisory summary { padding-block: 0; }
   }
 
   .form-row { display: flex; gap: 0.5rem; padding: 0.6rem 1rem; }
@@ -391,21 +411,26 @@ const SHARED_STYLE = `
   .choice-row label, label.choice-row { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 1.75rem; color: var(--text-strong); cursor: pointer; }
   #personal-chat-preferences-form { gap: 0.4rem; }
   #personal-chat-preferences-form p { margin: 0; }
-  #personal-chat-preferences-form .personal-chat-switch { display: flex; gap: 0.65rem; align-items: center; min-height: 44px; color: var(--text-strong); font-size: 0.85rem; cursor: pointer; }
-  #personal-chat-preferences-form .personal-chat-switch input { appearance: none; -webkit-appearance: none; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; cursor: pointer; }
-  .personal-chat-switch input::before { content: ""; position: absolute; inset: 10px 0; border: 1px solid var(--text-subtle); border-radius: 14px; background: var(--surface-muted); }
-  .personal-chat-switch input::after { content: ""; position: absolute; width: 18px; height: 18px; top: 13px; left: 3px; border-radius: 50%; background: var(--text-strong); }
+  #personal-chat-preferences-form .personal-chat-switch { display: flex; gap: 0.65rem; align-items: center; min-height: var(--touch-target); color: var(--text-strong); font-size: 0.85rem; cursor: pointer; }
+  #personal-chat-preferences-form .personal-chat-switch input { appearance: none; -webkit-appearance: none; flex: 0 0 var(--touch-target); width: var(--touch-target); height: var(--touch-target); min-height: var(--touch-target); margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; cursor: pointer; }
+  .personal-chat-switch input::before { content: ""; position: absolute; inset: 0.625rem 0; border: 1px solid var(--text-subtle); border-radius: 999px; background: var(--surface-muted); }
+  .personal-chat-switch input::after { content: ""; position: absolute; width: 1.125rem; height: 1.125rem; top: 50%; left: 0.1875rem; translate: 0 -50%; border-radius: 50%; background: var(--text-strong); }
   .personal-chat-switch input:checked::before { background: var(--accent); border-color: var(--accent); }
-  .personal-chat-switch input:checked::after { left: 23px; background: white; }
+  .personal-chat-switch input:checked::after { left: calc(100% - 1.3125rem); background: white; }
   .personal-chat-switch input:disabled { opacity: 0.5; cursor: default; }
   /* The confirmation sits beside the switch, so it moves nothing. */
-  .personal-chat-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.75rem; }
+  .personal-chat-row { margin-block: -0.4rem -0.2rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.75rem; }
   .credential-create { border-top: 1px solid var(--border-soft); }
   .credential-create summary { cursor: pointer; padding: 0.6rem 1rem; font-size: 0.78rem; font-weight: 600; }
   .credential-card { border-bottom: 1px solid var(--border-soft); }
   .credential-card:last-child { border-bottom: 0; }
-  .credential-card > summary { cursor: pointer; list-style-position: inside; padding: 0.75rem 1rem; }
-  .credential-head { display: inline-flex; width: calc(100% - 1.25rem); gap: 0.5rem; align-items: center; vertical-align: middle; }
+  /* Its own marker: beside the browser's, a line of known width ends short of
+     the card's edge or wraps. */
+  .credential-card > summary { cursor: pointer; list-style: none; position: relative; padding: 0.75rem 1rem 0.75rem 1.9rem; }
+  .credential-card > summary::-webkit-details-marker { display: none; }
+  .credential-card > summary::before { content: ""; position: absolute; left: 1rem; top: 1.15rem; border-block: 0.27rem solid transparent; border-left: 0.45rem solid currentColor; }
+  .credential-card[open] > summary::before { rotate: 90deg; }
+  .credential-head { display: flex; gap: 0.5rem; align-items: center; }
   .credential-head strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .credential-state { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.35rem; }
   .credential-body { padding: 0 1rem 0.85rem; }
@@ -458,6 +483,7 @@ const SHARED_STYLE = `
   .hub-confirm button.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #ffffff; }
   .hub-confirm button.danger:hover { background: var(--danger-fill-hover); }
   .advisory { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-soft); background: light-dark(#fff8c5, #2d2405); color: var(--text-strong); font-size: 0.76rem; }
+  .advisory:not(:has([open])) { align-items: center; }
   .advisory > span, .advisory details { flex: 1; min-width: 0; }
   .advisory summary { cursor: pointer; color: var(--text-subtle); }
   .add-intro { margin: 0 0 1.25rem; color: var(--text-subtle); font-size: 0.8rem; }
@@ -465,7 +491,7 @@ const SHARED_STYLE = `
   .browse-target { font-family: var(--mono-font-family); color: var(--text-strong); overflow-wrap: anywhere; }
   .form-stack .advisory { border: 1px solid var(--border-soft); border-radius: 0.375rem; padding: 0.6rem 0.75rem; }
   /* The whole row goes up, not only its words. */
-  .parent-row { gap: 0.5rem; color: var(--text-strong); font-size: 0.85rem; font-weight: 600; min-height: 44px; }
+  .parent-row { gap: 0.5rem; color: var(--text-strong); font-size: 0.85rem; font-weight: 600; min-height: var(--touch-target); }
   .parent-row:hover { text-decoration: none; }
   .parent-row:focus-visible { outline-offset: -2px; }
   .advisory button { background: transparent; }
@@ -501,13 +527,19 @@ const SHARED_STYLE = `
   .clone-response { padding-top: 0; align-items: end; }
   .clone-response label { flex: 1; min-width: 0; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .clone-response input { display: block; margin-top: 0.2rem; }
+  /* One column for what a folder offers, one for More. */
+  .folder-browser .row-actions > :first-child { min-width: 8.5rem; }
+  /* Beside the name while that fits whole, under it otherwise. */
+  .folder-browser .row { flex-wrap: wrap; row-gap: 0; }
+  .folder-browser .row-main { flex: 1 1 auto; max-width: 100%; }
+  .folder-browser .row-actions { margin-left: auto; gap: 0.5rem; }
   .folder-create-form { flex-wrap: wrap; align-items: flex-end; }
   .folder-create-form label { flex: 1 1 12rem; min-width: 0; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .folder-create-form input { display: block; margin-top: 0.2rem; }
   .folder-create-form .local-error { flex: 1 0 100%; margin: 0; }
   .dialog-options > summary { cursor: pointer; padding-block: 0.25rem; color: var(--text-strong); font-size: 0.78rem; font-weight: 600; }
   .dialog-options > label { display: block; margin-top: 0.55rem; }
-  @media (max-width: 520px) {
+  @container (max-width: 30rem) {
     .form-row { flex-wrap: wrap; }
     .form-row input { flex-basis: 100%; }
     .clone-response label { flex-basis: 100%; }
@@ -519,14 +551,12 @@ const SHARED_STYLE = `
     .assignment-add { grid-template-columns: 1fr; }
     .workspace-assignment-form { grid-template-columns: 1fr; }
     .assignment-add > button { width: 100%; }
-    .folder-browser .row { flex-wrap: wrap; }
-    .folder-browser .row-main { flex-basis: calc(100% - 2rem); }
-    .folder-browser .row-actions { flex: 1 0 100%; justify-content: flex-end; }
     .folder-create-form button { flex: 1 1 auto; }
   }
   .empty { margin: 0; padding: 0.9rem 1rem; color: var(--text-subtle); font-size: 0.8rem; }
   .error-text { color: var(--danger); font-size: 0.8rem; margin: 0.75rem 0; }
   .local-error { color: var(--danger); font-size: 0.76rem; margin: 0.35rem 0 0; }
+  .hub-version:empty { display: none; }
   .hub-version {
     margin: -0.75rem 0 1rem;
     text-align: center;
@@ -695,8 +725,8 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   <p class="row-detail">In <span class="browse-target" data-browse-target>the folder shown above</span>. A workspace is a new folder with a Git repository, added to the Hub. “Create folder only” just makes the folder.</p>
   <form id="new-folder-form" class="form-row folder-create-form">
     <label>New folder name<input id="new-folder-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
-    <button type="submit" id="create-workspace-open">Create workspace</button>
-    <button type="button" id="create-folder" class="quiet">Create folder only</button>
+    <button type="submit" id="create-workspace-open" class="primary">Create workspace</button>
+    <button type="button" id="create-folder">Create folder only</button>
     <p id="new-folder-error" class="local-error" role="alert" hidden></p>
   </form>
 </section>
@@ -725,7 +755,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       <span class="row-detail">Unlock the selected Hub credential before Git starts.</span>
     </div>
     <p class="local-error" id="clone-form-error" role="alert" hidden></p>
-    <div><button type="submit">Clone</button></div>
+    <div><button type="submit" class="primary">Clone</button></div>
   </form>
   <div id="clone-panel" class="clone-panel" hidden>
     <div class="clone-status">
@@ -908,13 +938,13 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   <form id="personal-chat-preferences-form" class="form-stack">
     <div class="personal-chat-row"><label class="personal-chat-switch"><input id="personal-chat-auto-background" type="checkbox" role="switch" disabled aria-describedby="personal-chat-preferences-help" /><span>Keep workers running when I steer</span></label>
     <p id="personal-chat-preferences-status" class="row-detail" role="status">Loading…</p></div>
-    <p id="personal-chat-preferences-help" class="row-detail">Steer sends your message into the reply an agent is still writing, where Queue holds it until that reply ends. When you steer, the subagents and shell commands it has running carry on in the background instead of being stopped. Applies to your account on this Hub.</p>
+    <p id="personal-chat-preferences-help" class="row-detail">Steer is available while OpenCode 2 or Antigravity is replying, and sends your message into that reply; Claude Code and OpenCode 1 offer Queue, which holds it until the reply ends. With this switch on, steering OpenCode 2 lets the subagents and shell commands it has running carry on in the background instead of being stopped. Applies to your account on this Hub.</p>
     <p id="personal-chat-preferences-error" class="local-error" role="alert" hidden></p>
   </form>
 </section>`;
   const notifications = `<section class="pane">
   <div class="pane-header"><h2>Notifications</h2></div>
-  <div class="form-row" style="align-items: center; flex-wrap: wrap;"><span class="row-detail" style="flex: 1 1 14rem;">Get told on this device when an agent needs an answer or finishes.</span><span id="notifications-host"></span></div>
+  <div class="form-row" style="align-items: center; flex-wrap: wrap;"><span class="row-detail" style="flex: 1 1 14rem;">Get notified on this device when an agent needs an answer or finishes.</span><span id="notifications-host"></span></div>
 </section>`;
   const settings = `${notifications}${personalChat}${credentials}${agentAccounts}<section class="pane">
   <div class="pane-header"><h2>Workspace defaults</h2></div>
@@ -1995,6 +2025,8 @@ async function currentFolder(listing) {
 }
 function currentFolderRow(listing, current) {
   const action = folderAction(current, listing.path);
+  // The section's one filled button: the folder itself, not each one in it.
+  action.className = "primary";
   if (!current.registeredId) { action.label = "Add this folder"; action.ariaLabel = "Add this folder: " + current.name; }
   return row({
     title: current.name,
@@ -2052,7 +2084,7 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
     // Lifecycle-aware rows: unregistered folders offer Add workspace,
     // registered stopped ones Start (through the credential-aware flow),
     // running ones Open. Filesystem actions keep explicit folder nouns.
-    rows.push(row({
+    const entry = row({
       title: dir.name,
       owner: ["data-folder", folder],
       titleClick: () => openFolder(folder),
@@ -2061,15 +2093,14 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
       chipWarn: !registered && !dir.git,
       buttons: [
         folderAction(dir, folder),
-        { label: "Rename folder", ariaLabel: "Rename folder " + dir.name, className: "quiet", onClick: button => openRenameFolder(folder, dir.name, button) },
-        {
-          label: "Remove folder",
-          ariaLabel: "Remove folder " + dir.name,
-          className: "danger",
-          onClick: button => removeFolder(folder, dir.name, button),
-        },
+        { label: "Rename folder", onClick: button => openRenameFolder(folder, dir.name, button.standIn) },
+        { label: "Remove folder", className: "danger", onClick: button => removeFolder(folder, dir.name, button.standIn) },
       ],
-    }));
+    });
+    // The folder's own upkeep is in More, as a workspace's is on the dashboard.
+    const actions = entry.querySelector(".row-actions");
+    actions.append(renderDashboardGroups.fold([...actions.children].slice(1), dir.name));
+    rows.push(entry);
   }
   const browser = document.getElementById("browser");
   renderInto(browser, rows, "");
@@ -2404,18 +2435,15 @@ function restoreFocus(anchor) {
   target.focus({ preventScroll: true });
 }
 // Focus for a workspace that has just stopped, true when it took it: its new
-// Start, which for a folded repository is the one beside the summary. A
-// folded worktree is unfolded, so its row is there to act on.
+// Start. A folded worktree is unfolded, so its row is there to act on.
 function focusStart(id) {
   if (document.activeElement !== document.body) return false;
   const node = Array.from(document.querySelectorAll("[data-workspace]")).find(entry => entry.getAttribute("data-workspace") === id);
   const start = node && node.querySelector('button[aria-label^="Start "]');
   if (!start) return false;
-  const beside = !node.dataset.parent && node.closest(".dashboard-inactive")?.querySelector(":scope > button");
-  if (!beside) for (let fold = node.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
-  const target = canFocus(start) ? start : beside;
-  if (target) target.focus();
-  return Boolean(target);
+  for (let fold = node.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+  if (canFocus(start)) start.focus();
+  return document.activeElement === start;
 }
 // Says what an action did, for someone who cannot see the row move.
 function announce(text) {
@@ -3457,7 +3485,7 @@ export function stoppedSessionPage(
       }
     };
   </script>${recordReturn}`
-    : `<p class="empty"><a href="/">Back to the dashboard</a></p>`;
+    : `<div class="form-row" style="padding: 0 1rem 1rem;"><a class="button" href="/">Back to the dashboard</a></div>`;
   return page(
     registered ? "UatuCode Hub — workspace not running" : "UatuCode Hub — workspace not found",
     `${brandHeader()}

@@ -126,14 +126,13 @@ test("stopping, starting and removing by keyboard keep the user's place, and a s
   expect(await confirm.evaluate(node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color])).toEqual(["rgb(209, 36, 47)", "rgb(255, 255, 255)"]);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  // The folded repository's Start, beside its summary.
+  // Its row, now stopped, has Start in the place of Open and Stop.
   const start = page.getByRole("button", { name: "Start and open gamma", exact: true });
   await expect(start).toBeFocused();
   await expect(said).toHaveText("gamma stopped");
   await expect(start).toHaveCSS("outline-style", "solid");
 
   // More leads to where credentials are assigned.
-  await page.locator('[data-disclosure="gamma-inactive"] > summary').click();
   await chooseMore(section(page, "gamma"), "Assign credentials");
   await expect(page).toHaveURL(`${hub.origin}/settings?assign=gamma#workspace-assignments`);
   const workspace = page.locator(".workspace-assignment-form select").first();
@@ -236,10 +235,23 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(folder).toHaveValue(path.join(root, "nested"));
     await page.keyboard.press("Enter");
     await expect(folder).toHaveValue(root);
-    // Removing a folder looks like the Hub's other destructive actions.
-    const remove = page.getByRole("button", { name: "Remove folder nested", exact: true });
-    await expect(remove).toHaveCSS("color", "rgb(207, 34, 46)");
-    await expect(remove).toHaveCSS("border-top-color", "rgb(208, 215, 222)");
+    // A folder's upkeep is in More, as on the dashboard: Remove red and last.
+    // Of each section's buttons one is filled.
+    const more = page.getByRole("button", { name: "More actions for nested", exact: true });
+    await expect(page.getByRole("button", { name: /^(Rename|Remove) folder/ })).toHaveCount(0);
+    await more.press("Enter");
+    await expect(page.getByRole("menuitem")).toHaveText(["Rename folder", "Remove folder"]);
+    await expect(page.getByRole("menuitem", { name: "Remove folder", exact: true })).toHaveCSS("color", "rgb(207, 34, 46)");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(more).toBeFocused();
+    await more.click();
+    await page.getByRole("menuitem", { name: "Rename folder", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Rename folder", exact: true }).getByLabel("Folder name")).toHaveValue("nested");
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+    await expect(page.locator(".add-section button.primary")).toHaveText(["Add this folder", "Create workspace", "Clone"]);
 
     // The credential notice belongs to Clone, whose fields it is about.
     const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
@@ -423,6 +435,55 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
   });
 }
 
+test("every row has its actions in the same columns, worktrees and stopped workspaces included", async ({ hub, hubContext }, info) => {
+  const page = await hubContext.newPage();
+  const post = async (address: string, data: object = {}) => {
+    const response = await hubContext.request.post(`${hub.origin}${address}`, { headers: { Origin: hub.origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const { checkout } = await post("/api/hub/worktrees/create", { sourceWorkspaceId: "alpha", mode: "new-branch", branch: "columns/a-rather-long-branch-name", base: { kind: "local", ref: "main" } });
+  await post(`/api/hub/sessions/${checkout.workspaceId}/start`);
+  await post("/api/hub/sessions/gamma/stop");
+  try {
+    for (const { width, wide } of [{ width: 1440, wide: true }, { width: 800, wide: true }, { width: 390, wide: false }]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${hub.origin}/`);
+      const row = (id: string) => page.locator(`.workspace-row[data-workspace="${id}"]`);
+      const ids = ["alpha", checkout.workspaceId as string, "beta"];
+      await expect(row("gamma")).toBeVisible();
+      const edges = async (locator: Locator) => { const box = (await locator.boundingBox())!; return [Math.round(box.x), Math.round(box.x + box.width)] as const; };
+      const first = async (id: string) => edges(row(id).locator("button.primary"));
+      const open = await first("beta");
+      const more = await edges(row("beta").getByRole("button", { name: /^More actions/ }));
+      const near = (a: readonly number[], b: readonly number[]) => a.forEach((value, i) => expect(Math.abs(value - b[i]!), `${width}: ${a} / ${b}`).toBeLessThanOrEqual(1));
+      for (const id of ids) {
+        near(await first(id), open);
+        near(await edges(row(id).getByRole("button", { name: /^More actions/ })), more);
+        await expect(row(id).getByRole("button", { name: /^Stop / })).toBeVisible({ visible: wide });
+      }
+      if (wide) {
+        const stop = await edges(row("beta").getByRole("button", { name: "Stop beta", exact: true }));
+        for (const id of ids) near(await edges(row(id).getByRole("button", { name: /^Stop / })), stop);
+        // Start and open takes the place of the two, and a repository's New
+        // worktree the place it has in a row.
+        near(await first("gamma"), [open[0], stop[1]]);
+        near(await edges(section(page, "alpha").getByRole("button", { name: "New worktree in alpha", exact: true })), await edges(page.getByRole("button", { name: "New worktree in beta", exact: true })));
+      }
+      near(await edges(row("gamma").getByRole("button", { name: /^More actions/ })), more);
+      await captureScreenshot(page, info, `dashboard-columns-${width}`);
+    }
+    // The main checkout's Stop is in its More on a phone, like any other's.
+    await chooseMore(page.locator('.workspace-row[data-workspace="alpha"]'), "Stop workspace");
+    await expect(page.getByRole("dialog", { name: 'Stop workspace "alpha"?' })).toBeVisible();
+    await page.keyboard.press("Escape");
+  } finally {
+    await post(`/api/hub/sessions/${checkout.workspaceId}/stop`);
+    await post("/api/hub/worktrees/delete", { sourceWorkspaceId: "alpha", reference: checkout.reference, confirm: true });
+    await post("/api/hub/sessions/gamma/start");
+  }
+});
+
 test("the dashboard uses a desktop's width, and a path fits its row", async ({ hub, hubContext }) => {
   const page = await hubContext.newPage();
   for (const width of [1440, 1024, 800]) {
@@ -484,6 +545,46 @@ for (const name of ["folded", "foldedLandscape", "unfoldedLandscape", "unfoldedP
       await emulateDuoDevice(page);
       for (const address of ["/", "/clone", "/settings", "/s/not-registered/"]) await check(page, address);
       const signedOut = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+      const login = await signedOut.newPage();
+      await emulateDuoDevice(login);
+      await check(login, "/login");
+      await signedOut.close();
+    });
+  });
+}
+
+for (const name of ["folded", "foldedLandscape", "unfoldedLandscape", "unfoldedPortrait"] as const) {
+  test.describe(`iPhone Duo, ${name}: sizes`, () => {
+    test.use({ viewport: DUO[name].viewport, screen: DUO[name].viewport, hasTouch: true, isMobile: true });
+    test("controls are 44 points and text 11, and nothing is cut", async ({ hub, hubContext, browser }, info) => {
+      const page = await hubContext.newPage();
+      await emulateDuoDevice(page);
+      const scale = DUO[name].rest;
+      const check = async (page: Page, address: string) => {
+        await page.goto(`${hub.origin}${address}`);
+        await expect(page.getByText("Loading…").filter({ visible: true })).toHaveCount(0);
+        const found = await page.evaluate(scale => {
+          const shown = (node: Element) => node.getClientRects().length > 0 && (node as HTMLElement).checkVisibility();
+          const small = [...document.querySelectorAll("main :is(button, summary, select, a[href], input:not([type=checkbox], [type=radio]))")].filter(shown)
+            .filter(node => Math.min(node.getBoundingClientRect().height, node.getBoundingClientRect().width) * scale < 43.9)
+            .map(node => `${node.getAttribute("aria-label") || node.textContent} ${node.getBoundingClientRect().height * scale}`);
+          const texts = [...document.querySelectorAll("main *")].filter(node => shown(node) && !node.closest(".visually-hidden, svg") && [...node.childNodes].some(child => child.nodeType === 3 && child.textContent!.trim()))
+            .filter(node => Number.parseFloat(getComputedStyle(node).fontSize) * scale < 10.95).map(node => node.textContent);
+          return { small, texts, wide: document.documentElement.scrollWidth - innerWidth };
+        }, scale);
+        expect(found, address).toEqual({ small: [], texts: [], wide: 0 });
+      };
+      for (const address of ["/clone", "/settings", "/s/not-registered/", "/"]) await check(page, address);
+      await captureScreenshot(page, info, `dashboard-duo-${name}`);
+      // The menu and the worktree dialog grow by the same share.
+      await chooseNewWorktree(page, "alpha");
+      const item = page.getByRole("menuitem", { name: "From a new branch", exact: true });
+      expect((await item.boundingBox())!.height * scale).toBeGreaterThanOrEqual(43.9);
+      await item.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("combobox")).toHaveValue("main");
+      for (const control of await dialog.locator("button:visible, input:visible").all()) expect((await control.boundingBox())!.height * scale).toBeGreaterThanOrEqual(43.9);
+      const signedOut = await browser.newContext({ viewport: DUO[name].viewport, hasTouch: true, isMobile: true });
       const login = await signedOut.newPage();
       await emulateDuoDevice(login);
       await check(login, "/login");

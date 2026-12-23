@@ -3734,7 +3734,7 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
 
 @media (any-pointer: coarse), (max-width: 600px) {
   :root {
-    --dialog-button-height: 44px;
+    --dialog-button-height: var(--touch-target);
   }
 }
 
