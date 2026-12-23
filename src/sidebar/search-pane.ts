@@ -398,7 +398,13 @@ function rememberSearch(): void {
 }
 
 function restoreSearch(): void {
-  const kept = parseRememberedSearch(presentationSessionStorage()?.getItem(SEARCH_KEY) ?? null);
+  let raw: string | null = null;
+  try {
+    raw = presentationSessionStorage()?.getItem(SEARCH_KEY) ?? null;
+  } catch {
+    // Storage refused: nothing was remembered.
+  }
+  const kept = parseRememberedSearch(raw);
   if (!kept) return;
   queryInput.value = kept.query;
   toggles = kept.toggles;
