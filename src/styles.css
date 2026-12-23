@@ -104,9 +104,8 @@
      github-markdown-dark / hljs github-dark imports. */
   color-scheme: light dark;
 
-  /* Top inset a revealed target needs to clear the sticky preview header and
-     its 28px blur-fade falloff, plus breathing room so the target does not
-     land where the frost fades out. Reserved on WHICHEVER element scrolls —
+  /* Top inset a revealed target needs to clear the sticky preview header, plus
+     breathing room. Reserved on WHICHEVER element scrolls —
      `.preview-shell` in the desktop layout, the root scrollport in touch
      mode, where the shell is `overflow: visible` and the page scrolls. One token, because both selectors are live on a device
      that switches modes without reloading and they must not drift. */
@@ -647,7 +646,7 @@ body.is-resizing-sidebar {
    scrolled content would otherwise show RAW in the transparent titlebar
    strip, half-ghosted behind the tab bar's material, and frosted only
    below — three different treatments stacked. The page frosts its own
-   covered strip instead (same recipe as .preview-header): solid blur
+   covered strip instead: solid blur
    through the inset, dissolving over a falloff zone below it. Sits above
    all page chrome (max otherwise is the tooltip at 30) but below the
    modal layer (100). */
@@ -2488,15 +2487,19 @@ html[data-ui-mode="touch"] .find-slot {
 }
 
 .preview-shell {
+  /* What the pane stands on, for the header that covers its content. */
+  --preview-surface: light-dark(#ffffff, #0d1117);
+  /* The chosen segment of the preview's choosers: a raised pill in both
+     themes, not a colour alone. */
+  --segment-active-bg: light-dark(#ffffff, #30363d);
+  --segment-active-shadow: 0 0 0 1px light-dark(rgba(36, 41, 47, 0.12), #484f58), 0 1px 2px rgba(36, 41, 47, 0.08);
   flex: 1 1 auto;
   padding: 0 1.75rem 1.5rem;
   overflow: auto;
   min-height: 0;
   min-width: 0;
   /* Reserve enough top inset on the scroll container to clear the sticky
-     preview header AND its 28px blur-fade falloff zone, plus a little
-     breathing room so the target doesn't land right where the frost fades
-     out. `scrollIntoView` honors the scroll container's `scroll-padding`, so
+     preview header, plus a little breathing room. `scrollIntoView` honors the scroll container's `scroll-padding`, so
      this applies uniformly to EVERY anchored target the container can reveal —
      headings, Asciidoctor section wrappers, and non-heading block anchors
      ([#id] on tables/listings, [[id]] on paragraphs) alike — across both
@@ -3539,52 +3542,28 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   position: sticky;
   top: 0;
   z-index: 2;
+  --preview-header-pad: 1.1rem;
   padding: 1.1rem 1.75rem 0.95rem;
   margin: 0 -1.75rem;
   isolation: isolate;
 }
 
-/* The blur + translucent background live on a pseudo-element that extends
-   a falloff zone past the header's bottom. A linear-gradient mask fades the
-   pseudo-element's alpha (and therefore the backdrop-filter effect) to 0 over
-   that zone, so the frost smoothly dissolves into the scrolling content
-   instead of ending at a hard line. */
+/* Opaque: what scrolls under the header does not show through it. The surface
+   is on a pseudo-element so it can carry the pane's focus ring too. */
 .preview-header::before {
   content: "";
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: -28px;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: light-dark(rgba(255, 255, 255, 0.68), rgba(13, 17, 23, 0.72));
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 1) calc(100% - 28px),
-    rgba(0, 0, 0, 0) 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 1) calc(100% - 28px),
-    rgba(0, 0, 0, 0) 100%
-  );
+  background: var(--preview-surface);
+  border-bottom: 1px solid var(--border-soft);
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .preview-header::before {
-    background: var(--surface);
-    -webkit-mask-image: none;
-    mask-image: none;
-    bottom: 0;
-  }
-  .preview-header {
-    border-bottom: 1px solid var(--border-soft);
-  }
+/* The pinned header covers the top of the pane's focus ring, so it draws that
+   part itself. */
+.preview-shell:focus-visible > .preview-header::before {
+  box-shadow: inset 2px 0 var(--accent), inset -2px 0 var(--accent), inset 0 2px var(--accent);
 }
 
 .preview-heading {
@@ -3676,13 +3655,49 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
    Source, and Diff views. The [hidden] state is retained for non-document
    previews and the rare case where facts collection fails entirely. */
 .file-facts-strip {
+  /* One line, whatever is in it: facts and status come and go while files
+     change, and the document below must not move with them. */
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  flex-wrap: wrap;
+  white-space: nowrap;
+  overflow: hidden;
+  /* Room for the freshness highlight at either end. */
+  padding: 0 0.25rem;
+  margin: 0 -0.25rem;
   font-size: 0.72rem;
   color: var(--text-subtle);
   line-height: 1.4;
+}
+
+.file-facts-strip > * {
+  flex: none;
+}
+
+.file-facts-strip > .file-facts-author {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Git at work. Shown only once it has taken a moment: a save's read is over
+   sooner, and each new read starts the wait again. */
+.file-facts-git-status {
+  font-style: italic;
+}
+
+.file-facts-git-status.is-waiting {
+  animation: file-facts-git-status-wait 700ms;
+}
+
+@keyframes file-facts-git-status-wait {
+  from,
+  to {
+    max-width: 0;
+    margin-left: -0.4rem;
+    visibility: hidden;
+  }
 }
 
 .file-facts-strip[hidden] {
@@ -3754,6 +3769,29 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   flex-shrink: 0;
+}
+
+/* The connection is down, so nothing can say whether the file has changed
+   (shell/connection.ts). On the path's own line, whose folders make room. */
+.preview-stale:empty,
+.preview-shell:has(> .preview.empty) .preview-stale {
+  display: none;
+}
+
+.preview-stale {
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: light-dark(#6f4e00, #eac54f);
+  border: 1px solid var(--notice-warn-border);
+  background: var(--notice-warn-bg);
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+}
+
+.preview-meta:has(.preview-stale:not(:empty)) {
+  flex-wrap: nowrap;
 }
 
 /* A reload of the document on screen failed; the last good render stays in
@@ -3836,6 +3874,20 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   flex-shrink: 0;
 }
 
+/* Beside the heading the toolbar is as wide as its fullest set of controls,
+   so the view chooser stays put while the controls after it come and go. */
+.preview-header:not([data-width]) .preview-toolbar:has(#view-control:not([hidden])) {
+  min-width: min(20rem, 100%);
+}
+
+.preview-header:not([data-width]) .preview-toolbar:has(#view-rendered[hidden]) {
+  min-width: min(15.1rem, 100%);
+}
+
+.preview-header:not([data-width]) #preview-action-bar {
+  margin-left: auto;
+}
+
 /* When everything inside is `hidden` (e.g., Review mode viewing a source
    file: the view toggle is hidden because there's no rendered alternative,
    and the follow chip is hidden because Review suppresses follow), drop the
@@ -3855,28 +3907,48 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   flex-wrap: wrap;
 }
 
+/* The text-size buttons do not reach a diff, and its change buttons need the
+   room on a phone. Nothing else in their bar serves a diff. */
+.preview-toolbar:has(#diff-navigation:not([hidden])) #preview-action-bar {
+  display: none;
+}
+
 .preview-header[data-width] :is(.eyebrow, .file-facts-sha, .file-facts-sep:has(+ .file-facts-sha)) {
   display: none;
 }
 
-.preview-header[data-width] .file-facts-strip:not([hidden]) {
-  flex-wrap: nowrap;
-  white-space: nowrap;
-}
-
-.preview-header[data-width] .file-facts-author {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.preview-header[data-width="tight"] :is(.file-facts-author, .file-facts-author + .file-facts-sep) {
+.preview-header[data-width="tight"] :is(.file-facts-author, .file-facts-author + .file-facts-sep, .file-facts-git-status) {
   display: none;
 }
 
 /* Beside the sidebar rail in a 320px window not even these fit on a line. */
 html[data-ui-mode="desktop"] .preview-header[data-width="tight"] .file-facts-strip:not([hidden]) {
   flex-wrap: wrap;
+  white-space: normal;
+}
+
+/* A stacked header in touch mode takes much of a phone's screen. Scrolled, it
+   keeps its title and its toolbar: the rows between them pass under the title,
+   which sticks where the header is pinned. Its box never changes, so nothing
+   below it moves. preview-header-width.ts measures the rows. A notice between
+   them stays in view, and the header with it. */
+html[data-ui-mode="touch"] .preview-shell:not(:has(> .preview.is-split)) > .preview-header[data-width]:not(:has(.preview-reload-notice:not([hidden]), .preview-stale:not(:empty))) {
+  top: calc(var(--surface-top) - var(--preview-header-collapse, 0px));
+}
+
+/* A column, not the grid: a grid item sticks only within its own row. */
+html[data-ui-mode="touch"] .preview-header[data-width] .preview-heading {
+  display: flex;
+  flex-direction: column;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
+  position: sticky;
+  top: calc(var(--surface-top) + var(--preview-header-pad));
+  z-index: 1;
+  background: var(--preview-surface);
+  /* Covers the rows in the padding above it as well. */
+  box-shadow: 0 calc(-1 * var(--preview-header-pad)) 0 var(--preview-surface);
 }
 
 /* Follow toggle switch — the only behavioral toggle in the single-mode
@@ -4050,6 +4122,17 @@ html[data-ui-mode="desktop"] .preview-header[data-width="tight"] .file-facts-str
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.2;
+}
+
+/* A pane's passing state, in its header's spare room. */
+.pane-status {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-subtle);
+  font-size: 0.72rem;
 }
 
 .pane-actions {
@@ -4553,11 +4636,40 @@ html[data-ui-mode="touch"] .tree-empty-action {
   max-width: none;
 }
 
+/* Running text keeps to a line the eye can follow back, about 90 characters.
+   Tables, code, diagrams and pictures use the card's whole width. */
+.preview.markdown-body {
+  --prose-measure: calc(42 * 16px * var(--preview-text-scale, 1));
+}
+
+.preview :is(p:not(:has(img, video, .media-zoom-frame)), li, dt, dd, blockquote, .markdown-alert, .toc, .sidebarblock, .exampleblock, .admonitionblock > table) {
+  max-width: var(--prose-measure);
+}
+
 .preview.empty {
   display: grid;
   place-items: center;
   color: var(--text-subtle);
   min-height: 40vh;
+}
+
+.new-workspace {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.new-workspace p {
+  margin: 0;
+  max-width: 28rem;
+}
+
+.new-workspace-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
 }
 
 /* Inline image preview. Centered, fits within the preview pane, retains its */
@@ -4761,6 +4873,54 @@ html[data-ui-mode="touch"] .tree-empty-action {
   position: relative;
 }
 
+/* The code scrolls inside its block, so the block's Copy button stays put.
+   Padded once: the highlighter's stylesheet pads it as well. */
+.preview pre:has(> code) {
+  overflow: hidden;
+  padding: 0;
+}
+
+.preview pre > code {
+  display: block;
+  overflow-x: auto;
+  padding: 0.8rem 1rem;
+}
+
+/* A block that scrolls sideways fades at the edge it goes on behind
+   (shared/overflow-cue.ts stamps the sides). */
+.overflow-cue:is([data-overflow-start], [data-overflow-end]) {
+  --overflow-cue-size: 2.5rem;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--overflow-cue-start, 0px),
+    #000 calc(100% - var(--overflow-cue-end, 0px)),
+    transparent
+  );
+}
+
+.overflow-cue[data-overflow-start] {
+  --overflow-cue-start: var(--overflow-cue-size);
+}
+
+.overflow-cue[data-overflow-end] {
+  --overflow-cue-end: var(--overflow-cue-size);
+}
+
+/* A whole file is too tall a box to mask, which paints it as one layer: its
+   edge is a shade behind the code instead. */
+.preview pre.uatu-source-pre > .overflow-cue:is([data-overflow-start], [data-overflow-end]) {
+  --overflow-cue-size: 1rem;
+  --overflow-cue-shade: light-dark(rgba(36, 41, 47, 0.16), rgba(0, 0, 0, 0.6));
+  mask-image: none;
+  background-image:
+    linear-gradient(to right, var(--overflow-cue-shade), transparent),
+    linear-gradient(to left, var(--overflow-cue-shade), transparent);
+  background-position: left, right;
+  background-size: var(--overflow-cue-start, 0px) 100%, var(--overflow-cue-end, 0px) 100%;
+  background-repeat: no-repeat;
+}
+
 /* Per-line gutter. Each source line is a `.uatu-cl` block; its number is drawn
    with a `::before` from `data-ln` (NOT a DOM node) so `code.textContent`
    stays equal to the source. `--uatu-ln-width` is set inline per <pre> from
@@ -4772,7 +4932,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
    page cost ~300 ms in Safari and UatuCode Desktop. The number is a float
    instead, pulled into the gutter by a negative margin. */
 .preview pre.has-line-numbers {
-  padding: 1rem 1rem 1rem 0;
   line-height: 1.5;
 }
 
@@ -4780,8 +4939,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
   /* `normal` so the real `\n` separators between `.uatu-cl` blocks collapse;
      each line restores `pre` for its own content below. */
   white-space: normal;
-  display: block;
-  padding: 0;
+  padding: 0.8rem 0;
 }
 
 .preview pre.has-line-numbers .uatu-cl {
@@ -4795,10 +4953,10 @@ html[data-ui-mode="touch"] .tree-empty-action {
     linear-gradient(
       to right,
       light-dark(rgba(208, 215, 222, 0.18), rgba(110, 118, 129, 0.18)) 0,
-      light-dark(rgba(208, 215, 222, 0.18), rgba(110, 118, 129, 0.18)) calc(var(--uatu-ln-width, 3.5rem) - 0.7rem),
-      var(--border-soft) calc(var(--uatu-ln-width, 3.5rem) - 0.7rem),
-      var(--border-soft) calc(var(--uatu-ln-width, 3.5rem) - 0.7rem + 1px),
-      transparent calc(var(--uatu-ln-width, 3.5rem) - 0.7rem + 1px)
+      light-dark(rgba(208, 215, 222, 0.18), rgba(110, 118, 129, 0.18)) calc(var(--uatu-ln-width, 3.5rem) - var(--uatu-ln-gap, 1.4rem) / 2),
+      var(--border-soft) calc(var(--uatu-ln-width, 3.5rem) - var(--uatu-ln-gap, 1.4rem) / 2),
+      var(--border-soft) calc(var(--uatu-ln-width, 3.5rem) - var(--uatu-ln-gap, 1.4rem) / 2 + 1px),
+      transparent calc(var(--uatu-ln-width, 3.5rem) - var(--uatu-ln-gap, 1.4rem) / 2 + 1px)
     );
 }
 
@@ -4808,13 +4966,13 @@ html[data-ui-mode="touch"] .tree-empty-action {
      opportunity after itself, so in wrap mode a line opening with one long
      unbroken token (minified JS, a URL, base64) broke there and started its
      code a row below its number. A float takes no part in line breaking.
-     Its margin box is zero wide (-W + (W - 1.05rem) + 1.05rem), so the code
+     Its margin box is zero wide (-W + (W - 3/4 gap) + 3/4 gap), so the code
      starts at the padding edge and every wrapped row starts at that edge too;
      the number sits on the line's first row. */
   float: left;
   margin-left: calc(-1 * var(--uatu-ln-width, 3.5rem));
-  margin-right: 1.05rem;
-  width: calc(var(--uatu-ln-width, 3.5rem) - 1.05rem);
+  margin-right: calc(var(--uatu-ln-gap, 1.4rem) * 0.75);
+  width: calc(var(--uatu-ln-width, 3.5rem) - var(--uatu-ln-gap, 1.4rem) * 0.75);
   white-space: nowrap;
   text-align: right;
   user-select: none;
@@ -4825,7 +4983,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 /* Wrap mode: long source lines soft-wrap instead of scrolling. The number
    stays pinned to the top of its (now multi-row) line — truthful to the
    code, VSCode-style. */
-.preview pre.uatu-source-pre.is-wrapped {
+.preview pre.uatu-source-pre.is-wrapped > code {
   overflow-x: hidden;
 }
 
@@ -4875,14 +5033,30 @@ html[data-ui-mode="touch"] .tree-empty-action {
   border-color: var(--danger);
 }
 
-/* Without hover the button always shows, so preview code starts below it. */
+/* Without hover the button always shows, so preview code keeps clear of it. */
 @media (hover: none) {
   .code-copy {
     opacity: 1;
   }
 
-  .preview pre:has(> .code-copy) {
-    padding-top: 2.75rem;
+  /* Code that leaves room for the button stays beside it; wider code starts
+     below it. That is what a float does to a box of its own, as a scroller is. */
+  .preview pre:not(.has-line-numbers):has(> .code-copy)::before {
+    content: "";
+    float: right;
+    width: 3.6rem;
+    height: 1.4rem;
+  }
+
+  .preview pre:not(.has-line-numbers):has(> .code-copy) > code {
+    width: max-content;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* A numbered line must stay beside its number. */
+  .preview pre.has-line-numbers:has(> .code-copy) > code {
+    padding-top: 2.4rem;
   }
 
   .preview .code-copy::after {
@@ -5867,18 +6041,22 @@ html[data-ui-mode="touch"] .tree-empty-action {
     --preview-scroll-inset: 11.5rem;
   }
 
-  .preview-shell {
-    padding: 0 1rem 1rem;
-  }
+}
 
-  .preview-header {
-    padding: 0.85rem 1rem;
-    margin: 0 -1rem;
-  }
+/* Up to 900px of pane, whatever the window (shell/preview-header-width.ts):
+   less room around the card and inside it. */
+:where([data-pane="medium"]).preview-shell {
+  padding: 0 1rem 1rem;
+}
 
-  .preview {
-    padding: 15px;
-  }
+:where(.preview-shell[data-pane="medium"]) .preview-header {
+  --preview-header-pad: 0.85rem;
+  padding: 0.85rem 1rem;
+  margin: 0 -1rem;
+}
+
+:where(.preview-shell[data-pane="medium"]) .preview {
+  padding: 1.25rem;
 }
 
 /* Sidebar row holding the Follow switch. Mirrors the terminal row's
@@ -5926,9 +6104,15 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 .view-segment.is-active,
 .wrap-control .view-segment[aria-pressed="true"] {
-  background: var(--surface-raised);
+  background: var(--segment-active-bg);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
+  box-shadow: var(--segment-active-shadow);
+}
+
+/* Both views of a split are on screen: marked, but neither is the choice. */
+.view-segment.is-shown {
+  color: var(--text-strong);
+  background: light-dark(rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.09));
 }
 
 /* The view chooser's active segment is non-interactive (it's already
@@ -6009,6 +6193,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 /* Collapse the group entirely when both icons are hidden so it leaves no gap
    in the toolbar (mirrors the .preview-toolbar empty-collapse rule). */
+.preview-action-bar[hidden],
 .preview-action-bar:not(:has(> *:not([hidden]))) {
   display: none;
 }
@@ -6480,6 +6665,17 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   border: 1px solid var(--border-soft);
 }
 
+/* What the two split choices put side by side, said between them and Single. */
+.uatu-layout-toolbar-caption {
+  align-self: center;
+  margin-left: 0.4rem;
+  padding: 0 0.25rem 0 0.65rem;
+  border-left: 1px solid var(--border-medium);
+  color: var(--text-subtle);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+
 .uatu-diff-toolbar[hidden],
 .uatu-layout-toolbar-segment[hidden] {
   display: none;
@@ -6510,9 +6706,9 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
 
 .uatu-diff-toolbar-segment.is-active,
 .uatu-layout-toolbar-segment.is-active {
-  background: var(--surface-raised);
+  background: var(--segment-active-bg);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgba(36, 41, 47, 0.08);
+  box-shadow: var(--segment-active-shadow);
   cursor: default;
 }
 
@@ -6544,10 +6740,20 @@ html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-
 }
 .preview-shell > .uatu-layout-toolbar {
   align-self: flex-start;
-  /* Top offset clears the pinned preview-header's blurred fade edge;
+  /* Top offset sets it apart from the pinned preview header;
      bottom margin stays tight so the toolbar visually attaches to the
      preview card it controls. */
   margin: 1rem 0 0.25rem;
+  /* Enlarged text: the choices take a second row, whole. */
+  flex-wrap: wrap;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+/* A diff is rows edge to edge, with its own gutter: the card needs no page
+   margin around it, and gives the code that room. */
+.preview-shell:not([data-pane="narrow"]) .preview:has(> .uatu-diff-host) {
+  padding: 0.75rem;
 }
 
 .uatu-diff-body {
@@ -6575,7 +6781,7 @@ html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-
   margin: 0;
 }
 
-.uatu-diff-show-document {
+:is(.uatu-diff-show-document, .new-workspace-actions button) {
   min-height: 32px;
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--border-medium);
@@ -6588,16 +6794,16 @@ html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-
   cursor: pointer;
 }
 
-.uatu-diff-show-document:hover {
+:is(.uatu-diff-show-document, .new-workspace-actions button):hover {
   border-color: var(--accent);
 }
 
-.uatu-diff-show-document:focus-visible {
+:is(.uatu-diff-show-document, .new-workspace-actions button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-html[data-ui-mode="touch"] .uatu-diff-show-document {
+html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions button) {
   min-height: 44px;
 }
 
@@ -6802,18 +7008,16 @@ html[data-ui-mode="touch"] .uatu-diff-show-document {
 /* Preview header: below this width one flex row cannot hold the heading and
    the toolbar (the toolbar is flex-shrink: 0 by design — its segmented
    labels ARE the control), so the header becomes a column with the toolbar
-   wrapping on its own row. Width-only on purpose: a narrow desktop window
-   crams identically. Sticky positioning and the blur fade are untouched. */
-@media (max-width: 640px) {
-  .preview-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.6rem;
-  }
+   wrapping on its own row. The pane's width decides, not the window's or the
+   pointer. Sticky positioning is untouched. */
+:where(.preview-shell[data-pane="narrow"]) .preview-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
 
-  .preview-toolbar {
-    flex-wrap: wrap;
-  }
+:where(.preview-shell[data-pane="narrow"]) .preview-toolbar {
+  flex-wrap: wrap;
 }
 
 /* Desktop chat panel (chat-side-panel change): Preview and Chat are
@@ -10555,6 +10759,8 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
 }
 
 html[data-ui-mode="touch"] .preview-shell {
+  --preview-surface: light-dark(#fbfcfd, #0d1117);
+  background: var(--preview-surface);
   overflow: visible;
   height: auto;
 }
@@ -10927,9 +11133,9 @@ html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar {
    And the desktop 9rem is not the right number here. The preview header wraps
    on narrow viewports: measured at 145.06px at 320-430px wide against 111.47px
    on a 1280px desktop. Desktop's 144px reservation clears its 111px header by
-   ~32px (the 28px blur falloff plus breathing room); 11.5rem = 184px gives the
+   ~32px of breathing room; 11.5rem = 184px gives the
    same clearance over the 145px worst case. Too small lands the target under
-   the frosted header — the bug — while too large only lands it slightly lower,
+   the header — the bug — while too large only lands it slightly lower,
    so the error is taken in the safe direction. */
 html[data-ui-mode="touch"] {
   --preview-scroll-inset: 11.5rem;
@@ -13477,7 +13683,7 @@ html[data-media-player][data-ui-mode="desktop"] .app-shell {
   padding-bottom: 0;
 }
 
-/* Diffs where horizontal space is scarce (touch mode, phone widths): a
+/* Diffs where horizontal space is scarce (touch mode, a narrow pane): a
    compact line-number column, as wide as its digits, in a smaller font with
    less padding, and a slimmer change bar. diff-view.ts reads these inside
    Pierre's shadow root; --diffs-min-number-column-width is Pierre's own. */
@@ -13488,37 +13694,28 @@ html[data-ui-mode="touch"] diffs-container {
   --uatu-diff-number-size: 0.7rem;
   --uatu-diff-number-pad-start: 0.7ch;
   --uatu-diff-number-pad-end: 0.5ch;
+  --uatu-diff-number-gap: 0.9ch;
   --uatu-diff-line-pad: 0.6ch;
   --uatu-diff-bar-width: 2px;
   --diffs-min-number-column-width: 1ch;
 }
-@media (max-width: 640px) {
-  diffs-container {
-    --uatu-diff-number-size: 0.7rem;
-    --uatu-diff-number-pad-start: 0.7ch;
-    --uatu-diff-number-pad-end: 0.5ch;
-    --uatu-diff-line-pad: 0.6ch;
-    --uatu-diff-bar-width: 2px;
-    --diffs-min-number-column-width: 1ch;
-  }
+:where(.preview-shell[data-pane="narrow"]) diffs-container {
+  --uatu-diff-number-size: 0.7rem;
+  --uatu-diff-number-pad-start: 0.7ch;
+  --uatu-diff-number-pad-end: 0.5ch;
+  --uatu-diff-number-gap: 0.9ch;
+  --uatu-diff-line-pad: 0.6ch;
+  --uatu-diff-bar-width: 2px;
+  --diffs-min-number-column-width: 1ch;
 }
 
-/* Phone-width previews (every kind: documents, source, diffs).
-   Horizontal space is the scarce resource: no card around the content, and
-   an opaque sticky header that content never shows through. */
-@media (max-width: 640px) {
-  .preview-shell { padding: 0 0.75rem 1rem; }
-  .preview-header { padding: 0.7rem 0.75rem 0.6rem; margin: 0 -0.75rem; border-bottom: 1px solid var(--border-soft); }
-  .preview-header::before {
-    bottom: 0;
-    background: light-dark(#fbfcfd, #0d1117);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .preview { margin-top: 0.75rem; padding: 0; border: 0; border-radius: 0; background: none; }
-}
+/* Previews of phone width (every kind: documents, source, diffs), on a phone,
+   in a split pane, or beside the sidebar, Chat or a docked terminal in a wide
+   window. Horizontal space is the scarce resource: no card around the content,
+   and tighter gutters. */
+:where([data-pane="narrow"]).preview-shell { padding: 0 0.75rem 1rem; --uatu-ln-gap: 0.9rem; }
+:where(.preview-shell[data-pane="narrow"]) .preview-header { --preview-header-pad: 0.7rem; padding: 0.7rem 0.75rem 0.6rem; margin: 0 -0.75rem; }
+:where(.preview-shell[data-pane="narrow"]) .preview { margin-top: 0.75rem; padding: 0; border: 0; border-radius: 0; background: none; }
 
 /* A desktop-layout window narrowed to phone width with a preview open
    (shell/narrow-layout-offer.ts): one small bar at the bottom, offering
@@ -13773,29 +13970,6 @@ html[data-ui-mode="touch"]:is([data-split="side"], [data-split="stacked"]) .prev
 html[data-ui-mode="touch"]:is([data-split="side"], [data-split="stacked"]) #preview-find-slot {
   top: var(--status-corner-height);
 }
-
-/* A pane of phone width lays Preview out as a phone does: the header's
-   toolbar on its own row, no card around the content. The same rules as the
-   two `max-width: 640px` blocks above, keyed on the pane and not the window. */
-html[data-split-preview="narrow"] .preview-shell { padding: 0 0.75rem 1rem; }
-html[data-split-preview="narrow"] .preview-header {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.6rem;
-  padding: 0.7rem 0.75rem 0.6rem;
-  margin: 0 -0.75rem;
-  border-bottom: 1px solid var(--border-soft);
-}
-html[data-split-preview="narrow"] .preview-toolbar { flex-wrap: wrap; }
-html[data-split-preview="narrow"] .preview-header::before {
-  bottom: 0;
-  background: light-dark(#fbfcfd, #0d1117);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-html[data-split-preview="narrow"] .preview { margin-top: 0.75rem; padding: 0; border: 0; border-radius: 0; background: none; }
 
 /* The outline hangs off the main stack, beside the pane, so it has to be
    lifted over it. The pane is its own stacking context and holds the find

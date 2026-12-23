@@ -8,6 +8,7 @@
 import type { SupportedLanguages } from "@pierre/diffs";
 import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
 import type { DiffStyle, FileFacts } from "../shared/types";
+import { decorateDiffRows, DIFF_ROWS_CSS } from "./diff-rows";
 
 // The server's diff route attaches `fileFacts` on top of the diff variants
 // so a diff-first load can populate the facts strip without a separate
@@ -259,7 +260,6 @@ const COMPACT_NUMBERS_CSS = `
   padding-right: var(--uatu-diff-number-pad-end, 1ch);
 }
 [data-column-number] { font-size: var(--uatu-diff-number-size, inherit); }
-[data-line] { padding-inline: var(--uatu-diff-line-pad, 1ch); }
 [data-indicators=bars] [data-line-type][data-column-number]::before { width: var(--uatu-diff-bar-width, 4px); }
 [data-separator=line-info], [data-separator=line-info-basic], [data-separator=metadata] { height: var(--uatu-diff-separator-height, 32px); }`;
 
@@ -297,7 +297,7 @@ async function renderWithPierre(
     const newName = filenameFromPatch(payload.patch, "+++") ?? "file";
     const oldName = payload.oldPath ?? filenameFromPatch(payload.patch, "---") ?? newName;
     const diff = new pierre.FileDiff({
-      unsafeCSS: COMPACT_NUMBERS_CSS + ROW_COLORS_CSS + HEADER_COUNTS_CSS,
+      unsafeCSS: COMPACT_NUMBERS_CSS + DIFF_ROWS_CSS + ROW_COLORS_CSS + HEADER_COUNTS_CSS,
       // The preview header names the file and counts its lines. Pierre's own
       // header adds something only for a rename: the old name.
       disableFileHeader: oldName === newName || newName === "file",
@@ -312,6 +312,9 @@ async function renderWithPierre(
       // per-line line numbers correct in both modes.
       overflow: wrap ? "wrap" : "scroll",
       lineDiffType: "word-alt",
+      onPostRender: (container, _diff, phase) => {
+        if (phase !== "unmount") decorateDiffRows(container);
+      },
       // Leave `expandUnchanged` unset (default false). The flag means
       // "show ALL unchanged regions pre-expanded", which would dump the
       // whole file into the diff view. With it off, the diff opens

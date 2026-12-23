@@ -102,6 +102,28 @@ function syncConnectionDisplay() {
   // and stops showing its tooltip, and the state is still worth reading
   // while the connection is healthy.
   connectionStateElement.setAttribute("aria-disabled", state === "live" ? "true" : "false");
+  syncPreviewStale(state === "reconnecting" || state === "stopped");
+}
+
+// The preview keeps showing the file while nothing can say whether it has
+// changed since. It says so once a gap is no longer the blink of a waking tab.
+const PREVIEW_STALE_AFTER_MS = 2_000;
+let previewStaleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function syncPreviewStale(cutOff: boolean) {
+  const element = document.querySelector<HTMLElement>("#preview-stale");
+  if (!element) return;
+  if (!cutOff) {
+    if (previewStaleTimer !== null) clearTimeout(previewStaleTimer);
+    previewStaleTimer = null;
+    element.textContent = "";
+    element.title = "";
+    return;
+  }
+  previewStaleTimer ??= setTimeout(() => {
+    element.textContent = "May be out of date";
+    element.title = "Not connected to the workspace: changes made since are not shown yet";
+  }, PREVIEW_STALE_AFTER_MS);
 }
 
 // The shell's half of the manual recovery. The Chat surface offers the same

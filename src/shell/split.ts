@@ -4,7 +4,6 @@
 //
 //   data-split="off" | "side" | "stacked"   what shows now
 //   data-split-roomy="side" | "stacked"     the viewport has room (absent otherwise)
-//   data-split-preview="narrow"             Preview's pane is phone-width (absent otherwise)
 //   --split-divider                         the line between the panes, px
 //   --split-primary-right                   side: from the divider to the right edge
 //   --split-primary-top                     stacked: where the lower pane starts, past a fold's hinge
@@ -312,8 +311,18 @@ export function keepReading(change: () => void): void {
   const kept = preview && root.scrollTop > 0 ? findReading(preview, root) : null;
   change();
   if (!kept?.block.isConnected) return;
-  const moved = kept.block.getBoundingClientRect().top - readingLine(root) - kept.offset;
-  if (Math.abs(moved) >= 1) root.scrollTop += moved;
+  scrollToReading(root, kept);
+}
+
+/** Scroll the block to where it was from the reading line. A stacked header is
+ *  shorter once scrolled, which moves the line, so a move from the top of the
+ *  document is measured again. */
+function scrollToReading(root: HTMLElement, { block, offset }: ReadingPosition): void {
+  for (let pass = 0; pass < 2; pass += 1) {
+    const moved = block.getBoundingClientRect().top - readingLine(root) - offset;
+    if (Math.abs(moved) < 1) return;
+    root.scrollTop += moved;
+  }
 }
 
 /** Put the noted block back where it was, in whichever element scrolls Preview now. */
@@ -332,7 +341,7 @@ function restoreReading(): void {
   if (!reading.block.isConnected) return;
   // The header's height follows its width, which the move may have changed.
   syncPreviewHeaderWidth();
-  root.scrollTop += reading.block.getBoundingClientRect().top - readingLine(root) - reading.offset;
+  scrollToReading(root, reading);
 }
 
 function onPreviewScroll(event: Event): void {
@@ -357,9 +366,6 @@ function onPreviewScroll(event: Event): void {
 
 // --- Writing the layout ------------------------------------------------------
 
-/** Under this width Preview lays out as it does on a phone: styles.css has the same number as a media query. */
-const NARROW_PREVIEW = 640;
-
 function describe(layout: SplitLayout, viewport: { width: number; height: number }, windowHeight: number, visualTop: number, typing: boolean): { attributes: Record<string, string | null>; properties: Record<string, string | null> } {
   const px = (value: number) => `${Math.round(value * 100) / 100}px`;
   const split = layout.arrangement !== "off" && layout.preview && layout.divider;
@@ -371,8 +377,6 @@ function describe(layout: SplitLayout, viewport: { width: number; height: number
     attributes: {
       "data-split": layout.arrangement,
       "data-split-roomy": layout.roomy,
-      // Preview's header and card follow the pane's width, not the window's.
-      "data-split-preview": split && layout.preview!.width <= NARROW_PREVIEW ? "narrow" : null,
       "data-split-primary": split && layout.primaryHidden ? "hidden" : null,
     },
     properties: {

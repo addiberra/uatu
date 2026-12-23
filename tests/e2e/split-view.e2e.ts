@@ -675,7 +675,7 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await page.locator("#touch-tab-chat").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "side");
     // Half the window is a pane of phone width: the header is two rows tall.
-    await expect(page.locator("html")).toHaveAttribute("data-split-preview", "narrow");
+    await expect(page.locator(".preview-shell")).toHaveAttribute("data-pane", "narrow");
     /** Every control of the bar that is covered by something outside the bar, at its centre. */
     const covered = () => page.locator(".find-bar-inner").evaluate(inner => Array.from(inner.querySelectorAll<HTMLElement>("#find-query, button"))
       .filter(control => control.getClientRects().length > 0 && getComputedStyle(control).visibility === "visible")

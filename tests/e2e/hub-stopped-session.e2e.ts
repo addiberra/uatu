@@ -72,7 +72,7 @@ async function openTab(context: BrowserContext, workspace: HubE2EWorkspace): Pro
   const page = await context.newPage();
   await page.goto(workspace.sessionUrl);
   await expect(indicatorLabel(page)).toHaveText("Connected");
-  await expect(page.locator("#preview-path")).not.toHaveText("Waiting for viewable files");
+  await expect(page.locator("#preview-path")).not.toHaveText("Waiting for the file list");
   return page;
 }
 

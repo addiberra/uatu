@@ -21,7 +21,7 @@ import {
 } from "./header";
 import { syncFileFactsStrip } from "./file-facts-strip";
 import { mountLayoutToolbar, sideBySideFits, syncLayoutChooser } from "./layout";
-import { documentDiffCache, type RenderedDocument } from "./mount";
+import { documentDiffCache, documentViewCache, type RenderedDocument } from "./mount";
 import { refreshOutline } from "./outline";
 import { setReloadNotice } from "./presented-render";
 import { extensionToLanguage, showDocumentInsteadOfDiff, syncViewToggle } from "./view-mode";
@@ -211,7 +211,9 @@ export async function renderDiffIntoPreview(
   setPreviewMode({ kind: "document" });
 
   if (doc) {
-    setFileHeading(doc.name, doc.relativePath);
+    // The title the other views show, once one of them has loaded.
+    const seen = documentViewCache.get(documentId);
+    setFileHeading((seen?.rendered ?? seen?.source)?.title ?? doc.name, doc.relativePath);
     setPreviewBase(doc.relativePath);
   }
   if (doc && doc.kind !== "binary") {

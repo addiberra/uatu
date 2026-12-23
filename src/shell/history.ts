@@ -12,7 +12,7 @@ import { carryNotificationTarget } from "../chat/notification-navigation";
 import { findDocumentById, findDocumentByRelativePath } from "./storage";
 import { loadDocument } from "../preview/mount";
 import { restoreDocumentScroll } from "../preview/scroll-memory";
-import { renderEmptyPreview } from "../preview/empty";
+import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setFollowEnabled, syncFollowToggle } from "./follow";
 import { defaultDocumentId, isPreviewableFile } from "../shared/types";
@@ -194,7 +194,7 @@ export function attachPopstateHandler() {
       clearDocumentSelection();
       setPreviewMode({ kind: "empty" });
       renderSidebar();
-      renderEmptyPreview("No document selected", "Waiting for viewable files");
+      renderNoDocumentPreview();
       return;
     }
     resumeDocumentSelection();
@@ -212,7 +212,7 @@ export function attachPopstateHandler() {
         setSelectedId(null);
         setPreviewMode({ kind: "empty" });
         renderSidebar();
-        renderEmptyPreview("No document selected", "Waiting for viewable files");
+        renderNoDocumentPreview();
       }
       return;
     }

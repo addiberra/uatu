@@ -658,9 +658,8 @@ async function switchDuringOutage(page: Page, failures: () => number, change: ()
 }
 
 test("Layout and view switches while a split reload fails keep the split on screen", async ({ page }) => {
-  // The kept split shows both views, so switching orientation, switching
-  // Rendered and Source inside it, or choosing Single still has the document
-  // on screen. Only a reload with nothing of the document showing blanks it
+  // The kept split shows both views, so switching orientation, or leaving it
+  // for Source alone, still has the document on screen. Only a reload with nothing of the document showing blanks it
   // (#697, #468).
   let failing = false;
   let failures = 0;
@@ -689,8 +688,6 @@ test("Layout and view switches while a split reload fails keep the split on scre
   await switchDuringOutage(page, () => failures, () => page.locator(".uatu-layout-toolbar [data-layout-value='split-v']").click());
   await expectSplitKept();
   await switchDuringOutage(page, () => failures, () => page.locator("#view-source").click());
-  await expectSplitKept();
-  await switchDuringOutage(page, () => failures, () => page.locator(".uatu-layout-toolbar [data-layout-value='single']").click());
   await expectSplitKept();
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='single']")).toHaveAttribute("aria-checked", "true");
 

@@ -28,6 +28,18 @@ if (!changeOverviewElementMaybe) {
 
 const changeOverviewElement: HTMLDivElement = changeOverviewElementMaybe;
 
+// The freshness of what the pane shows stands in its header, whose height it
+// cannot change. Data being read again is no news until it takes a while: the
+// server says "stale" only then (server/repository-refresh.ts).
+function syncOverviewStatus(shown: boolean): void {
+  const element = document.querySelector<HTMLElement>("#change-overview-status");
+  if (!element) return;
+  const status = shown ? appState.repositoryFreshness.status : "ready";
+  const text = status === "error" ? "Refresh failed" : status === "ready" ? "" : "Refreshing…";
+  if (element.textContent !== text) element.textContent = text;
+  element.title = status === "error" ? "The repository could not be read again. The last data is shown." : "";
+}
+
 // The compare-target toggle is session-global, so it renders once above the
 // per-repository sections. Returns "" when no repository can be compared
 // (non-git session) — there is nothing to switch between.
@@ -84,12 +96,10 @@ function renderRepositoryName(repository: RepositorySnapshot): string {
 
 export function renderChangeOverview() {
   const freshness = appState.repositoryFreshness;
-  const pending = freshness.status !== "ready" ? `<div class="pane-empty" role="status">${escapeHtml(
-    freshness.status === "error" ? "Repository refresh failed; showing the last available data."
-      : freshness.status === "stale" ? "Refreshing repository data…" : "Loading repository data…",
-  )}</div>` : "";
+  syncOverviewStatus(appState.repositories.length > 0);
   if (appState.repositories.length === 0) {
-    changeOverviewElement.innerHTML = pending || `<div class="pane-empty">Repository data is unavailable.</div>`;
+    changeOverviewElement.innerHTML = `<div class="pane-empty">${freshness.status === "pending" || freshness.status === "stale"
+      ? "Loading repository data…" : "Repository data is unavailable."}</div>`;
     return;
   }
 
@@ -140,7 +150,7 @@ export function renderChangeOverview() {
     })
     .join("");
 
-  changeOverviewElement.innerHTML = pending + renderCompareTargetControl() + sections;
+  changeOverviewElement.innerHTML = renderCompareTargetControl() + sections;
 }
 
 export function filterMembershipHasAnyPath(filter: FilesPaneFilterMembership): boolean {
