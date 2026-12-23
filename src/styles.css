@@ -3872,6 +3872,11 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   display: none;
 }
 
+/* Beside the sidebar rail in a 320px window not even these fit on a line. */
+.preview-header[data-width="tight"] .file-facts-strip:not([hidden]) {
+  flex-wrap: wrap;
+}
+
 /* Follow toggle switch — the only behavioral toggle in the single-mode
    app. Full-width sibling of `.terminal-toggle-button`: label on the
    left, sliding track+thumb pinned to the right. Visual treatment

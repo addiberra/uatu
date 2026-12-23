@@ -5224,7 +5224,9 @@ export function initChat(api = new ChatApiClient()): void {
     typingEndedIn = input;
     syncEditingFocus();
   };
-  for (const resumed of ["input", "pointerdown"]) input.addEventListener(resumed, () => {
+  // The tap counts once it is over: hiding the tab bar on the press would move
+  // the field from under the finger, and the tap would land beside it.
+  for (const resumed of ["input", "click"]) input.addEventListener(resumed, () => {
     if (!typingEndedIn) return;
     typingEndedIn = null;
     syncEditingFocus();

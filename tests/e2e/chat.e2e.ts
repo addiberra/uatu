@@ -563,7 +563,7 @@ test.describe("desktop OpenCode chat", () => {
       timeline.scrollTop += element.getBoundingClientRect().top - timeline.getBoundingClientRect().top - 4;
     });
     expect(await clearOfBand("message:yesterday-20")).toBeLessThan(0);
-    await timeline.click({ position: { x: 5, y: 200 } });
+    await timeline.click({ position: { x: 14, y: 200 } });
     await page.keyboard.press("ControlOrMeta+f");
     await page.locator("#find-query").fill("yesterday message 20 ");
     await expect(page.locator("#find-status")).toHaveText("1 of 1");
