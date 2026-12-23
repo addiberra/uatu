@@ -600,9 +600,11 @@ function setActiveLink(element: Element): void {
   }
   for (const child of Array.from(listElement.children)) {
     child.classList.remove("is-active");
+    child.removeAttribute("aria-current");
   }
   const active = linkForElement(element);
   active?.classList.add("is-active");
+  active?.setAttribute("aria-current", "location");
 }
 
 // Filter visible entries by case-insensitive substring. Filtering only toggles

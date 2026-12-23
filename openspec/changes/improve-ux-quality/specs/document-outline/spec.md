@@ -148,3 +148,38 @@ shell.
 - **WHEN** the user taps an outline entry in touch mode
 - **THEN** the heading is scrolled into view and is fully visible below the
   sticky preview header rather than hidden underneath it
+
+### Requirement: Outline highlights the active heading on scroll
+
+The outline SHALL highlight the entry for the heading scrolled into view, follow the reader's scrolling, and mark that entry alone with `aria-current="location"`. The tracking SHALL observe the scroll container that is active for the current layout and UI mode, through the event target that emits its scroll events (the document, for the viewport scroller), and SHALL be rebuilt when the document remounts, the layout changes, or the UI mode changes.
+
+#### Scenario: Active heading updates while scrolling (single layout)
+- **WHEN** the user scrolls the preview in single layout
+- **THEN** the outline entry for the heading currently in view is highlighted
+  and updates as scrolling continues
+
+#### Scenario: Active heading updates while scrolling in touch mode
+- **WHEN** the user scrolls a document in touch mode with the outline open
+- **THEN** the outline entry for the heading currently in view is highlighted
+  and updates as scrolling continues
+
+#### Scenario: Active heading tracking survives a layout change
+- **WHEN** the user switches between single and split layout with the outline
+  open
+- **THEN** active-heading highlighting continues to work against the newly
+  active scroll container
+
+#### Scenario: Active heading tracking survives a UI-mode switch
+- **WHEN** the user switches between touch and desktop mode with the outline
+  open
+- **THEN** active-heading highlighting continues to work against the newly
+  active scroll container
+
+#### Scenario: Active heading tracking survives a document remount
+- **WHEN** the rendered document is replaced (e.g. a watched file changes)
+- **THEN** the outline is rebuilt from the new content and active-heading
+  highlighting continues to work
+
+#### Scenario: A screen reader finds the current section
+- **WHEN** the reader scrolls or jumps from one section to another with the outline open
+- **THEN** exactly one entry has `aria-current="location"`, the one for the section in view

@@ -106,6 +106,8 @@ test("clicking an entry scrolls to the heading and marks it active", async ({ pa
   // active instead of settling on the heading before it.
   await expect(tablesLink).toHaveClass(/is-active/);
   await expect(page.locator(".uatu-outline-link.is-active")).toHaveCount(1);
+  await expect(tablesLink).toHaveAttribute("aria-current", "location");
+  await expect(page.locator(".uatu-outline-link[aria-current]")).toHaveCount(1);
 });
 
 test("scroll-spy highlights the heading scrolled into view", async ({ page }) => {
