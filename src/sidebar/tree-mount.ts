@@ -6,6 +6,7 @@ import { TreeView } from "./tree-view";
 import { auditionFromFiles } from "./media-browsing";
 import { clearFilesQuery } from "./files-filter";
 import { listIgnoredFolder } from "./folder-listing";
+import { presentationSessionStorage } from "../shell/presentation-storage";
 import { uiMode } from "../shell/ui-mode";
 
 const treeElementMaybe = document.querySelector<HTMLDivElement>("#tree");
@@ -32,6 +33,28 @@ export function syncTreeRowHeight(): void {
 // teardowns when the watched roots become empty don't leak a hidden instance.
 let treeView: TreeView | null = null;
 
+// Which folders were open, kept for this workspace's page session: another
+// workspace is another page, and coming back shows them open again.
+const OPEN_FOLDERS_KEY = "uatu:open-folders";
+
+function rememberedOpenFolders(): string[] {
+  try {
+    const value: unknown = JSON.parse(presentationSessionStorage()?.getItem(OPEN_FOLDERS_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter(path => typeof path === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  if (treeView === null) return;
+  try {
+    presentationSessionStorage()?.setItem(OPEN_FOLDERS_KEY, JSON.stringify(treeView.openFolders()));
+  } catch {
+    // Storage full or refused: the folders are only not remembered.
+  }
+});
+
 export function ensureTreeView(): TreeView {
   if (treeView === null) {
     treeView = new TreeView({
@@ -47,6 +70,7 @@ export function ensureTreeView(): TreeView {
       onListFolder: listIgnoredFolder,
       onClearQuery: clearFilesQuery,
       rowHeight: rowHeight(),
+      openFolders: rememberedOpenFolders(),
     });
   }
   return treeView;

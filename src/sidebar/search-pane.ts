@@ -17,16 +17,20 @@ import {
   displayLine,
   hitIdentity,
   mergeResult,
+  parseRememberedSearch,
   replaceResultsMarkup,
   shouldDispatch,
   type SearchSummaryState,
+  type SearchToggles,
 } from "./search-model";
 import { setSidebarCollapsed } from "../shell/sidebar-visibility";
 import { revealFilesSurface } from "../shell/tab-bar";
 import { attachOverflowCue, syncOverflowCue } from "../shared/overflow-cue";
 import { detectIsMac } from "../terminal/clipboard";
-import { revealPane, schedulePaneHeightNormalization, syncPaneDom } from "./panes";
+import { paneCollapsed, revealPane, schedulePaneHeightNormalization, syncPaneDom } from "./panes";
 import { openSearchResult } from "./search-open";
+import { clearExternalMatch } from "../find/reveal";
+import { presentationSessionStorage } from "../shell/presentation-storage";
 import { isDocumentVisible } from "../shared/file-visibility";
 
 const queryInputMaybe = document.querySelector<HTMLInputElement>("#search-query");
@@ -64,9 +68,7 @@ const regexToggle: HTMLButtonElement = regexToggleMaybe;
 // and reads files, so the cost of a wasted keystroke is much higher.
 const SEARCH_DEBOUNCE_MS = 250;
 
-type Toggles = { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
-
-let toggles: Toggles = { caseSensitive: false, wholeWord: false, regex: false };
+let toggles: SearchToggles = { caseSensitive: false, wholeWord: false, regex: false };
 let results: SearchFileResult[] = [];
 let running = false;
 let truncated = false;
@@ -167,9 +169,12 @@ async function runSearch(): Promise<void> {
   resultsUnscopedFingerprint = appState.unscopedFingerprint;
   resultsOwnership = currentOwnership();
   observedShowIgnored = appState.showIgnored;
+  restoredSweepOwed = false;
+  rememberSearch();
 
   if (!shouldDispatch(query)) {
     running = false;
+    clearExternalMatch();
     render();
     return;
   }
@@ -377,6 +382,42 @@ function syncCompact(state: SearchSummaryState): void {
 // however often the list is rendered again.
 let openedHit: string | null = null;
 
+// What was searched for is kept for this workspace's page session, so that
+// coming back from another workspace shows it again. The question only: the
+// results are searched for anew, and no file's text is stored.
+const SEARCH_KEY = "uatu:search";
+let restoredSweepOwed = false;
+
+function rememberSearch(): void {
+  try {
+    if (!queryInput.value) presentationSessionStorage()?.removeItem(SEARCH_KEY);
+    else presentationSessionStorage()?.setItem(SEARCH_KEY, JSON.stringify({ query: queryInput.value, toggles, allRoots: searchAllRoots, openedHit }));
+  } catch {
+    // Storage full or refused: the search is only not remembered.
+  }
+}
+
+function restoreSearch(): void {
+  const kept = parseRememberedSearch(presentationSessionStorage()?.getItem(SEARCH_KEY) ?? null);
+  if (!kept) return;
+  queryInput.value = kept.query;
+  toggles = kept.toggles;
+  searchAllRoots = kept.allRoots;
+  openedHit = kept.openedHit;
+  restoredSweepOwed = true;
+}
+
+// Once the index is complete and the pane is on screen.
+function runRestoredSweep(): void {
+  if (!restoredSweepOwed || appState.discovery.status !== "ready" || !documentIndexKnown()
+    || !appState.panes.search.visible || paneCollapsed("search")) return;
+  void runSearch();
+}
+
+function documentIndexKnown(): boolean {
+  return documentIndex.epoch !== null || appState.roots.length > 0;
+}
+
 function syncOpenedHit(): void {
   for (const hit of resultsElement.querySelectorAll(".search-hit")) {
     hit.setAttribute("aria-selected", String(hitIdentity(hit) === openedHit));
@@ -450,7 +491,7 @@ function rootLabelFor(rootId: string): string {
   return root?.label ?? rootId.split("/").filter(Boolean).pop() ?? rootId;
 }
 
-function toggleOption(key: keyof Toggles): void {
+function toggleOption(key: keyof SearchToggles): void {
   toggles = { ...toggles, [key]: !toggles[key] };
   void runSearch();
   queryInput.focus();
@@ -496,6 +537,7 @@ export function syncSearchScope(): void {
 // The sidebar calls this during presentation changes; the shell can also call
 // it immediately after assigning showIgnored, before any asynchronous refresh.
 export function reconcileSearchVisibility(): void {
+  runRestoredSweep();
   const preferenceChanged = observedShowIgnored !== appState.showIgnored;
   observedShowIgnored = appState.showIgnored;
   const corpusChanged = resultsOwnership !== null && !ownsCurrentCorpus();
@@ -628,6 +670,19 @@ export function initSearchPane(): void {
     opener.addEventListener("click", () => openSearchPane());
   }
   queryInput.addEventListener("input", scheduleSearch);
+  document.querySelector("#search-clear")!.addEventListener("click", () => {
+    inFlight?.abort();
+    if (debounceHandle !== null) window.clearTimeout(debounceHandle);
+    debounceHandle = null;
+    queryInput.value = "";
+    openedHit = null;
+    void runSearch();
+    queryInput.focus();
+  });
+  // Hidden, the pane no longer explains the mark it left in the Preview.
+  const pane = queryInput.closest<HTMLElement>("[data-pane-id]")!;
+  new MutationObserver(() => { if (pane.hidden) clearExternalMatch(); }).observe(pane, { attributes: true, attributeFilter: ["hidden"] });
+  restoreSearch();
   queryInput.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -703,6 +758,7 @@ function activate(hit: HTMLElement): void {
   if (!results.some(result => result.documentId === documentId && result.rootId === hit.dataset.rootId && resultIsVisible(result))) return;
   openedHit = hitIdentity(hit);
   syncOpenedHit();
+  rememberSearch();
   // A row whose file changed since the sweep carries an ordinal captured
   // from the old content. The same literal may still occur the same number
   // of times with everything moved, so the reveal's count check cannot tell

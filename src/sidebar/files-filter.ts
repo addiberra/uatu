@@ -7,9 +7,10 @@
 import { primaryCompareBaseLabel } from "./change-overview";
 import { appState, type FilesPaneFilter } from "../shell/state";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
-import { focusFirstFileMatch, openFirstFileMatch, renderSidebar } from "./shell";
+import { focusFilesList, focusFirstFileMatch, openFirstFileMatch, renderSidebar } from "./shell";
 import { initIgnoredVisibilityControl } from "./ignored-visibility";
 import { initMediaBrowsing } from "./media-browsing";
+import { revealPane } from "./panes";
 
 const filesPaneFilterAllButtonMaybe = document.querySelector<HTMLButtonElement>("#files-pane-filter-all");
 const filesPaneFilterChangedButtonMaybe = document.querySelector<HTMLButtonElement>("#files-pane-filter-changed");
@@ -44,6 +45,15 @@ export function applyFilesPaneFilter(next: FilesPaneFilter): void {
   setFilesPaneFilter(next);
   syncFilesPaneFilterControl();
   renderSidebar();
+}
+
+// Change Overview's count: the files it counts, all of them, with the keyboard
+// in their list.
+export function showChangedFiles(): void {
+  if (filesQuery) clearFilesQuery();
+  revealPane("files");
+  applyFilesPaneFilter("changed");
+  focusFirstFileMatch();
 }
 
 export function syncFilesPaneFilterControl(): void {
@@ -103,10 +113,11 @@ export function initFilesPaneFilterControls(): void {
     setTimeout(() => { if (!query.value && document.activeElement !== query) setOpen(false); }, 0);
   });
   query.addEventListener("keydown", event => {
-    if (query.value && !event.isComposing && (event.key === "ArrowDown" || event.key === "Enter")) {
+    if (!event.isComposing && (event.key === "ArrowDown" || event.key === "Enter" && query.value)) {
       event.preventDefault();
       if (event.key === "Enter") openFirstFileMatch();
-      else focusFirstFileMatch();
+      else if (query.value) focusFirstFileMatch();
+      else focusFilesList();
       return;
     }
     if (event.key !== "Escape" || event.isComposing) return;

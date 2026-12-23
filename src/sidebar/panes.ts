@@ -28,6 +28,8 @@ import {
 import { presentationLocalStorage } from "../shell/presentation-storage";
 import { onActiveTabChange } from "../shell/tab-bar";
 import { onUiModeChange, uiMode } from "../shell/ui-mode";
+import { detectIsMac } from "../terminal/clipboard";
+import { shortcutsHtml } from "./shortcuts";
 
 const panelsToggleElementMaybe = document.querySelector<HTMLButtonElement>("#panels-toggle");
 const panelsMenuElementMaybe = document.querySelector<HTMLDivElement>("#panels-menu");
@@ -174,6 +176,7 @@ function initPaneUndo(): void {
 
 export function initSidebarPanes() {
   const setMenuOpen = (open: boolean) => {
+    if (open) renderPanelsMenu();
     panelsToggleElement.setAttribute("aria-expanded", String(open));
     panelsMenuElement.hidden = !open;
   };
@@ -786,7 +789,7 @@ export function renderPanelsMenu() {
         <span>${escapeHtml(pane.label)}</span>
       </label>
     `;
-  }).join("");
+  }).join("") + shortcutsHtml({ mac: detectIsMac(), terminal: document.querySelector<HTMLElement>(".sidebar-terminal-row")?.hidden === false });
   if (focused !== null) panelsMenuElement.querySelector<HTMLInputElement>(`input[value="${focused}"]`)?.focus();
 }
 

@@ -1103,6 +1103,9 @@ html.uatu-desktop-host
 /* In a narrow or large-text sidebar the badge has the second line alone. */
 @container switcher-chip (max-width: 13rem) {
   .hub-toggle-button .hub-activity-badge {
+    margin-block: 0;
+    height: auto;
+    padding-block: 2px;
     font-size: min(0.6875rem, 13px);
   }
   .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
@@ -2037,6 +2040,54 @@ html[data-ui-mode="touch"] .panel-option {
   min-height: 44px;
 }
 
+html:not([data-ui-mode="touch"]) .panels-menu {
+  box-sizing: border-box;
+  width: 17rem;
+  max-width: 270px;
+  max-height: calc(100dvh - 5rem);
+  overflow: auto;
+}
+
+.panels-shortcuts {
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.5rem 0.35rem;
+  border-top: 1px solid var(--border-soft);
+  font-size: 0.75rem;
+}
+
+.panels-shortcuts h3 {
+  margin: 0 0 0.35rem;
+  color: var(--text-strong);
+  font-size: inherit;
+}
+
+.panels-shortcuts dl {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.panels-shortcuts dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.5rem;
+}
+
+.panels-shortcuts dt {
+  color: var(--text-subtle);
+}
+
+.panels-shortcuts dd {
+  margin: 0;
+  color: var(--text-strong);
+}
+
+/* Touch mode has no keyboard to speak of. */
+html[data-ui-mode="touch"] .panels-shortcuts {
+  display: none;
+}
+
 /* The one control that brings a hidden pane back says what it is, where the
    header has room beside the name. */
 .sidebar-header-actions .icon-button {
@@ -2335,10 +2386,17 @@ h2 {
   padding: 0 0.25rem;
 }
 
+.search-query-control {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .search-query {
   flex: 1 1 auto;
   min-width: 0;
-  padding: 0.28rem 0.45rem;
+  padding: 0.28rem 1.7rem 0.28rem 0.45rem;
   border: 1px solid var(--border-medium);
   border-radius: 5px;
   background: var(--surface);
@@ -2349,6 +2407,26 @@ h2 {
 
 .search-query:focus-visible {
   outline-offset: -2px;
+}
+
+.search-clear {
+  position: absolute;
+  inset: 0 0 0 auto;
+  min-width: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-subtle);
+  font: inherit;
+  cursor: pointer;
+}
+
+.search-query:placeholder-shown + .search-clear {
+  display: none;
+}
+
+html[data-ui-mode="touch"] .search-clear {
+  min-width: 36px;
 }
 
 .search-toggles {
@@ -2453,7 +2531,7 @@ h2 {
   cursor: pointer;
 }
 
-html[data-ui-mode="touch"] .search-query { min-height: 44px; }
+html[data-ui-mode="touch"] .search-query { min-height: 44px; padding-right: 36px; }
 html[data-ui-mode="touch"] .search-toggles .find-toggle { min-width: 44px; min-height: 44px; }
 
 html[data-ui-mode="touch"] .search-hit {
@@ -4865,46 +4943,18 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 /* One line per repository: what changed, against what. Branch, commit, base
    and untracked files open under it. */
-.overview-details {
-  margin: 0 0 0.45rem;
-}
-
-.overview-details > summary {
+.overview-line {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   min-height: 24px;
-  border-radius: 0.3rem;
-  cursor: pointer;
-  list-style: none;
-}
-
-.overview-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.overview-details > summary::after {
-  content: "";
-  flex: 0 0 auto;
-  width: 0.4rem;
-  height: 0.4rem;
-  margin: 0 0.2rem 0.15rem auto;
-  border-right: 1.6px solid var(--text-subtle);
-  border-bottom: 1.6px solid var(--text-subtle);
-  transform: rotate(45deg);
-}
-
-.overview-details[open] > summary::after {
-  margin-bottom: -0.15rem;
-  transform: rotate(-135deg);
-}
-
-.overview-details[open] > summary {
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 
 .overview-summary {
+  flex: 1 1 auto;
   min-width: 0;
+  margin: 0;
   color: var(--text-subtle);
   font-size: 0.78rem;
   line-height: 1.35;
@@ -4916,8 +4966,80 @@ html[data-ui-mode="touch"] .tree-empty-action {
   font-weight: 600;
 }
 
-html[data-ui-mode="touch"] .overview-details > summary {
+.overview-count {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.overview-count:hover {
+  text-decoration: underline;
+}
+
+/* The words are the button; its target is the row's height. */
+.overview-count::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 12px) -4px;
+}
+
+.overview-details-toggle {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  cursor: pointer;
+}
+
+.overview-details-toggle:hover {
+  background: var(--surface-muted);
+}
+
+.overview-details-toggle::after {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-bottom: 0.15rem;
+  border-right: 1.6px solid var(--text-subtle);
+  border-bottom: 1.6px solid var(--text-subtle);
+  transform: rotate(45deg);
+}
+
+.overview-details-toggle[aria-expanded="true"]::after {
+  margin-bottom: -0.15rem;
+  transform: rotate(-135deg);
+}
+
+.overview-details {
+  margin: 0 0 0.45rem;
+}
+
+.overview-details[hidden] {
+  display: none;
+}
+
+html[data-ui-mode="touch"] .overview-line {
   min-height: 44px;
+}
+
+html[data-ui-mode="touch"] .overview-count::after {
+  inset: calc(50% - 22px) -4px;
+}
+
+html[data-ui-mode="touch"] .overview-details-toggle {
+  width: 44px;
+  height: 44px;
 }
 
 .repo-facts {

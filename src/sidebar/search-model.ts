@@ -157,3 +157,28 @@ export function replaceResultsMarkup(container: Element, html: string, focused: 
   return Array.from(container.querySelectorAll<HTMLElement>(".search-hit"))
     .find(hit => hitIdentity(hit) === focusedHit) ?? null;
 }
+
+export type SearchToggles = { caseSensitive: boolean; wholeWord: boolean; regex: boolean };
+
+export type RememberedSearch = { query: string; toggles: SearchToggles; allRoots: boolean; openedHit: string | null };
+
+// The search kept for this page session, or null for none that can be read.
+export function parseRememberedSearch(raw: string | null): RememberedSearch | null {
+  if (!raw) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof value !== "object" || value === null) return null;
+  const { query, toggles, allRoots, openedHit } = value as Record<string, unknown>;
+  if (typeof query !== "string" || query === "") return null;
+  const on = (typeof toggles === "object" && toggles !== null ? toggles : {}) as Record<string, unknown>;
+  return {
+    query,
+    toggles: { caseSensitive: on.caseSensitive === true, wholeWord: on.wholeWord === true, regex: on.regex === true },
+    allRoots: allRoots === true,
+    openedHit: typeof openedHit === "string" ? openedHit : null,
+  };
+}
