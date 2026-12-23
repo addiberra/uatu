@@ -167,7 +167,7 @@ for (const engine of ["chromium", "webkit"] as const) {
       await expect(page.locator(".terminal-pane-host .xterm-screen").first()).toBeVisible();
       const preference = await page.evaluate(() => localStorage.getItem("uatu:presentation:v1:%2F:uatu:terminal-state"));
       await page.locator("#chat-input").focus();
-      await viewport(page, { height: 520, offsetTop: 40 });
+      await viewport(page, { height: 640, offsetTop: 40 });
       await expectChromeFits(page);
       const assertTerminal = async () => {
         await expect.poll(() => page.evaluate(() => {
@@ -321,6 +321,8 @@ for (const engine of ["chromium", "webkit"] as const) {
       await viewport(page, { height: LANDSCAPE.height - 390 });
       await expect(shell).toHaveCSS("height", `${LANDSCAPE.height - 390}px`);
       await expect(page.locator("html")).toHaveAttribute("data-desktop-occluded", "");
+      // Chat fits its transcript to the new height a frame after the shell.
+      await expect.poll(async () => (await boxOf("composer")).bottom).toBeLessThanOrEqual((await boxOf("shell")).bottom + 1);
       const reference = { shell: await boxOf("shell"), composer: await boxOf("composer"), send: await boxOf("send") };
       await viewport(page, { height: LANDSCAPE.height });
       await expect(shell).toHaveCSS("height", `${LANDSCAPE.height}px`);

@@ -11180,7 +11180,7 @@ html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-attach-button) {
 
 /* At narrow panel widths, two deliberate rails keep settings usable without
    shrinking the submission targets. This depends on width, never turn state. */
-@container chat-composer (max-width: 30rem) {
+@container chat-composer (max-width: min(30rem, 600px)) {
   .chat-composer-actions,
   html[data-ui-mode="touch"] .chat-composer-actions {
     grid-template-columns: auto minmax(0, 1fr) 2.25rem;
@@ -13745,8 +13745,10 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 
 /* A pane too narrow for one row gives the model, mode and effort a row of
    their own beside Attach, whatever the pointer. By id, to outrank the
-   one-rail columns of an agent that cannot steer. */
-@container chat-composer (max-width: 34rem) {
+   one-rail columns of an agent that cannot steer. The pixel limit keeps one
+   row in a wide pane with enlarged text, where a second row costs the most
+   height. */
+@container chat-composer (max-width: min(34rem, 600px)) {
   html[data-ui-mode="desktop"] .chat-composer-actions:has(> #chat-attach) { grid-template-columns: auto minmax(0, 1fr) auto; }
   html[data-ui-mode="desktop"] .chat-composer-actions > #chat-attach { grid-column: 1; grid-row: 1; }
   html[data-ui-mode="desktop"] .chat-composer-actions > #chat-configuration-trigger { grid-column: 2 / -1; grid-row: 1; }

@@ -47,7 +47,13 @@ export function attachPreviewHeaderWidth(): void {
   const header = document.querySelector<HTMLElement>(".preview-header");
   if (!header) return;
   syncPreviewHeaderWidth();
-  const observer = new ResizeObserver(syncPreviewHeaderWidth);
+  // One frame later: what is stamped changes the size of boxes that this and
+  // other observers watch, and answered at once those changes would come back
+  // as resizes the browser cannot deliver in the same frame.
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    if (!frame) frame = requestAnimationFrame(() => { frame = 0; syncPreviewHeaderWidth(); });
+  });
   observer.observe(header);
   const pane = header.closest(".preview-shell");
   if (pane) observer.observe(pane);
