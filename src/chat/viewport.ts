@@ -94,6 +94,8 @@ export class ChatViewportController {
     private readonly requestCorrection: () => void,
     /** The input's cap or line floor changed: re-fit a draft sized under the old one. */
     private readonly inputChanged: (change: { widthChanged: boolean }) => void = () => {},
+    /** The software keyboard went away; focus may well have stayed. */
+    private readonly keyboardClosed: () => void = () => {},
   ) {}
 
   start(): void {
@@ -161,7 +163,9 @@ export class ChatViewportController {
     const metrics = chatViewportMetrics(height, top, layoutHeight, tabBarBottomInset(), mediaDockHeight(), screen.keyboard);
     const root = document.documentElement;
     root.toggleAttribute("data-chat-keyboard", metrics.keyboardVisible);
+    const closed = this.keyboardVisible && !metrics.keyboardVisible;
     this.keyboardVisible = metrics.keyboardVisible;
+    if (closed) this.keyboardClosed();
     const touch = root.getAttribute("data-ui-mode") === "touch";
     root.toggleAttribute("data-chat-compact", touch && metrics.keyboardVisible && height <= 450);
     root.toggleAttribute("data-chat-short", touch && height <= 450);
@@ -248,7 +252,7 @@ export class ChatViewportController {
     }
     this.syncTypingRoom();
     const visible = document.visibilityState !== "hidden" && (touch
-      ? root.getAttribute("data-active-tab") === "chat" : root.getAttribute("data-chat-panel") === "open" || root.hasAttribute("data-notification-chat"));
+      ? root.getAttribute("data-active-tab") === "chat" : root.getAttribute("data-chat-panel") === "open");
     if (!visible) {
       // Corrections are idempotent requests, so one replay owes for all of them.
       this.correctionPending = true;
