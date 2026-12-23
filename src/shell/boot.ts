@@ -149,8 +149,8 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
       directLinkMessage = {
         title: "Single-file session",
         body: scopedDoc
-          ? `This session is scoped to ${scopedDoc.relativePath}. Restart uatu against the parent directory to view other documents.`
-          : "This session is scoped to a single file. Restart uatu against the parent directory to view other documents.",
+          ? `This session is scoped to ${scopedDoc.relativePath}. Restart UatuCode against the parent directory to view other documents.`
+          : "This session is scoped to a single file. Restart UatuCode against the parent directory to view other documents.",
       };
     } else {
       // Direct link that doesn't resolve to any known doc in the index.

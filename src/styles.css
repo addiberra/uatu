@@ -4039,7 +4039,6 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: #ffffff;
 }
 
 .overview-repo h3,

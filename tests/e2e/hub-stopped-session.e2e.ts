@@ -58,7 +58,7 @@ async function expectStopped(page: Page): Promise<void> {
 
 async function expectRecovered(page: Page): Promise<void> {
   await expect(indicatorLabel(page)).toHaveText("Connected");
-  await expect(indicator(page)).toHaveAttribute("title", "Connected to the uatu backend");
+  await expect(indicator(page)).toHaveAttribute("title", "Connected to the UatuCode backend");
   await expect(chipDot(page)).toHaveClass(/is-live/);
   await expect(page.locator("#connection-error")).toBeHidden();
   await expectNotReloaded(page);

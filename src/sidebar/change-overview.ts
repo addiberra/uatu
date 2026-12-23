@@ -6,7 +6,7 @@
 
 import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import type { RepositorySnapshot, CompareTarget } from "../shared/types";
-import { identityColor, identityHue } from "../shell/identity";
+import { identityColor, identityHue, identityTextColor } from "../shell/identity";
 import { renderSidebar } from "./shell";
 import { appState } from "../shell/state";
 import { persistPersonalWorkspaceState } from "../shell/personal-state";
@@ -77,7 +77,7 @@ function renderRepositoryName(repository: RepositorySnapshot): string {
   const tooltip = roots.length > 0 ? roots.map(root => root.id).join("\n") : repository.rootPath;
   return `
     <h3 class="repo-name">
-      <span class="project-marker" style="background-color: ${escapeHtmlAttribute(identityColor(hue))}" title="${escapeHtmlAttribute(tooltip)}">${escapeHtml(repository.label)}</span>
+      <span class="project-marker" style="background-color: ${escapeHtmlAttribute(identityColor(hue))}; color: ${identityTextColor(hue)}" title="${escapeHtmlAttribute(tooltip)}">${escapeHtml(repository.label)}</span>
     </h3>
   `;
 }
