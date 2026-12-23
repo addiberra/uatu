@@ -17,7 +17,7 @@ import { commandSubject, describeToolDetail, deriveTodoActivities, patchDiffLine
 import type { AcceptedDraft, ChatProjection } from "./projection";
 import { formatUsd } from "./usage";
 import { wakeupRowLabel } from "./scheduled-wakeups";
-import { dateTime, dayLabel, fullDate, knownTime, localDayKey, localDaysBetween, nextLocalMidnight, weekdayClock } from "./dates";
+import { clockTime, dateTime, dayLabel, fullDate, knownTime, localDayKey, localDaysBetween, nextLocalMidnight, weekdayClock } from "./dates";
 import { LOGIN_FAILED_NOTICE_CODE, isLiveConversationStatus, isRateLimitStanding, type ActivityStatus, type ConversationItem, type ConversationStatus, type MessageAttachment, type PermissionOutcome, type QueuedMessage, type QuestionRequest, type RevertedUserMessage, type StructuredQuestion, type TokenUsage, type ToolItem } from "./types";
 
 type RenderedEntry = { node: HTMLElement; item: ConversationItem; active: boolean; variant: string; shellVariant?: string };
@@ -93,6 +93,15 @@ export class TimelineRenderer {
   // this and consumes it after the paint.
   focusAfterPaint: string | undefined;
   deferClosedActivity = false;
+
+  /** Who wrote the messages, for their accessible names. A subagent's
+   *  transcript has other authors than the user's own. */
+  private authors: MessageAuthors = { user: "You", assistant: "Agent" };
+  setAuthors(user: string, assistant: string): void {
+    if (this.authors.user === user && this.authors.assistant === assistant) return;
+    this.authors = { user, assistant };
+    for (const entry of this.entries.values()) nameMessage(entry.node, entry.item, this.authors);
+  }
 
   // `turnStartedAt` is when the running turn began (the surface's per-
   // conversation clock): the working line states the elapsed time from it,
@@ -262,6 +271,7 @@ export class TimelineRenderer {
         deferredBodies.set(node, materialize);
         node.addEventListener("toggle", () => { if (node.hasAttribute("open")) materialize(); });
       }
+      nameMessage(node, item, this.authors);
       if (completedAssistant) decorateAssistantCopyActions(node);
       // The entry rebuilt: its old node is discarded, with its visuals' zoom.
       if (entry) releaseChatVisuals(entry.node);
@@ -371,6 +381,7 @@ export class TimelineRenderer {
         continue;
       }
       const node = buildNode(renderDraft(draft));
+      node.setAttribute("aria-label", messageName(this.authors.user, renderNow));
       entry?.node.remove();
       this.draftEntries.set(draft.requestId, { node, draft });
       place(node, renderNow);
@@ -573,6 +584,19 @@ export class TimelineRenderer {
     this.focusAfterPaint = undefined;
     this.conversationId = null;
   }
+}
+
+type MessageAuthors = { user: string; assistant: string };
+
+/** "You, 07:47": the day is on the separator above and in the full title. */
+function messageName(author: string, at: number): string {
+  return knownTime(at) ? `${author}, ${clockTime(at)}` : author;
+}
+
+function nameMessage(node: HTMLElement, item: ConversationItem, authors: MessageAuthors): void {
+  if (!node.matches("article")) return;
+  if (item.type === "user_message") node.setAttribute("aria-label", messageName(authors.user, item.createdAt));
+  else if (item.type === "assistant_message") node.setAttribute("aria-label", messageName(authors.assistant, item.createdAt));
 }
 
 function shellMetadata(item: ConversationItem, conversation: string): ShellOutputMetadata | null {

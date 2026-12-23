@@ -2032,6 +2032,7 @@ export function initChat(api = new ChatApiClient()): void {
     // The card states the owning agent's own persistent-approval reach.
     renderer.permissionScopeNote = agent?.permissionScopeNote;
     renderer.loginAction = contextLoginAction();
+    renderer.setAuthors("You", displayAgentName() ?? "Agent");
     const conversation = conversations.find(value => value.id === projection?.conversationId);
     renderer.conversationTitle = conversation ? displayConversationTitle(conversation) : chatHeading();
     const focusedBeforeRender = document.activeElement;
@@ -4783,6 +4784,7 @@ export function initChat(api = new ChatApiClient()): void {
     childScroll?.beforeMutation();
     childRenderer.permissionScopeNote = agent?.permissionScopeNote;
     childRenderer.loginAction = contextLoginAction();
+    childRenderer.setAuthors(displayAgentName() ?? "Agent", "Subagent");
     childRenderer.conversationTitle = child?.label;
     const dirty = childRenderer.render(drilldownItems, presentedProjection(child?.projection ?? null, childStoppedTurns), expanded, declares("subagents"), false, turnStartedAt(child?.projection));
     childRenderer.setShellOutputsHidden(false);
