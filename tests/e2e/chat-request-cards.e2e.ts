@@ -136,6 +136,36 @@ test.describe("touch", () => {
     await expect(page.locator("#chat-timeline")).toBeFocused();
   });
 
+  test("a code block's controls have a row above its first line, and a waiting card is amber", async ({ page, request }) => {
+    await boot(page, request, [prompt,
+      { id: "part:a", type: "assistant_message", createdAt: 2, completedAt: 3, markdown: `\`\`\`ts\nconst first = "${"long ".repeat(30)}";\nsecond();\n\`\`\`` }, permission]);
+    const placed = await page.locator(".chat-assistant-content pre").first().evaluate(pre => {
+      pre.scrollIntoView({ block: "center" });
+      const range = document.createRange();
+      range.selectNodeContents(pre.querySelector("code")!);
+      const line = range.getClientRects()[0]!, controls = [...pre.querySelectorAll(".chat-code-wrap, .chat-code-copy")].map(control => control.getBoundingClientRect());
+      const box = pre.getBoundingClientRect();
+      return {
+        heights: controls.map(control => control.height),
+        gap: line.top - Math.max(...controls.map(control => control.bottom)),
+        // Under each control's column, on the first line's text.
+        hits: controls.map(control => !!document.elementFromPoint(Math.min(control.left + control.width / 2, box.right - 4), line.top + 2)?.closest("code")),
+      };
+    });
+    for (const height of placed.heights) expect(height).toBeGreaterThanOrEqual(44);
+    expect(placed.gap).toBeGreaterThanOrEqual(0);
+    expect(placed.hits).toEqual([true, true]);
+
+    const amber = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--attention)";
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    await expect(page.locator(".chat-request").first()).toHaveCSS("border-top-color", amber);
+  });
+
   test("the request pill does not flash when Chat comes back", async ({ page, request }) => {
     await boot(page, request, [prompt, permission]);
     const pill = page.locator("#chat-requests-jump");

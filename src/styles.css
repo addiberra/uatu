@@ -8104,7 +8104,7 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
    outstanding count cannot disagree — and it is never colour alone, so the
    signal survives colour-blindness, high contrast, and greyscale. */
 .chat-request[data-request-state="needs-answer"] {
-  border-color: var(--accent, #3b7dd8);
+  border-color: var(--attention);
   border-left-width: 3px;
   background: var(--surface-raised);
   color: var(--text-strong);
@@ -8154,12 +8154,13 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
 .chat-request-badge {
   margin-left: 0.5rem;
   padding: 0.05rem 0.4rem;
-  border: 1px solid var(--accent, #3b7dd8);
+  border: 1px solid var(--notice-warn-border);
   border-radius: 0.35rem;
   font-size: max(0.75em, 11px);
   font-weight: 600;
   letter-spacing: 0.01em;
-  color: var(--accent, #3b7dd8);
+  color: var(--attention-text);
+  background: var(--notice-warn-bg);
   white-space: nowrap;
 }
 
@@ -8182,6 +8183,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 }
 
 .chat-request-badge.is-queued {
+  background: none;
   border-color: var(--border-medium);
   font-weight: 500;
   color: var(--text-subtle);
@@ -9906,18 +9908,17 @@ html[data-ui-mode="touch"] .chat-latest {
   z-index: 2;
   min-height: 2rem;
   padding: 0.35rem 0.7rem;
-  border: 1px solid var(--accent, #3b7dd8);
+  border: 1px solid var(--notice-warn-border);
   border-radius: 0.4rem;
-  color: var(--accent, #3b7dd8);
-  background: var(--surface-raised);
+  color: var(--attention-text);
+  background: var(--notice-warn-bg);
   font-weight: 600;
   cursor: pointer;
   box-shadow: var(--shadow, 0 3px 12px rgb(0 0 0 / 20%));
 }
 
 .chat-requests-jump:hover {
-  color: white;
-  background: var(--accent-fill);
+  border-color: var(--attention);
 }
 
 /* With "Latest" up the pill stands beside it in the same strip. */
