@@ -1179,9 +1179,13 @@ export function pendingSteerReplacementNote(queued: readonly QueuedMessage[]): s
 // What a paused entry waits for. The next message wakes the queue: without
 // steering it joins the end, so the held messages go first; with steering the
 // order depends on how that message is delivered, so none is promised.
+function pausedQueueLine(count: number, steering: boolean): string {
+  return steering ? "Resumes when you send a message" : `Your next message sends ${count === 1 ? "this" : "these"} first`;
+}
+
 function queuedTag(entry: QueuedMessage, context: QueueDockContext, heldAdmissionBlocked: boolean): string {
   if (entry.paused && heldAdmissionBlocked) return "Blocked by unconfirmed admission";
-  return entry.paused ? context.steering ? "Resumes when you send a message" : "Your next message sends this first" : entry.delivery === "steer" ? "Next step" : "After this turn";
+  return entry.paused ? pausedQueueLine(1, context.steering) : entry.delivery === "steer" ? "Next step" : "After this turn";
 }
 
 // The entry's own actions, in rail order (switch or send first, then edit,
@@ -1301,9 +1305,13 @@ export class QueueDockRenderer {
     const steers = queued.filter(entry => entry.delivery === "steer").length;
     const paused = queued.some(entry => entry.unconfirmed) ? undefined : queued.find(entry => entry.delivery === "steer" && entry.paused);
     const breakdown = [steers > 0 && `${steers} steer${steers === 1 ? "" : "s"}`, queued.length > steers && `${queued.length - steers} queued`].filter(Boolean).join(" · ");
+    // Closed, the list still says that it is paused and what the next message does.
+    const held = queued.filter(entry => entry.paused && !entry.unconfirmed);
+    const pausedLine = context.compactOpen === false && held.length > 0 && !queued.some(entry => entry.unconfirmed)
+      ? `<span class="chat-queued-paused">Paused</span><span class="chat-pending-paused">${escapeHtml(pausedQueueLine(held.length, context.steering))}</span>` : "";
     const counts = context.compactOpen === undefined
       ? `<span>${queued.length} pending</span><span class="chat-queue-breakdown">${breakdown ? ` · ${breakdown}` : ""}</span>`
-      : `<span>${breakdown || "No pending messages"}</span>`;
+      : `<span>${breakdown || "No pending messages"}</span>${pausedLine}`;
     const heading = context.compactOpen === undefined ? `<strong>${counts}</strong>` : `<button type="button" class="chat-pending-toggle" data-pending-toggle aria-expanded="${context.compactOpen}" aria-controls="chat-queue-items">${counts}</button>`;
     const headerHtml = heading;
     if (header.innerHTML !== headerHtml) {
@@ -1682,56 +1690,37 @@ function assistantMessageComplete(items: readonly ConversationItem[], index: num
   return !isLiveConversationStatus(status);
 }
 
-// The code blocks whose lines the reader wrapped, by message and position: a
-// rebuilt message keeps them.
-const wrappedCodeBlocks = new Set<string>();
+// Whether Chat's code blocks wrap their long lines: one choice for all of
+// them, also while they stream. On until the reader turns it off, since a chat
+// pane is seldom as wide as code. The root carries it for the stylesheet.
+const CODE_NOWRAP_ATTRIBUTE = "data-chat-code-nowrap";
 
-export function toggleCodeWrap(button: HTMLButtonElement): void {
-  const pre = button.closest("pre");
-  if (!pre) return;
-  const wrapped = !pre.hasAttribute("data-wrapped");
-  pre.toggleAttribute("data-wrapped", wrapped);
-  button.setAttribute("aria-pressed", String(wrapped));
-  const key = button.dataset.chatWrap!;
-  if (wrapped) wrappedCodeBlocks.add(key); else wrappedCodeBlocks.delete(key);
+export function codeWrapped(): boolean {
+  return !document.documentElement.hasAttribute(CODE_NOWRAP_ATTRIBUTE);
 }
 
-/**
- * How many columns the first line of a code block takes, at most: a tab counts
- * as 8 and a character outside Latin as 2. The styles compare it with the
- * block's width to keep the line clear of the corner's buttons.
- */
-export function firstLineColumns(code: string): number {
-  let columns = 0;
-  for (const character of code.slice(0, 500).split("\n", 1)[0]!) {
-    columns += character === "\t" ? 8 : character > "\u024f" ? 2 : 1;
-  }
-  return columns;
+export function setCodeWrap(wrapped: boolean): void {
+  document.documentElement.toggleAttribute(CODE_NOWRAP_ATTRIBUTE, !wrapped);
+  for (const button of document.querySelectorAll("[data-chat-wrap]")) button.setAttribute("aria-pressed", String(wrapped));
 }
 
-/** Keeps the corner of each code block clear, and adds Wrap and Copy once the message is complete. */
+/** Adds Wrap and Copy to a complete message's code blocks. The stylesheet keeps their row free from the first streamed line. */
 export function decorateCodeBlocks(container: HTMLElement): void {
   const article = container.matches(".chat-assistant-message")
     ? container
     : container.querySelector<HTMLElement>(".chat-assistant-message");
   const content = article?.querySelector<HTMLElement>(".chat-assistant-content");
   if (!article || !content) return;
-  for (const [index, pre] of [...content.querySelectorAll<HTMLPreElement>("pre")].entries()) {
-    if (pre.closest(".chat-visual")) continue;
-    const code = pre.querySelector<HTMLElement>(":scope > code");
-    if (!code) continue;
-    // From the first streamed line on, so the buttons move nothing.
-    pre.style.setProperty("--chat-code-first-line", String(firstLineColumns(code.textContent ?? "")));
-    if (article.dataset.complete !== "true" || pre.querySelector(":scope > [data-chat-copy='code']")) continue;
+  if (article.dataset.complete !== "true") return;
+  for (const pre of content.querySelectorAll<HTMLPreElement>("pre")) {
+    if (pre.closest(".chat-visual") || !pre.querySelector(":scope > code") || pre.querySelector(":scope > [data-chat-copy='code']")) continue;
     const wrap = document.createElement("button");
     wrap.type = "button";
     wrap.className = "chat-copy-action chat-code-copy chat-code-wrap";
-    wrap.dataset.chatWrap = `${article.dataset.chatItemId ?? ""}:${index}`;
+    wrap.dataset.chatWrap = "";
     wrap.setAttribute("aria-label", "Wrap lines");
-    wrap.title = "Wrap long lines";
-    const wrapped = wrappedCodeBlocks.has(wrap.dataset.chatWrap);
-    wrap.setAttribute("aria-pressed", String(wrapped));
-    pre.toggleAttribute("data-wrapped", wrapped);
+    wrap.title = "Wrap long lines in every code block";
+    wrap.setAttribute("aria-pressed", String(codeWrapped()));
     pre.append(wrap);
     const copy = document.createElement("button");
     copy.type = "button";
@@ -2014,7 +2003,11 @@ function renderPermission(item: Extract<ConversationItem, { type: "permission" }
     ? renderPermissionActions(item, permissionScopeNote, confirming)
     : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the first pending permission.</p>` : "";
   const state = requestState(item.status, active);
-  const summaryTrace = state === "resolved" ? ` <span class="chat-request-trace">${escapeHtml(permissionOutcomeLabel(item.outcome, item))}</span>` : requestBadge(state);
+  // Answered, the row still says what was decided about: the command or the
+  // first resource, cut to the row, and how many more there are.
+  const [first, ...rest] = item.resources.filter(resource => resource.trim() !== "*");
+  const subject = state === "resolved" && first ? ` <code class="chat-request-subject">${escapeHtml(first.trim().split("\n", 1)[0]!)}</code>${rest.length ? ` <span class="chat-request-more">+${rest.length} more</span>` : ""}` : "";
+  const summaryTrace = state === "resolved" ? `${subject} <span class="chat-request-trace">${escapeHtml(permissionOutcomeLabel(item.outcome, item))}</span>` : requestBadge(state);
   // What "Allow" would apply, shown where the choice is made. Only while the
   // request is still open — a receded, resolved card does not re-show the diff.
   const changePreview = pending && item.diff ? `<div class="chat-request-change">${chatDiffMarkup(patchDiffLines(item.diff))}</div>` : "";
@@ -2031,7 +2024,7 @@ function renderPermission(item: Extract<ConversationItem, { type: "permission" }
     ? `<p class="chat-tool-meta chat-request-arguments-lead">Would run with these arguments</p><pre class="chat-request-arguments">${escapeHtml(callArguments)}</pre>`
     : "";
   const resources = callArguments ? [] : item.resources;
-  return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}><summary>Permission: ${escapeHtml(permissionTitle(item))}${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${resources.length ? `<ul class="chat-request-resources">${resources.map(resource => `<li><code>${escapeHtml(resource)}</code></li>`).join("")}</ul>` : ""}${argumentsPreview}${planPreview}${changePreview}${body}</details>`;
+  return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}><summary><span>Permission: ${escapeHtml(permissionTitle(item))}</span>${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${resources.length ? `<ul class="chat-request-resources">${resources.map(resource => `<li><code>${escapeHtml(resource)}</code></li>`).join("")}</ul>` : ""}${argumentsPreview}${planPreview}${changePreview}${body}</details>`;
 }
 
 /**
@@ -2244,7 +2237,7 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   const intro = item.intro ? `<p class="chat-request-intro">${escapeHtml(item.intro)}</p>` : "";
   const link = item.link ? `<p class="chat-request-link"><a href="${escapeHtmlAttribute(item.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.link)}</a></p>` : "";
   const raw = item.schema && pending ? `<details class="chat-request-raw"><summary>Raw request</summary><pre>${escapeHtml(JSON.stringify(item.schema, null, 1))}</pre></details>` : "";
-  return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}${item.source ? ` data-question-source="${escapeHtmlAttribute(item.source)}"` : ""}><summary>${heading}${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${intro}${link}${body}${raw}</details>`;
+  return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}${item.source ? ` data-question-source="${escapeHtmlAttribute(item.source)}"` : ""}><summary><span>${heading}</span>${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${intro}${link}${body}${raw}</details>`;
 }
 
 /** A path written as inline code. Read only once a reply is complete: its

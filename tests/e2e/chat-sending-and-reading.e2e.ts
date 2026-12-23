@@ -57,7 +57,7 @@ test("a message that waits in the dock leaves the reader where they are, and the
   await expect(send).toHaveAccessibleDescription(/^Sends this message now\. In the message field, Enter sends\.$/);
   await control(request, { action: "status", conversationId, status: "running" });
   await expect(send).toHaveAccessibleName("Queue message");
-  await expect(send).toHaveAccessibleDescription(/^Queues this message until the current turn ends\. In the message field, Enter queues\.$/);
+  await expect(send).toHaveAccessibleDescription(/^Queues this message until the current turn ends\. .+ cannot be steered during a reply\. In the message field, Enter queues\.$/);
 
   const timeline = page.locator("#chat-timeline");
   await timeline.hover();
@@ -116,16 +116,18 @@ test("overflowing code says so, and its Copy button reads as in a document", asy
   const block = page.locator(".chat-assistant-content pre");
   await expect(block).toHaveCount(2);
   const code = block.first().locator("code");
+  // Lines wrap at first; unwrapped, they run past the block.
+  await block.first().getByRole("button", { name: "Wrap lines" }).click();
   expect(await code.evaluate(element => element.scrollWidth > element.clientWidth && element.scrollLeft === 0)).toBe(true);
   // The code fades at the edge it goes on past, and only there.
   const fade = () => code.evaluate(element => ["start", "end"].map(edge => Math.round(parseFloat(getComputedStyle(element).getPropertyValue(`--chat-code-fade-${edge}`)))));
-  await expect.poll(fade).toEqual([0, 24]);
+  await expect.poll(fade).toEqual([0, 36]);
   await code.evaluate(element => { element.scrollLeft = 200; });
-  await expect.poll(fade).toEqual([24, 24]);
+  await expect.poll(fade).toEqual([36, 36]);
   await code.evaluate(element => { element.scrollLeft = element.scrollWidth; });
-  await expect.poll(fade).toEqual([24, 0]);
+  await expect.poll(fade).toEqual([36, 0]);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect.poll(fade).toEqual([24, 0]);
+  await expect.poll(fade).toEqual([36, 0]);
   expect(await block.last().locator("code").evaluate(element => parseFloat(getComputedStyle(element).getPropertyValue("--chat-code-fade-end")))).toBe(0);
   expect(await block.first().getByRole("button", { name: "Copy code block" }).evaluate(element => getComputedStyle(element, "::before").content)).toBe('"Copy"');
   // One line of code does not cost four lines of block.

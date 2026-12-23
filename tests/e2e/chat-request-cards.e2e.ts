@@ -67,40 +67,84 @@ test("a refused answer gives the button its focus back", async ({ page, request 
   await expect(allow).toBeFocused();
 });
 
-test("the transcript has a short name, and Wrap and Copy share the corner of a block without covering code", async ({ page, request }) => {
+test("an answered permission keeps its command and opens from its row", async ({ page, request }, testInfo) => {
+  await boot(page, request, [prompt, permission]);
+  await page.getByRole("button", { name: "Allow once" }).click();
+  const summary = page.locator('[data-chat-item-id="permission:p1"] > summary');
+  await expect(summary).toContainText("Allowed once");
+  for (const width of [1440, 800]) {
+    await page.setViewportSize({ width, height: 800 });
+    const subject = summary.locator(".chat-request-subject");
+    await expect(subject).toContainText("git push origin docs/release-train");
+    // Cut to the row, with enough left to recognise the command by.
+    expect(await subject.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(110);
+    expect(await summary.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    await captureScreenshot(page, testInfo, `chat-answered-permission-${width}`);
+  }
+  const arrow = () => summary.evaluate(element => getComputedStyle(element, "::before").content);
+  expect(await arrow()).toContain("▸");
+  await summary.click();
+  expect(await arrow()).toContain("▾");
+  await expect(page.locator(".chat-request-resources")).toBeVisible();
+});
+
+test("the transcript has a short name, and Wrap and Copy have a row above the code of every block", async ({ page, request }) => {
   const line = `const line = "${"a long first line ".repeat(8)}";`;
   await boot(page, request, [prompt, { id: "part:a", type: "assistant_message", createdAt: 2, completedAt: 3, markdown: `\`\`\`ts\n${line}\n\`\`\`\n\n\`\`\`ts\nshort();\nconst b = 1;\n\`\`\`` }, permission]);
   await expect(page.locator("#chat-timeline")).toHaveAccessibleName("Conversation messages");
-  // What the first line's text and the nearest button leave between them:
-  // beside each other, or one below the other.
   const corner = (index: number) => page.locator(".chat-assistant-content pre").nth(index).evaluate(pre => {
     const wrap = pre.querySelector(".chat-code-wrap")!.getBoundingClientRect();
     const range = document.createRange();
     range.selectNodeContents(pre.querySelector("code")!);
-    const rects = [...range.getClientRects()], top = rects[0]!.top;
-    const right = Math.max(...rects.filter(rect => Math.abs(rect.top - top) < 3).map(rect => rect.right));
-    return { beside: wrap.left - right, below: top - wrap.bottom, offset: top - pre.getBoundingClientRect().top };
+    const top = range.getClientRects()[0]!.top;
+    return top - wrap.bottom;
   });
   for (const width of [1440, 1100, 800]) {
     await page.setViewportSize({ width, height: 900 });
-    expect((await corner(0)).below).toBeGreaterThanOrEqual(0);
-    // A short first line shares the row.
-    const short = await corner(1);
-    expect(short.beside).toBeGreaterThanOrEqual(0);
-    expect(short.offset).toBeLessThanOrEqual(14);
+    for (const index of [0, 1]) expect(await corner(index)).toBeGreaterThanOrEqual(0);
   }
 
   const first = page.locator(".chat-assistant-content pre").first();
   const overflow = () => first.locator("code").evaluate(code => code.scrollWidth - code.clientWidth);
-  const wrap = first.getByRole("button", { name: "Wrap lines" });
-  expect(await overflow()).toBeGreaterThan(0);
-  await wrap.click();
-  await expect(wrap).toHaveAttribute("aria-pressed", "true");
+  // Lines wrap until the reader says otherwise: once, for every block, and
+  // the page remembers it.
+  const wraps = page.locator(".chat-code-wrap");
+  const pressed = () => wraps.evaluateAll(buttons => buttons.map(button => button.getAttribute("aria-pressed")));
+  expect(await pressed()).toEqual(["true", "true"]);
   expect(await overflow()).toBe(0);
-  expect((await corner(0)).below).toBeGreaterThanOrEqual(0);
-  await expect(page.locator(".chat-code-wrap").nth(1)).toHaveAttribute("aria-pressed", "false");
-  await wrap.click();
+  const top = async () => (await wraps.nth(1).boundingBox())!.y;
+  await wraps.nth(1).scrollIntoViewIfNeeded();
+  await wraps.nth(1).click();
+  expect(await pressed()).toEqual(["false", "false"]);
   expect(await overflow()).toBeGreaterThan(0);
+  expect(await top()).toBeGreaterThan(0);
+  await page.reload();
+  await openChatPanel(page);
+  await expect.poll(pressed).toEqual(["false", "false"]);
+  await wraps.first().click();
+  expect(await overflow()).toBe(0);
+});
+
+test("a code block takes its final height as its lines arrive, before the reply ends", async ({ page, request }) => {
+  await boot(page, request, [prompt, permission]);
+  const conversationId = await page.locator("#chat-conversation-select").inputValue();
+  const control = async (data: Record<string, unknown>) => expect((await request.post("/__e2e/chat", { data })).ok()).toBe(true);
+  await control({ action: "status", conversationId, status: "running" });
+  await control({ action: "item", conversationId, item: { id: "part:s", type: "assistant_message", createdAt: 4, markdown: "```ts\nexport" } });
+  const pre = page.locator('[data-chat-item-id="part:s"] pre');
+  const height = () => pre.evaluate(element => element.getBoundingClientRect().height);
+  await expect(pre).toBeVisible();
+  const opened = await height();
+  await control({ action: "delta", conversationId, itemId: "part:s", delta: " const limit = retry();" });
+  await expect(pre).toContainText("retry();");
+  expect(await height()).toBe(opened);
+  await control({ action: "delta", conversationId, itemId: "part:s", delta: `\nexport const longer = "${"words that go on ".repeat(12)}";\n\`\`\`\n\n| Check | Result |\n| --- | --- |\n| Types | Passed |` });
+  const reply = page.locator('[data-chat-item-id="part:s"]');
+  await expect(reply.locator("table")).toBeVisible();
+  const streamed = await reply.evaluate(element => element.getBoundingClientRect().height);
+  await control({ action: "status", conversationId, status: "completed" });
+  await expect(reply.locator(".chat-code-wrap")).toBeVisible();
+  expect(await reply.evaluate(element => element.getBoundingClientRect().height)).toBe(streamed);
 });
 
 test("a new conversation's opening line follows a change of model", async ({ page, request }) => {
