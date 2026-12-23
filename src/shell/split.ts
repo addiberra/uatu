@@ -420,7 +420,7 @@ function syncControls(layout: SplitLayout, viewport: { width: number; height: nu
     // Pressed says what is on screen: the Preview tab shows Preview alone,
     // and a press there brings back the tab it would stand beside.
     toggle.setAttribute("aria-pressed", String(layout.on && activeTab() !== "preview"));
-    const label = `Split: Preview beside ${TAB_NAMES[splitCompanion()]}`;
+    const label = `Split: Preview ${layout.roomy === "stacked" ? "above" : "beside"} ${TAB_NAMES[splitCompanion()]}`;
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   }

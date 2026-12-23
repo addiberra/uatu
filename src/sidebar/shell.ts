@@ -248,8 +248,9 @@ export function initSidebarWidth() {
     sidebarResizerElement.setPointerCapture(event.pointerId);
     document.body.classList.add("is-resizing-sidebar");
 
+    const held = event.clientX - currentWidth;
     const onMove = (moveEvent: PointerEvent) => {
-      setSidebarWidth(moveEvent.clientX);
+      setSidebarWidth(moveEvent.clientX - held);
     };
     const onUp = () => {
       document.body.classList.remove("is-resizing-sidebar");

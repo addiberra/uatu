@@ -749,7 +749,7 @@ function paneContentHeight(pane: HTMLElement): number {
   const scrollTop = body.scrollTop;
   pane.style.flex = "0 0 0px";
   const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, :scope > .pane-resizer"))
-    .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0);
+    .reduce((sum, element) => sum + element.getBoundingClientRect().height + (parseFloat(getComputedStyle(element).marginTop) || 0), 0);
   const content = body.scrollHeight;
   pane.style.flex = flex;
   body.scrollTop = scrollTop;

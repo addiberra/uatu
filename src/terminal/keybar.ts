@@ -28,8 +28,9 @@ export type KeybarItem =
   | { kind: "select"; label: string; ariaLabel: string }
   | { kind: "switch"; label: string; ariaLabel: string };
 
-// Ordered by tap frequency: interaction keys and the arrows first, so a phone
-// shows them without scrolling, then the clipboard, the paging cluster and the
+// Ordered by tap frequency: the interaction keys and the arrows first, so a
+// phone shows all four without scrolling, then Control C (which Ctrl and the
+// software keyboard give too), the clipboard, the paging cluster and the
 // process-control tail. The keys scroll horizontally when they overflow, and an
 // arrow beside them pages through them.
 // The switch action leads the row, outside the scrolling keys —
@@ -40,11 +41,11 @@ export const KEYBAR_ITEMS: readonly KeybarItem[] = [
   { kind: "sequence", label: "esc", sequence: "\x1b", ariaLabel: "Escape" },
   { kind: "sequence", label: "tab", sequence: "\t", ariaLabel: "Tab" },
   { kind: "ctrl", label: "ctrl", ariaLabel: "Control modifier" },
-  { kind: "sequence", label: "^C", sequence: "\x03", ariaLabel: "Control C" },
   { kind: "sequence", label: "←", sequence: "\x1b[D", ariaLabel: "Arrow left" },
   { kind: "sequence", label: "↓", sequence: "\x1b[B", ariaLabel: "Arrow down" },
   { kind: "sequence", label: "↑", sequence: "\x1b[A", ariaLabel: "Arrow up" },
   { kind: "sequence", label: "→", sequence: "\x1b[C", ariaLabel: "Arrow right" },
+  { kind: "sequence", label: "^C", sequence: "\x03", ariaLabel: "Control C" },
   { kind: "paste", label: "paste", ariaLabel: "Paste from clipboard" },
   { kind: "select", label: "select", ariaLabel: "Select terminal text" },
   { kind: "sequence", label: "pgup", sequence: "\x1b[5~", ariaLabel: "Page up" },
