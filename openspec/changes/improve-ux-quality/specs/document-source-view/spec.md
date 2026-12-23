@@ -31,7 +31,7 @@ The **single**/**side-by-side**/**stacked** choice SHALL be one global preferenc
 
 ### Requirement: Split layouts render Source and Rendered together with a draggable resizer
 
-Side-by-side and stacked layouts SHALL simultaneously render the active document's Source and Rendered views in adjacent panes separated by a draggable resizer. Each pane SHALL scroll by itself; `Both panes stay on the same section` says when one takes the other along. Orientation, rendering parity, and minimum sizing SHALL follow the rules below.
+Side-by-side and stacked layouts SHALL render the active document's Source and Rendered views together, in adjacent panes with a draggable resizer between them, except in a preview too short for two (`A short preview shows one pane of Both`). Each pane SHALL scroll by itself; `Both panes stay on the same section` says when one takes the other along.
 
 #### Scenario: A split is oriented and resized
 - **WHEN** side-by-side is active
@@ -106,7 +106,7 @@ Activating a layout segment MUST NOT change selected document, push history, alt
 
 ### Requirement: Side-by-side auto-stacks at narrow widths without overwriting preference
 
-If the stored layout is **side-by-side** but each pane would be narrower than about 25 times the root text size (22 in a window less than 40 high), the system SHALL render **stacked** without changing the stored preference. The width SHALL be what the panes really get, without the preview's margins and an open outline's rail. With room again, it SHALL restore side-by-side without user action.
+If the stored layout is **side-by-side** but each pane would be narrower than about 25 times the root text size (22 in a window less than 40 high, or beside an open outline), the system SHALL render **stacked** without changing the stored preference. The width SHALL be what the panes really get, without the preview's margins and an open outline's rail. With room again, it SHALL restore side-by-side without user action.
 
 #### Scenario: Available width determines automatic fallback
 - **WHEN** side-by-side cannot fit two readable panes
@@ -129,10 +129,14 @@ If the stored layout is **side-by-side** but each pane would be narrower than ab
 - **THEN** the auto-stack fallback has no effect regardless of preview body width
 
 #### Scenario: The outline takes the room
-- **WHEN** side-by-side is shown in an 1100 px wide preview and the reader opens the outline
-- **THEN** the panes are stacked beside the outline
+- **WHEN** side-by-side is shown in a 950 px wide preview and the reader opens the outline
+- **THEN** the panes are stacked
 - **WHEN** the reader closes the outline
 - **THEN** the panes are side by side again
+
+#### Scenario: Two columns still fit beside the outline
+- **WHEN** side-by-side is shown in an 1100 px wide preview and the reader opens the outline
+- **THEN** the panes stay side by side beside it
 
 ### Requirement: View-mode preference is global and persisted
 
@@ -185,9 +189,29 @@ The view choice SHALL be global, persisted, and apply to the current and every l
 
 ## ADDED Requirements
 
+### Requirement: Changing the view keeps the reading place
+Changing between Rendered, Both, Source and Diff SHALL keep the source line at the top of the visible document at the top. In Both, the pane the reader last scrolled SHALL say which line that is. A change of view and back without scrolling SHALL return to the exact position. A Diff that does not show the line SHALL open at the nearest line it shows.
+
+#### Scenario: Out of Both
+- **WHEN** the reader scrolls to a section in Both and chooses Rendered or Source
+- **THEN** that section is at the top of the chosen view
+
+#### Scenario: There and back
+- **WHEN** the reader goes from Rendered to Source and back, or from Rendered to Both and back, without scrolling
+- **THEN** Rendered is where it was
+
+### Requirement: A short preview shows one pane of Both
+Where stacked panes would each be lower than 160 px, Both SHALL show one pane over the whole height, the one last scrolled or else Rendered, and offer a button among the view options that shows the other at the same place. Find and the outline SHALL show the pane they go to. With room again both panes SHALL return; the stored choices are unchanged.
+
+#### Scenario: Chat and the terminal are open in a small window
+- **WHEN** Both is shown in an 800 × 700 window with Chat and the bottom terminal open
+- **THEN** one pane is shown, with **Show Source** or **Show Rendered** among the view options
+- **WHEN** the terminal is closed
+- **THEN** both panes are shown and the button is gone
+
 ### Requirement: Both offers its two arrangements
 
-While Both is the chosen view of a Markdown/AsciiDoc document, a bar between the preview header and the document SHALL expose a layout chooser: a radio control labelled **Side by side** and **Stacked**, in the header chooser's segmented-pill primitive and named for arranging Source and Rendered. It SHALL be hidden while two columns do not fit, since only Stacked is then possible.
+While Both is the chosen view of a Markdown/AsciiDoc document, the header's view options SHALL offer a layout chooser: a radio control labelled **Side by side** and **Stacked**, in the view chooser's style and named for arranging Source and Rendered. It SHALL be hidden while two columns do not fit, since only Stacked is then possible.
 
 #### Scenario: Preview kind or view mode determines layout-chooser visibility
 - **WHEN** Rendered, Source or Diff is the chosen view, or a text/source document or a non-document preview (commit view, review-score view, empty state) is active
@@ -195,7 +219,7 @@ While Both is the chosen view of a Markdown/AsciiDoc document, a bar between the
 
 #### Scenario: Both is chosen for a document
 - **WHEN** the reader chooses Both on a Markdown or AsciiDoc document in a wide preview
-- **THEN** the layout chooser appears above the two panes with Side by side and Stacked
+- **THEN** the layout chooser appears among the view options with Side by side and Stacked
 - **AND** the arrangement last chosen is the checked one, Side by side on first use
 
 #### Scenario: Side by side does not fit
@@ -204,7 +228,7 @@ While Both is the chosen view of a Markdown/AsciiDoc document, a bar between the
 - **AND** a stored side-by-side preference is unchanged
 
 ### Requirement: Both panes stay on the same section
-While Both shows a document with headings, choosing an outline entry SHALL bring its heading to the top of Rendered and its line to the top of Source. A visible, persisted **Link scrolling** toggle, on by default, SHALL keep the pane the reader is not scrolling on the same section, in proportion between two headings. A `#` line inside a code block SHALL NOT count as a heading.
+While Both shows a document with headings, choosing an outline entry SHALL bring its heading to the top of Rendered and its line to the top of Source. A visible, persisted **Link scrolling** toggle, on by default, SHALL keep the pane the reader is not scrolling on the same place, block by block and in proportion between two. A `#` line inside a code block SHALL NOT count as a heading.
 
 #### Scenario: Outline entry
 - **WHEN** Both is shown and the reader chooses an entry in the outline
@@ -221,11 +245,15 @@ While Both shows a document with headings, choosing an outline entry SHALL bring
 - **THEN** the toggle is not offered and the panes scroll separately
 
 ### Requirement: Header controls keep their places
-Switching between Rendered, Both, Source and Diff SHALL leave the view chooser and the actions after it where they are in the header; controls that only one view needs SHALL appear before the chooser. The title SHALL use the width the controls leave free.
+Switching between Rendered, Both, Source and Diff SHALL leave the view chooser and the actions after it where they are in the header. What only some views can be set to (Side by side or Stacked, Link scrolling, Unified or Split, the changes, Wrap) SHALL be together in one place, the view options, in one style: below the toolbar, beside the path or, in a stacked header, in a row of its own. The title SHALL use the width the controls leave free.
 
 #### Scenario: From Rendered to Source in a wide preview
 - **WHEN** the reader switches from Rendered to Source, where Wrap appears
-- **THEN** the chooser, Copy and Outline have not moved
+- **THEN** the chooser, Copy and Outline have not moved, and neither has the top of the document
+
+#### Scenario: From Both to Diff
+- **WHEN** the reader switches from Both to Diff in a wide preview
+- **THEN** Unified and Split, the changes and Wrap are where Side by side and Stacked, Link scrolling and Wrap were
 
 ### Requirement: Preview choosers follow the keyboard conventions of radio groups
 The view chooser, the layout chooser and the Diff style toggle SHALL each have one Tab stop, on the checked choice. The arrow keys SHALL move the focus to the next or previous visible choice, wrapping around, and select it.

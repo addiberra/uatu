@@ -1,5 +1,34 @@
 ## MODIFIED Requirements
 
+### Requirement: Preview exposes a shared Wrap toggle in the preview toolbar
+
+The preview header SHALL show one Wrap button, last of the view options, using the toolbar's control vocabulary, not a bare checkbox, and exposing its pressed state accessibly. Wrap SHALL be visual only: on soft-wraps the active view; off restores horizontal scrolling, without changing underlying newlines or copied text.
+
+#### Scenario: Wrap uses the existing toolbar button vocabulary
+- **WHEN** Source or Diff displays long lines with Wrap off
+- **THEN** one Wrap button appears among the view options, styled like the other toolbar controls rather than a bare checkbox
+- **AND** its accessible pressed state (e.g. `aria-pressed`) is off
+- **WHEN** the reader activates it
+- **THEN** its pressed state becomes on and the lines wrap visually without inserting newlines into the underlying content
+
+#### Scenario: Wrap toggle is present for a wrappable view
+- **WHEN** the user is in Source view or Diff view for a document
+- **THEN** a Wrap toggle is visible in the preview header
+- **AND** the toggle exposes its current on/off state to assistive technology
+
+#### Scenario: Turning Wrap on soft-wraps the active view
+- **WHEN** the user activates the Wrap toggle while long lines are present
+- **THEN** long lines wrap within the available width
+- **AND** the horizontal scrollbar for those lines is no longer required
+
+#### Scenario: Turning Wrap off restores horizontal scrolling
+- **WHEN** the user deactivates the Wrap toggle
+- **THEN** long lines no longer wrap and scroll horizontally as before
+
+#### Scenario: Wrap does not alter copied text
+- **WHEN** Wrap is on and the user copies wrapped content
+- **THEN** the copied text matches the unwrapped content (no inserted line breaks at wrap points)
+
 ### Requirement: Wrap is a single global preference, persisted and default off
 
 The Wrap setting SHALL be a single global preference for every view that supports wrapping, persisted to `localStorage` under a key of its own and re-applied on reload. Until the reader has chosen, it SHALL be **off**, except that Markdown, AsciiDoc and plain text SHALL wrap in a preview of 640 px or less. The reader's choice SHALL win everywhere. Toggling Wrap MUST update the view in place from loaded content.
@@ -38,7 +67,7 @@ that hides unsupported view-mode segments.
 
 #### Scenario: Hidden in Rendered view
 - **WHEN** Rendered is the chosen view
-- **THEN** no Wrap toggle is shown in the preview toolbar
+- **THEN** no Wrap toggle is shown in the preview header
 
 #### Scenario: Shown again when returning to a wrappable view
 - **WHEN** the user switches from Rendered to Source or Diff

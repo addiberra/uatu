@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Facts and Git status never move the document
-The facts strip SHALL be one line of constant height whatever it holds, shortening the author's name first. Pending or repeated Git reads SHALL be named in it only once they take longer than about 700 ms. Author and commit already shown SHALL stay while they are read again.
+The facts strip SHALL be one line of constant height whatever it holds, leaving out whole facts that have no room, the last first. Pending or repeated Git reads SHALL be named in it only once they take longer than about 700 ms. Author and commit already shown SHALL stay while they are read again.
 
 #### Scenario: Files are saved repeatedly
 - **WHEN** the shown file is saved several times in a row, with Git answering quickly or slowly
@@ -21,3 +21,12 @@ The relative modification time in the facts strip and the file's age in the File
 #### Scenario: A file stays open
 - **WHEN** an uncommitted file is open for several minutes without being written
 - **THEN** the strip's `modified 5m ago` and the tree row's `5m` advance together
+
+## MODIFIED Requirements
+
+### Requirement: Diff-view strip content
+In Diff view, the strip SHALL show, in order, the additions and deletions of the active file, the compare base ref they are against, and the last-commit author and short SHA. Additions and deletions SHALL be visually distinguished (added vs. removed styling).
+
+#### Scenario: Modified file in Diff view
+- **WHEN** a file with changes against the compare target is shown in Diff view
+- **THEN** the strip reads like `+12 −4 · vs main · Tobias Jakobsson · dfe9088a`
