@@ -126,20 +126,15 @@ test("the rail's dot follows the connection and starts the same recovery", async
   await expect(dot).toHaveClass(/is-live/);
   await expect(dot).toHaveAttribute("aria-disabled", "true");
   const live = await dot.locator(".indicator-dot").evaluate(element => getComputedStyle(element).backgroundColor);
-  await page.context().setOffline(true);
-  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-  await request.post("/__e2e/reset", { data: { follow: false } });
-  await page.context().setOffline(false);
-  // Whatever the page says of it, the two agree.
-  await expect.poll(() => page.evaluate(() => {
-    const [rail, header] = ["#rail-connection", "#connection-state"].map(selector => document.querySelector<HTMLElement>(selector)!);
-    return rail!.title === header!.title && rail!.getAttribute("aria-label") === header!.getAttribute("aria-label");
-  })).toBe(true);
-  const amber = await dot.evaluate(element => {
-    element.classList.replace("is-live", "is-reconnecting");
-    return getComputedStyle(element.querySelector(".indicator-dot")!).backgroundColor;
-  });
-  expect(amber).not.toBe(live);
+  await page.route("**/api/hub/live*", route => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(dot).toHaveClass(/is-reconnecting/, { timeout: 15_000 });
+  await expect(dot).toHaveAttribute("title", (await page.locator("#connection-state").getAttribute("title"))!);
+  expect(await dot.locator(".indicator-dot").evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(live);
+  // The dot is the control the header has: a click reconnects.
+  await page.unroute("**/api/hub/live*");
+  await dot.click();
+  await expect(dot).toHaveClass(/is-live/, { timeout: 15_000 });
 });
 
 test("the terminal's find bar takes a strip of its own above the first line", async ({ page, request }) => {

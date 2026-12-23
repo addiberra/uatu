@@ -893,7 +893,7 @@ html.uatu-desktop-host
   align-items: center;
   gap: 0.6rem;
   min-width: 0;
-  flex: 1 1 8rem;
+  flex: 1 1 5rem;
 }
 
 .brand-logo {
@@ -1836,6 +1836,16 @@ html[data-ui-mode="touch"] .switcher-search input {
    the list ends above the keyboard with its rows still reachable. */
 html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-status, .switcher-footer) {
   display: none;
+}
+
+/* On a page that rests below scale 1 the rows are taller, so what is above
+   the first one is packed closer. */
+html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-head, .switcher-body, .switcher-section) {
+  padding-top: 0;
+}
+
+html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-section-head, .switcher-new) {
+  min-height: calc(36px * var(--touch-scale));
 }
 
 /* A phone in landscape: the whole screen in two columns, the status card,
@@ -12094,7 +12104,7 @@ html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
 }
 @container files-top (min-width: 31rem) {
   html[data-ui-mode="touch"] .brand { flex-basis: 14rem; }
-  html[data-ui-mode="touch"] .brand-wordmark { display: block; font-size: 1.05rem; }
+  html[data-ui-mode="touch"] .brand-wordmark { flex: 0 1 auto; display: block; font-size: 1.05rem; }
 }
 @container files-top (min-width: 48rem) {
   html[data-ui-mode="touch"] .sidebar-mode-row { flex-basis: 14rem; }
@@ -12104,7 +12114,7 @@ html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
 }
 /* Text in points: on a page that rests below scale 1 each size grows with it. */
 html[data-ui-mode="touch"] :is(.recent-file-path, .recent-file time, .search-hit-line, .pane-select-label, .commit-log code, .commit-log small, .git-log-count) { font-size: calc(0.7rem * var(--touch-scale)); }
-html[data-ui-mode="touch"] :is(.pane-status, .pane-select, .repo-facts div, .connection-state, .compare-target-note, .config-warning) { font-size: calc(0.74rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.pane-status, .repo-facts div, .connection-state, .compare-target-note, .config-warning) { font-size: calc(0.74rem * var(--touch-scale)); }
 html[data-ui-mode="touch"] :is(.pane-meta, .search-summary, .search-hit, .search-scope, .search-notice, .search-file-path, .compare-target-option, .files-hidden-notice) { font-size: calc(0.76rem * var(--touch-scale)); }
 html[data-ui-mode="touch"] :is(.pane-header h2, .overview-summary, .pane-empty, .files-options-content, .panel-option, .files-restore, .tree-empty, .pane-undo, .commit-log a) { font-size: calc(0.78rem * var(--touch-scale)); }
 html[data-ui-mode="touch"] .commit-log a { min-height: var(--touch-target); align-content: center; }

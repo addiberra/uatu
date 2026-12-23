@@ -495,8 +495,11 @@ test.describe("touch tab navigation", () => {
     await drag.release();
     expectOthersUnchanged(pressed, await measurePanes(page), []);
 
-    await page.setViewportSize({ width: 1194, height: 590 });
-    await expect.poll(async () => (await measurePanes(page)).files!.height).toBeLessThan(pressed.files!.height - 20);
+    // Too short for every minimum: each pane keeps its own and the sidebar scrolls.
+    await page.setViewportSize({ width: 1194, height: 450 });
+    await expect.poll(() => page.locator(".sidebar").evaluate(sidebar => sidebar.scrollHeight - sidebar.clientHeight)).toBeGreaterThan(20);
+    expectMinimums(await measurePanes(page));
+    await filesHeader.scrollIntoViewIfNeeded();
     const squeezed = await measurePanes(page);
     const storedBefore = await storedPaneHeights(page);
     drag = await startDrag(page, filesHeader, -40);
