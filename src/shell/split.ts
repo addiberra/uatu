@@ -34,7 +34,7 @@ import {
 } from "./split-layout";
 import { currentScreenEdges, syncScreenEdges } from "./screen-edges-stamp";
 import { TOUCH_SPLIT_CHOICE_KEY, TOUCH_SPLIT_RATIOS_KEY, appState, safeLocalStorage } from "./state";
-import { activeTab, onActiveTabChange, setPreviewBesideCheck, tabBarBottomInset } from "./tab-bar";
+import { activeTab, onActiveTabChange, setActiveTab, setPreviewBesideCheck, tabBarBottomInset } from "./tab-bar";
 import { onUiModeChange, uiMode } from "./ui-mode";
 
 type SplitListener = (layout: SplitLayout) => void;
@@ -100,6 +100,27 @@ function store(key: string, value: unknown): void {
   } catch {
     // Ignore storage failures (private mode, quota, etc.).
   }
+}
+
+const TAB_NAMES = { files: "Files", chat: "Chat", terminal: "Terminal" } as const;
+type CompanionTab = keyof typeof TAB_NAMES;
+let lastCompanion: CompanionTab = "chat";
+
+/** The tab Preview stands beside: the active one, or on the Preview tab the one shown last. */
+function splitCompanion(): CompanionTab {
+  const tab = activeTab();
+  if (tab !== "preview") return tab;
+  const offered = document.querySelector<HTMLElement>(`#touch-tab-${lastCompanion}`);
+  return offered && !offered.hidden ? lastCompanion : "chat";
+}
+
+function toggleSplit(): void {
+  if (activeTab() !== "preview") {
+    setSplitOn(!current?.on);
+    return;
+  }
+  setSplitOn(true);
+  setActiveTab(splitCompanion());
 }
 
 /** Turn the split on or off for the arrangement this viewport takes. */
@@ -396,13 +417,10 @@ function describe(layout: SplitLayout, viewport: { width: number; height: number
 function syncControls(layout: SplitLayout, viewport: { width: number; height: number }): void {
   if (toggle) {
     toggle.hidden = layout.roomy === null;
-    toggle.setAttribute("aria-pressed", String(layout.on));
-    // On the Preview tab there is nothing to see change: the choice is about
-    // the other tabs, so the control names them and its label says the state.
-    const onPreview = activeTab() === "preview";
-    const label = `${layout.on ? "Hide" : "Show"} Preview beside ${onPreview ? "the other tabs" : "this tab"}`;
-    const caption = toggle.querySelector(".touch-split-label");
-    if (caption) caption.textContent = onPreview ? `Split ${layout.on ? "on" : "off"}` : "Split";
+    // Pressed says what is on screen: the Preview tab shows Preview alone,
+    // and a press there brings back the tab it would stand beside.
+    toggle.setAttribute("aria-pressed", String(layout.on && activeTab() !== "preview"));
+    const label = `Split: Preview beside ${TAB_NAMES[splitCompanion()]}`;
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   }
@@ -449,7 +467,7 @@ export function updateSplit(): void {
   const { attributes, properties } = describe(layout, input.viewport, input.windowHeight, input.visualTop, input.keyboardTop !== undefined);
   // The screen's edges are in the key: a bar that became a rail, or a surface
   // top that moved, changes every surface's box with the split off.
-  const key = JSON.stringify([attributes, properties, layout.on, activeTab() === "preview", layout.divider, currentScreenEdges()]);
+  const key = JSON.stringify([attributes, properties, layout.on, activeTab(), layout.divider, currentScreenEdges()]);
   current = layout;
   if (key === written) {
     // Nothing to write, but the window may have a new size all the same: a
@@ -684,7 +702,10 @@ export function initSplit(): () => void {
   // hears the pane's as well as the page's.
   document.addEventListener("scroll", onPreviewScroll, { capture: true, passive: true });
   cleanups.push(() => document.removeEventListener("scroll", onPreviewScroll, { capture: true }));
+  const boot = activeTab();
+  if (boot !== "preview") lastCompanion = boot;
   cleanups.push(onActiveTabChange(tab => {
+    if (tab !== "preview") lastCompanion = tab;
     updateSplit();
     // A surface asked for is asked for on screen. Under Preview while its
     // find field has the keyboard, the new tab is as hidden as the old one.
@@ -693,7 +714,7 @@ export function initSplit(): () => void {
   cleanups.push(onUiModeChange(update));
   if (toggle) {
     const control = toggle;
-    listen(control, "click", () => setSplitOn(control.getAttribute("aria-pressed") !== "true"));
+    listen(control, "click", toggleSplit);
   }
   if (divider) cleanups.push(wireDivider(divider));
   // The tab bar's own height changes with the insets and the short-screen bar.
