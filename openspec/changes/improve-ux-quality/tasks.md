@@ -1,17 +1,17 @@
 ## 1. Hub pages
-- [ ] 1.1 Fix verified dashboard, Add workspace, Settings, login and worktree-dialog findings, with tests and spec deltas
+- [x] 1.1 Fix verified dashboard, Add workspace, Settings, login and worktree-dialog findings, with tests and spec deltas
 
 ## 2. Preview and documents
-- [ ] 2.1 Fix verified header, diff, document rendering and outline findings, with tests and spec deltas
+- [x] 2.1 Fix verified header, diff, document rendering and outline findings, with tests and spec deltas
 
 ## 3. Layout and Terminal
-- [ ] 3.1 Fix verified narrow-width, separator, tab bar and Terminal findings, with tests and spec deltas
+- [x] 3.1 Fix verified narrow-width, separator, tab bar and Terminal findings, with tests and spec deltas
 
 ## 4. Sidebar and switcher
-- [ ] 4.1 Fix verified Files, Search, panes and switcher findings, with tests and spec deltas
+- [x] 4.1 Fix verified Files, Search, panes and switcher findings, with tests and spec deltas
 
 ## 5. Chat
-- [ ] 5.1 Fix verified transcript, composer, request and attention findings, with tests and spec deltas
+- [x] 5.1 Fix verified transcript, composer, request and attention findings, with tests and spec deltas
 
 ## 6. Verification
 - [ ] 6.1 Unit suite, type check, end-to-end suite and strict spec validation pass

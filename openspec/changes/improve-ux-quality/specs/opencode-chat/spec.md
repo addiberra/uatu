@@ -302,7 +302,12 @@ Subagent worker rows SHALL report truthful latest execution model and effort, cu
 - **AND** the state SHALL be populated when an existing conversation with live background work is opened, and SHALL clear when the agent authoritatively reports no live tasks
 - **AND** an agent that does not declare the capability SHALL show none of it
 
-Background tasks SHALL remain visible while the parent also has a foreground turn, subject to the compact touch visibility rules in "Background inspection and controls remain accessible and workspace-confined". When only background work remains, the parent composer SHALL remain usable without requiring those workers to finish. If recovery cannot establish current task state, Chat SHALL distinguish last-known state from current evidence, show that status is unavailable, and withhold controls whose target cannot be verified. Missing or failed reads alone MUST NOT be reported as successful completion or cancellation. A later successful reconciliation SHALL clear the uncertainty.
+#### Scenario: Background tasks run beside a turn, alone, or unconfirmed
+- **WHEN** background tasks run beside a foreground turn, or alone, or their current state cannot be established
+- **THEN** they SHALL remain visible beside a foreground turn, subject to the compact touch visibility rules in "Background inspection and controls remain accessible and workspace-confined"
+- **AND** when only background work remains, the parent composer SHALL remain usable without requiring those workers to finish
+- **AND** if recovery cannot establish current task state, Chat SHALL distinguish last-known state from current evidence, show that status is unavailable, and withhold controls whose target cannot be verified
+- **AND** missing or failed reads alone MUST NOT be reported as successful completion or cancellation, and a later successful reconciliation SHALL clear the uncertainty
 
 #### Scenario: Background tasks are listed while they run
 - **WHEN** a conversation's agent reports one or more live background tasks
