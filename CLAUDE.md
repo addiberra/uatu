@@ -153,10 +153,10 @@ src/
 │                   + switcher-checkouts (the Checkouts DOM view: a listbox
 │                   of rows and repository groups only, each row's More
 │                   actions button in a layer beside it, its menu, and
-│                   `+ New`) + hub-return (remembers this page's location
+│                   `+ New worktree`) + hub-return (remembers this page's location
 │                   for the Hub pages' Back), worktree-dialog
 │                   (the one client worktree dialog and its menus, embedded
-│                   in both the switcher's + New and row actions and the
+│                   in both the switcher's + New worktree and row actions and the
 │                   Hub dashboard) + worktree-live
 │                   (its `worktrees` live-invalidation subscription),
 │                   attention-notice (the in-page "needs your answer"
