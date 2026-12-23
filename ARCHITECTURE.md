@@ -213,7 +213,9 @@ through the internal `GET /api/chat/awaiting`, which returns the newest
 unanswered request's conversation id or null (`conversationId`) and every
 waiting conversation (`conversationIds`), then continues as for
 `?conversation=`, with the URL rewritten to that id. On null it shows the list
-with an "already answered" note. The `activity` summary itself stays four
+with an "already answered" note. The Hub dashboard's Needs your answer
+is the same link, and its Working goes to `/s/<ws>/?working=1`, for which Chat
+picks the running conversation from its own inventory. The `activity` summary itself stays four
 booleans. The same class passes the page's own workspace on to Chat, whose
 collapsed strip and touch tab say that a conversation waits before Chat has
 opened. Once it has, `conversationIds` is read with every inventory: a request
@@ -238,7 +240,7 @@ checked-in pixels. `pwa/icons.ts` versions manifest and Apple touch-icon URLs,
 and the static session manifest carries the same revision.
 
 Notification URLs carry an agent-qualified `conversation` parameter (or the
-notice's `awaiting=1`) through login and document history changes
+notice's `awaiting=1`, or the dashboard's `working=1`) through login and document history changes
 (`carryNotificationTarget`). Chat opens that exact target or shows its
 read error. A matching window is focused without navigating another workspace's
 draft. A desktop window too narrow for the split shows Chat over Preview, as the

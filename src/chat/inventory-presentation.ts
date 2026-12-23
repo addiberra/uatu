@@ -48,7 +48,12 @@ function markRenameUnavailable(button: HTMLButtonElement | null, unavailable: bo
 /** What the chooser says about a conversation the reader is not looking at. It follows the title, so typing a title's first letters still finds it. */
 export function conversationMark(conversation: ConversationSummary, awaiting: boolean): string {
   if (awaiting) return " · Needs your answer";
-  return isLiveConversationStatus(conversation.status) || conversation.status === "background" ? " · Working" : "";
+  return conversationRuns(conversation) ? " · Working" : "";
+}
+
+/** Whether an agent works in it, its background tasks included. */
+export function conversationRuns(conversation: ConversationSummary): boolean {
+  return isLiveConversationStatus(conversation.status) || conversation.status === "background";
 }
 
 const MARKED_TITLE_LENGTH = 60;

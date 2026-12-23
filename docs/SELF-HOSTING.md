@@ -640,8 +640,9 @@ tail -f /tmp/uatu-hub.log
   an automatic cross-client attachment.
 - **Stopping a session** from the dashboard terminates its shells — the
   dashboard asks for confirmation naming the workspace, and says when terminals
-  or running agents will be ended. A row says **Awaiting you** while its agent
-  waits for your answer; select it to open that conversation.
+  or running agents will be ended. On a phone, **Stop workspace** is in the
+  row's **More**. A row says **Needs your answer** while its agent waits for
+  you, and **Working** while one runs; select either to open that conversation.
 - **Login lockout**: five failed attempts per minute per address; wait a
   minute. Revoke a single device from the dashboard's Devices pane; rotate
   everyone's sessions by deleting `sessions.json` in the state dir.

@@ -13,7 +13,7 @@ import { cornerTopAllowance, keepClearOfCorners } from "../shared/corner-allowan
 import { keepTextControlsZoomFree } from "../shared/zoom-free-text";
 import { BUILD } from "../shared/version";
 import { createHubReturnRules, writeWhileShown } from "../shared/hub-return";
-import { AWAITING_CHAT_SEARCH } from "../shared/app-url";
+import { AWAITING_CHAT_SEARCH, WORKING_CHAT_SEARCH } from "../shared/app-url";
 import { sessionBasePath } from "../session-contract/paths";
 import { PWA_ICON_VERSION } from "../pwa/icons";
 import { worktreeDialogScript } from "../shell/worktree-dialog";
@@ -125,6 +125,13 @@ const SHARED_STYLE = `
     content: ""; position: fixed; z-index: 6; top: 0; left: 0; right: 0;
     height: var(--usable-top); background: light-dark(#ffffff, #0d1117);
   }
+  /* The same at the bottom: the home indicator lies over the page's own
+     colour, never over a control that scrolls past it. */
+  body::after {
+    content: ""; position: fixed; z-index: 6; bottom: 0; left: 0; right: 0;
+    height: var(--usable-bottom); background: light-dark(#ffffff, #0d1117);
+  }
+  :root { scroll-padding-bottom: calc(var(--usable-bottom) + 0.5rem); }
   a { color: var(--accent); text-decoration: none; }
   a:hover { text-decoration: underline; }
 
@@ -133,6 +140,9 @@ const SHARED_STYLE = `
      --titlebar-inset on <html>; pad below it so nothing renders under the
      native chrome. Plain browsers see the 0px default. */
   main { position: relative; max-width: 680px; margin: 0 auto; padding: calc(1.25rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
+  /* Rows of names, states, paths and actions use a desktop's width; the other
+     pages are forms, and keep a readable line. */
+  main:has(> [data-hub-page="dashboard"]) { max-width: 1040px; }
   .hub-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem; margin: 0 0 1.25rem; }
   .hub-nav a { padding: 0.3rem 0.65rem; border-radius: 0.375rem; color: var(--text-subtle); font-size: 0.78rem; font-weight: 600; }
   .hub-nav a:hover { background: var(--surface-muted); color: var(--text-strong); text-decoration: none; }
@@ -248,7 +258,6 @@ const SHARED_STYLE = `
   .row-place > .row-path { flex: 1 1 9rem; min-width: 0; }
   @media (max-width: 600px) { .workspace-row { column-gap: 0.5rem; } .workspace-row > .row-title { max-width: calc(100% - 1.06rem); } .workspace-row > .row-main { padding-left: 1.05rem; } }
   .row-state { flex-shrink: 0; font-size: 0.72rem; font-weight: 600; }
-  .row-state.is-working { color: var(--accent); }
   a.row-state { display: inline-flex; align-items: center; min-height: 1.5rem; }
   a.row-state:hover { text-decoration: none; }
   a.row-state:hover .chip { background: var(--surface-muted); text-decoration: underline; }
@@ -289,6 +298,7 @@ const SHARED_STYLE = `
     color: var(--text-subtle);
   }
   .chip.is-warn, .chip.is-attention { border-color: var(--attention); color: var(--attention-text); }
+  .chip.is-working { border-color: var(--accent); color: var(--accent); }
 
   /* Buttons — quiet by default, like the SPA's chrome. */
   button, a.button {
@@ -364,7 +374,7 @@ const SHARED_STYLE = `
     .choice-row label { min-height: 44px; }
     summary { min-height: 44px; }
     input[type="text"], input[type="password"], select { min-height: 44px; }
-    summary, .credential-create > summary, .credential-card > summary, .workspace-credential-section > summary { padding-block: 0.8rem; }
+    summary, .credential-create > summary, .credential-card > summary, .workspace-credential-section > summary, details.dialog-options > summary { padding-block: 0.8rem; }
   }
 
   .form-row { display: flex; gap: 0.5rem; padding: 0.6rem 1rem; }
@@ -437,6 +447,8 @@ const SHARED_STYLE = `
   /* They stay in view under a dialog taller than the screen. */
   .credential-dialog .dialog-actions { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--dialog-padding)) calc(-1 * var(--dialog-padding)); padding: 0.5rem var(--dialog-padding) var(--dialog-padding); background: var(--surface-raised); }
   .dialog-actions button { min-height: var(--dialog-button-height); max-width: 100%; font-size: 0.85rem; white-space: normal; }
+  /* Three on a phone keep to one line. */
+  @media (max-width: 430px) { .dialog-actions:has(> :nth-child(3)) { gap: 0.4rem; } .dialog-actions:has(> :nth-child(3)) button { padding-inline: 0.4rem; font-size: 0.8rem; } }
   .hub-confirm p { margin: 0; overflow-wrap: anywhere; color: var(--text-subtle); font-size: var(--dialog-text-size); }
   .hub-confirm button.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #ffffff; }
   .hub-confirm button.danger:hover { background: var(--danger-fill-hover); }
@@ -661,7 +673,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   const sharedUidWarning = escapeHtml(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
   const sharedUidDismissalKey = JSON.stringify(`uatu.hub.notice.shared-uid-v1:${hubUserScope(authenticatedUser)}`);
   const sharedUidAdvisory = `<div class="advisory" data-shared-uid-warning><details><summary>Workspaces are not isolated from each other: any of them can use credentials assigned to another.</summary><p data-shared-uid-details>${sharedUidWarning}</p></details><button type="button" data-dismiss-shared-uid>Dismiss</button></div>`;
-  const addFolder = `<p class="add-intro">Open a folder that is already on this machine, create a new one, or clone a repository. New workspaces are added stopped; start them when you are ready.</p>
+  const addFolder = `<p class="add-intro">Open a folder that is already on this machine, create a new one, or clone a repository. A new workspace can open at once or stay stopped until you start it.</p>
 <section class="pane add-section" aria-labelledby="open-folder-title">
   <div class="pane-header"><h2 id="open-folder-title">Open an existing folder</h2></div>
   <form id="browse-form" class="form-row folder-create-form">
@@ -754,11 +766,12 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
           <select id="add-workspace-signing"><option value="">None</option></select>
         </label>
       </details>
+      <p class="row-detail" style="margin: 0;">“Add only” leaves the workspace stopped.</p>
       <p id="add-workspace-error" class="local-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="add-workspace-cancel" type="button">Cancel</button>
-        <button id="add-workspace-start" type="button">Add and start</button>
-        <button id="add-workspace-submit" class="primary" type="submit">Add workspace</button>
+        <button id="add-workspace-only" type="button">Add only</button>
+        <button id="add-workspace-submit" class="primary" type="submit">Add and open</button>
       </div>
     </form>
   </dialog>
@@ -778,12 +791,12 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
           <select id="create-workspace-signing"><option value="">None</option></select>
         </label>
       </details>
-      <p class="row-detail" style="margin: 0;">Creates the folder, runs git init, and adds the workspace stopped. “Create and start” also opens it.</p>
+      <p class="row-detail" style="margin: 0;">Creates the folder and runs git init. “Create only” leaves the workspace stopped.</p>
       <p id="create-workspace-error" class="local-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="create-workspace-cancel" type="button">Cancel</button>
-        <button id="create-workspace-start" type="button">Create and start</button>
-        <button id="create-workspace-submit" class="primary" type="submit">Create workspace</button>
+        <button id="create-workspace-only" type="button">Create only</button>
+        <button id="create-workspace-submit" class="primary" type="submit">Create and open</button>
       </div>
     </form>
   </dialog>
@@ -1065,17 +1078,18 @@ function el(tag, className, text) {
   return node;
 }
 // What a workspace's agents are doing, as the switcher says it. A waiting
-// answer comes first and leads to it: the workspace opens on the conversation
-// that waits, as the in-app notice's Open does.
+// answer comes first. The words lead to what they say: the workspace opens on
+// the conversation that waits, or on the one that runs.
 function agentState(w) {
-  if (w.awaiting) {
-    const link = el("a", "row-state is-awaiting");
-    link.href = sessionUrl(w.id) + ${JSON.stringify(AWAITING_CHAT_SEARCH)};
-    link.setAttribute("aria-label", "Awaiting you: open the waiting conversation in " + workspaceLabel(w));
-    link.appendChild(el("span", "chip is-attention", "Awaiting you"));
-    return link;
-  }
-  return w.working ? el("span", "row-state is-working", "Working") : null;
+  if (!w.awaiting && !w.working) return null;
+  const [words, search, which, tone] = w.awaiting
+    ? ["Needs your answer", ${JSON.stringify(AWAITING_CHAT_SEARCH)}, "waiting", "is-attention"]
+    : ["Working", ${JSON.stringify(WORKING_CHAT_SEARCH)}, "running", "is-working"];
+  const link = el("a", "row-state");
+  link.href = sessionUrl(w.id) + search;
+  link.setAttribute("aria-label", words + ": open the " + which + " conversation in " + workspaceLabel(w));
+  link.appendChild(el("span", "chip " + tone, words));
+  return link;
 }
 // A folder's path on one line. What does not fit is cut from its parents, so
 // the folder's own name, which tells similar paths apart, stays in view; the
@@ -1746,6 +1760,11 @@ function workspaceCredentialSummary(w) {
     + (owner === w ? "" : " · inherited from " + workspaceLabel(owner));
   return w.credentialRestartRequired ? summary + " · Restart required" : summary;
 }
+// Which workspaces have no credentials is worth a line only on a Hub that
+// assigns them: elsewhere it would say the same on every row.
+function showsCredentials(w) {
+  return Boolean(w.credentialRestartRequired) || dashboardWorkspaces.some(entry => hasCredentialAssignments(entry.credentialAssignments));
+}
 // Offered on a row that states it has none. A linked worktree has its
 // parent's, which that row offers.
 function assignCredentialsLink(w) {
@@ -1755,6 +1774,11 @@ function assignCredentialsLink(w) {
 function workspaceById(id) {
   return dashboardWorkspaces.find(entry => entry.id === id)
     || { id, displayName: id, credentialAssignments: { authentication: [], signing: [] } };
+}
+// The same from More, whether or not the row has the line.
+function assignCredentialsAction(w) {
+  const link = w.availability ? undefined : assignCredentialsLink(w);
+  return link ? [{ label: link.text, ariaLabel: link.label, onClick: () => { location.href = link.href; } }] : [];
 }
 // The whole path, where the row may show only its end. A page the browser does
 // not give a clipboard (plain HTTP) has the tooltip alone.
@@ -2036,7 +2060,7 @@ async function loadBrowser({ fallbackToParent = false, target = browsePath } = {
         {
           label: "Remove folder",
           ariaLabel: "Remove folder " + dir.name,
-          className: "quiet",
+          className: "danger",
           onClick: button => removeFolder(folder, dir.name, button),
         },
       ],
@@ -2136,6 +2160,9 @@ async function refresh(force) {
   versionLine.textContent = (state.version || "") + (state.version && built ? " · built " + built : "");
   dashboardWorkspaces = state.workspaces || [];
 
+  // Without the grouped rows there is no More, so every row keeps the line.
+  const grouped = Boolean(state.worktreeApi);
+  const credentials = w => !grouped || showsCredentials(w) ? { detail: workspaceCredentialSummary(w), detailLink: assignCredentialsLink(w) } : {};
   const running = state.workspaces.filter(w => w.running);
   renderInto(
     document.getElementById("sessions"),
@@ -2143,9 +2170,8 @@ async function refresh(force) {
       title: workspaceLabel(w),
       href: sessionUrl(w.id),
       path: w.path,
-      detail: workspaceCredentialSummary(w),
+      ...credentials(w),
       activity: shellSummary(w.shells),
-      detailLink: assignCredentialsLink(w),
       owner: ["data-workspace", w.id],
       live: true,
       workspace: w,
@@ -2160,7 +2186,8 @@ async function refresh(force) {
           label: "Stop",
           ariaLabel: "Stop " + workspaceLabel(w),
           className: "danger",
-          onClick: async button => {
+          onClick: async pressed => {
+            const button = pressed.standIn || pressed;
             if (!(await askConfirm({ title: 'Stop workspace "' + workspaceLabel(w) + '"?', body: stopConsequences(w), confirm: "Stop workspace", danger: true }))) return;
             const errorTarget = actionErrorFor(button);
             setLocalError(errorTarget, "");
@@ -2176,6 +2203,7 @@ async function refresh(force) {
           onClick: button => renameWorkspace(w, button.standIn || button, () => refresh(true)),
         },
         ...copyPathAction(w),
+        ...(grouped ? assignCredentialsAction(w) : []),
       ],
     })),
     "No workspaces running. Start one below.",
@@ -2186,8 +2214,7 @@ async function refresh(force) {
     ...stopped.map(w => row({
       title: workspaceLabel(w),
       path: w.path,
-      detail: workspaceCredentialSummary(w),
-      detailLink: assignCredentialsLink(w),
+      ...credentials(w),
       owner: ["data-workspace", w.id],
       live: false,
       workspace: w,
@@ -2218,6 +2245,7 @@ async function refresh(force) {
           },
         },
         ...copyPathAction(w),
+        ...(grouped ? assignCredentialsAction(w) : []),
       ],
     })),
   ];
@@ -2333,7 +2361,7 @@ async function refresh(force) {
           const fork = el("button"); fork.setAttribute("aria-label", "New worktree in " + workspaceLabel(w)); fork.setAttribute("aria-haspopup", "menu");
           fork.innerHTML = worktreeForkIcon + "<span>New worktree</span>";
           fork.className = "add-worktree";
-          fork.onclick = () => openWorktreeFork(target, fork); actions.append(fork);
+          fork.onclick = () => openWorktreeFork(target, fork.standIn || fork); actions.append(fork);
         }
       });
     }
@@ -2563,7 +2591,7 @@ const addWorkspaceHost = document.getElementById("add-workspace-host");
 const addWorkspaceSigning = document.getElementById("add-workspace-signing");
 const addWorkspaceError = document.getElementById("add-workspace-error");
 const addWorkspaceCancel = document.getElementById("add-workspace-cancel");
-const addWorkspaceStart = document.getElementById("add-workspace-start");
+const addWorkspaceOnly = document.getElementById("add-workspace-only");
 const addWorkspaceSubmit = document.getElementById("add-workspace-submit");
 const createWorkspaceDialog = document.getElementById("create-workspace-dialog");
 const createWorkspaceForm = document.getElementById("create-workspace-form");
@@ -2575,7 +2603,7 @@ const createWorkspaceHost = document.getElementById("create-workspace-host");
 const createWorkspaceSigning = document.getElementById("create-workspace-signing");
 const createWorkspaceError = document.getElementById("create-workspace-error");
 const createWorkspaceCancel = document.getElementById("create-workspace-cancel");
-const createWorkspaceStart = document.getElementById("create-workspace-start");
+const createWorkspaceOnly = document.getElementById("create-workspace-only");
 const createWorkspaceFolderLabel = document.getElementById("create-workspace-folder-label");
 const createWorkspaceSubmit = document.getElementById("create-workspace-submit");
 let pendingAddWorkspace = null;
@@ -2595,7 +2623,7 @@ createWorkspaceAuth.addEventListener("change", () => syncAuthHost(createWorkspac
 
 function setAddWorkspaceBusy(busy) {
   addWorkspaceBusy = busy;
-  for (const control of [addWorkspaceName, addWorkspaceAuth, addWorkspaceHost, addWorkspaceSigning, addWorkspaceCancel, addWorkspaceStart, addWorkspaceSubmit]) {
+  for (const control of [addWorkspaceName, addWorkspaceAuth, addWorkspaceHost, addWorkspaceSigning, addWorkspaceCancel, addWorkspaceOnly, addWorkspaceSubmit]) {
     control.disabled = busy;
   }
   if (!busy) syncAuthHost(addWorkspaceAuth, addWorkspaceHost);
@@ -2620,8 +2648,7 @@ addWorkspaceDialog.addEventListener("cancel", event => {
   if (addWorkspaceBusy) { event.preventDefault(); return; }
   pendingAddWorkspace = null;
 });
-// Commits the configuration (always stopped — start is a separate explicit
-// step so locked credentials go through the masked unlock flow). Returns the
+// Commits the configuration, and asks for the first start with it. Returns the
 // onboarding result, or null when the user declined or an error was shown;
 // the form is preserved for correction on failure.
 function gitInitQuestion(folder) {
@@ -2655,21 +2682,6 @@ async function submitAddWorkspace(start) {
     return null;
   }
 }
-addWorkspaceForm.onsubmit = async event => {
-  event.preventDefault();
-  if (addWorkspaceBusy) return;
-  setLocalError(addWorkspaceError, "");
-  setAddWorkspaceBusy(true);
-  addWorkspaceSubmit.textContent = "Adding…";
-  const result = await submitAddWorkspace();
-  setAddWorkspaceBusy(false);
-  addWorkspaceSubmit.textContent = "Add workspace";
-  if (!result) return;
-  pendingAddWorkspace = null;
-  addWorkspaceDialog.close();
-  await refreshAfterFolderMutation();
-  showAddedWorkspace(result);
-};
 // Resolves whether the credentials picked for a workspace that is to start
 // can be used: true when none is locked, or once they have been unlocked.
 async function unlockSelectedForStart(...selects) {
@@ -2711,27 +2723,27 @@ function showAddedWorkspace(result) {
   const start = node && node.querySelector('button[aria-label^="Start "]');
   if (start) start.focus();
 }
-addWorkspaceStart.onclick = async () => {
+async function addWorkspace(button, start) {
   if (addWorkspaceBusy) return;
   setLocalError(addWorkspaceError, "");
-  if (!(await unlockSelectedForStart(addWorkspaceAuth, addWorkspaceSigning))) return;
+  if (start && !(await unlockSelectedForStart(addWorkspaceAuth, addWorkspaceSigning))) return;
   setAddWorkspaceBusy(true);
-  addWorkspaceStart.textContent = "Adding…";
-  const result = await submitAddWorkspace(true);
+  const original = button.textContent;
+  button.textContent = "Adding…";
+  const result = await submitAddWorkspace(start);
   setAddWorkspaceBusy(false);
-  addWorkspaceStart.textContent = "Add and start";
+  button.textContent = original;
   if (!result) return;
   pendingAddWorkspace = null;
   addWorkspaceDialog.close();
   await refreshAfterFolderMutation();
-  if (result.started) {
-    openSession(result.workspace.id);
-    return;
-  }
   // The configuration committed; a failed requested start (or a pending
   // recovery) leaves the stopped workspace in place.
-  showAddedWorkspace(result);
-};
+  if (result.started) openSession(result.workspace.id);
+  else showAddedWorkspace(result);
+}
+addWorkspaceForm.onsubmit = event => { event.preventDefault(); addWorkspace(addWorkspaceSubmit, true); };
+addWorkspaceOnly.onclick = () => addWorkspace(addWorkspaceOnly, false);
 
 // --- Create workspace dialog ---------------------------------------------
 // Folder and workspace names track each other until the workspace name is
@@ -2745,7 +2757,7 @@ createWorkspaceName.addEventListener("input", () => {
 });
 function setCreateWorkspaceBusy(busy) {
   createWorkspaceBusy = busy;
-  for (const control of [createWorkspaceFolder, createWorkspaceName, createWorkspaceAuth, createWorkspaceHost, createWorkspaceSigning, createWorkspaceCancel, createWorkspaceStart, createWorkspaceSubmit]) {
+  for (const control of [createWorkspaceFolder, createWorkspaceName, createWorkspaceAuth, createWorkspaceHost, createWorkspaceSigning, createWorkspaceCancel, createWorkspaceOnly, createWorkspaceSubmit]) {
     control.disabled = busy;
   }
   if (!busy) syncAuthHost(createWorkspaceAuth, createWorkspaceHost);
@@ -2815,8 +2827,8 @@ async function createWorkspace(button, start) {
   button.textContent = original;
   if (createWorkspaceDialog.open) createWorkspaceFolder.focus();
 }
-createWorkspaceForm.onsubmit = event => { event.preventDefault(); createWorkspace(createWorkspaceSubmit, false); };
-createWorkspaceStart.onclick = () => createWorkspace(createWorkspaceStart, true);
+createWorkspaceForm.onsubmit = event => { event.preventDefault(); createWorkspace(createWorkspaceSubmit, true); };
+createWorkspaceOnly.onclick = () => createWorkspace(createWorkspaceOnly, false);
 
 function remoteKind(url) {
   const value = url.trim().toLowerCase();

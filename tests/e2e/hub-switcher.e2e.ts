@@ -629,7 +629,7 @@ test.describe("in-app notice for questions elsewhere", () => {
 
 // The dashboard says the same: the state the activity topic carries reaches
 // its rows through the Hub state, and stopping says what will be ended.
-test("a dashboard row says its agent works or awaits an answer, Stop names it, and Awaiting leads to the question", async ({ hub, hubContext }) => {
+test("a dashboard row says its agent works or awaits an answer, Stop names it, and each state leads to its conversation", async ({ hub, hubContext }) => {
   const staged = await stageActivity(hub, hubContext);
   const page = await hubContext.newPage();
   await page.goto(`${hub.origin}/s/alpha/`);
@@ -637,15 +637,15 @@ test("a dashboard row says its agent works or awaits an answer, Stop names it, a
 
   await page.goto(`${hub.origin}/`);
   const row = (id: string) => page.locator("#sessions .row", { has: page.getByRole("link", { name: id, exact: true }) });
-  await expect(row("beta").getByText("Awaiting you", { exact: true })).toBeVisible();
-  await expect(row("alpha").getByText("Awaiting you")).toHaveCount(0);
+  await expect(row("beta").getByText("Needs your answer", { exact: true })).toBeVisible();
+  await expect(row("alpha").getByText("Needs your answer")).toHaveCount(0);
   await expect(row("gamma").getByText("Working", { exact: true })).toBeVisible();
   await expect(row("alpha").getByText("Working")).toHaveCount(0);
   // Both at once: the one that needs you is shown.
   const busy = (await childChatControl(staged.beta, { action: "seed", title: "Also busy", items: [] })) as { conversation: { id: string } };
   await childChatControl(staged.beta, { action: "status", conversationId: busy.conversation.id, status: "running" });
   await page.reload();
-  await expect(row("beta").getByText("Awaiting you", { exact: true })).toBeVisible();
+  await expect(row("beta").getByText("Needs your answer", { exact: true })).toBeVisible();
   await expect(row("beta").getByText("Working")).toHaveCount(0);
   await childChatControl(staged.beta, { action: "status", conversationId: busy.conversation.id, status: "completed" });
 
@@ -654,17 +654,30 @@ test("a dashboard row says its agent works or awaits an answer, Stop names it, a
   await expect(dialog).toContainText("Its agents and terminals will stop, including the agent waiting for your answer. Your files stay as they are.");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
-  const waiting = row("beta").getByRole("link", { name: "Awaiting you: open the waiting conversation in beta", exact: true });
+  const waiting = row("beta").getByRole("link", { name: "Needs your answer: open the waiting conversation in beta", exact: true });
   await waiting.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/s/beta/.*conversation=${encodeURIComponent(staged.betaConversation)}`));
   await expect(page.locator("#chat-conversation-select")).toHaveValue(staged.betaConversation);
   await expect(page.locator("#chat-items")).toContainText("rm -rf build");
 
+  // Working leads to the conversation that runs, not to the newest one.
+  const gamma = hub.workspaces.find(entry => entry.id === "gamma")!;
+  const running = (await childChatControl(gamma, { action: "seed", title: "Long run", items: [] })) as { conversation: { id: string } };
+  await finishWork(staged);
+  await childChatControl(gamma, { action: "status", conversationId: running.conversation.id, status: "running" });
+  await childChatControl(gamma, { action: "seed", title: "Newest, idle", items: [] });
+  await page.goto(`${hub.origin}/`);
+  await row("gamma").getByRole("link", { name: "Working: open the running conversation in gamma", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/s/gamma/.*conversation=${encodeURIComponent(running.conversation.id)}`));
+  await expect(page).not.toHaveURL(/working=1/);
+  await expect(page.locator("#chat-conversation-select")).toHaveValue(running.conversation.id);
+  await expect(page.locator("#chat-surface")).toBeVisible();
+  await childChatControl(gamma, { action: "status", conversationId: running.conversation.id, status: "completed" });
+
   await page.goto(`${hub.origin}/`);
   await expect(waiting).toBeVisible();
   await answerQuestion(staged);
-  await finishWork(staged);
-  await expect(row("beta").getByText("Awaiting you")).toHaveCount(0, { timeout: 12_000 });
+  await expect(row("beta").getByText("Needs your answer")).toHaveCount(0, { timeout: 12_000 });
   await expect(row("gamma").getByText("Working")).toHaveCount(0);
 });
