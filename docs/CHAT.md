@@ -294,6 +294,22 @@ answer remain available. Hub workspace URL prefixes are preserved. Safe external
 links retain normal new-tab behavior; malformed, traversing or unrecognized
 references are not promoted into workspace file actions.
 
+### Code and file names in replies
+
+**Wrap** and **Copy** are in the corner of every finished code block. Wrap folds
+the long lines of that block only; Copy always writes the original lines.
+Without Wrap, code fades at an edge where a line goes on.
+
+A file name in a reply opens that file in Preview. In touch mode Preview takes
+Chat's place, and Back returns to the conversation.
+
+### Choosing a model
+
+Type in the configuration panel's search and press Enter to take the first
+match. **Let <agent> choose** is available until the conversation has run with a
+model. From then on a prompt that names no model keeps the one in use, so
+start a new conversation to leave the choice to the agent.
+
 ### Pending messages
 
 The pending dock counts steers and queued messages. Each entry has its delivery
@@ -305,7 +321,11 @@ An ordinary action refusal is not delivery evidence: the dock rereads the queue
 and keeps messages the server still holds. If that check fails or omits the
 queue, the current entry stays visible with an error. Nothing is automatically
 resent; an unconfirmed withdrawal still permits only an explicit withdrawal retry.
-Paused messages wait for your next message or an explicit send action.
+Paused messages wait for your next message or an explicit send action. Your next
+message joins the end of the list and delivery starts again at the top, so the
+paused messages go to the agent before the one you just sent; their cards say
+so. **Send now** on a paused card sends that message alone. OpenCode 1.x
+has no Send now.
 **Send N paused steers now** wakes them together. Sending a queued message as a
 steer also wakes paused steers; its label and confirmation explain that effect.
 Other dormant queued messages remain held. Undo's count-only warning explains
@@ -413,7 +433,11 @@ list while retaining complete model rows and touch targets. Browser regressions
 cover resizing, scrolling to the last model and selecting it; physical-iPhone
 acceptance remains user-owned.
 
-Edit returns an entry to the composer only after withdrawal succeeds. If
+Edit returns an entry to the composer only after withdrawal succeeds. If you are
+already writing something else, Chat sets that draft aside, text and images,
+and says so above the composer. **Switch to it** trades the two, and the draft
+comes back by itself once you have sent the edited message. Only one draft can
+be set aside: to edit a third message, send or clear the current text first. If
 delivery wins first, **Too late — already delivered** is informational: your
 private draft stays intact and the delivered message appears only once.
 
