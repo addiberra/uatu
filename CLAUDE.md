@@ -160,7 +160,8 @@ src/
 │                   Hub dashboard) + worktree-live
 │                   (its `worktrees` live-invalidation subscription),
 │                   attention-notice (the in-page "needs your answer"
-│                   notice for other workspaces), preview-header-width (the
+│                   notice for other workspaces), chat-return (Back from a file
+│                   opened in Chat returns to the conversation), preview-header-width (the
 │                   Preview header's compaction by its own width), front-surface (whether
 │                   the Preview is the surface in front, and its change
 │                   event) — the app-wide chrome and

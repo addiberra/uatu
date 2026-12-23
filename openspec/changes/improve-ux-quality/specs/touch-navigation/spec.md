@@ -130,3 +130,27 @@ As a rail, each tab SHALL keep a touch target of at least 44 by 44 CSS px, its l
 - **WHEN** the terminal is the surface beside the rail, in the light or the dark theme
 - **THEN** the rail's labels, glyphs and the workspace's name take the colours that suit the terminal's dark ground, each label at a contrast of at least 4.5 to 1
 - **AND** beside any other surface, Preview in a side-by-side split included, they take the theme's own
+
+### Requirement: Content stays clear of a rounded corner that no inset covers
+In an installed app on a device that reports a safe-area inset, where a top corner has a top inset under 18 points and a side inset under 16, the usable area SHALL start 18 points below the top edge. A display under 600 points on its short side SHALL get this in landscape only. Surfaces and what opens over them SHALL keep controls and text below it; backgrounds MAY run to the edge. Elsewhere the top of the usable area SHALL be the top inset alone.
+
+#### Scenario: Unfolded iPhone Duo in landscape, installed app
+- **WHEN** the installed app runs on a 951 by 669 point display with an 84 point right inset, a 34 point bottom inset and no top or left inset
+- **THEN** each surface's first control and first line of text sit at least 18 points below the top edge
+- **AND** each surface's background reaches the top edge
+
+#### Scenario: The same display in a browser tab
+- **WHEN** a browser tab shows the app on that display
+- **THEN** the surfaces start at the top of the page
+
+#### Scenario: Folded iPhone Duo held upright
+- **WHEN** the installed app runs on the 466 by 678 point cover display in portrait
+- **THEN** the surfaces start at the top of the screen
+
+#### Scenario: Folded iPhone Duo in landscape
+- **WHEN** the installed app runs on the cover display in landscape, where either top corner may be the round one
+- **THEN** each surface's first control and first line of text sit at least 18 points below the top edge
+
+#### Scenario: A phone in landscape
+- **WHEN** the installed app runs with a 59 point inset on both sides and no top inset
+- **THEN** the surfaces start at the top of the screen

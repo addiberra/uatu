@@ -1806,7 +1806,8 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-subtle);
-  font-size: 0.6875rem;
+  /* As the tab labels: the button keeps three lines in the bar's height. */
+  font-size: min(0.6875rem, 3.4vw);
   line-height: 1.2;
 }
 
@@ -1820,16 +1821,18 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.7rem;
+  font-size: min(0.7rem, 3.4vw);
   font-weight: 700;
 }
 
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
-  top: 0.25rem;
-  right: 0.3rem;
+  top: min(0.25rem, 4px);
+  right: min(0.3rem, 5px);
   margin: 0;
-  font-size: min(0.6875rem, 13px);
+  height: min(1.1rem, 18px);
+  min-height: 0;
+  font-size: min(0.6875rem, 11px);
 }
 
 /* A phone's button has no room for the count beside a centred glyph: the
@@ -10980,8 +10983,9 @@ html[data-ui-mode="touch"] .touch-tab-bar {
   color: var(--accent);
 }
 
+/* Six labels share the bar, so enlarged text stops growing where they would meet. */
 .touch-tab-label {
-  font-size: 0.6875rem;
+  font-size: min(0.6875rem, 3.4vw);
   font-weight: 500;
 }
 
@@ -10990,8 +10994,8 @@ html[data-ui-mode="touch"] .touch-tab-bar {
 .touch-tab-badge {
   display: none;
   position: absolute;
-  top: 0.4rem;
-  right: calc(50% - 1.2rem);
+  top: min(0.4rem, 6.4px);
+  right: calc(50% - min(1.2rem, 19px));
   width: 7px;
   height: 7px;
   border-radius: 50%;
