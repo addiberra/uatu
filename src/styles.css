@@ -1005,8 +1005,11 @@ html.uatu-desktop-host
 }
 
 /* Running is only known while the page is connected: the Hub's last word on
-   it is out of date otherwise, and the connection indicator says why. */
-:root:has(#connection-state:not(.is-live)) .hub-toggle-button .indicator-dot.is-live {
+   it is out of date otherwise, and the connection indicator says why.
+   A :has() on the root or the shell is asked again for every change under it,
+   and restyled the page for each character the terminal measures: this one
+   and the right dock's below watch only what they need. */
+.sidebar-header:has(#connection-state:not(.is-live)) ~ .sidebar-hub-row .indicator-dot.is-live {
   background: var(--border-medium);
   animation: none;
 }
@@ -2865,7 +2868,7 @@ body.is-resizing-terminal .panel-resizer {
    Desktop mode only — in touch mode a live panel parked behind another tab
    must not reshape the Preview surface (`:not` rather than an explicit
    desktop attribute so the pre-stamp first paint keeps desktop behavior). */
-html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right"]:not([hidden])) .main-stack {
+html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="right"]:not([hidden])) {
   flex-direction: row;
 }
 
@@ -4516,7 +4519,7 @@ html[data-ui-mode="touch"] .files-query-control button { min-width: 36px; }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) {
   flex: 0 0 auto; min-width: 0; margin-left: auto;
 }
-html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > :not(.files-query-toggle) { display: none; }
+html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > :is(#files-query, #files-query-clear) { display: none; }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > .files-query-toggle {
   position: relative; display: grid; place-items: center; width: 36px; height: 32px;
   border: 1px solid var(--border-soft); border-radius: 0.3rem; background: var(--surface-raised); color: var(--text-subtle);
