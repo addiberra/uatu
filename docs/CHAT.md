@@ -232,7 +232,8 @@ a newline and Ctrl/Command+Enter steers. Alt/Option+Enter queues where the
 delivery choice is available. These shortcuts are fixed: legacy saved delivery
 choices are ignored, not deleted, and there is no delivery-default setting.
 Send's accessible description names the shortcuts. Idle messages send immediately. Claude Code
-and OpenCode V1 queue busy follow-ups without offering steering. Pending images
+and OpenCode V1 queue busy follow-ups without offering steering; the Queue button's
+tooltip says so. Pending images
 and native commands queue rather than being labelled as a text steer; replacement
 submission retains the native staged-revert semantics.
 
@@ -298,9 +299,10 @@ references are not promoted into workspace file actions.
 
 ### Code and file names in replies
 
-**Wrap** and **Copy** are in the corner of every finished code block. Wrap folds
-the long lines of that block only; Copy always writes the original lines.
-Without Wrap, code fades at an edge where a line goes on.
+**Wrap** and **Copy** stand above every finished code block. Long lines wrap
+until you turn Wrap off. That choice applies to every code block in Chat, and this
+device remembers it. Copy always writes the original lines. Without Wrap, code
+fades to a line at the edge where it goes on.
 
 A file name in a reply opens that file in Preview. In touch mode Preview takes
 Chat's place, and Back returns to the conversation.
@@ -326,7 +328,8 @@ resent; an unconfirmed withdrawal still permits only an explicit withdrawal retr
 Paused messages wait for your next message or an explicit send action. Your next
 message joins the end of the list and delivery starts again at the top, so the
 paused messages go to the agent before the one you just sent; their cards say
-so. **Send now** on a paused card sends that message alone. OpenCode 1.x
+so. A closed list says **Paused** and the same order, and the send button reads
+**Queue** while your message would join the list. **Send now** on a paused card sends that message alone. OpenCode 1.x
 has no Send now.
 **Send N paused steers now** wakes them together. Sending a queued message as a
 steer also wakes paused steers; its label and confirmation explain that effect.
@@ -532,8 +535,9 @@ The warning's reading allocation includes the actual bottom fade height, so
 the scroll signal does not paint over its last line.
 The native conversation picker ellipsizes long selected titles within its own
 control; its option list retains the full titles and normal keyboard navigation.
-Other conversations in the list start with "Needs your answer" or "Working"
-when that is so, and "N waiting" beside the picker opens the one that waits.
+Conversations that wait for you come first in the list, under "Needs your answer".
+Other conversations say "Needs your answer" or "Working" after their title when that
+is so, and "N waiting" beside the picker opens the most recent one that waits.
 A shrinkable, paint-contained wrapper isolates native selected-value painting
 from the surrounding layout instead of relying on native control overflow rules.
 On touch, Rename and New conversation stay beside the picker on the same row,

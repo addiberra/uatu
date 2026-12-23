@@ -19,11 +19,13 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 - **THEN** every other conversation with a waiting request says "Needs your answer" after its title, and every other one that is working says "Working"
 - **AND** a long title is shortened so that the mark stays in view, and typing a title's first letters still finds it
 - **AND** a conversation's own "Working" goes when its work stops, also after the user has moved to another conversation
+- **AND** every waiting conversation, the shown one included, stands in a "Needs your answer" group ahead of the days
 
 #### Scenario: A request arrives in another conversation
 - **WHEN** a request is raised in a conversation other than the one shown
 - **THEN** the shown conversation and its draft stay as they are
-- **AND** a control beside the chooser says how many conversations wait and opens the most recent one at its request
+- **AND** a control beside the chooser says how many conversations wait, such as "1 waiting", and opens the most recent one at its request
+- **AND** it keeps the word at every width of Chat
 
 ### Requirement: A stopped reply says that it was stopped
 
@@ -44,6 +46,10 @@ A turn that ended by a stop SHALL keep a visible "Stopped" marker at its end, an
 - **WHEN** a turn is interrupted because its message was undone
 - **THEN** no marker is shown
 
+#### Scenario: The composer leaves no gap for a stop it does not state
+- **WHEN** a reply was stopped and the transcript shows its marker, also after a reload
+- **THEN** the composer states nothing about it and keeps no empty line for it
+
 ### Requirement: The send control names what it will do
 
 The visible label of the send control, its accessible name and the keyboard hint SHALL state the same delivery for the current draft: send, queue, steer or ask. A change of label SHALL NOT move or resize the composer's controls.
@@ -51,12 +57,20 @@ The visible label of the send control, its accessible name and the keyboard hint
 #### Scenario: A turn runs
 - **WHEN** a turn is running and the agent holds messages until it ends
 - **THEN** the control reads "Queue" and the hint reads "Enter: queue"
+- **AND** the control's tooltip and accessible description say that the agent cannot be steered during a reply
 - **WHEN** the agent can steer the running turn with the current draft
 - **THEN** the control reads "Steer" and the hint names Enter for steering and Alt+Enter for queueing
 
 #### Scenario: Nothing runs
 - **WHEN** no turn is running and nothing is held
 - **THEN** the control reads "Send" and the hint reads "Enter: send"
+
+#### Scenario: Nothing runs and queued messages are paused
+- **WHEN** no turn is running and the draft would join a paused queue
+- **THEN** the control reads "Queue", and its accessible name and the hint say that the queue resumes
+- **AND** its description says that the queued messages go first, then this one
+- **WHEN** the draft would steer past the queued messages
+- **THEN** the control reads "Steer" and its description says that the message goes now and the queued messages follow it
 
 #### Scenario: The hint names the keys that work
 - **WHEN** the desktop layout shows the composer
@@ -113,9 +127,14 @@ A permission card SHALL show the command or resource in a padded code block, cle
 - **WHEN** a question has been answered and its agent reports the answer
 - **THEN** the finished card's summary shows it without being opened
 
+#### Scenario: A permission was answered
+- **WHEN** a permission has been answered
+- **THEN** the closed card's row keeps the command or resource, shortened to the row, beside the outcome
+- **AND** it says how many more resources were asked for, and its arrow says whether the row is open
+
 ### Requirement: Chat text stays legible and its small controls reachable
 
-User and agent messages SHALL share one text family. Chat labels SHALL be at least 11px. Prompt-rail dots and step summaries SHALL be at least 24px high, and 44px in touch mode; file names in text SHALL have a target at least 28px high there. The transcript SHALL have a short accessible name.
+User and agent messages SHALL share one text family. Chat labels SHALL be at least 11px. Step summaries SHALL be at least 24px high, and 44px in touch mode; prompt-rail dots at least 24px high, and 36px there. File names in text SHALL have a target at least 28px high there. The transcript SHALL have a short accessible name.
 
 #### Scenario: The prompt rail has less room than its dots need
 - **WHEN** the transcript is too short for the dots at their full height
@@ -124,7 +143,9 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 
 #### Scenario: A rail dot is pointed at
 - **WHEN** the pointer rests on a dot or the keyboard focuses it
-- **THEN** a label beside it shows the beginning of the message without its markup
+- **THEN** a label beside it says that the dot jumps to the user's message and shows the beginning of that message without its markup
+- **WHEN** a finger taps a dot
+- **THEN** the label stays about two seconds after the tap, or until another part of the page is touched
 - **WHEN** Chat opens or the transcript scrolls under a pointer that has not moved since
 - **THEN** no label shows
 
@@ -140,6 +161,11 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 #### Scenario: Chat is read on a page that rests below scale 1
 - **WHEN** Chat shows on an iPhone Duo, whose page rests at 0.75
 - **THEN** messages are at least 12 points on the glass and the text that supports them at least 11
+- **AND** the controls of the header, the composer, the request cards and the configuration sheet are at least 44 points high there, step summaries and rail dots at least 36, and file names and the headers of the work cards at least 28
+
+#### Scenario: The context usage is a target
+- **WHEN** the desktop composer shows the context usage as a control
+- **THEN** it is at least 24px high
 
 #### Scenario: A reply is read in a wide Chat
 - **WHEN** the transcript is wider than about 80 characters
@@ -191,19 +217,21 @@ A step's row SHALL name the command or file it acted on and carry an arrow that 
 
 #### Scenario: A line of code is wider than its block
 - **WHEN** a reply's code runs past the block's edge
-- **THEN** the code fades out over the last 24px at that edge until the reader has scrolled to the line's end
+- **THEN** the code fades out over the last 36px at that edge and a line marks the cut, until the reader has scrolled to the line's end
 - **AND** the edge it was scrolled away from fades in the same way
 - **AND** a browser without scroll-driven animations shades the edge instead
 
 #### Scenario: A code block shows its controls on a touch screen
 - **WHEN** a finished code block shows Wrap and Copy for a coarse pointer
-- **THEN** they have a row of their own at their full 44px height, and the first line of code begins below it
+- **THEN** their row has their full touch height, and the first line of code begins below it
 - **AND** a tap on the first line reaches the code
 
-#### Scenario: The reader wraps a block's lines
-- **WHEN** the reader activates Wrap on a completed code block
-- **THEN** that block's long lines wrap, no other block changes, and the reading position stays
-- **AND** the control states that it is on, and activating it again restores the lines
+#### Scenario: Long lines wrap unless the reader chose otherwise
+- **WHEN** a reply shows code and the reader has not chosen on this device
+- **THEN** long lines wrap in every block, also while the reply streams
+- **WHEN** the reader activates Wrap on any completed block
+- **THEN** the choice changes for every code block in Chat, each control states it, and the reading position stays
+- **AND** a reload on that device keeps the choice
 - **AND** Copy still writes the source line breaks
 
 ### Requirement: Streaming text does not repeat unrelated layout work
@@ -366,9 +394,8 @@ Completed assistant code blocks SHALL offer safe, accessible, code-only copying 
 
 #### Scenario: The copy action covers no code
 - **WHEN** a code block shows its Wrap and Copy actions, at any width and with any pointer
-- **THEN** they lie in its top right corner, on the row of a first line that ends before them
-- **AND** a longer first line starts below them, so no character is covered at rest
-- **AND** the first line's place is the same while the block still streams, so completing the reply moves nothing
+- **THEN** they lie at the right end of a row of their own above the first line, so no character is covered
+- **AND** that row is there from the block's first streamed line, so neither a growing line nor completing the reply moves the code
 
 #### Scenario: Copy feedback preserves geometry
 - **WHEN** a code-block copy succeeds or fails
@@ -954,6 +981,7 @@ Users SHALL be able to submit content, queue follow-ups, edit or remove pending 
 - **THEN** The user SHALL be able to cancel an active turn without deleting its completed history.
 - **AND** Cancellation SHALL NOT deliver pending messages.
 - **AND** They remain pending, removable, and visible, and are presented as paused.
+- **AND** Where the pending list is closed, its header SHALL say "Paused" and that the user's next message sends them first.
 - **AND** The queue stays dormant until the user next submits a prompt, which joins the end of the queue and resumes delivery from its head.
 - **AND** The other ways out of the dormant state are switching an entry to steer and Send now.
 - **AND** Transport failure SHALL preserve the draft until acceptance is known; uncertain Hub steer actions follow the unconfirmed, no-automatic-replay contract below.
@@ -1097,7 +1125,8 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 #### Scenario: The reader opens the configuration picker on desktop or touch
 - **WHEN** the reader opens the configuration picker on desktop or touch
 - **THEN** The picker SHALL use one interaction layer.
-- **AND** On desktop it SHALL remain constrained to the Chat panel and appear in relation to the trigger.
+- **AND** On desktop it SHALL remain within the Chat panel's width and appear in relation to the trigger.
+- **AND** It SHALL remain within the Chat panel's height too, unless that leaves too little room for its controls and a usable part of the model list; then it SHALL use the window's height.
 - **AND** In touch mode it SHALL appear as a bottom sheet with the workspace switcher's form: a handle, its title, a cross and a dark backdrop.
 - **AND** The sheet SHALL stand on the lower edge of the current visual viewport and cover the tab bar there.
 - **AND** It MUST NOT open a second nested sheet for model selection.
@@ -1117,6 +1146,7 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 #### Scenario: Desktop opens one anchored configuration panel
 - **WHEN** a desktop user activates the configuration trigger
 - **THEN** one configuration panel opens within the Chat panel's usable bounds
+- **AND** where an enlarged terminal leaves Chat short, it reaches past Chat's top or bottom within the window, and the list still shows several models
 - **AND** model search, mode, and applicable reasoning controls are available in that panel
 
 #### Scenario: Touch opens one viewport-aware bottom sheet
