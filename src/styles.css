@@ -115,7 +115,7 @@
      meta values in src/shell/theme.ts in sync. */
   background: light-dark(#ffffff, #0d1117);
   color: light-dark(#24292f, #e6edf3);
-  --sidebar-width: 360px;
+  --sidebar-width: 320px;
   --sidebar-rail-width: 56px;
   /* Keyboard focus, everywhere: see the :focus-visible rule below. */
   --focus-ring: 2px solid var(--accent);
@@ -378,6 +378,9 @@ body {
      smaller, so both grow by the same share. At scale 1: 44px and 11px. */
   --touch-target: calc(44px / var(--rest-scale, 1));
   --touch-label: calc(11px / var(--rest-scale, 1));
+  /* What touch mode's text sizes in rem are multiplied by to keep their size
+     in points there. */
+  --touch-scale: calc(1 / var(--rest-scale, 1));
   /* A row that repeats, where 44 points each would push the reading away: 36
      points on such a page, and still 44px elsewhere. */
   --touch-target-tight: max(44px, calc(36px / var(--rest-scale, 1)));
@@ -502,10 +505,14 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   grid-area: sidebar;
   display: flex;
   flex-direction: column;
-  padding: 1rem 1.25rem 0;
+  /* The one inset of everything in the sidebar: text and controls start on it. */
+  --sidebar-inset: 1.25rem;
+  padding: 0.75rem var(--sidebar-inset) 0;
   border-right: 0;
   background: var(--surface);
-  overflow: hidden;
+  /* Panes at their least height (.pane-stack) scroll here where they do not
+     fit; everywhere else there is nothing to scroll. */
+  overflow: hidden auto;
   min-height: 0;
   position: relative;
 }
@@ -587,18 +594,11 @@ body.is-resizing-sidebar {
     display: flex;
     box-sizing: border-box;
     width: min(var(--sidebar-width), 100% - 3rem);
-    padding-top: calc(1.5rem + var(--titlebar-inset, 0px) + var(--device-safe-top));
+    padding-top: calc(0.75rem + var(--titlebar-inset, 0px) + var(--device-safe-top));
     padding-bottom: var(--device-safe-bottom);
-    padding-left: calc(1.25rem + var(--device-safe-left));
+    padding-left: calc(var(--sidebar-inset) + var(--device-safe-left));
     border-right: 1px solid var(--border-medium);
     box-shadow: 0 0 2rem rgba(0, 0, 0, 0.28);
-    overflow-y: auto;
-  }
-
-  /* A short or zoomed window scrolls the drawer, so the panes keep a usable
-     height. */
-  html[data-ui-mode="desktop"] .app-shell.is-sidebar-drawer-open .sidebar-body {
-    min-height: 20rem;
   }
 
   /* The scrim. It is part of the shell, so a press on it is one on the shell
@@ -658,6 +658,30 @@ body.is-resizing-sidebar {
   background: var(--surface-subtle);
 }
 
+/* The rail's connection indicator: the sidebar's dot, larger, with its words
+   in the tooltip and the accessible name. */
+.rail-connection {
+  min-height: 24px;
+  padding: 0;
+}
+
+.rail-connection[aria-disabled="true"] {
+  cursor: default;
+}
+
+/* The workspace's name, on two lines at most. */
+.rail-switcher-name {
+  /* Both lines' room, so what is below stays put when the name arrives. */
+  min-height: 2.4em;
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .rail-button[aria-pressed="true"] {
   color: var(--accent);
   background: var(--accent-soft);
@@ -675,7 +699,8 @@ body.is-resizing-sidebar {
   opacity: 0.55;
 }
 
-.rail-switcher {
+.rail-switcher,
+.chat-panel-toggle {
   position: relative;
 }
 
@@ -772,7 +797,7 @@ html.uatu-desktop-host body:has(.app-shell.is-sidebar-collapsed:not(.is-sidebar-
 }
 
 html.uatu-desktop-host .sidebar {
-  padding-top: calc(1rem + var(--titlebar-inset, 0px));
+  padding-top: calc(0.75rem + var(--titlebar-inset, 0px));
 }
 
 html.uatu-desktop-host .sidebar-rail {
@@ -869,6 +894,8 @@ html.uatu-desktop-host
 
 .sidebar-header {
   display: flex;
+  /* With larger text the buttons go under the name instead of over it. */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -878,15 +905,15 @@ html.uatu-desktop-host
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.6rem;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 5rem;
 }
 
 .brand-logo {
   display: block;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
 }
 
@@ -921,20 +948,41 @@ html.uatu-desktop-host
   }
 }
 
+/* The name, the connection and the build identifier, a line each. */
 .brand-text {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15rem;
+  flex: 1 1 auto;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0 0.5rem;
   min-width: 0;
+}
+
+.brand-text .brand-wordmark {
+  flex: 0 0 100%;
+}
+
+.brand-text .build-badge {
+  flex: 0 0 100%;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+/* Its line is there before the server has named the build. */
+.build-badge:empty::before {
+  content: "\200b";
+}
+
+.brand-text .connection-error {
+  flex-basis: 100%;
 }
 
 .brand-wordmark {
   margin: 0;
   min-width: 0;
   max-width: 100%;
-  font-size: 1.25rem;
-  line-height: 1.25;
+  font-size: 1.1rem;
+  line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-strong);
@@ -946,8 +994,13 @@ html.uatu-desktop-host
 .sidebar-header-actions {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
+  gap: 0;
   flex-shrink: 0;
+}
+
+/* The last glyph, not its button's box, ends on the sidebar's inset. */
+html:not([data-ui-mode="touch"]) .sidebar-header-actions {
+  margin-right: -0.4rem;
 }
 
 .panels-control {
@@ -959,9 +1012,7 @@ html.uatu-desktop-host
    a panel under the chip on desktop, a sheet from the bottom edge on touch. */
 .sidebar-hub-row {
   position: relative;
-  /* Top padding mirrors the mode row's gap so the switcher breathes from
-     the brand header above it. */
-  padding: 0.5rem 0.25rem 0;
+  padding-top: 0.4rem;
   flex-shrink: 0;
 }
 
@@ -984,11 +1035,13 @@ html.uatu-desktop-host
   width: 100%;
   min-height: 2.75rem;
   display: grid;
-  grid-template: "glyph name name chevron" auto "glyph branch badge chevron" auto / auto minmax(0, 1fr) auto auto;
+  /* The second line is a pill high with or without one, so the chip and every
+     row below it stay put when a question arrives or is answered. */
+  grid-template: "glyph name name chevron" minmax(1.2rem, auto) "glyph branch badge chevron" minmax(1.15rem, auto) / auto minmax(0, 1fr) auto auto;
   align-content: center;
   align-items: center;
   column-gap: 0.45rem;
-  padding: 0.3rem 0.6rem;
+  padding: 0.15rem 0.6rem;
   background: transparent;
   border: 0;
   color: var(--text-strong);
@@ -1011,6 +1064,13 @@ html.uatu-desktop-host
 .hub-toggle-button .switcher-chevron {
   grid-area: chevron;
   color: var(--text-subtle);
+}
+
+/* What the page knows it will have before it has it (index.html's stamp): its
+   place is kept, so nothing below moves when it comes. */
+html[data-hub-pending] :is(.hub-toggle-button, .rail-switcher, .touch-switcher),
+html[data-terminal-pending] :is(.sidebar-terminal-row, #rail-terminal-toggle) {
+  visibility: hidden;
 }
 
 /* The branch glyph, with the session's liveness as a small dot on it. */
@@ -1092,10 +1152,6 @@ html.uatu-desktop-host
   flex-shrink: 0;
   min-width: 1.15rem;
   height: 1.15rem;
-  /* Taller than the branch's line box: without pulling it back into the
-     line, the chip grows when the pill appears and every row below jumps
-     each time a question arrives or is answered. */
-  margin-block: -0.25rem;
   padding: 0 0.35rem;
   border: 1px solid var(--border-medium);
   border-radius: 999px;
@@ -1129,12 +1185,11 @@ html.uatu-desktop-host
 /* In a narrow or large-text sidebar the badge has the second line alone. */
 @container switcher-chip (max-width: 13rem) {
   .hub-toggle-button .hub-activity-badge {
-    margin-block: 0;
     height: auto;
     padding-block: 2px;
     font-size: min(0.6875rem, 13px);
   }
-  .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
+  .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch.middle-cut {
     display: none;
   }
 }
@@ -1213,8 +1268,8 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   padding: 0;
   border: 0;
   border-radius: 0.5rem;
@@ -1263,7 +1318,7 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0.2rem 0.9rem;
 }
 
@@ -1284,10 +1339,9 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   white-space: nowrap;
 }
 
-/* Each part is cut on its own. The repository takes only the room the
-   branch and the state leave (it starts from nothing and grows to its whole
-   name), down to a few characters; only then is the branch cut. The
-   separators and the state word ("Stopped", "Missing checkout", "Identity
+/* Each part is cut on its own. The name comes first: the branch gives way
+   before it, in its middle, down to its start and its last characters. The
+   tooltip has both whole. The separators and the state word ("Stopped", "Missing checkout", "Identity
    conflict") are never cut. */
 .switcher-status-value > * {
   flex: none;
@@ -1300,10 +1354,30 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   text-overflow: ellipsis;
 }
 
-.switcher-status-value .switcher-status-repo {
-  flex: 1 1 0;
-  min-width: 3ch;
-  max-width: max-content;
+.switcher-status-value .switcher-status-branch {
+  flex-shrink: 1000;
+}
+
+/* A branch too short to cut stays whole. */
+.switcher-status-value .switcher-status-branch:not(:has(> :nth-child(2))) {
+  flex: none;
+}
+
+/* Text cut in its middle (switcher-model.ts, middleCutHtml). */
+.middle-cut {
+  display: flex;
+  white-space: pre;
+}
+
+.middle-cut > :first-child {
+  flex: 0 1 auto;
+  min-width: 1.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.middle-cut > :nth-child(2) {
+  flex: none;
 }
 
 :is(.switcher-status-branch, .switcher-status-stopped) {
@@ -1331,7 +1405,7 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
 }
 
 html[data-ui-mode="touch"] .switcher-start {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .switcher-search {
@@ -1351,7 +1425,7 @@ html[data-ui-mode="touch"] .switcher-start {
 .switcher-search input {
   width: 100%;
   box-sizing: border-box;
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0.5rem 0.75rem 0.5rem 2.5rem;
   border: 1px solid var(--border-medium);
   border-radius: 0.6rem;
@@ -1388,7 +1462,7 @@ html[data-ui-mode="touch"] .switcher-start {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 44px;
+  min-height: var(--touch-target);
   margin-top: 0.35rem;
 }
 
@@ -1404,12 +1478,12 @@ html[data-ui-mode="touch"] .switcher-start {
   display: inline-flex;
 }
 
-/* + New: an accent text button, 44px tall. */
+/* + New: an accent text button, var(--touch-target) tall. */
 .switcher-new {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 0 0.25rem;
   border: 0;
   background: transparent;
@@ -1540,7 +1614,7 @@ html[data-ui-mode="touch"] .switcher-start {
 }
 
 html[data-ui-mode="touch"] .switcher-row-item[data-has-actions] > .switcher-row {
-  padding-right: calc(0.9rem + 44px + 0.2rem);
+  padding-right: calc(0.9rem + var(--touch-target) + 0.2rem);
 }
 
 /* The rows' More actions buttons, outside the listbox (which holds only
@@ -1586,8 +1660,8 @@ html[data-ui-mode="touch"] .switcher-row-item[data-has-actions] > .switcher-row 
 
 html[data-ui-mode="touch"] .switcher-row-more {
   right: calc(1px + 0.2rem);
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
 }
 
 .switcher-row[aria-disabled="true"] {
@@ -1720,7 +1794,7 @@ html[data-ui-mode="touch"] .switcher-row-more {
 .switcher-footer-link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch-target);
   color: var(--text-subtle);
   font-weight: 700;
   text-decoration: none;
@@ -1778,6 +1852,16 @@ html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-status, .switcher
   display: none;
 }
 
+/* On a page that rests below scale 1 the rows are taller, so what is above
+   the first one is packed closer. */
+html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-head, .switcher-body, .switcher-section) {
+  padding-top: 0;
+}
+
+html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-section-head, .switcher-new) {
+  min-height: calc(36px * var(--touch-scale));
+}
+
 /* A phone in landscape: the whole screen in two columns, the status card,
    search and footer on the left and the lists on the right. */
 @media (max-height: 500px) {
@@ -1814,6 +1898,15 @@ html[data-ui-mode="touch"] .switcher[data-short] :is(.switcher-status, .switcher
 .touch-switcher {
   display: none;
 }
+
+/* The sheet's text in points, as the Files tab's. */
+html[data-ui-mode="touch"] .switcher { font-size: calc(1rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .switcher-title { font-size: calc(1.15rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.switcher-status-value, .switcher-section-head h3) { font-size: calc(1rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.switcher-new, .switcher-row-line1) { font-size: calc(0.95rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.switcher-status-key, .switcher-start, .switcher-repo-heading, .switcher-row-line2) { font-size: calc(0.82rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .switcher-status-key { flex-basis: auto; white-space: nowrap; }
+html[data-ui-mode="touch"] .switcher-build { font-size: calc(0.72rem * var(--touch-scale)); }
 
 /* The four tabs and the switcher: the button is about one and a half cells. */
 html[data-ui-mode="touch"][data-switcher] .touch-tab-list {
@@ -1852,7 +1945,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   white-space: nowrap;
   color: var(--text-subtle);
   /* As the tab labels: the button keeps three lines in the bar's height. */
-  font-size: max(11px, min(0.6875rem, 3.4vw));
+  font-size: max(var(--touch-label), min(0.6875rem, 3.4vw));
   line-height: 1.2;
 }
 
@@ -1866,7 +1959,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: max(11px, min(0.7rem, 3.4vw));
+  font-size: max(var(--touch-label), min(0.7rem, 3.4vw));
   font-weight: 700;
 }
 
@@ -1874,11 +1967,11 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   position: absolute;
   top: 3px;
   left: calc(50% + 11px);
-  min-width: 17px;
-  height: 17px;
+  min-width: calc(17px * var(--touch-scale));
+  height: calc(17px * var(--touch-scale));
   margin: 0;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: var(--touch-label);
 }
 
 .touch-switcher[data-stopped] :is(.touch-switcher-top, .touch-switcher-name, .touch-switcher-branch) {
@@ -1932,6 +2025,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
+  /* Under half a key: the last one in full view is not dimmed. Keys are no
+     text that is cut, so no line. */
+  --overflow-fade: 14px;
+  --overflow-line: 0px;
 }
 
 @media (pointer: coarse) {
@@ -1947,8 +2044,8 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   align-self: stretch;
   display: grid;
   place-items: center;
-  /* As wide as a finger, like the keys it leads to. */
-  width: 44px;
+  /* As wide as a finger. */
+  width: var(--touch-target);
   padding: 0;
   border: 0;
   border-radius: 0.375rem;
@@ -1967,12 +2064,14 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 .terminal-keybar-key {
   appearance: none;
   flex-shrink: 0;
-  min-width: 2.15rem;
-  min-height: 40px;
+  /* Never squeezed: the row scrolls. The width leaves a phone all four arrows
+     in the first view, and the gaps count towards each key's target. */
+  min-width: calc(36px * var(--touch-scale));
+  min-height: var(--touch-target);
   scroll-snap-align: start;
   padding: 0.3rem 0.3rem;
   font-family: var(--mono-font-family);
-  font-size: 0.8rem;
+  font-size: calc(0.8rem * var(--touch-scale));
   color: var(--text-strong);
   background: var(--surface);
   border: 1px solid var(--border-medium);
@@ -1983,7 +2082,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 /* A short screen, a phone in landscape, keeps its lines for the shell. */
 @media (max-height: 500px) {
   .terminal-keybar-key {
-    min-height: 32px;
+    min-height: calc(36px * var(--touch-scale));
   }
 }
 
@@ -2064,7 +2163,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 }
 
 html[data-ui-mode="touch"] .panel-option {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 /* As wide as the header may be: from the button's own edge, it would leave
@@ -2080,9 +2179,7 @@ html:not([data-ui-mode="touch"]) .panels-menu {
 }
 
 .panels-shortcuts {
-  margin-top: 0.35rem;
-  padding: 0.5rem 0.5rem 0.35rem;
-  border-top: 1px solid var(--border-soft);
+  padding: 0.4rem 0.5rem 0.35rem;
   font-size: 0.75rem;
 }
 
@@ -2092,17 +2189,17 @@ html:not([data-ui-mode="touch"]) .panels-menu {
   font-size: inherit;
 }
 
+/* Two columns that hold: what it does wraps in its own, the keys never do. */
 .panels-shortcuts dl {
   display: grid;
-  gap: 0.35rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem 0.75rem;
+  align-items: baseline;
   margin: 0;
 }
 
 .panels-shortcuts dl > div {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 0.5rem;
+  display: contents;
 }
 
 .panels-shortcuts dt {
@@ -2110,12 +2207,24 @@ html:not([data-ui-mode="touch"]) .panels-menu {
 }
 
 .panels-shortcuts dd {
+  display: grid;
+  justify-items: end;
+  gap: 0.2rem;
   margin: 0;
+}
+
+.panels-shortcuts kbd {
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--border-soft);
+  border-radius: 3px;
+  background: var(--surface-subtle);
   color: var(--text-strong);
+  font: inherit;
+  white-space: nowrap;
 }
 
 /* Touch mode has no keyboard to speak of. */
-html[data-ui-mode="touch"] .panels-shortcuts {
+html[data-ui-mode="touch"] .shortcuts-control {
   display: none;
 }
 
@@ -2134,7 +2243,7 @@ html[data-ui-mode="touch"] .panels-shortcuts {
   font-size: 0.76rem;
 }
 
-.ui-mode-toggle-label {
+html:not([data-ui-mode="touch"]) .ui-mode-toggle-label {
   display: none;
 }
 
@@ -2145,23 +2254,26 @@ html[data-ui-mode="touch"] .panels-shortcuts {
   }
 }
 
-/* Touch's Files header spans the screen: its icons say what they are where
-   there is room beside the app's name. */
-html[data-ui-mode="touch"] .panels-toggle-label {
-  display: none;
+/* Touch's Files header: each icon says what it is, in a small word under it,
+   and beside it where the header has the room. */
+html[data-ui-mode="touch"] .sidebar-header-actions .icon-button,
+html[data-ui-mode="touch"] .sidebar-search-button {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  width: auto;
+  padding: 0 0.2rem;
+  font: inherit;
+  font-size: var(--touch-label);
+  line-height: 1.2;
 }
 
 @container files-top (min-width: 34rem) {
-  html[data-ui-mode="touch"] :is(.panels-toggle-label, .ui-mode-toggle-label) {
-    display: inline;
-  }
-
-  html[data-ui-mode="touch"] #ui-mode-toggle {
-    width: auto;
+  html[data-ui-mode="touch"] .sidebar-header-actions .icon-button {
+    flex-direction: row;
     gap: 0.35rem;
     padding: 0 0.45rem;
-    font: inherit;
-    font-size: 0.76rem;
+    font-size: calc(0.76rem * var(--touch-scale));
   }
 }
 
@@ -2211,7 +2323,7 @@ html[data-ui-mode="touch"] .panels-toggle-label {
 }
 
 html[data-ui-mode="touch"] .pane-undo button {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 /* A button that has to read as the label it used to be: the reset keeps the
@@ -2248,8 +2360,8 @@ html[data-ui-mode="touch"] .pane-undo button {
 }
 
 html[data-ui-mode="touch"] .connection-state {
-  min-height: 44px;
-  margin: -15px 0;
+  min-height: var(--touch-target);
+  margin: calc((24px - var(--touch-target)) / 2 - 5px) 0;
 }
 
 .connection-state:focus-visible {
@@ -2281,12 +2393,12 @@ html[data-ui-mode="touch"] .connection-state {
   flex-shrink: 0;
 }
 
-.connection-state.is-live .indicator-dot {
+:is(.connection-state, .rail-connection).is-live .indicator-dot {
   background: var(--success);
   animation: uatu-pulse 1.8s ease-in-out infinite;
 }
 
-.connection-state.is-reconnecting .indicator-dot {
+:is(.connection-state, .rail-connection).is-reconnecting .indicator-dot {
   background: light-dark(#d4a72c, #d29922);
 }
 
@@ -2298,7 +2410,7 @@ html[data-ui-mode="touch"] .connection-state {
   color: var(--text-strong);
 }
 
-.connection-state.is-stopped .indicator-dot {
+:is(.connection-state, .rail-connection).is-stopped .indicator-dot {
   background: var(--danger);
 }
 
@@ -2346,7 +2458,7 @@ html[data-ui-mode="touch"] .connection-state {
     left: -10px;
     right: -10px;
     top: 50%;
-    height: 44px;
+    height: var(--touch-target);
     transform: translateY(-50%);
   }
 }
@@ -2408,9 +2520,9 @@ h2 {
 
 .search-controls {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.3rem;
-  padding: 0 0.25rem;
 }
 
 .search-query-control {
@@ -2453,7 +2565,7 @@ h2 {
 }
 
 html[data-ui-mode="touch"] .search-clear {
-  min-width: 36px;
+  min-width: calc(36px * var(--touch-scale));
 }
 
 .search-toggles {
@@ -2468,15 +2580,14 @@ html[data-ui-mode="touch"] .search-clear {
 }
 
 .search-summary[data-state="invalid"],
-.search-summary[data-state="failed"],
-.search-summary[data-state="empty"] {
+.search-summary[data-state="failed"] {
   color: light-dark(#cf222e, #f85149);
 }
 
 .search-scope,
 .search-notice {
+  flex: 0 0 auto;
   margin: 0;
-  padding: 0 0.35rem;
   color: var(--text-subtle);
   font-size: 0.74rem;
   line-height: 1.35;
@@ -2498,10 +2609,15 @@ html[data-ui-mode="touch"] .search-clear {
   cursor: pointer;
 }
 
+/* The rows' own padding lies outside the sidebar's inset, so their text starts
+   on it and their highlight runs a little past. */
 .search-results {
   flex: 1 1 auto;
   min-height: 0;
+  margin-inline: -0.35rem;
   overflow-y: auto;
+  /* A focused row stops clear of the fade below. */
+  scroll-padding-bottom: 2.5rem;
 }
 
 /* The list goes on: its last lines fade (shared/overflow-cue.ts). */
@@ -2558,12 +2674,12 @@ html[data-ui-mode="touch"] .search-clear {
   cursor: pointer;
 }
 
-html[data-ui-mode="touch"] .search-query { min-height: 44px; padding-right: 36px; }
-html[data-ui-mode="touch"] .search-toggles .find-toggle { min-width: 44px; min-height: 44px; }
+html[data-ui-mode="touch"] .search-query { min-height: var(--touch-target); padding-right: calc(36px * var(--touch-scale)); }
+html[data-ui-mode="touch"] .search-toggles .find-toggle { min-width: var(--touch-target); min-height: var(--touch-target); }
 
 html[data-ui-mode="touch"] .search-hit {
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .search-hit:hover {
@@ -2610,7 +2726,9 @@ html[data-ui-mode="touch"] .search-hit {
    floating over the document reads as searching the document.
 
    The slots are zero-height positioning contexts (same approach as
-   .uatu-loading-bar) so opening find never reflows the content under it.
+   .uatu-loading-bar) so opening find never reflows the content under it. The
+   terminal's is the exception: its first lines cannot be scrolled out from
+   under a bar, so an open one takes a strip of its own above them.
    z-index clears the sticky preview header (2) and the loading bar (3). */
 .find-slot {
   height: 0;
@@ -2652,10 +2770,18 @@ html[data-ui-mode="touch"] .search-hit {
   box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
 }
 
+#terminal-find-slot {
+  flex: 0 0 auto;
+  height: auto;
+}
+
 #terminal-find-slot .find-bar-inner {
-  max-width: calc(100% - 1.2rem);
-  right: 0.6rem;
-  border-color: rgb(255 255 255 / 18%);
+  position: static;
+  justify-content: flex-end;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 0;
+  box-shadow: none;
   background: #161b22;
   color: #e6edf3;
 }
@@ -3439,42 +3565,83 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   background-color: var(--accent-soft);
 }
 
-/* Search in files and Terminal share one row under the Follow row, with the
-   same padding scaffolding so the controls align as siblings. */
+/* Search, Terminal and Chat share one row under Follow. Their shortcuts are
+   in the tooltips and the Keyboard shortcuts list. */
 .sidebar-tools-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0 0.25rem 0.5rem;
+  gap: 0.35rem;
+  padding-bottom: 0.5rem;
   flex-shrink: 0;
 }
 
-/* A large text size puts them on a line each rather than cutting a label. */
-.sidebar-tools-row > * {
-  flex: 1 1 7.25rem;
-  min-width: 0;
+/* The shortcut shows where the sidebar was made wide enough for it. */
+html:not([data-ui-mode="touch"]) .sidebar-tools-row {
+  container: sidebar-tools / inline-size;
 }
 
-.sidebar-terminal-row {
-  container-type: inline-size;
-}
-
-/* The shortcut goes before the label is cut; the tooltip keeps it. */
-@container (max-width: 10rem) {
+@container sidebar-tools (max-width: 21.5rem) {
   .sidebar-terminal-row .terminal-toggle-kbd {
     display: none;
   }
+
+  .sidebar-search-button .terminal-toggle-label {
+    font-size: 0;
+  }
+
+  .sidebar-search-button .terminal-toggle-label::before {
+    content: attr(data-short);
+    font-size: 0.78rem;
+  }
+}
+
+/* Chat waits on the user: the strip's mark, beside the word. */
+.chat-panel-toggle .chat-inventory-attention {
+  display: none;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--attention);
+}
+
+.chat-panel-toggle[data-chat-inventory-attention] .chat-inventory-attention {
+  display: block;
+}
+
+.rail-button.chat-panel-toggle .chat-inventory-attention {
+  top: 0.25rem;
+  right: auto;
+  left: calc(50% + 9px);
+}
+
+/* A large text size wraps them rather than cutting a label. */
+.sidebar-tools-row > * {
+  flex: 1 1 auto;
+  width: auto;
 }
 
 .sidebar-tools-row .terminal-toggle-button {
-  gap: 0.35rem;
-  padding-inline: 0.5rem;
+  width: auto;
+  gap: 0.3rem;
+  padding: 0.3rem 0.45rem;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 
 .sidebar-tools-row .terminal-toggle-label {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sidebar-terminal-row {
+  display: flex;
+}
+
+.sidebar-terminal-row > * {
+  flex: 1 1 auto;
 }
 
 .sidebar-terminal-row[hidden] {
@@ -4599,7 +4766,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.45rem 0.6rem;
+  padding: 0.3rem 0.6rem;
   background: transparent;
   border: 1px solid var(--border-soft);
   border-radius: 6px;
@@ -4700,9 +4867,8 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 
 .sidebar-body {
   flex: 1 1 auto;
-  min-height: 0;
   overflow: hidden;
-  margin: 0 -1.25rem;
+  margin: 0 calc(-1 * var(--sidebar-inset));
 }
 
 .pane-stack {
@@ -4710,7 +4876,9 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   flex-direction: column;
   gap: 0;
   height: 100%;
-  min-height: 0;
+  /* Every open pane at its useful minimum (sidebar/panes.ts). A sidebar with
+     less room than that scrolls. */
+  min-height: var(--pane-stack-least, 0px);
   overflow: hidden;
 }
 
@@ -4730,6 +4898,17 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   border-bottom: 1px solid var(--border-soft);
 }
 
+/* As tall as its content before the first fit too (sidebar/panes.ts), and
+   while that content loads. */
+.sidebar-pane[data-pane-id="change-overview"] {
+  flex: 0 0 auto;
+}
+
+#change-overview:empty {
+  box-sizing: border-box;
+  min-height: 79px;
+}
+
 .sidebar-pane[hidden] {
   display: none;
 }
@@ -4744,7 +4923,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.3rem 1.25rem;
+  padding: 0.1rem var(--sidebar-inset);
   border-bottom: 1px solid var(--border-soft);
   background: light-dark(#fbfcfd, #161b22);
 }
@@ -4800,7 +4979,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 [data-pane-id="files"] > .pane-body { display: flex; flex-direction: column; overflow: hidden; }
 .files-toolbar {
   display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 0.35rem;
-  padding: 0.3rem 0.75rem;
+  padding: 0.25rem var(--sidebar-inset);
   border-bottom: 1px solid var(--border-soft);
 }
 /* In a pane too narrow for its three modes on one line (large text in a
@@ -4818,15 +4997,16 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   border: 0; background: transparent; color: var(--text-subtle); cursor: pointer;
 }
 .files-query-control input:placeholder-shown + button { display: none; }
+@property --recent-row-height { syntax: "<length>"; inherits: true; initial-value: 32px; }
 /* One line per file: name, then its folder muted and truncated. recent-view.ts
    reads --recent-row-height for its windowing. */
 .recent-files { --recent-row-height: 32px; overflow: auto; flex: 1 1 0; min-height: 0; position: relative; overflow-anchor: none; }
-html[data-ui-mode="touch"] .recent-files { --recent-row-height: 44px; }
+html[data-ui-mode="touch"] .recent-files { --recent-row-height: var(--touch-target); }
 .recent-files > div { position: relative; }
 .recent-file { position: absolute; left: 0; right: 0; height: var(--recent-row-height); }
 .recent-file-open {
   display: flex; align-items: center; gap: 0.5rem; width: 100%; height: 100%; border: 0;
-  padding: 0 0.75rem; text-align: left; background: transparent; color: var(--text-strong); cursor: pointer; font: inherit;
+  padding: 0 var(--sidebar-inset); text-align: left; background: transparent; color: var(--text-strong); cursor: pointer; font: inherit;
 }
 .recent-file-open:hover { background: var(--surface-muted); }
 .recent-file-open.is-selected { background: color-mix(in srgb, var(--accent) 14%, transparent); }
@@ -4856,22 +5036,22 @@ html[data-ui-mode="touch"] .recent-files { --recent-row-height: 44px; }
 }
 .files-options-content label { display: flex; align-items: center; gap: 0.5rem; min-height: 32px; cursor: pointer; }
 .files-options-content input { accent-color: var(--accent); }
-html[data-ui-mode="touch"] #files-pane-filter button { position: relative; min-width: 44px; min-height: 32px; padding: 0 0.6rem; font-size: 0.82rem; }
+html[data-ui-mode="touch"] #files-pane-filter button { position: relative; min-width: var(--touch-target); min-height: calc(32px * var(--touch-scale)); padding: 0 0.6rem; }
 /* The segments keep the toolbar slim and still take a 44px tap. */
 html[data-ui-mode="touch"] #files-pane-filter button::after { content: ""; position: absolute; inset: -5px 0 -7px; z-index: 1; }
 /* Touch: a slim toolbar row (about 40px). The filter folds behind a search
    button until opened or holding a query. 16px text: iOS zooms the page on
    focus for any text control under 16px. */
 .files-query-toggle { display: none; }
-html[data-ui-mode="touch"] .files-toolbar { padding: 0.15rem 0.5rem 0.15rem 0.75rem; }
-html[data-ui-mode="touch"] .files-query-control input { min-height: 32px; padding-top: 0; padding-bottom: 0; font-size: 16px; }
-html[data-ui-mode="touch"] .files-query-control button { min-width: 36px; }
+html[data-ui-mode="touch"] .files-toolbar { padding-block: 0.15rem; }
+html[data-ui-mode="touch"] .files-query-control input { min-height: calc(32px * var(--touch-scale)); padding-top: 0; padding-bottom: 0; font-size: 16px; }
+html[data-ui-mode="touch"] .files-query-control button { min-width: calc(36px * var(--touch-scale)); }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) {
   flex: 0 0 auto; min-width: 0; margin-left: auto;
 }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > :is(#files-query, #files-query-clear) { display: none; }
 html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placeholder-shown) > .files-query-toggle {
-  position: relative; display: grid; place-items: center; width: 36px; height: 32px;
+  position: relative; display: grid; place-items: center; width: calc(36px * var(--touch-scale)); height: calc(32px * var(--touch-scale));
   border: 1px solid var(--border-soft); border-radius: 0.3rem; background: var(--surface-raised); color: var(--text-subtle);
 }
 html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: absolute; inset: -6px -5px -8px; z-index: 1; }
@@ -4958,7 +5138,7 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 .pane-body {
   min-height: 0;
   overflow: auto;
-  padding: 0.55rem 1.25rem;
+  padding: 0.45rem var(--sidebar-inset);
   flex: 1 1 auto;
 }
 
@@ -4981,8 +5161,8 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 .pane-resizer::before {
   content: "";
   position: absolute;
-  left: 1.25rem;
-  right: 1.25rem;
+  left: var(--sidebar-inset);
+  right: var(--sidebar-inset);
   top: calc(50% + 2px);
   height: 2px;
   transform: translateY(-50%);
@@ -5022,6 +5202,8 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   /* without forcing the pane to grow. */
   flex: 1 1 auto;
   min-height: 0;
+  /* The rows' own padding (10px) lies outside the sidebar's inset. */
+  --trees-padding-inline-override: calc(var(--sidebar-inset) - 10px);
 }
 
 /* @pierre/trees writes `display: flex` as an INLINE style on its host,
@@ -5036,9 +5218,42 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 
 .tree-empty {
   color: var(--text-subtle);
-  padding: 0.6rem 1.25rem;
+  padding: 0.6rem var(--sidebar-inset);
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+
+/* A hidden Files pane's way back, in its place. */
+.files-restore {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  padding: 0.3rem var(--sidebar-inset);
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-subtle);
+  font-size: 0.78rem;
+}
+
+.files-restore[hidden] {
+  display: none;
+}
+
+.files-restore button {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+html[data-ui-mode="touch"] .files-restore button {
+  min-height: var(--touch-target);
 }
 
 /* The open file is not in the filtered list, and how to see it there. */
@@ -5049,7 +5264,7 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   align-items: center;
   column-gap: 0.5rem;
   margin: 0;
-  padding: 0.15rem 1.25rem;
+  padding: 0.15rem var(--sidebar-inset);
   border-bottom: 1px solid var(--border-soft);
   color: var(--text-subtle);
   font-size: 0.75rem;
@@ -5076,7 +5291,7 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 }
 
 html[data-ui-mode="touch"] .tree-empty-action {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .build-badge {
@@ -5131,7 +5346,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
   align-items: center;
   gap: 0.4rem;
   min-height: 24px;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.25rem;
 }
 
 .overview-summary {
@@ -5151,6 +5366,9 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 .overview-count {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   padding: 0;
   border: 0;
   border-radius: 0.2rem;
@@ -5163,13 +5381,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
 
 .overview-count:hover {
   text-decoration: underline;
-}
-
-/* The words are the button; its target is the row's height. */
-.overview-count::after {
-  content: "";
-  position: absolute;
-  inset: calc(50% - 12px) -4px;
 }
 
 .overview-details-toggle {
@@ -5213,16 +5424,16 @@ html[data-ui-mode="touch"] .tree-empty-action {
 }
 
 html[data-ui-mode="touch"] .overview-line {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
-html[data-ui-mode="touch"] .overview-count::after {
-  inset: calc(50% - 22px) -4px;
+html[data-ui-mode="touch"] .overview-count {
+  min-height: var(--touch-target);
 }
 
 html[data-ui-mode="touch"] .overview-details-toggle {
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
 }
 
 .repo-facts {
@@ -5256,8 +5467,8 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 .compare-target-control {
   display: flex;
   gap: 2px;
-  margin: 0 0 0.5rem;
-  padding: 2px;
+  margin: 0 0 0.35rem;
+  padding: 1px;
   border: 1px solid var(--border-soft);
   border-radius: 0.4rem;
   background: var(--surface-subtle);
@@ -5265,8 +5476,8 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 
 .compare-target-option {
   flex: 1 1 0;
-  min-height: 2rem;
-  padding: 0.3rem 0.4rem;
+  min-height: 1.6rem;
+  padding: 0.15rem 0.4rem;
   border: 0;
   border-radius: 0.3rem;
   background: transparent;
@@ -6894,7 +7105,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
 /* Sidebar row holding the Follow switch. Mirrors the terminal row's
    padding so Follow and Terminal read as sibling controls. */
 .sidebar-mode-row {
-  padding: 0.5rem 0.25rem 0.4rem;
+  padding: 0.4rem 0 0.35rem;
   flex-shrink: 0;
 }
 
@@ -11616,7 +11827,7 @@ html[data-ui-mode="touch"] .chat-surface a[data-file-ref] {
 :root {
   /* The bar on a screen taller than 500 px. A keyboard that shortens the
      window makes the bar slim for a while; the split is still judged by this. */
-  --tab-bar-height-rest: 56px;
+  --tab-bar-height-rest: max(56px, calc(50px * var(--touch-scale)));
   --tab-bar-height: var(--tab-bar-height-rest);
   --tab-bar-total: calc(var(--tab-bar-height) + var(--usable-bottom));
 }
@@ -11651,7 +11862,7 @@ html[data-ui-mode="touch"] .touch-tab-bar {
    tab's tap box still reaches 44px, upwards over the bar's 1px edge and 4px
    beyond it; the labels stay the tabs' names. */
 @media (max-height: 500px) {
-  html[data-ui-mode="touch"] { --tab-bar-height: 40px; }
+  html[data-ui-mode="touch"] { --tab-bar-height: calc(40px * var(--touch-scale)); }
   html[data-ui-mode="touch"] .touch-tab-label {
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
   }
@@ -11695,9 +11906,37 @@ html[data-ui-mode="touch"]:is([data-active-tab="chat"], [data-active-tab="termin
   color: var(--accent);
 }
 
+/* Preview, shown beside the selected tab's surface: an outline where the
+   selected tab is filled. */
+.touch-tab[data-shown] {
+  color: var(--text-strong);
+}
+
+html[data-ui-mode="touch"] .touch-tab[data-shown]::after,
+html[data-ui-mode="touch"]:is([data-split="side"], [data-split="stacked"]) .touch-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 3px 0.5rem;
+  z-index: -1;
+  border-radius: 0.75rem;
+}
+
+html[data-ui-mode="touch"] .touch-tab[data-shown]::after {
+  border: 1.5px solid color-mix(in srgb, var(--text-subtle) 60%, transparent);
+}
+
+html[data-ui-mode="touch"]:is([data-split="side"], [data-split="stacked"]) .touch-tab[aria-selected="true"]::after {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.touch-tab-bar :is(.touch-tab, .touch-split-toggle) > svg {
+  width: calc(20px * var(--touch-scale));
+  height: calc(20px * var(--touch-scale));
+}
+
 /* Six labels share the bar, so enlarged text stops growing where they would meet. */
 .touch-tab-label {
-  font-size: max(11px, min(0.6875rem, 3.4vw));
+  font-size: max(var(--touch-label), min(0.6875rem, 3.4vw));
   font-weight: 500;
 }
 
@@ -11882,8 +12121,8 @@ html[data-ui-mode="touch"][data-active-tab="files"] .sidebar {
   overflow: hidden;
   max-height: none;
   background: var(--surface);
-  padding: calc(var(--surface-top) + 0.75rem) calc(var(--usable-right) + 1.25rem) 0
-    calc(var(--usable-left) + 1.25rem);
+  padding: calc(var(--surface-top) + 0.75rem) calc(var(--usable-right) + var(--sidebar-inset)) 0
+    calc(var(--usable-left) + var(--sidebar-inset));
 }
 
 /* Inside the fixed-height Files surface the desktop flex allocation works;
@@ -11913,8 +12152,10 @@ html[data-ui-mode="touch"] .sidebar-pane {
   max-height: none;
 }
 
+/* One pane is expanded at a time, and it fills the tab from the first paint. */
 html[data-ui-mode="touch"] .sidebar-pane:not(.is-collapsed) {
-  min-height: calc(44px + 6rem);
+  flex: 1 1 auto;
+  min-height: calc(var(--touch-target) + 6rem);
 }
 
 html[data-ui-mode="touch"] .pane-body {
@@ -11957,24 +12198,24 @@ html[data-ui-mode="touch"] .pane-resizer {
 html[data-ui-mode="touch"] .pane-header {
   position: relative;
   box-sizing: border-box;
-  height: 44px;
-  min-height: 44px;
-  padding: 0 0.1rem 0 0.6rem;
+  height: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0 0.35rem 0 var(--sidebar-inset);
   gap: 0.3rem;
   touch-action: manipulation;
 }
 html[data-ui-mode="touch"] .sidebar-pane { border-top: 0; }
 html[data-ui-mode="touch"] .pane-stack { border-top: 1px solid var(--border-soft); }
-html[data-ui-mode="touch"] .pane-header h2 { flex: 0 0 auto; max-width: 60%; font-size: 0.78rem; }
+html[data-ui-mode="touch"] .pane-header h2 { flex: 0 0 auto; max-width: 60%; }
 html[data-ui-mode="touch"] [data-pane-collapse] { display: none; }
-html[data-ui-mode="touch"] .pane-action { width: 44px; height: 44px; font-size: 1rem; }
-html[data-ui-mode="touch"] .files-options-trigger { min-width: 44px; min-height: 44px; }
+html[data-ui-mode="touch"] :is(.pane-action, .files-options-trigger) { width: var(--touch-target); height: var(--touch-target); font-size: calc(1rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .files-options-trigger { min-width: var(--touch-target); min-height: var(--touch-target); }
 html[data-ui-mode="touch"] .pane-header :is(.pane-actions, .pane-meta a, .pane-meta button) { position: relative; z-index: 1; }
-html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: hidden; font-size: 0.76rem; }
+html[data-ui-mode="touch"] .pane-meta { flex-shrink: 1; min-width: 0; overflow: hidden; }
 .pane-toggle {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--touch-target);
   gap: 0.45rem;
   max-width: 100%;
   padding: 0;
@@ -12023,38 +12264,59 @@ html[data-ui-mode="touch"] .sidebar-top {
 html[data-ui-mode="touch"] .sidebar-header { display: contents; }
 html[data-ui-mode="touch"] .sidebar-quick { flex: 1 0 auto; display: flex; gap: 0.25rem; }
 html[data-ui-mode="touch"] .sidebar-quick > * { min-width: 0; margin: 0; padding: 0; }
-html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; flex: 1 0 6.4rem; }
+html[data-ui-mode="touch"] .sidebar-mode-row { container-type: inline-size; flex: 1 0 calc(6.4rem * var(--touch-scale)); }
 html[data-ui-mode="touch"] .sidebar-tools-row { flex: 0 0 auto; }
+/* The tab bar has Chat's entry here, as it has the terminal's. */
+html[data-ui-mode="touch"] #sidebar-chat-toggle { display: none; }
 @container (max-width: 13.5rem) {
   html[data-ui-mode="touch"] .follow-switch-label { font-size: 0; }
-  html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: 0.82rem; }
+  html[data-ui-mode="touch"] .follow-switch-label::before { content: attr(data-short); font-size: calc(0.78rem * var(--touch-scale)); line-height: 1.15; }
 }
-html[data-ui-mode="touch"] .follow-switch { min-height: 44px; }
-html[data-ui-mode="touch"] .sidebar-header-actions .icon-button { min-width: 44px; min-height: 44px; }
-html[data-ui-mode="touch"] .sidebar-search-button { min-width: 44px; min-height: 44px; justify-content: center; }
+html[data-ui-mode="touch"] .follow-switch { gap: 0.3rem; min-height: var(--touch-target); padding-inline: 0.45rem; }
+html[data-ui-mode="touch"] .follow-switch-track { width: calc(2.1rem * var(--touch-scale)); height: calc(1.15rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .follow-switch-thumb { width: calc(0.85rem * var(--touch-scale)); height: calc(0.85rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .follow-switch[aria-pressed="true"] .follow-switch-thumb { left: calc(100% - 0.85rem * var(--touch-scale) - 0.15rem); }
+html[data-ui-mode="touch"] .sidebar-header-actions .icon-button { min-width: var(--touch-target); min-height: var(--touch-target); }
+html[data-ui-mode="touch"] .sidebar-search-button { min-width: var(--touch-target); min-height: var(--touch-target); justify-content: center; }
 /* The Search pane has its own field, so the button that opens it steps back. */
 html[data-ui-mode="touch"] .sidebar-search-button[data-pane-shown] { display: none; }
-html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { display: none; }
+html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { flex: none; font-size: 0; }
+html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label::before { content: attr(data-short); font-size: var(--touch-label); }
 /* The first item to give way, and the one that takes what is left over. */
-html[data-ui-mode="touch"] .brand { flex: 100 1 6rem; gap: 0.35rem; min-height: 44px; }
-html[data-ui-mode="touch"] .brand-logo { width: 28px; height: 28px; }
+html[data-ui-mode="touch"] .brand { flex: 100 1 6rem; gap: 0.35rem; min-height: var(--touch-target); }
+html[data-ui-mode="touch"] .brand-logo { width: calc(28px * var(--touch-scale)); height: calc(28px * var(--touch-scale)); }
 html[data-ui-mode="touch"] .brand-text { flex: 1 1 auto; flex-flow: row wrap; align-items: center; gap: 0 0.6rem; }
 html[data-ui-mode="touch"] .connection-state { overflow: hidden; }
 html[data-ui-mode="touch"] .connection-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-ui-mode="touch"] :is(.brand-wordmark, .build-badge) { display: none; }
 html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
-@media (max-width: 430px) {
-  html[data-ui-mode="touch"] .sidebar-top { margin-inline: -0.6rem; }
-  html[data-ui-mode="touch"] .sidebar-header-actions { gap: 0; }
+/* A phone, and a folded iPhone Duo: the connection's word is whole. */
+@media (max-width: 640px) {
+  html[data-ui-mode="touch"] .sidebar { --sidebar-inset: 0.75rem; }
+  html[data-ui-mode="touch"] .sidebar-top,
+  html[data-ui-mode="touch"] .sidebar-quick { gap: 0.15rem; }
+  html[data-ui-mode="touch"] .brand { gap: 0.2rem; }
+  html[data-ui-mode="touch"] .follow-switch { padding-inline: 0.3rem; }
 }
 @container files-top (min-width: 31rem) {
   html[data-ui-mode="touch"] .brand { flex-basis: 14rem; }
-  html[data-ui-mode="touch"] .brand-wordmark { display: block; font-size: 1.05rem; }
+  html[data-ui-mode="touch"] .brand-wordmark { flex: 0 1 auto; display: block; font-size: 1.05rem; }
 }
 @container files-top (min-width: 48rem) {
   html[data-ui-mode="touch"] .sidebar-mode-row { flex-basis: 14rem; }
-  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { display: inline; flex: 0 1 auto; }
+  html[data-ui-mode="touch"] .sidebar-search-button { flex-direction: row; gap: 0.35rem; padding-inline: 0.6rem; }
+  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { font-size: calc(0.82rem * var(--touch-scale)); }
+  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label::before { content: none; }
 }
+/* Text in points: on a page that rests below scale 1 each size grows with it. */
+html[data-ui-mode="touch"] :is(.recent-file-path, .recent-file time, .search-hit-line, .pane-select-label, .commit-log code, .commit-log small, .git-log-count) { font-size: calc(0.7rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.pane-status, .repo-facts div, .connection-state, .compare-target-note, .config-warning) { font-size: calc(0.74rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.pane-meta, .search-summary, .search-hit, .search-scope, .search-notice, .search-file-path, .compare-target-option, .files-hidden-notice) { font-size: calc(0.76rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.pane-header h2, .overview-summary, .pane-empty, .files-options-content, .panel-option, .files-restore, .tree-empty, .pane-undo, .commit-log a) { font-size: calc(0.78rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .commit-log a { min-height: var(--touch-target); align-content: center; }
+html[data-ui-mode="touch"] .tree { --trees-font-size-override: calc(13px * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.recent-file-name, .follow-switch, #files-pane-filter button, .overview-repo h3, .git-log-group h3, .repo-name .project-marker) { font-size: calc(0.82rem * var(--touch-scale)); }
+
 /* The workspace switcher is the tab bar's button on touch. */
 html[data-ui-mode="touch"] .sidebar-hub-row { display: none; }
 html[data-ui-mode="touch"] .sidebar-body { margin-top: 0.4rem; }
@@ -12482,12 +12744,17 @@ html[data-ui-mode="touch"] #terminal-resizer {
 }
 
 html[data-ui-mode="touch"] .terminal-panel :is(.terminal-panel-button, .terminal-panel-close) {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
 }
 
 html[data-ui-mode="touch"] .terminal-panel-header {
   padding-block: 0;
+  font-size: calc(0.78rem * var(--touch-scale));
+}
+
+html[data-ui-mode="touch"] .terminal-panel :is(.terminal-panel-button, .terminal-panel-close) {
+  font-size: calc(1rem * var(--touch-scale));
 }
 
 /* One terminal at a time. Splitting a phone four ways renders four unusable
@@ -12614,7 +12881,7 @@ html[data-ui-mode="touch"] .terminal-switcher {
   align-items: flex-start;
   gap: 0.15rem;
   /* Comfortable thumb target; the row is the primary action. */
-  min-height: 2.75rem;
+  min-height: max(2.75rem, var(--touch-target));
   padding: 0.35rem 0.4rem;
   font: inherit;
   text-align: left;
@@ -12655,7 +12922,7 @@ html[data-ui-mode="touch"] .terminal-switcher {
 }
 
 html[data-ui-mode="touch"] :is(.terminal-switcher-takeover, .terminal-switcher-kill) {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .terminal-switcher-takeover {
@@ -12670,7 +12937,7 @@ html[data-ui-mode="touch"] :is(.terminal-switcher-takeover, .terminal-switcher-k
 
 .terminal-switcher-new {
   align-self: flex-start;
-  min-height: 2.75rem;
+  min-height: max(2.75rem, var(--touch-target));
   padding: 0.5rem 0.9rem;
   font-size: 0.85rem;
   background: rgba(255, 255, 255, 0.12);
@@ -12683,6 +12950,12 @@ html[data-ui-mode="touch"] :is(.terminal-switcher-takeover, .terminal-switcher-k
   line-height: 1.4;
   color: rgba(230, 237, 243, 0.6);
 }
+
+/* In points, as the switcher's sheet. */
+html[data-ui-mode="touch"] .terminal-switcher-label { font-size: calc(0.9rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.terminal-switcher-meta, .terminal-switcher-note) { font-size: calc(0.78rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] .terminal-switcher-heading { font-size: calc(0.95rem * var(--touch-scale)); }
+html[data-ui-mode="touch"] :is(.terminal-switcher-takeover, .terminal-switcher-kill, .terminal-switcher-new) { font-size: calc(0.82rem * var(--touch-scale)); }
 
 .terminal-switcher-takeover:disabled,
 .terminal-switcher-kill:disabled,
@@ -15345,7 +15618,7 @@ html[data-ui-mode="touch"] .touch-split-toggle:not([hidden]) {
   align-items: center;
   justify-content: center;
   gap: 0.2rem;
-  min-width: 44px;
+  min-width: var(--touch-target);
   border: 0;
   border-left: 1px solid var(--border-soft);
   padding: 0;
@@ -15367,7 +15640,7 @@ html[data-split-roomy="stacked"] .touch-split-glyph-side {
 
 /* Its label is set as a tab's label is, and hides with them on a short screen. */
 .touch-split-label {
-  font-size: max(0.62rem, 11px);
+  font-size: max(var(--touch-label), min(0.6875rem, 3.4vw));
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -15564,7 +15837,7 @@ html[data-split="stacked"] .split-divider::after { width: 2.75rem; height: 5px; 
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) {
   --tab-bar-height: 0px;
   --tab-bar-height-rest: 0px;
-  --rail-cell: 56px;
+  --rail-cell: max(56px, var(--touch-target));
 }
 
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-tab-bar {
@@ -15602,8 +15875,13 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) :is(.touch-tab, .touch-split-toggle:not([hidden]), .touch-switcher:not([hidden])) {
   flex: 0 0 var(--rail-cell);
-  min-height: 44px;
+  min-height: var(--touch-target);
   border-left: 0;
+}
+
+/* A glyph, the name and the branch. */
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:not([hidden]) {
+  flex-basis: max(var(--rail-cell), calc(54px * var(--touch-scale)));
 }
 
 /* The selected tab's cell is filled: a colour change alone is easy to miss
@@ -15621,7 +15899,7 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 /* A short screen: each cell is its 44px tap box and no more. The bottom
    bar's upward reach would overlap the cell above. */
 @media (max-height: 500px) {
-  html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) { --rail-cell: 44px; }
+  html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) { --rail-cell: var(--touch-target); }
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) :is(.touch-tab, .touch-split-toggle, .touch-switcher)::before { inset: 0; }
   /* The slim bottom bar is icons alone. A rail's cell still holds the icon
      and the name, closer together, so the names stay. */

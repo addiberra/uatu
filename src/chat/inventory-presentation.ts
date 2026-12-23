@@ -117,7 +117,8 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
       visibleCount.removeAttribute("title");
     }
   }
-  for (const entry of [touchTab, expandStrip]) {
+  const toggles = Array.from(root.querySelectorAll<HTMLElement>(".chat-panel-toggle"));
+  for (const entry of [touchTab, expandStrip, ...toggles]) {
     entry?.toggleAttribute("data-chat-inventory-attention", hasUnseen || waiting);
     entry?.toggleAttribute("data-chat-waiting", waiting);
   }
@@ -125,10 +126,20 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
   const expandLabel = attention ? `Open chat panel, ${attention}` : "Open chat panel";
   expandStrip?.setAttribute("aria-label", expandLabel);
   expandStrip?.setAttribute("title", expandLabel);
+  for (const toggle of toggles) toggle.setAttribute("aria-label", attention ? `Chat, ${attention}` : "Chat");
+  syncChatEntryNames(root);
   const stripWaiting = expandStrip?.querySelector<HTMLElement>(".chat-expand-waiting");
   if (stripWaiting) {
     stripWaiting.hidden = !waiting;
     stripWaiting.textContent = !waiting ? "" : typeof awaiting === "number" ? `${awaiting} waiting` : "Needs your answer";
+  }
+}
+
+/** The sidebar's and rail's Chat toggles: the tooltip says what a press does, and what waits. */
+export function syncChatEntryNames(root: Document): void {
+  for (const toggle of Array.from(root.querySelectorAll<HTMLElement>(".chat-panel-toggle"))) {
+    const attention = (toggle.getAttribute("aria-label") ?? "").replace(/^Chat(, )?/, "");
+    toggle.title = [toggle.getAttribute("aria-pressed") === "true" ? "Collapse chat panel" : "Open chat panel", attention].filter(Boolean).join(", ");
   }
 }
 

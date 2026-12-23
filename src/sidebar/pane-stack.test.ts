@@ -51,15 +51,13 @@ describe("allocatePaneHeights", () => {
     expect(heights.get("search")!).toBeGreaterThan(heights.get("overview")!);
   });
 
-  test("when even the minimums do not fit, panes split in proportion to them", () => {
+  test("when the minimums do not fit, every pane still gets its own and the sidebar scrolls", () => {
     const heights = allocatePaneHeights([
       { id: "a", requested: 300, minimum: 150 },
       { id: "b", requested: 300, minimum: 150 },
       { id: "files", requested: 300, minimum: 300 },
     ], 300, "files");
-    expect(sum(heights)).toBe(300);
-    expect(heights.get("a")).toBe(75);
-    expect(heights.get("files")).toBe(150);
+    expect(Object.fromEntries(heights)).toEqual({ a: 150, b: 150, files: 300 });
   });
 
   test("without a grow pane the last pane absorbs the remainder", () => {

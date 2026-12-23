@@ -279,10 +279,12 @@ test.describe("desktop", () => {
   test("the rail leads with Files and Search, and every button has a name, a tooltip and a label", async ({ page }) => {
     await page.locator("#sidebar-collapse").click();
     const buttons = page.locator(".sidebar-rail .rail-button").filter({ visible: true });
-    expect(await buttons.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(["sidebar-expand", "rail-files", "rail-search", "rail-follow-toggle", "rail-terminal-toggle"]);
+    expect(await buttons.evaluateAll(nodes => nodes.map(node => node.id))).toEqual(["sidebar-expand", "rail-connection", "rail-files", "rail-search", "rail-follow-toggle", "rail-terminal-toggle", "rail-chat-toggle"]);
     for (const button of (await buttons.all()).slice(1)) {
       await expect(button).toHaveAttribute("title", /\w/);
       await expect(button).toHaveAccessibleName(/\w/);
+      // The connection's dot needs no word; its tooltip has them.
+      if (await button.getAttribute("id") === "rail-connection") continue;
       const [outer, label] = [await box(button), await box(button.locator(".rail-label"))];
       expect(label.x).toBeGreaterThanOrEqual(outer.x);
       expect(label.x + label.width).toBeLessThanOrEqual(outer.x + outer.width);
@@ -437,9 +439,14 @@ test.describe("phone", () => {
     const follow = page.locator("#follow-toggle");
     const shownLabel = () => follow.locator(".follow-switch-label").evaluate(label => getComputedStyle(label).fontSize !== "0px");
     const headerLabels = page.locator(".panels-toggle-label, .ui-mode-toggle-label");
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await shownLabel()).toBe(false);
-    await expect(headerLabels.filter({ visible: true })).toHaveCount(0);
+    // On a phone the words stand small under the icons, whole.
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      // At 320 Follow has a row of its own, and so its whole label.
+      expect(await shownLabel()).toBe(width === 320);
+      await expect(headerLabels.filter({ visible: true })).toHaveText(["Panes", "Desktop"]);
+      expect(await headerLabels.evaluateAll(labels => labels.every(label => label.scrollWidth <= label.clientWidth + 1 && parseFloat(getComputedStyle(label).fontSize) >= 11))).toBe(true);
+    }
     // One row at each width: Follow is the last to say more.
     for (const [width, height, whole] of [[621, 904, false], [820, 1180, true]] as const) {
       await page.setViewportSize({ width, height });

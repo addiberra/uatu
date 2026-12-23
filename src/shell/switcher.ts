@@ -75,6 +75,7 @@ let root: Document | null = null;
 export function registerSwitcherHub(next: SwitcherHub): void {
   initSwitcher();
   hub = next;
+  document.documentElement.removeAttribute("data-hub-pending");
   refreshSwitcher();
 }
 
@@ -171,6 +172,8 @@ export function refreshSwitcher(): void {
 
 function renderChrome(): void {
   const facts = hub?.facts() ?? null;
+  // The Hub has not answered yet: index.html's stamp keeps the faces' places.
+  if (!hub && document.documentElement.hasAttribute("data-hub-pending")) return;
   document.documentElement.toggleAttribute("data-switcher", facts !== null);
   const control = $<HTMLElement>("#hub-control");
   const toggle = $<HTMLButtonElement>("#hub-toggle");
@@ -209,10 +212,26 @@ function renderChrome(): void {
     paintFace(button, facts, spoken, true);
   }
 
-  if (rail) paintFace(rail, facts, spoken, true);
+  if (rail) {
+    const name = rail.querySelector<HTMLElement>(".rail-switcher-name");
+    if (name) name.textContent = middleTruncate(workspace, 18);
+    paintFace(rail, facts, spoken, true);
+  }
 }
 
-// The chip's two labels, each cut on its own when space runs out.
+// A branch as markup that is cut in its middle where it does not fit: its start
+// shrinks and its end, which tells two branches apart, stays. The text content
+// is the whole name.
+const CUT_TAIL = 8;
+
+function middleCutHtml(text: string): string {
+  const characters = Array.from(text);
+  if (characters.length <= CUT_TAIL * 2) return `<span>${escapeHtml(text)}</span>`;
+  return `<span>${escapeHtml(characters.slice(0, -CUT_TAIL).join(""))}</span><span>${escapeHtml(characters.slice(-CUT_TAIL).join(""))}</span>`;
+}
+
+// The chip's two labels, each cut on its own when space runs out: the branch
+// in its middle.
 function paintNames(label: HTMLElement, workspace: string, branch: string | null): void {
   const part = (className: string, text: string | null) => {
     let span = label.querySelector<HTMLElement>(`.${className}`);
@@ -222,10 +241,10 @@ function paintNames(label: HTMLElement, workspace: string, branch: string | null
     }
     if (!span) {
       span = document.createElement("span");
-      span.className = className;
+      span.className = className === "hub-toggle-branch" ? `${className} middle-cut` : className;
       label.appendChild(span);
     }
-    if (span.textContent !== text) span.textContent = text;
+    if (span.textContent !== text) span.innerHTML = className === "hub-toggle-branch" ? middleCutHtml(text) : escapeHtml(text);
   };
   part("hub-toggle-name", workspace);
   part("hub-toggle-branch", branch);
@@ -541,13 +560,14 @@ function renderStatus(panel: HTMLElement, current: SwitcherHub): void {
   }
   const value = row.querySelector<HTMLElement>(".switcher-status-value")!;
   const where = facts.repository
-    ? `<strong class="switcher-status-repo">${escapeHtml(facts.repository)}</strong><span class="switcher-sep" aria-hidden="true">·</span><span class="switcher-status-branch">${escapeHtml(facts.name)}</span>`
+    ? `<strong class="switcher-status-repo">${escapeHtml(facts.repository)}</strong><span class="switcher-sep" aria-hidden="true">·</span><span class="switcher-status-branch middle-cut">${middleCutHtml(facts.name)}</span>`
     : `<strong>${escapeHtml(facts.name)}</strong>`;
   const notRunning = unavailable ?? (stopped ? "Stopped" : null);
   const valueHtml = `${where}${notRunning ? `<span class="switcher-sep" aria-hidden="true">·</span><span class="switcher-status-stopped">${escapeHtml(notRunning)}</span>` : ""}`;
   if (value.dataset.html !== valueHtml) {
     value.dataset.html = valueHtml;
     value.innerHTML = valueHtml;
+    value.title = facts.repository ? `${facts.repository} · ${facts.name}` : facts.name;
   }
   let start = row.querySelector<HTMLButtonElement>("[data-switcher-start]");
   if (stopped) {

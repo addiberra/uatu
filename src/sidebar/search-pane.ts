@@ -349,6 +349,7 @@ function render(): void {
     truncated,
     error: patternError,
     failed: requestFailed,
+    pending: restoredSweepOwed,
   });
   summaryElement.textContent = summary.label;
   summaryElement.dataset.state = summary.state;
@@ -729,7 +730,8 @@ export function initSearchPane(): void {
     activate(hit);
   });
 
-  // Arrow keys walk the flat list of hits; Enter opens the focused one.
+  // Arrow keys, Home, End and the page keys walk the flat list of hits; Enter
+  // opens the focused one. None of them scrolls the list away from it.
   resultsElement.addEventListener("keydown", event => {
     const hits = [...resultsElement.querySelectorAll<HTMLButtonElement>(".search-hit")];
     const index = hits.indexOf(document.activeElement as HTMLButtonElement);
@@ -741,6 +743,13 @@ export function initSearchPane(): void {
         return;
       }
       hits[Math.min(next, hits.length - 1)]?.focus();
+      return;
+    }
+    if (["Home", "End", "PageUp", "PageDown"].includes(event.key) && index >= 0) {
+      event.preventDefault();
+      const page = Math.max(1, Math.floor(resultsElement.clientHeight / hits[index]!.offsetHeight) - 1);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? hits.length - 1 : index + (event.key === "PageDown" ? page : -page);
+      hits[Math.max(0, Math.min(next, hits.length - 1))]!.focus();
       return;
     }
     if (event.key === "Enter" && index >= 0) {

@@ -151,6 +151,7 @@ describe("panel state transitions", () => {
         },
       },
       querySelector: () => null,
+      querySelectorAll: () => [],
     });
     Reflect.set(globalThis, "window", {
       localStorage: {

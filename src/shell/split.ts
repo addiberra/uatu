@@ -296,9 +296,14 @@ function holds(ancestor: Element, node: Node): boolean {
   return false;
 }
 
-/** Note the first block of the document below the reading line, and how far below. */
+/**
+ * Note the first block of the document below the reading line, and how far
+ * below. Not while the window has a size the layout has not been written for,
+ * as between a fold and its resize event: the pane's box is not the document's
+ * then, and the last note stands.
+ */
 function captureReading(): void {
-  if (uiMode() !== "touch") return;
+  if (uiMode() !== "touch" || !viewportAsWritten()) return;
   const preview = previewElement();
   if (!preview) return;
   const root = previewScrollRoot();
@@ -394,10 +399,9 @@ function onPreviewScroll(event: Event): void {
   if (target !== root && !(target === document && root === (document.scrollingElement ?? document.documentElement))) return;
   // A scroll with momentum reports for a second or more and never rests in
   // that time. Noted only at rest, a fold in the middle of one put the
-  // reader back where the scroll began. Not while the window has a size the
-  // layout has not been written for: the pane's box is not the document's then.
+  // reader back where the scroll began.
   const now = performance.now();
-  if (now - readingNotedAt >= READING_NOTE_INTERVAL_MS && viewportAsWritten()) {
+  if (now - readingNotedAt >= READING_NOTE_INTERVAL_MS) {
     readingNotedAt = now;
     captureReading();
   }
@@ -443,10 +447,19 @@ function syncControls(layout: SplitLayout, viewport: { width: number; height: nu
     // Pressed says what is on screen: the Preview tab shows Preview alone,
     // and a press there brings back the tab it would stand beside.
     toggle.setAttribute("aria-pressed", String(layout.on && activeTab() !== "preview"));
-    const label = `Split: Preview ${layout.roomy === "stacked" ? "above" : "beside"} ${TAB_NAMES[splitCompanion()]}`;
+    const companion = TAB_NAMES[splitCompanion()];
+    const label = layout.roomy === "stacked" ? `Split: Preview above ${companion}` : `Split: ${companion} left, Preview right`;
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   }
+  // Two surfaces show, so two tabs are marked: the active one is selected, and
+  // Preview's says it stands beside it.
+  const previewTab = document.querySelector<HTMLElement>("#touch-tab-preview");
+  const tab = activeTab();
+  const beside = layout.arrangement !== "off" && layout.preview !== null && tab !== "preview";
+  previewTab?.toggleAttribute("data-shown", beside);
+  if (beside) previewTab?.setAttribute("aria-description", `Shown with ${TAB_NAMES[tab]}`);
+  else previewTab?.removeAttribute("aria-description");
   if (divider) {
     const shown = layout.arrangement !== "off" && layout.divider !== null && !layout.primaryHidden;
     divider.hidden = !shown;
@@ -520,7 +533,7 @@ export function updateSplit(): void {
   if (moves && readingTimer !== null) {
     clearTimeout(readingTimer);
     readingTimer = null;
-    if (sameViewport(input.viewport)) captureReading();
+    captureReading();
   }
   lastViewport = input.viewport;
   written = key;

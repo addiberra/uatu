@@ -17,16 +17,19 @@ if (!treeElementMaybe) {
 
 const treeElement: HTMLDivElement = treeElementMaybe;
 
-// Touch rows are a finger tall; desktop keeps the library's own height.
+// Touch rows are a finger tall: 44 points, more CSS pixels on a page that rests
+// below scale 1 (shared/zoom-free-text.ts). Desktop keeps the library's own height.
 const TOUCH_ROW_HEIGHT = 44;
 
 function rowHeight(): number | undefined {
-  return uiMode() === "touch" ? TOUCH_ROW_HEIGHT : undefined;
+  if (uiMode() !== "touch") return undefined;
+  return Math.round(TOUCH_ROW_HEIGHT / (Number.parseFloat(document.documentElement.style.getPropertyValue("--rest-scale")) || 1));
 }
 
-// After a change of layout mode; renderSidebar() then rebuilds the rows.
-export function syncTreeRowHeight(): void {
-  treeView?.setRowHeight(rowHeight());
+// After a change of layout mode or resting scale; renderSidebar() then rebuilds
+// the rows. Says whether they changed.
+export function syncTreeRowHeight(): boolean {
+  return treeView?.setRowHeight(rowHeight()) ?? false;
 }
 
 // The library-backed tree view. Created lazily on first non-empty render so

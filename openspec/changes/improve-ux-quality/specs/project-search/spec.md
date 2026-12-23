@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Results read and open from the keyboard
-Each result's file heading SHALL start at the left, above its hits, keeping the end of a long path. Each hit's accessible name SHALL include its file and line. Enter in the query field SHALL open the first result shown.
+Each result's file heading SHALL start at the left, above its hits, keeping the end of a long path. Each hit's accessible name SHALL include its file and line. Enter in the query field SHALL open the first result shown. The arrow keys, Home, End, Page Up and Page Down SHALL move the focus among the hits and keep the focused one in view.
 
 #### Scenario: Reading one hit alone
 - **WHEN** a screen reader reads a hit
@@ -10,6 +10,11 @@ Each result's file heading SHALL start at the left, above its hits, keeping the 
 #### Scenario: Enter from the field
 - **WHEN** results are shown and the user presses Enter in the query field
 - **THEN** the first result opens at its match
+
+#### Scenario: To the last result and back
+- **WHEN** a hit has focus in a list longer than its pane and the user presses End, then Enter
+- **THEN** the last hit has focus, whole and clear of the fade, and it is the one that opens
+- **AND** Home does the same for the first
 
 ### Requirement: Opening a result keeps your place
 Opening a result SHALL leave the results at their scroll position and mark that result as the selected one, visibly and to assistive technology, until another is opened or the results change without it.
@@ -42,6 +47,11 @@ The query, its match options and scope, and which result was opened SHALL be kep
 #### Scenario: To another workspace and back
 - **WHEN** the user searches in one workspace, opens another in the same tab, and returns
 - **THEN** the query and options are as they were, fresh results are listed and the opened one is marked
+
+#### Scenario: Before the search has run again
+- **WHEN** a restored query has not been searched for yet, as while the pane is folded
+- **THEN** the pane's header gives no count and no verdict
+- **AND** a finished search without a hit reads `No results` in the muted colour; only a pattern error or a failed search takes the error colour
 
 ## MODIFIED Requirements
 

@@ -18,6 +18,13 @@ The find bar SHALL never be wider than the surface it searches, in desktop and t
 - **WHEN** Chat leaves the Preview 380 px wide and the reader opens find
 - **THEN** the whole bar lies inside the Preview, its label and field uncut, with the buttons below them
 
+### Requirement: The terminal's find bar takes its own strip
+While it is open, the terminal's find bar SHALL take a strip above the terminal's lines and cover none of them. Closing it SHALL give the strip back.
+
+#### Scenario: Finding in the first lines
+- **WHEN** the reader opens find in a terminal whose output starts at the panel's top
+- **THEN** the first line is in view below the bar
+
 ### Requirement: The find bar names what it searches
 
 The find bar SHALL show the name of the surface it searches for as long as it is open, also when the field holds a query and its placeholder is gone.

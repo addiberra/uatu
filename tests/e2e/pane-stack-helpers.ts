@@ -11,7 +11,7 @@ export function measurePanes(page: Page): Promise<Record<string, PaneMeasure>> {
   return page.evaluate(() => {
     const measures: Record<string, { height: number; minimum: number }> = {};
     for (const pane of document.querySelectorAll<HTMLElement>(".sidebar-pane:not([hidden]):not(.is-collapsed)")) {
-      const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, .pane-toolbar"))
+      const chrome = Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, .pane-toolbar, .search-controls, .search-scope, .search-notice"))
         .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0);
       const overview = pane.querySelector<HTMLElement>("#change-overview");
       const content = overview ? Math.min(120, overview.scrollHeight) : 120;

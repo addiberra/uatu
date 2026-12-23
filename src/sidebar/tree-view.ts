@@ -250,13 +250,14 @@ export class TreeView {
   }
 
   // Takes effect with the next update(), which the caller owes.
-  setRowHeight(rowHeight: number | undefined): void {
-    if (rowHeight === this.rowHeight) return;
+  setRowHeight(rowHeight: number | undefined): boolean {
+    if (rowHeight === this.rowHeight) return false;
     this.rowHeight = rowHeight;
-    if (this.tree === null) return;
+    if (this.tree === null) return true;
     this.reopenedFolders = this.readExpandedPaths();
     this.unmountTree();
     this.lastPathsKey = "";
+    return true;
   }
 
   private showSelectedRow(): void {

@@ -4,8 +4,8 @@ import { shortcutsHtml } from "./shortcuts";
 
 describe("shortcutsHtml", () => {
   test("names each platform's keys", () => {
-    expect(shortcutsHtml({ mac: false, terminal: true })).toContain("<dt>Search in files</dt><dd>Ctrl+Shift+F</dd>");
-    expect(shortcutsHtml({ mac: true, terminal: true })).toContain("<dt>Search in files</dt><dd>⇧⌘F</dd>");
+    expect(shortcutsHtml({ mac: false, terminal: true })).toContain("<dt>Search in files</dt><dd><kbd>Ctrl+Shift+F</kbd></dd>");
+    expect(shortcutsHtml({ mac: true, terminal: true })).toContain("<dt>Search in files</dt><dd><kbd>⇧⌘F</kbd></dd>");
   });
 
   test("leaves the terminal's out where there is none", () => {

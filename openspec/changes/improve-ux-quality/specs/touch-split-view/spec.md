@@ -37,9 +37,18 @@ On a roomy viewport the tab bar SHALL hold one split control after the four tabs
 
 #### Scenario: What the control says
 - **WHEN** the control is shown, on any tab and in either state
-- **THEN** its label reads `Split`, its accessible name starts with `Split` and names the two surfaces, like `Split: Preview beside Chat`, or `above` where the panes stack, and it is pressed exactly while two panes show
+- **THEN** its label reads `Split`, its accessible name starts with `Split` and names the two surfaces, where they show, like `Split: Chat left, Preview right`, or `Split: Preview above Chat` where the panes stack, and it is pressed exactly while two panes show
 
 ## ADDED Requirements
+
+### Requirement: The tab bar marks both surfaces of a split
+While two panes show, the tab bar or rail SHALL mark both surfaces: the active tab as the selected one, filled, and Preview's with an outline and a description that says what it shows with. Only the active tab SHALL be `aria-selected`.
+
+#### Scenario: Chat beside Preview
+- **WHEN** Chat is active with Preview beside or above it
+- **THEN** the Chat tab is filled and selected, and the Preview tab is outlined and described as `Shown with Chat`
+- **WHEN** the split is turned off
+- **THEN** only the active tab is marked
 
 ### Requirement: Dragging the divider stays light
 While the split's divider is dragged, the panes SHALL follow it at most once per frame, without restyling the rest of the page. A terminal in the split SHALL keep its grid and be fitted once, when the drag ends or is cancelled.

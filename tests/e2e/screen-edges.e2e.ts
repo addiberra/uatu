@@ -293,12 +293,14 @@ test.describe("the rail's marks: iPhone Duo, folded", () => {
 });
 
 test.describe("the tab bar's placement", () => {
-  test("a rail on a short screen keeps each tab's name inside a 44 px cell", async ({ page, request }, testInfo) => {
+  test("a rail on a short screen keeps each tab's name inside a 44 point cell", async ({ page, request }, testInfo) => {
     await boot(page, request, DUO.folded);
     await expect(page.locator("html")).toHaveAttribute("data-tab-bar", "rail-right");
     // As short as a window gets with a keyboard up: 480 px.
     await page.setViewportSize({ width: DUO.folded.viewport.width, height: 480 });
-    await expect.poll(async () => (await box(page, "#touch-tab-files")).height).toBeCloseTo(44, 0);
+    await expect.poll(async () => (await box(page, "#touch-tab-files")).height).toBeCloseTo(44 / DUO.folded.rest, 0);
+    // The whole rail fits.
+    expect((await box(page, TABS.at(-1)!)).bottom).toBeLessThanOrEqual(480);
     for (const selector of TABS) {
       const cell = await box(page, selector);
       expect(cell.width, selector).toBeGreaterThanOrEqual(44);

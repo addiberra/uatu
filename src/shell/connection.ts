@@ -32,6 +32,8 @@ const connectionStateElement: HTMLElement = connectionStateElementMaybe;
 const connectionLabelElement: HTMLElement = connectionLabelElementMaybe;
 const connectionErrorElement: HTMLElement = connectionErrorElementMaybe;
 const buildBadgeElement: HTMLElement = buildBadgeElementMaybe;
+// The same indicator, as a dot, in the rail that stands in for the sidebar.
+const railConnectionElement = document.querySelector<HTMLElement>("#rail-connection");
 
 export type ConnectionRawState = "live" | "reconnecting" | "connecting";
 
@@ -69,8 +71,10 @@ function showConnectionError(message: string) {
 
 function syncConnectionDisplay() {
   const state = connectionDisplayState(connectionRawState, sessionStopped);
-  connectionStateElement.classList.remove("is-live", "is-reconnecting", "is-connecting", "is-stopped");
-  connectionStateElement.classList.add(`is-${state}`);
+  for (const element of [connectionStateElement, railConnectionElement]) {
+    element?.classList.remove("is-live", "is-reconnecting", "is-connecting", "is-stopped");
+    element?.classList.add(`is-${state}`);
+  }
   let label: string;
   let title: string;
   let action: string;
@@ -92,16 +96,19 @@ function syncConnectionDisplay() {
     action = title;
   }
   connectionLabelElement.textContent = label;
-  connectionStateElement.title = title;
   // The title keeps naming the state — it is what a mouse user hovers for,
   // and it is the string the e2e locators read. The accessible name names
   // the ACTION instead, because that is what activating the control does;
   // only while live, when the control is inert, do the two agree.
-  connectionStateElement.setAttribute("aria-label", action);
   // `aria-disabled`, not `disabled`: a disabled button leaves the tab order
   // and stops showing its tooltip, and the state is still worth reading
   // while the connection is healthy.
-  connectionStateElement.setAttribute("aria-disabled", state === "live" ? "true" : "false");
+  for (const element of [connectionStateElement, railConnectionElement]) {
+    if (!element) continue;
+    element.title = title;
+    element.setAttribute("aria-label", action);
+    element.setAttribute("aria-disabled", state === "live" ? "true" : "false");
+  }
   syncPreviewStale(state === "reconnecting" || state === "stopped");
 }
 
@@ -138,7 +145,7 @@ function syncPreviewStale(cutOff: boolean) {
 let manualInFlight = false;
 let startInFlight = false;
 
-connectionStateElement.addEventListener("click", () => {
+for (const element of [connectionStateElement, railConnectionElement]) element?.addEventListener("click", () => {
   const state = connectionDisplayState(connectionRawState, sessionStopped);
   if (state === "live" || startInFlight || manualInFlight) return;
   if (state === "stopped") {

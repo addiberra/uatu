@@ -103,7 +103,7 @@ function paintPausedCue(paused: boolean): void {
   if (label) {
     label.textContent = paused ? "Follow paused" : "Follow latest change";
     // What touch mode has room for, beside the search button.
-    label.setAttribute("data-short", paused ? "Paused" : "Follow");
+    label.setAttribute("data-short", paused ? "Follow paused" : "Follow latest");
   }
   const status = document.querySelector("#follow-status");
   if (status) status.textContent = paused ? "Follow paused" : "";

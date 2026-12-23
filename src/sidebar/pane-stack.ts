@@ -12,7 +12,7 @@ export function paneParticipatesInStack(options: {
   return options.visible && !options.collapsed;
 }
 
-// Every expanded pane keeps its chrome (header, plus any `.pane-toolbar`)
+// Every expanded pane keeps its chrome (header, any `.pane-toolbar`, Search's field)
 // and this much content below it: about four tree rows on desktop, three
 // in touch mode.
 export const MIN_PANE_CONTENT_PX = 120;
@@ -44,8 +44,8 @@ export type PaneHeightRequest = {
 // minimum first; when the requests fit, each gets its request and the grow
 // pane takes the spare height; when they do not, the space above the
 // minimums is shared in proportion to what each pane asked for beyond its
-// own. When even the minimums do not fit, the panes split the space in
-// proportion to their minimums. The grow pane absorbs rounding.
+// own. No pane goes below its minimum: when even those do not fit, each gets
+// exactly its own and the sidebar scrolls. The grow pane absorbs rounding.
 export function allocatePaneHeights(
   panes: readonly PaneHeightRequest[],
   available: number,
@@ -55,18 +55,18 @@ export function allocatePaneHeights(
   if (panes.length === 0 || available <= 0) return heights;
   const minimumTotal = panes.reduce((sum, pane) => sum + pane.minimum, 0);
   if (minimumTotal >= available) {
-    for (const pane of panes) heights.set(pane.id, Math.floor(available * pane.minimum / minimumTotal));
+    for (const pane of panes) heights.set(pane.id, pane.minimum);
+    return heights;
+  }
+  const wanted = panes.map(pane => ({ ...pane, requested: Math.max(pane.minimum, pane.requested) }));
+  const requestedTotal = wanted.reduce((sum, pane) => sum + pane.requested, 0);
+  if (requestedTotal <= available) {
+    for (const pane of wanted) heights.set(pane.id, pane.requested);
   } else {
-    const wanted = panes.map(pane => ({ ...pane, requested: Math.max(pane.minimum, pane.requested) }));
-    const requestedTotal = wanted.reduce((sum, pane) => sum + pane.requested, 0);
-    if (requestedTotal <= available) {
-      for (const pane of wanted) heights.set(pane.id, pane.requested);
-    } else {
-      const spare = available - minimumTotal;
-      const asked = requestedTotal - minimumTotal;
-      for (const pane of wanted) {
-        heights.set(pane.id, pane.minimum + Math.floor((pane.requested - pane.minimum) * spare / asked));
-      }
+    const spare = available - minimumTotal;
+    const asked = requestedTotal - minimumTotal;
+    for (const pane of wanted) {
+      heights.set(pane.id, pane.minimum + Math.floor((pane.requested - pane.minimum) * spare / asked));
     }
   }
   const total = Array.from(heights.values()).reduce((sum, height) => sum + height, 0);
@@ -95,11 +95,11 @@ export type PaneSide = { height: number; minimum: number };
 
 // The one boundary drag both resize gestures share: `grown` takes `delta`
 // pixels from `partner` (a negative delta gives them back), each stopping at
-// its own minimum and their sum unchanged. Null when the two cannot both
-// keep their minimums: then the boundary does not move.
+// its own minimum and their sum unchanged. Null when neither has more than its
+// minimum to give: then the boundary does not move.
 export function tradePaneHeight(grown: PaneSide, partner: PaneSide, delta: number): { grown: number; partner: number } | null {
   const total = grown.height + partner.height;
-  if (total < grown.minimum + partner.minimum) return null;
+  if (total <= grown.minimum + partner.minimum) return null;
   const next = Math.max(grown.minimum, Math.min(total - partner.minimum, grown.height + delta));
   return { grown: next, partner: total - next };
 }

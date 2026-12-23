@@ -20,8 +20,9 @@
 // scoped to desktop mode.
 
 import { initSeparator } from "../shared/separator";
+import { syncChatEntryNames } from "./inventory-presentation";
 import { appState, safeLocalStorage } from "../shell/state";
-import { focusPreview, onSidebarExpanded, setSidebarYields, sidebarColumnRoom, sidebarYields } from "../shell/sidebar-visibility";
+import { closeSidebarDrawer, focusPreview, onSidebarExpanded, setSidebarYields, sidebarColumnRoom, sidebarYields } from "../shell/sidebar-visibility";
 import { onUiModeChange, uiMode } from "../shell/ui-mode";
 
 export const CHAT_PANEL_KEY = "uatu:chat-panel";
@@ -194,7 +195,12 @@ function applyChatPanelDom(): void {
   if (layout.chat === "overlay") el.setAttribute("data-chat-overlay", "");
   else el.removeAttribute("data-chat-overlay");
   el.style.setProperty("--chat-fraction", String(preference.fraction));
+  for (const button of chatToggles()) button.setAttribute("aria-pressed", String(isChatPanelOpen()));
+  // Their tooltip says what a press does, and what waits behind it.
+  syncChatEntryNames(document);
 }
+
+const chatToggles = () => document.querySelectorAll<HTMLButtonElement>(".chat-panel-toggle");
 
 function persist(): void {
   writeChatPanelPreference(safeLocalStorage(), preference);
@@ -336,6 +342,16 @@ export function initChatPanel(): void {
     setChatPanelOpen(true);
     document.getElementById("chat-surface")?.focus({ preventScroll: true });
   });
+
+  for (const button of chatToggles()) {
+    button.addEventListener("click", () => {
+      const open = !isChatPanelOpen();
+      setChatPanelOpen(open);
+      if (!open) return;
+      closeSidebarDrawer();
+      document.getElementById("chat-surface")?.focus({ preventScroll: true });
+    });
+  }
 
   // The guard is desktop mode's. Touch mode shows Chat as a surface of its
   // own and hides the work row behind it, so a width read there says nothing

@@ -121,16 +121,30 @@ test("the changed-files count opens the changed files in Files, and the details 
   await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("tree");
 });
 
-test("the Panes menu lists the keyboard shortcuts", async ({ page, request }) => {
+test("Keyboard shortcuts has a button of its own, and its two columns hold", async ({ page, request }) => {
   await boot(page, request);
-  await expect(page.locator("#panels-toggle")).toHaveAttribute("title", /keyboard shortcuts/);
-  await page.locator("#panels-toggle").click();
+  const toggle = page.getByRole("button", { name: "Keyboard shortcuts" });
+  await toggle.click();
   const list = page.getByRole("region", { name: "Keyboard shortcuts" });
   await expect(list).toContainText(/Search in files\s*(⇧⌘F|Ctrl\+Shift\+F)/);
   await expect(list).toContainText("Leave the terminal");
-  const [menu, sidebar] = [await rect(page.locator("#panels-menu")), await rect(page.locator(".sidebar"))];
+  await expect(list).toContainText("steer");
+  const [menu, sidebar] = [await rect(page.locator("#shortcuts-menu")), await rect(page.locator(".sidebar"))];
   expect(menu.x).toBeGreaterThanOrEqual(0);
   expect(menu.x + menu.width).toBeLessThanOrEqual(sidebar.x + sidebar.width);
+  // Keys end on one line at the right; what they do never reaches into them.
+  const rows = await list.locator("dl > div").evaluateAll(all => all.map(row => {
+    const does = row.querySelector("dt")!.getBoundingClientRect(), keys = [...row.querySelectorAll("kbd")].map(key => key.getBoundingClientRect());
+    return { does: Math.round(does.left), end: Math.round(keys[0]!.right), clear: keys.every(key => key.left >= does.right), whole: keys.every(key => key.height < 24) };
+  }));
+  expect(new Set(rows.map(row => row.does)).size).toBe(1);
+  expect(new Set(rows.map(row => row.end)).size).toBe(1);
+  expect(rows.every(row => row.clear && row.whole)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await page.locator("#panels-toggle").click();
+  await expect(page.locator("#panels-menu")).not.toContainText("shortcuts");
 });
 
 const shownMatches = (page: Page) => page.evaluate(() => {
@@ -339,7 +353,8 @@ test("sidebar controls have at least 24px hit areas and no text under 11px", asy
   }
   const small = await page.locator(".sidebar").evaluate(sidebar => [...sidebar.querySelectorAll("*")]
     .filter(element => element.getClientRects().length > 0 && [...element.childNodes].some(node => node.nodeType === 3 && node.textContent!.trim())
-      && parseFloat(getComputedStyle(element).fontSize) < 11)
+      // A label at size zero shows its short form in `::before` instead.
+      && parseFloat(getComputedStyle(element, parseFloat(getComputedStyle(element).fontSize) === 0 ? "::before" : null).fontSize) < 11)
     .map(element => element.textContent!.trim()));
   expect(small).toEqual([]);
 });

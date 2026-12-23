@@ -40,7 +40,7 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 
 #### Scenario: Tab labels are legible
 - **WHEN** the bar shows its labels on a phone
-- **THEN** each label is at least 11 CSS pixels and stays inside its tab at a width of 320 CSS pixels
+- **THEN** each label is at least 11 points and stays inside its tab at a width of 320 CSS pixels
 
 ### Requirement: The Files tab hosts the sidebar stack full-screen
 The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full-screen, with the same tree DOM and state as every other presentation of the tree — never a second tree instance. In touch mode the stack SHALL be a compact accordion: at most one pane expanded, taking the stack's remaining height, and every header one slim row whose title button toggles its pane. Desktop mode keeps its stack.
@@ -75,7 +75,8 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 #### Scenario: One slim row above the panes
 - **WHEN** the Files tab is shown on a 390×844 phone or a folded iPhone Duo
 - **THEN** the small logo, the connection status, Panes, Desktop, Follow and a search button share one row at most 48px tall, each control at least 44px both ways, without the build badge
-- **AND** the row adds the app's name and then the buttons' labels as its width allows, and wraps where a 320px screen or larger text asks for it
+- **AND** Panes, Desktop and search carry their word under the icon
+- **AND** the row adds the app's name and then puts the buttons' words beside their icons as its width allows, and wraps where a 320px screen or larger text asks for it
 - **AND** the search button is hidden while the Search pane is shown, so search is offered once
 
 #### Scenario: A short screen keeps the stack for the panes
@@ -118,7 +119,7 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 - **AND** a single tap changes nothing
 
 ### Requirement: The rail keeps the tab bar's controls
-As a rail, each tab SHALL keep a touch target of at least 44 by 44 CSS px, its label, its selected state and its badges. The switcher button and the split control SHALL sit in the rail below the tabs, in the order the bottom bar gives them. On a screen 500 CSS px tall or less the rail's cells SHALL shrink to their 44 px minimum.
+As a rail, each tab SHALL keep a touch target of at least 44 by 44 points, its label, its selected state and its badges. The switcher button and the split control SHALL sit in the rail below the tabs, in the order the bottom bar gives them. On a screen 500 CSS px tall or less the rail's cells SHALL shrink to their 44-point minimum.
 
 #### Scenario: The rail keeps the tab contract
 - **WHEN** the tab bar renders as a rail

@@ -36,10 +36,8 @@
         const coarse =
           typeof window.matchMedia === "function" &&
           window.matchMedia("(pointer: coarse)").matches;
-        el.setAttribute(
-          "data-ui-mode",
-          mode === "touch" || mode === "desktop" ? mode : coarse ? "touch" : "desktop",
-        );
+        const uiMode = mode === "touch" || mode === "desktop" ? mode : coarse ? "touch" : "desktop";
+        el.setAttribute("data-ui-mode", uiMode);
         // A document's address shows Preview (shell/state.ts,
         // opensDocumentAddress); anything else shows the last tab.
         let opensDocument = false;
@@ -76,10 +74,48 @@
         } catch (error) {
           /* malformed storage keeps the defaults */
         }
+        // The sidebar's width, restated from sidebar/shell.ts, and what this page
+        // will show once the server has answered: the workspace switcher on a
+        // Hub's page, and the terminal's buttons unless this workspace had none
+        // last time (terminal/panel.ts). Their places are kept until then.
+        const width = Math.max(320, Math.min(620, Math.round(Number(read("uatu:sidebar-width")) || 0)));
+        const collapsed = read("uatu:sidebar-collapsed") === "1";
+        if (document.querySelector('meta[name="uatu-hub"]')?.getAttribute("content") === "true") {
+          el.setAttribute("data-hub-pending", "");
+          el.setAttribute("data-switcher", "");
+        }
+        if (read("uatu:terminal-absent") !== "1") el.setAttribute("data-terminal-pending", "");
         el.setAttribute("data-chat-panel", panelOpen ? "open" : "collapsed");
         if (el.style && el.style.setProperty) {
           el.style.setProperty("--chat-fraction", String(panelFraction));
+          el.style.setProperty("--sidebar-width", `${width}px`);
         }
+        // The panes and the rail, restated from readPaneState (shell/state.ts),
+        // paneCollapsed (sidebar/panes.ts) and resolveChatLayout (chat/surface.ts,
+        // the column that yields to Chat), for the script after the rail.
+        const order = ["change-overview", "search", "files", "git-log", "usage"];
+        const panes = {};
+        let stored = {};
+        try {
+          stored = JSON.parse(read("uatu:sidebar-panes") || "{}") || {};
+        } catch (error) {
+          /* malformed storage keeps the defaults */
+        }
+        for (const id of order) {
+          const value = stored[id] && typeof stored[id] === "object" ? stored[id] : {};
+          panes[id] = {
+            visible: typeof value.visible === "boolean" ? value.visible : id === "change-overview" || id === "files",
+            collapsed: value.collapsed === true,
+          };
+        }
+        if (uiMode === "touch") {
+          const last = read("uatu:touch-expanded-pane");
+          let expanded = last === "none" ? null : order.includes(last) && last !== "search" ? last : "files";
+          if (expanded !== null && !panes[expanded].visible) expanded = order.find(id => panes[id].visible) ?? null;
+          for (const id of order) panes[id].collapsed = id !== expanded;
+        }
+        const yields = panelOpen && window.innerWidth > 900 && window.innerWidth - width - 6 < 770;
+        window.uatuBootSidebar = { panes, collapsed: collapsed || yields };
       })();
     </script>
   </head>
@@ -167,7 +203,7 @@
                 aria-expanded="false"
                 aria-controls="panels-menu"
                 aria-label="Show or hide sidebar panes"
-                title="Show or hide sidebar panes, and the keyboard shortcuts"
+                title="Show or hide sidebar panes"
               >
                 <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                   <rect
@@ -202,6 +238,12 @@
                 <span class="panels-toggle-label">Panes</span>
               </button>
               <div id="panels-menu" class="panels-menu" hidden></div>
+            </div>
+            <div class="panels-control shortcuts-control">
+              <button id="shortcuts-toggle" class="icon-button" type="button" aria-expanded="false" aria-controls="shortcuts-menu" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="1.25" y="3.75" width="13.5" height="8.5" rx="1.25"/><path d="M4 6.5h.01M6.67 6.5h.01M9.33 6.5h.01M12 6.5h.01M4 9.5h.01M6.5 9.5h3M12 9.5h.01"/></svg>
+              </button>
+              <div id="shortcuts-menu" class="panels-menu shortcuts-menu" hidden></div>
             </div>
             <!-- UI-mode toggle: coarse-pointer devices only (CSS-gated).
                  In touch mode this header renders inside the Files tab and
@@ -294,7 +336,7 @@
             aria-label="Follow latest change"
             title="Follow the latest changed file"
           >
-            <span class="follow-switch-label" data-short="Follow">Follow latest change</span>
+            <span class="follow-switch-label" data-short="Follow latest">Follow latest change</span>
             <span class="follow-switch-track" aria-hidden="true">
               <span class="follow-switch-thumb"></span>
             </span>
@@ -308,7 +350,7 @@
              Search pane, which the lean default pane set leaves hidden. -->
         <button id="sidebar-search" class="terminal-toggle-button sidebar-search-button" type="button" aria-label="Search in files" title="Search in files (Ctrl+Shift+F)" aria-keyshortcuts="Control+Shift+F">
           <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>
-          <span class="terminal-toggle-label">Search in files</span>
+          <span class="terminal-toggle-label" data-short="Search">Search in files</span>
         </button>
         <div class="sidebar-terminal-row" hidden>
           <button
@@ -332,6 +374,13 @@
             <kbd class="terminal-toggle-kbd" aria-hidden="true">Ctrl+`</kbd>
           </button>
         </div>
+        <!-- Chat's entry beside the terminal's (chat/surface.ts). The strip at
+             the right edge stays; both carry the waiting mark. -->
+        <button id="sidebar-chat-toggle" class="terminal-toggle-button chat-panel-toggle" type="button" aria-pressed="false" aria-label="Chat" title="Open chat panel">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 2.5h12v8H7l-3.5 3v-3H2z"/></svg>
+          <span class="terminal-toggle-label">Chat</span>
+          <span class="chat-inventory-attention" aria-hidden="true"></span>
+        </button>
         </div>
         </div>
         </div>
@@ -453,6 +502,12 @@
             </div>
             <div class="pane-resizer" data-pane-resizer="files" role="separator" aria-orientation="horizontal" aria-label="Resize Files"></div>
           </section>
+          <!-- In place of a hidden Files pane, so it is never out of sight for
+               good (sidebar/panes.ts). -->
+          <div id="files-restore" class="files-restore" hidden>
+            <span>Files is hidden.</span>
+            <button type="button">Show files</button>
+          </div>
           <section class="sidebar-pane" data-pane-id="git-log">
             <header class="pane-header">
               <h2>Git Log</h2>
@@ -530,6 +585,11 @@
             />
           </svg>
         </button>
+        <!-- The connection indicator's place while the sidebar is hidden
+             (shell/connection.ts): the same states, the same recovery. -->
+        <button id="rail-connection" class="rail-button rail-connection" type="button">
+          <span class="indicator-dot" aria-hidden="true"></span>
+        </button>
         <button id="rail-files" class="rail-button" type="button" aria-label="Show files" title="Show files">
           <!-- The Files tab's folder. -->
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.75 3.75h4l1.5 1.75h7v7.25H1.75z"/></svg>
@@ -554,7 +614,7 @@
           hidden
         >
           <svg class="switcher-glyph" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="4.5" cy="3.5" r="1.6"/><circle cx="4.5" cy="12.5" r="1.6"/><circle cx="11.5" cy="5.5" r="1.6"/><path d="M4.5 5.1v5.8M11.5 7.1c0 2.6-3.2 2.4-6.2 4"/></svg>
-          <span class="rail-label" aria-hidden="true">Switch</span>
+          <span class="rail-label rail-switcher-name" aria-hidden="true">Switch</span>
           <span class="hub-activity-badge" aria-hidden="true" hidden></span>
         </button>
         <button
@@ -600,6 +660,11 @@
           </svg>
           <span class="rail-label" aria-hidden="true">Terminal</span>
         </button>
+        <button id="rail-chat-toggle" class="rail-button chat-panel-toggle" type="button" aria-pressed="false" aria-label="Chat" title="Open chat panel">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 2.5h12v8H7l-3.5 3v-3H2z"/></svg>
+          <span class="rail-label" aria-hidden="true">Chat</span>
+          <span class="chat-inventory-attention" aria-hidden="true"></span>
+        </button>
         <!-- UI-mode toggle, collapsed-sidebar variant: the header control
              disappears with the sidebar, and desktop mode on a coarse-
              pointer device must NEVER be a trap — one of the two toggles is
@@ -618,6 +683,27 @@
           <span class="rail-label" aria-hidden="true">Touch</span>
         </button>
       </div>
+
+      <!-- Pre-paint stamp, third part: the sidebar's stored layout, before the
+           page's scripts run. shell/boot-stamp.test.ts covers it too. -->
+      <script>
+        (() => {
+          const boot = window.uatuBootSidebar;
+          if (!boot) return;
+          const root = document.documentElement;
+          document.querySelector(".app-shell")?.classList.toggle("is-sidebar-collapsed", boot.collapsed);
+          for (const id in boot.panes) {
+            const pane = document.querySelector(`[data-pane-id="${id}"]`);
+            if (!pane) continue;
+            pane.hidden = !boot.panes[id].visible;
+            pane.classList.toggle("is-collapsed", boot.panes[id].collapsed);
+          }
+          const show = selector => document.querySelector(selector)?.removeAttribute("hidden");
+          if (root.hasAttribute?.("data-hub-pending")) ["#hub-control", "#rail-switcher"].forEach(show);
+          if (root.hasAttribute?.("data-terminal-pending")) [".sidebar-terminal-row", "#rail-terminal-toggle"].forEach(show);
+          delete window.uatuBootSidebar;
+        })();
+      </script>
 
       <div class="main-stack">
       <!-- Desktop work row: Preview and Chat co-visible as a split
@@ -1551,7 +1637,7 @@
       <!-- The split control (touch-split-view): not a tab. On a viewport
            with room for two panes it shows or hides Preview beside the
            active surface. Hidden where the split does not apply. -->
-      <button id="split-toggle" class="touch-split-toggle" type="button" aria-pressed="false" aria-label="Split: Preview beside Chat" hidden>
+      <button id="split-toggle" class="touch-split-toggle" type="button" aria-pressed="false" aria-label="Split: Chat left, Preview right" hidden>
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
           <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.25" />
           <path class="touch-split-glyph-side" d="M8 2.75v10.5" />
@@ -1580,6 +1666,10 @@
         <span class="touch-switcher-branch" aria-hidden="true" hidden></span>
         <span class="hub-activity-badge" aria-hidden="true" hidden></span>
       </button>
+      <script>
+        // The switcher's place in the bar, kept until the Hub has answered.
+        if (document.documentElement.hasAttribute?.("data-hub-pending")) document.querySelector("#switcher-button")?.removeAttribute("hidden");
+      </script>
     </nav>
 
     <!-- The line between the two panes of a split (shell/split.ts): dragged
