@@ -3,6 +3,7 @@
 // in `shell/state.ts`; this module is the DOM-interaction half.
 
 import {
+  COMFORTABLE_CONTENT_PX,
   MIN_PANE_CONTENT_PX,
   YIELDING_PANE_CONTENT_PX,
   allocatePaneHeights,
@@ -174,26 +175,42 @@ function initPaneUndo(): void {
   });
 }
 
-export function initSidebarPanes() {
-  const setMenuOpen = (open: boolean) => {
-    if (open) renderPanelsMenu();
-    panelsToggleElement.setAttribute("aria-expanded", String(open));
-    panelsMenuElement.hidden = !open;
+// A header button and the menu under it.
+function initHeaderMenu(toggle: HTMLButtonElement, menu: HTMLElement, render: () => void): void {
+  const setOpen = (open: boolean) => {
+    if (open) render();
+    toggle.setAttribute("aria-expanded", String(open));
+    menu.hidden = !open;
   };
-  panelsToggleElement.addEventListener("click", () => setMenuOpen(panelsToggleElement.getAttribute("aria-expanded") !== "true"));
+  toggle.addEventListener("click", () => setOpen(toggle.getAttribute("aria-expanded") !== "true"));
   // The menu closes on Escape, giving focus back to its button, and on a
   // press anywhere else. Capture: no surface may swallow either first.
   document.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || panelsMenuElement.hidden) return;
+    if (event.key !== "Escape" || menu.hidden) return;
     event.preventDefault();
     event.stopPropagation();
-    setMenuOpen(false);
-    panelsToggleElement.focus();
+    setOpen(false);
+    toggle.focus();
   }, true);
   document.addEventListener("pointerdown", event => {
-    const control = panelsToggleElement.parentElement;
-    if (!panelsMenuElement.hidden && !control?.contains(event.target as Node)) setMenuOpen(false);
+    if (!menu.hidden && !toggle.parentElement?.contains(event.target as Node)) setOpen(false);
   }, true);
+}
+
+export function initSidebarPanes() {
+  initHeaderMenu(panelsToggleElement, panelsMenuElement, renderPanelsMenu);
+  const shortcutsToggle = document.querySelector<HTMLButtonElement>("#shortcuts-toggle");
+  const shortcutsMenu = document.querySelector<HTMLElement>("#shortcuts-menu");
+  if (shortcutsToggle && shortcutsMenu) {
+    initHeaderMenu(shortcutsToggle, shortcutsMenu, () => {
+      shortcutsMenu.innerHTML = shortcutsHtml({ mac: detectIsMac(), terminal: document.querySelector<HTMLElement>(".sidebar-terminal-row")?.hidden === false });
+    });
+  }
+  document.querySelector("#files-restore button")?.addEventListener("click", () => {
+    dismissPaneUndo();
+    revealPane("files");
+    document.querySelector<HTMLElement>("#files-pane-filter [aria-checked=true]")?.focus({ preventScroll: true });
+  });
 
   panelsMenuElement.addEventListener("change", event => {
     const target = event.target;
@@ -249,6 +266,10 @@ export function initSidebarPanes() {
   onUiModeChange(() => {
     syncTreeRowHeight();
     renderSidebar();
+  });
+  // An iPhone Duo says it rests at 0.75 a moment after the page's scripts ran.
+  window.visualViewport?.addEventListener("resize", () => {
+    if (syncTreeRowHeight()) renderSidebar();
   });
   leaveEmptySearch();
   onActiveTabChange(tab => {
@@ -486,6 +507,8 @@ export function syncPaneDom() {
   const growPaneId = paneIdToGrow();
   const touch = touchAccordion();
   document.getElementById("sidebar-search")?.toggleAttribute("data-pane-shown", appState.panes.search.visible);
+  const restoreFiles = document.getElementById("files-restore");
+  if (restoreFiles) restoreFiles.hidden = appState.panes.files.visible;
   for (const pane of ALL_PANE_DEFS) {
     const element = document.querySelector<HTMLElement>(`[data-pane-id="${pane.id}"]`);
     if (!element) {
@@ -578,6 +601,9 @@ type StackFit = {
   growId: PaneId;
   // The user has sized no pane, so the one in use has its comfortable minimum.
   comfortable: boolean;
+  // The stack's height with every pane at its minimum. A sidebar with less
+  // room scrolls (styles.css, --pane-stack-least).
+  least: number;
 };
 
 function measureStackFit(): StackFit | null {
@@ -604,6 +630,7 @@ function measureStackFit(): StackFit | null {
     );
 
   if (visibleExpanded.length === 0) {
+    stack.style.removeProperty("--pane-stack-least");
     return null;
   }
 
@@ -614,10 +641,11 @@ function measureStackFit(): StackFit | null {
     const element = document.querySelector<HTMLElement>(`[data-pane-id="${pane.id}"]`);
     return sum + (element?.getBoundingClientRect().height ?? 0);
   }, 0);
-  const available = Math.max(0, stack.clientHeight - collapsedHeight);
-  if (available <= 0) {
-    return null;
-  }
+  // Not laid out (a hidden sidebar): nothing to fit.
+  if (stack.clientHeight === 0) return null;
+  const restoreFiles = document.querySelector<HTMLElement>("#files-restore")?.getBoundingClientRect().height ?? 0;
+  const folded = collapsedHeight + restoreFiles;
+  const available = Math.max(1, stack.clientHeight - folded);
 
   const growId = paneIdToGrow() ?? visibleExpanded.at(-1)!.id;
   const panes = visibleExpanded.map(pane => ({
@@ -636,14 +664,22 @@ function measureStackFit(): StackFit | null {
         pane.request.minimum = Math.min(pane.request.minimum, paneChromeHeight(pane.element) + YIELDING_PANE_CONTENT_PX);
       }
     }
-    const others = panes.reduce((sum, pane) => pane === front ? sum : sum + pane.request.minimum, 0);
+  }
+  // The pane in use keeps its comfortable height even where that makes the
+  // sidebar scroll.
+  const others = panes.reduce((sum, pane) => pane === front ? sum : sum + pane.request.minimum, 0);
+  const frontLeast = front && comfortable
+    ? Math.max(front.request.minimum, paneChromeHeight(front.element) + COMFORTABLE_CONTENT_PX)
+    : front?.request.minimum ?? 0;
+  const least = Math.ceil(folded + others + frontLeast);
+  if (front && comfortable) {
     front.request.minimum = comfortableMinimum(paneChromeHeight(front.element), front.request.minimum, others, available);
   }
   const files = panes.find(pane => pane.id === "files");
   if (searching && comfortable && front && files) {
     front.request.requested = heightLeftOver(front.request, panes.map(pane => pane.request), available, filesContentHeight(files.element));
   }
-  return { panes, available, growId, comfortable };
+  return { panes, available, growId, comfortable, least };
 }
 
 // The space above and below the list's rows.
@@ -680,17 +716,29 @@ function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | u
 }
 
 function normalizePaneHeightsToStack() {
-  const fit = measureStackFit();
+  let fit = measureStackFit();
   if (!fit) {
     return;
   }
+  const stack = document.querySelector<HTMLElement>(".pane-stack")!;
+  const least = `${fit.least}px`;
+  if (stack.style.getPropertyValue("--pane-stack-least") !== least) {
+    stack.style.setProperty("--pane-stack-least", least);
+    // The stack may have grown to it.
+    fit = measureStackFit() ?? fit;
+  }
   const heights = allocatePaneHeights(fit.panes.map(pane => pane.request), fit.available, fit.growId);
+  let resizedInUse: HTMLElement | null = null;
   // The fit is the DOM's alone: the stored heights stay what the user asked
   // for, so a window shrunk and then restored gets them back.
   for (const pane of fit.panes) {
-    const height = Math.round(heights.get(pane.id) ?? 0);
-    pane.element.style.flex = `0 0 ${height}px`;
+    const flex = `0 0 ${Math.round(heights.get(pane.id) ?? 0)}px`;
+    if (pane.element.style.flex === flex) continue;
+    pane.element.style.flex = flex;
+    // In a sidebar that scrolls, the pane being used stays in view as it is resized.
+    if (pane.element.contains(document.activeElement)) resizedInUse = pane.element;
   }
+  resizedInUse?.scrollIntoView({ block: "nearest" });
 }
 
 // One boundary drag, shared by the desktop resizer and the coarse-pointer
@@ -774,7 +822,7 @@ function paneMinimumHeight(pane: HTMLElement): number {
 }
 
 function paneChromeHeight(pane: HTMLElement): number {
-  return Math.ceil(Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, .pane-toolbar"))
+  return Math.ceil(Array.from(pane.querySelectorAll<HTMLElement>(":scope > .pane-header, .pane-toolbar, .search-controls, .search-scope, .search-notice"))
     .reduce((sum, element) => sum + element.getBoundingClientRect().height, 0));
 }
 
@@ -790,7 +838,7 @@ export function renderPanelsMenu() {
         <span>${escapeHtml(pane.label)}</span>
       </label>
     `;
-  }).join("") + shortcutsHtml({ mac: detectIsMac(), terminal: document.querySelector<HTMLElement>(".sidebar-terminal-row")?.hidden === false });
+  }).join("");
   if (focused !== null) panelsMenuElement.querySelector<HTMLInputElement>(`input[value="${focused}"]`)?.focus();
 }
 

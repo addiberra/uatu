@@ -81,6 +81,9 @@ const SWITCHER_STATE_COPY: Record<SwitcherRowState, string> = {
   "attached-elsewhere": "attached elsewhere",
 };
 
+// Set while this workspace has no terminal, so the next load keeps no place for
+// its buttons (index.html's stamp).
+export const TERMINAL_ABSENT_KEY = "uatu:terminal-absent";
 let terminalSetupRan = false;
 
 const sessionStorageRef: StorageLike = presentationSessionStorage() ?? window.sessionStorage;
@@ -263,7 +266,17 @@ export function setupTerminalPanel(
   // Backend-off sessions have no terminal surface: the touch Terminal tab
   // hides and an active Terminal tab falls back to Preview.
   setTerminalTabAvailable(enabled);
-  if (!enabled) return;
+  document.documentElement.removeAttribute("data-terminal-pending");
+  try {
+    if (enabled) presentationLocalStorage()?.removeItem(TERMINAL_ABSENT_KEY);
+    else presentationLocalStorage()?.setItem(TERMINAL_ABSENT_KEY, "1");
+  } catch {
+    // Ignore storage failures (private mode, quota, etc.).
+  }
+  if (!enabled) {
+    for (const entry of document.querySelectorAll<HTMLElement>(".sidebar-terminal-row, #rail-terminal-toggle")) entry.hidden = true;
+    return;
+  }
 
   const panel = document.getElementById("terminal-panel");
   const panesContainer = document.getElementById("terminal-panes");

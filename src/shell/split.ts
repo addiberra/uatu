@@ -443,10 +443,19 @@ function syncControls(layout: SplitLayout, viewport: { width: number; height: nu
     // Pressed says what is on screen: the Preview tab shows Preview alone,
     // and a press there brings back the tab it would stand beside.
     toggle.setAttribute("aria-pressed", String(layout.on && activeTab() !== "preview"));
-    const label = `Split: Preview ${layout.roomy === "stacked" ? "above" : "beside"} ${TAB_NAMES[splitCompanion()]}`;
+    const companion = TAB_NAMES[splitCompanion()];
+    const label = layout.roomy === "stacked" ? `Split: Preview above ${companion}` : `Split: ${companion} left, Preview right`;
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   }
+  // Two surfaces show, so two tabs are marked: the active one is selected, and
+  // Preview's says it stands beside it.
+  const previewTab = document.querySelector<HTMLElement>("#touch-tab-preview");
+  const tab = activeTab();
+  const beside = layout.arrangement !== "off" && layout.preview !== null && tab !== "preview";
+  previewTab?.toggleAttribute("data-shown", beside);
+  if (beside) previewTab?.setAttribute("aria-description", `Shown with ${TAB_NAMES[tab]}`);
+  else previewTab?.removeAttribute("aria-description");
   if (divider) {
     const shown = layout.arrangement !== "off" && layout.divider !== null && !layout.primaryHidden;
     divider.hidden = !shown;

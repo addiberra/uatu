@@ -10,6 +10,7 @@
 // Visibility is CSS-owned (`@media (pointer: coarse)` in styles.css), so
 // desktop layouts never see the bar and no JS sniffing is involved.
 
+import { attachOverflowCue } from "../shared/overflow-cue";
 import type { StickyCtrlController } from "./sticky-ctrl";
 
 export type KeybarKey = {
@@ -245,5 +246,7 @@ function initMoreKeysCue(container: HTMLElement, keys: HTMLElement): void {
     if (next) keys.scrollBy({ left: next.left - view.left, behavior: "smooth" });
   });
   keys.addEventListener("scroll", sync, { passive: true });
+  // A key cut by the row's edge fades there.
+  attachOverflowCue([keys]);
   if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(container);
 }
