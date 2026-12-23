@@ -21,10 +21,10 @@ They are not security isolation.
 The Hub dashboard has the same fork actions, labelled **New worktree**, beside
 every main workspace, including other repositories', and marks a worktree you
 just created there. On a phone, a repository with one checkout has it under
-**More**. Its Active groups section
+**More**, where every running row has **Stop workspace** too. Its Active groups section
 keeps repositories with a running checkout together. Stopped children are under
-an expandable row; completely stopped repositories are under Inactive groups,
-each with its own **Start and open**. A
+an expandable row; completely stopped repositories are under Inactive,
+each row with its own **Start and open**. A
 repository without linked worktrees is a single row.
 Stopping the main checkout stops only that checkout. A child can run while main
 is stopped.

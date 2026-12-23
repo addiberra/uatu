@@ -385,8 +385,6 @@ test.describe("desktop", () => {
       await page.locator(`.row[data-workspace="${id}"]`).getByRole("button", { name: `Stop ${name}`, exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Stop workspace", exact: true }).click();
       await expect(back(page)).toHaveAccessibleName(`Back to ${name} (stopped)`);
-      // A stopped repository's group is folded; its removal is confirmed.
-      await page.getByText(`${name} · stopped`).click();
       await chooseMore(page.locator(`[data-repository="${id}"]`), "Remove from UatuCode");
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("button", { name: "Remove from UatuCode", exact: true }).click();
@@ -687,9 +685,10 @@ test.describe("desktop", () => {
       await expect(back(page)).toHaveAccessibleName(`Back to ${name}`);
       const sameDocument = await markDocument(page);
 
-      await page.getByRole("button", { name: `Remove folder ${name}`, exact: true }).click();
+      await page.getByRole("button", { name: `More actions for ${name}`, exact: true }).click();
+      await page.getByRole("menuitem", { name: "Remove folder", exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Remove folder", exact: true }).click();
-      await expect(page.getByRole("button", { name: `Remove folder ${name}`, exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: `More actions for ${name}`, exact: true })).toHaveCount(0);
       await expect(back(page)).toHaveCount(0);
       for (const control of await controls(page).all()) await expect(control).toBeHidden();
       expect(await sameDocument()).toBe(true);
