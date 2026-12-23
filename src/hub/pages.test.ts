@@ -46,7 +46,7 @@ test("dashboard child startup checks and unlocks parent policy but starts the ch
   const child = { id: "child", parentId: "parent", credentialAssignments: { authentication: [], signing: [] } };
   const checked: string[] = [], started: string[] = [], opened: string[] = [];
   let confirmations = 0, unlocks = 0, allowUnlock = true;
-  const start = new Function("dashboardWorkspaces", "loadDashboardCredentials", "lockedWorkspaceCredentials", "unlockForWorkspace", "hasCredentialAssignments", "confirm", "setLocalError", "api", "openSession", `let uiBusy = 0; ${source}; return startRegisteredWorkspace;`)(
+  const start = new Function("dashboardWorkspaces", "loadDashboardCredentials", "lockedWorkspaceCredentials", "unlockForWorkspace", "hasCredentialAssignments", "askConfirm", "setLocalError", "api", "openSession", `let uiBusy = 0; ${source}; return startRegisteredWorkspace;`)(
     [parent, child], async () => {}, (id: string) => { checked.push(id); return id === "parent" ? [{}] : []; },
     async () => { unlocks++; return allowUnlock; }, (a: typeof parent.credentialAssignments) => a.authentication.length > 0,
     () => { confirmations++; return true; }, () => {}, async (url: string) => started.push(url), (id: string) => opened.push(id),
@@ -148,7 +148,7 @@ function settingsCredentialHarness(workspaces: unknown[], catalog: unknown[] = [
   const bindings: Record<string, unknown> = {
     document,
     credentialAction: async () => {}, loadCredentials: async () => {}, withBusy: async () => {},
-    api: async () => {}, confirm: () => false,
+    api: async () => {}, askConfirm: async () => false,
     // The assignment form builds <select> options with the DOM's Option().
     Option: function Option(text: string, value: string) {
       const option = document.createElement("option");
@@ -238,10 +238,11 @@ describe("#504 a top-level row whose folder is missing", () => {
     const row = document.querySelector('#sessions [data-workspace="docs"]')!;
     expect(row.querySelector('[role="alert"]')!.textContent)
       .toBe("Missing folder. Restore the original folder externally, then retry, or remove it from Uatu. Nothing will be recreated.");
-    expect(actionsOf(document, "docs")).toEqual(["Rename workspace Docs", "Stop", "Remove Docs from Uatu", "Retry refresh"]);
+    expect(actionsOf(document, "docs")).toEqual(["Stop Docs", "Rename workspace Docs", "Remove Docs from Uatu", "Retry refresh"]);
     const remove = row.querySelector('[aria-label="Remove Docs from Uatu"]') as any;
     expect(remove.textContent).toBe("Remove from Uatu");
-    expect(remove.className).toBe("danger");
+    // It keeps every file, so it is not coloured as destructive.
+    expect(remove.className).not.toContain("danger");
     await remove.onclick();
     expect(calls).toEqual([]);
     expect(opened).toEqual([expect.objectContaining({ view: "forget", id: "docs", label: "Docs", availability: "missing", dependents: 0, checkout: false })]);
@@ -253,8 +254,8 @@ describe("#504 a top-level row whose folder is missing", () => {
       { id: "atlas-a", parentId: "atlas", repositoryId: "r", branch: "feature/a", running: true, availability: "missing" },
     ]);
     await refresh();
-    expect(actionsOf(document, "atlas")).toEqual(["Rename workspace Atlas", "Stop", "Remove Atlas from Uatu", "Retry refresh"]);
-    expect(actionsOf(document, "atlas-a")).toEqual(["Stop", "Remove feature/a from Uatu", "Retry refresh"]);
+    expect(actionsOf(document, "atlas")).toEqual(["Stop Atlas", "Rename workspace Atlas", "Remove Atlas from Uatu", "Retry refresh"]);
+    expect(actionsOf(document, "atlas-a")).toEqual(["Stop feature/a", "Remove feature/a from Uatu", "Retry refresh"]);
     await (document.querySelector('[aria-label="Remove Atlas from Uatu"]') as any).onclick();
     await (document.querySelector('[aria-label="Remove feature/a from Uatu"]') as any).onclick();
     expect(opened).toEqual([
@@ -267,7 +268,7 @@ describe("#504 a top-level row whose folder is missing", () => {
   test("a running row whose folder is present offers no removal", async () => {
     const { document, refresh } = harness([{ id: "docs", displayName: "Docs", running: true }]);
     await refresh();
-    expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Rename workspace Docs", "Stop"]);
+    expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Stop Docs", "Rename workspace Docs"]);
   });
 
   test("a present ordinary folder keeps its one-step Remove from Hub", async () => {
@@ -444,7 +445,7 @@ function folderMutationFunction(html: string) {
   const end = script.indexOf("async function refreshAfterFolderMutation", start);
   const source = script.slice(start, end);
   return (api: (path: string, body: Record<string, unknown>) => Promise<unknown>, confirm: (message: string) => boolean) =>
-    new Function("api", "confirm", `${source}\nreturn requestFolderMutation;`)(api, confirm) as (
+    new Function("api", "askConfirm", `${source}\nreturn requestFolderMutation;`)(api, async (question: { title: string; body: string[] }) => confirm([question.title, ...question.body].join(" "))) as (
       path: string,
       body: Record<string, unknown>,
     ) => Promise<unknown>;
@@ -568,8 +569,8 @@ describe("authenticated Hub pages", () => {
     expect(html).toContain('return parts.join(" · ") || "⊘ No credentials assigned"');
     expect(html).toContain('parts.push("🔑 Auth: " + authentication.join(", "))');
     expect(html).toContain('parts.push("✎ Signing: " + signing.join(", "))');
-    expect(html).toContain("if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments) && !confirm(");
-    expect(html).toContain("Git authentication and commit signing may be unavailable, but the workspace can still start. Continue?");
+    expect(html).toContain("if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments) && !(await askConfirm({");
+    expect(html).toContain("No credentials are assigned to it, so Git authentication and commit signing may not work.");
     const startFlow = html.indexOf("async function startRegisteredWorkspace");
     expect(startFlow).toBeGreaterThan(0);
     const confirmCheck = html.indexOf("if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments)", startFlow);
@@ -681,7 +682,7 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
   // inlined script cannot drift apart.
   test("both dashboard fork controls draw the one shared fork icon", () => {
     const html = htmlFor.dashboard();
-    expect(html).toContain("fork.innerHTML = worktreeForkIcon;");
+    expect(html).toContain('fork.innerHTML = worktreeForkIcon + "<span>Add worktree</span>";');
     expect(html).toContain("action.innerHTML = worktreeForkIcon;");
     // Exactly one definition of the glyph, inside the inlined module.
     expect(html.split('viewBox="0 0 32 20"').length - 1).toBe(1);
@@ -704,10 +705,8 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
   // running workspace SHALL offer Open."
   test("Bug 2 a running row gets an explicit Open action alongside the openSession() the folder browser already uses", () => {
     const html = htmlFor.dashboard();
-    expect(html).toContain('if (w.running) {');
-    expect(html).toContain('open.setAttribute("aria-label", "Open " + workspaceLabel(w));');
-    expect(html).toContain("open.onclick = () => openSession(w.id);");
-    expect(html).toContain("actions.prepend(open);");
+    expect(html).toContain('ariaLabel: "Open " + workspaceLabel(w),');
+    expect(html).toContain("onClick: () => openSession(w.id),");
     // The availability branch (missing/replaced checkout) removes both
     // Start and this same Open action — an unreachable checkout offers
     // neither.
@@ -768,7 +767,7 @@ describe("clone page", () => {
     expect(select.options[0]?.textContent).toContain("answer prompts interactively");
     expect(document.querySelector('#clone-unlock-passphrase[type="password"]')).not.toBeNull();
     expect((document.getElementById("clone-retained-auth") as HTMLSelectElement).options[0]?.textContent).toBe("None");
-    expect(document.querySelector("[data-shared-uid-warning] span")?.textContent).toBe(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
+    expect(document.querySelector("[data-shared-uid-details]")?.textContent).toBe(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
     expect(document.querySelector("[data-dismiss-shared-uid]")).not.toBeNull();
     expect(html).toContain("uatu.hub.notice.shared-uid-v1:YWxpY2U");
     expect(html).toContain("cloneCompatible");
@@ -888,7 +887,7 @@ describe("clone page", () => {
     ]) {
       expect(document.getElementById(id)).not.toBeNull();
     }
-    expect(document.querySelector('#new-folder-name[aria-label="New folder name"]')).not.toBeNull();
+    expect(document.querySelector("#new-folder-name")!.closest("label")).not.toBeNull();
     expect(document.querySelector('#rename-folder-dialog[aria-labelledby="rename-folder-title"]')).not.toBeNull();
     expect(document.querySelectorAll('[role="alert"]').length).toBeGreaterThanOrEqual(4);
     expect(html).toContain('input.value = name;');
@@ -948,7 +947,7 @@ describe("clone page", () => {
       { path: "/api/hub/folders/rename", body: { path: "/work/group", name: "team", stop: true } },
     ]);
     expect(confirmations[0]).toContain('"alpha", "nested-beta"');
-    expect(confirmations[0]).toContain("running sessions and shells will be terminated");
+    expect(confirmations[0]).toContain("shells and agent work will be terminated");
   });
 
   test("cancelling a needsStop prompt sends no mutation retry", async () => {
@@ -988,7 +987,7 @@ describe("add workspace page", () => {
     expect(html).toContain("Add workspace</a>");
     expect(html).toContain("UatuCode Hub — Add workspace");
     expect(html).toContain("<h2>Add workspace</h2>");
-    expect(html).toContain("Create a new workspace, pick an existing folder below, or clone a repository.");
+    expect(html).toContain("Open a folder that is already on this machine, create a new one, or clone a repository.");
     const document = documentFor("clone");
     expect(document.getElementById("create-workspace-open")).not.toBeNull();
     expect(document.getElementById("add-workspace-dialog")).not.toBeNull();
@@ -1101,7 +1100,7 @@ describe("settings page", () => {
     expect(document.querySelectorAll("[data-form-error][role=alert]").length).toBe(5);
     expect(html).toContain("Copy public key");
     expect(html).toContain('else if (credential.type === "ssh")');
-    expect(document.querySelector("[data-shared-uid-warning] span")?.textContent).toBe(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
+    expect(document.querySelector("[data-shared-uid-details]")?.textContent).toBe(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
   });
 
   test("credential card raises the restart notice on a running row whose policy owner the assignment names", () => {
@@ -1179,7 +1178,7 @@ describe("settings page", () => {
     for (const action of ["unlock", "lock", "enable", "disable", "assign", "unassign", "test", "delete"]) {
       expect(html).toContain(action);
     }
-    expect(html).toContain('confirm(\'Delete credential "\'');
+    expect(html).toContain('askConfirm({ title: \'Delete credential "\'');
     expect(html).toContain("{ confirm: true, unassign: assigned }");
     expect(html).toContain("Disabling this provider CLI token may stop running workspaces that still use it and terminate their shells.");
     expect(html).toContain("This may stop running workspaces that still use the token and terminate their shells.");
@@ -1199,7 +1198,7 @@ describe("settings page", () => {
     expect(html).toContain("workspaceAssignmentEntries");
     expect(html).toContain("removeWorkspaceAssignment(entry, workspace, remove, actionError)");
     expect(html).toContain('{ host: entry.assignment.host }');
-    expect(html).toContain("Stop it and remove its");
+    expect(html).toContain("and remove its ");
     expect(html).toContain("Its shells will be terminated.");
     // Stop-and-remove is one request: the server runs the unassignment
     // inside the stop lifecycle instead of the page issuing two racy POSTs.

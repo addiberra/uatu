@@ -68,7 +68,7 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     const chip = main.querySelector(".chip")!;
     expect(chip.textContent).toBe("Main checkout");
     const summary = document.querySelector("#workspaces summary")!;
-    expect(summary.textContent).toContain("expand to Start or fork");
+    expect(summary.textContent).toContain("all stopped");
   });
 
   // W10: registering a linked worktree folder on its own through Add
@@ -83,10 +83,10 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     const workspaces: Workspace[] = [{ id: "orbit-desktop-standalone", displayName: "orbit-desktop-standalone", branch: "feature/x", running: false, createWorktree: false }];
     render(workspaces, new Map([["orbit-desktop-standalone", standalone]]));
     const chip = standalone.querySelector(".chip")!;
-    expect(chip.textContent).toBe("Linked checkout");
+    expect(chip.textContent).toBe("Linked worktree");
     expect(chip.textContent).not.toBe("Main checkout");
     const summary = document.querySelector("#workspaces summary")!;
-    expect(summary.textContent).toContain("expand to Start");
+    expect(summary.textContent).toContain("all stopped");
     expect(summary.textContent).not.toContain("or fork");
   });
 
@@ -96,13 +96,13 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     document.getElementById("sessions")!.append(standalone);
     const workspaces: Workspace[] = [{ id: "solo", displayName: "solo", running: false }];
     render(workspaces, new Map([["solo", standalone]]));
-    expect(standalone.querySelector(".chip")!.textContent).toBe("Linked checkout");
+    expect(standalone.querySelector(".chip")!.textContent).toBe("Linked worktree");
   });
 });
 
 // Issue #504 (demo 04a/06a): once a repository's folder is deleted outside
 // Uatu there is no `.git` left, so createWorktree is gone and the main row
-// was chipped "Linked checkout". A missing row with registered worktrees
+// was chipped "Linked worktree". A missing row with registered worktrees
 // under it is still their main checkout; one with none left is not claimed
 // to be either kind of checkout.
 describe("#504 a missing top-level row is never chipped a linked checkout", () => {
@@ -118,7 +118,7 @@ describe("#504 a missing top-level row is never chipped a linked checkout", () =
     render(workspaces, new Map([["atlas", main], ["atlas-a", child]]));
     expect(main.querySelector(".chip")!.textContent).toBe("Main checkout");
     const summary = document.querySelector('[data-disclosure="atlas-inactive"] > summary')!;
-    expect(summary.textContent).toBe("Atlas · folder missing · expand to review");
+    expect(summary.textContent).toBe("Atlas · folder missing");
   });
 
   test("a missing row with nothing under it carries no checkout chip at all", () => {
@@ -127,8 +127,8 @@ describe("#504 a missing top-level row is never chipped a linked checkout", () =
     document.getElementById("workspaces")!.append(lone);
     render([{ id: "atlas", displayName: "Atlas", running: false, availability: "missing" }], new Map([["atlas", lone]]));
     expect(lone.querySelector(".chip")).toBeNull();
-    expect(lone.textContent).not.toContain("Linked checkout");
-    expect(document.querySelector('[data-disclosure="atlas-inactive"] > summary')!.textContent).toBe("Atlas · folder missing · expand to review");
+    expect(lone.textContent).not.toContain("Linked worktree");
+    expect(document.querySelector('[data-disclosure="atlas-inactive"] > summary')!.textContent).toBe("Atlas · folder missing");
   });
 });
 

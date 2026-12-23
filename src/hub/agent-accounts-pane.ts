@@ -20,7 +20,9 @@
  * Secrets typed here (keys, codes, addresses) are posted once and never kept:
  * a successful submit drops them, and no answer from the Hub carries one.
  */
-export function createAgentAccountsPane() {
+export function createAgentAccountsPane(
+  askConfirm: (question: { title: string; body: string[]; confirm: string; danger?: boolean }) => Promise<boolean>,
+) {
   type FieldCondition = { key: string; op: "eq" | "neq"; value: string };
   type Field = {
     key: string;
@@ -660,7 +662,7 @@ export function createAgentAccountsPane() {
   }
 
   async function logout(agent: Agent, target: string, credential: string, name: string, key: string): Promise<void> {
-    const confirmed = window.confirm("Log out of " + name + "?\n\nEvery workspace on this Hub, every user of this Hub, and " + agent.name + " itself on this machine lose this login.");
+    const confirmed = await askConfirm({ title: "Log out of " + name + "?", body: ["Every workspace on this Hub, every user of this Hub, and " + agent.name + " itself on this machine lose this login."], confirm: "Log out", danger: true });
     if (!confirmed) return;
     await act(key, "Logging out…", API + "/logout", { agent: agent.agent, target, credential });
   }

@@ -5,7 +5,20 @@ export function createDashboardGroups() {
   const make = (tag: string, text = "", className = "") => {
     const node = document.createElement(tag); node.textContent = text; node.className = className; return node;
   };
-  return (workspaces: Workspace[], nodes: Map<string, HTMLElement>) => {
+  // A worktree just created from here: its folds are opened, its row marked
+  // and brought into view once. The mark outlasts the periodic repaints.
+  let created: { id: string; until?: number } | null = null;
+  const reveal = (nodes: Map<string, HTMLElement>) => {
+    if (!created || (created.until && Date.now() > created.until)) return;
+    const node = nodes.get(created.id);
+    if (!node) return;
+    node.classList.add("is-new");
+    if (created.until) return;
+    created.until = Date.now() + 15000;
+    for (let fold = node.closest("details"); fold; fold = fold.parentElement!.closest("details")) fold.setAttribute("open", "");
+    node.scrollIntoView?.({ block: "nearest" });
+  };
+  const render = (workspaces: Workspace[], nodes: Map<string, HTMLElement>) => {
     const sessions = document.getElementById("sessions")!;
     const stopped = document.getElementById("workspaces")!;
     sessions.parentElement!.querySelector("h2")!.textContent = "Active";
@@ -56,7 +69,7 @@ export function createDashboardGroups() {
       const titleRow = main.querySelector<HTMLElement>(".row-title")!;
       const titleEl = titleRow.querySelector<HTMLElement>("a, strong") ?? titleRow;
       titleEl.textContent = parent.detached ? "Detached HEAD" : parent.branch || "Branch unknown";
-      if (isMain || !missing) titleRow.replaceChildren(titleEl, make("span", isMain ? "Main checkout" : "Linked checkout", "chip"));
+      if (isMain || !missing) titleRow.replaceChildren(titleEl, make("span", isMain ? "Main checkout" : "Linked worktree", "chip"));
       else titleRow.replaceChildren(titleEl);
       group.append(main);
       const count = children.filter(w => !w.running).length;
@@ -67,18 +80,29 @@ export function createDashboardGroups() {
       if (hidden) group.append(hidden);
       if (!active) {
         // A missing checkout can neither start nor fork; the row says why.
-        const summary = missing
-          ? `${parent.displayName || parent.id} · folder missing · expand to review`
-          : parent.createWorktree === true
-            ? `${parent.displayName || parent.id} · all stopped · expand to Start or fork`
-            : `${parent.displayName || parent.id} · all stopped · expand to Start`;
+        const summary = `${parent.displayName || parent.id} · ${missing ? "folder missing" : "all stopped"}`;
         const folded = details(`${parent.id}-inactive`, summary);
-        folded.append(group); stopped.append(folded);
+        folded.append(group);
+        // Start stays in reach while the repository is folded. It unfolds the
+        // group first, so the row's own progress and errors are in view.
+        const start = missing ? null : main.querySelector<HTMLButtonElement>('.row-actions button[aria-label^="Start "]');
+        const wrapper = make("div", "", "dashboard-inactive");
+        wrapper.append(folded);
+        if (start) {
+          const quick = make("button", "Start", "primary") as HTMLButtonElement;
+          quick.type = "button";
+          quick.setAttribute("aria-label", start.getAttribute("aria-label")!);
+          quick.onclick = () => { folded.setAttribute("open", ""); start.click(); };
+          wrapper.append(quick);
+        }
+        stopped.append(wrapper);
       } else sessions.append(group);
     }
-    if (!sessions.childElementCount) sessions.append(make("p", "No checkouts running. Expand an inactive repository to Start or fork.", "empty"));
-    if (!stopped.childElementCount) stopped.append(make("p", "No inactive repositories.", "empty"));
+    if (!sessions.childElementCount) sessions.append(make("p", "No workspaces running. Start an inactive one below.", "empty"));
+    if (!stopped.childElementCount) stopped.append(make("p", "No inactive workspaces.", "empty"));
+    reveal(nodes);
   };
+  return Object.assign(render, { reveal: (id: string) => { created = { id }; } });
 }
 
 // W8: --surface-hover was never defined for the Hub's own pages (only the
@@ -86,4 +110,4 @@ export function createDashboardGroups() {
 // all, in either color scheme. --surface-muted is defined in pages.ts's
 // SHARED_STYLE for both schemes and reads distinctly from .row:hover's
 // --surface-subtle.
-export const dashboardGroupsStyle = `.dashboard-repository{border:1px solid var(--border-soft);border-radius:8px;margin:12px 0;overflow:hidden}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,#workspaces>details>summary{padding:12px;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,#workspaces>details>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}@media(max-width:600px){.dashboard-group-heading{flex-wrap:wrap}.dashboard-group-heading .row-actions{flex:1 0 100%}}`;
+export const dashboardGroupsStyle = `.dashboard-repository{border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:flex-start;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 0 0;min-height:32px}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}@media(max-width:600px){.dashboard-group-heading{flex-wrap:wrap}.dashboard-group-heading .row-actions{flex:1 0 100%}}`;

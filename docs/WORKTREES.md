@@ -15,12 +15,15 @@ They are not security isolation.
    worktree…**.
 4. Create the checkout. It starts stopped, and your current workspace stays open.
 5. Select **Open** in the creation confirmation — it appears at the top of the
-   window — to start and visit it.
+   window — to start and visit it. The confirmation leaves after a few seconds
+   unless you point at it or focus it.
 
-The Hub dashboard has the same fork actions beside every main workspace,
-including other repositories'. Its Active groups section
+The Hub dashboard has the same fork actions, labelled **Add worktree**, beside
+every main workspace, including other repositories', and marks a worktree you
+just created there. Its Active groups section
 keeps repositories with a running checkout together. Stopped children are under
-an expandable row; completely stopped repositories are under Inactive groups.
+an expandable row; completely stopped repositories are under Inactive groups,
+each with its own **Start**.
 Stopping the main checkout stops only that checkout. A child can run while main
 is stopped.
 

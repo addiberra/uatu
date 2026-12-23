@@ -69,7 +69,7 @@ async function expectPinnedInView(page: Page): Promise<void> {
 async function expectSettingsAtTop(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/settings$/);
   expect(await page.evaluate(() => window.scrollY), "Settings opens at its top").toBe(0);
-  await expect(page.locator(".hub-nav").getByRole("button", { name: "Notifications", exact: true })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeInViewport();
 }
 
 // A link to one of Settings' panes scrolls the page; the pane starts below
@@ -320,8 +320,8 @@ test.describe("desktop", () => {
     await expect(back(page)).toHaveAccessibleName("Back to atlas · NOTES.md");
     const sameDocument = await markDocument(page);
 
-    page.once("dialog", dialog => void dialog.accept());
-    await page.locator('.row[data-workspace="atlas"]').getByRole("button", { name: "Stop", exact: true }).click();
+    await page.locator('.row[data-workspace="atlas"]').getByRole("button", { name: "Stop atlas", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Stop workspace", exact: true }).click();
     await expect(back(page)).toHaveAccessibleName("Back to atlas · NOTES.md (stopped)");
     await expect(back(page).locator("[data-hub-return-stopped]")).toBeVisible();
     await expect(back(page)).toHaveAttribute("href", location);
@@ -382,14 +382,13 @@ test.describe("desktop", () => {
       const sameDocument = await markDocument(page);
 
       // Stopped first, as the dashboard only removes a stopped workspace.
-      page.once("dialog", dialog => void dialog.accept());
-      await page.locator(`.row[data-workspace="${id}"]`).getByRole("button", { name: "Stop", exact: true }).click();
+      await page.locator(`.row[data-workspace="${id}"]`).getByRole("button", { name: `Stop ${name}`, exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Stop workspace", exact: true }).click();
       await expect(back(page)).toHaveAccessibleName(`Back to ${name} (stopped)`);
       // A stopped repository's group is folded; its removal is confirmed.
       await page.getByText(`${name} · all stopped`).click();
       await page.getByRole("button", { name: `Remove ${name} from Uatu`, exact: true }).click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("checkbox").check();
       await dialog.getByRole("button", { name: "Remove from Uatu", exact: true }).click();
       await expect(back(page)).toHaveCount(0);
       for (const control of await controls(page).all()) await expect(control).toBeHidden();
@@ -433,7 +432,7 @@ test.describe("desktop", () => {
     await expect(back(page)).toHaveAccessibleName("Back to atlas · NOTES.md (stopped)");
     await expect(back(page).locator("[data-hub-return-stopped]")).toHaveText("Stopped");
     await back(page).click();
-    await expect(page.getByRole("heading", { name: "Session unavailable" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Workspace not running" })).toBeVisible();
     await page.getByRole("button", { name: "Start" }).click();
     await expectNotesRestored(hub, page, location);
   });
@@ -688,8 +687,8 @@ test.describe("desktop", () => {
       await expect(back(page)).toHaveAccessibleName(`Back to ${name}`);
       const sameDocument = await markDocument(page);
 
-      page.on("dialog", dialog => void dialog.accept());
       await page.getByRole("button", { name: `Remove folder ${name}`, exact: true }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Remove folder", exact: true }).click();
       await expect(page.getByRole("button", { name: `Remove folder ${name}`, exact: true })).toHaveCount(0);
       await expect(back(page)).toHaveCount(0);
       for (const control of await controls(page).all()) await expect(control).toBeHidden();
