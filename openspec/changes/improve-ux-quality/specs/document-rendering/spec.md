@@ -184,7 +184,7 @@ A rendered document's paragraphs, headings, rules, lists, quotes, code, tables a
 - **THEN** it extends equally to both sides of the column, never past the card's margins, and scrolls sideways if that is not enough
 
 ### Requirement: Content that goes on sideways says so
-A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be a fade into the block's own background over its full height. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
+A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be the one Chat's code has: over the block's full height, the content fades out over the last 36px and a line marks the cut. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
 
 #### Scenario: Scrolling a long line
 - **WHEN** a code block's line is longer than the block
@@ -194,7 +194,7 @@ A code block, a table, a Source view or a diff that scrolls sideways SHALL show 
 
 #### Scenario: A long line in a diff
 - **WHEN** Diff shows a line longer than its column, unified or split, without Wrap
-- **THEN** the column fades at that edge, and its line numbers do not
+- **THEN** the column fades at that edge with the line at the cut, and its line numbers do not
 
 #### Scenario: A table that nearly fits
 - **WHEN** a table on a phone fits once its cells take less room around their text

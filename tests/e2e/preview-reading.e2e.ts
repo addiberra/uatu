@@ -9,6 +9,7 @@ import path from "node:path";
 import { workspacePath } from "./config";
 import { captureScreenshot } from "./evidence";
 import { expect, standardBeforeEach, test } from "./fixtures";
+import { cutColour, subtle } from "./overflow-helpers";
 import { openTreeFile, revealTreeRow, treeRow } from "./tree-helpers";
 
 test.afterEach(async ({ request }) => {
@@ -229,6 +230,8 @@ test("code, tables and Source show on which side they go on", async ({ page, req
   const scroll = (selector: string, left: number) => page.locator(selector).evaluate((element, to) => { element.scrollLeft = to; }, left);
   for (const selector of ["#preview pre:has-text('goes_on') >> nth=0 >> code", "#preview table"]) {
     await expect.poll(() => sides(selector), selector).toEqual({ start: false, end: true });
+    expect(await cutColour(page, page.locator(selector)), selector).toBe(await subtle(page));
+    expect(await page.locator(selector).evaluate(element => getComputedStyle(element).getPropertyValue("--overflow-end").trim()), selector).toBe("36px");
     await scroll(selector, 40);
     await expect.poll(() => sides(selector), selector).toEqual({ start: true, end: true });
     await scroll(selector, 100_000);
@@ -243,6 +246,8 @@ test("code, tables and Source show on which side they go on", async ({ page, req
   await expect.poll(() => sides(source)).toEqual({ start: false, end: false });
   await page.locator("#wrap-toggle").click();
   await expect.poll(() => sides(source)).toEqual({ start: false, end: true });
+  expect(await cutColour(page, page.locator(source))).toBe(await subtle(page));
+  expect(await page.locator("#preview pre.uatu-source-pre").evaluate(pre => getComputedStyle(pre, "::after").width)).toBe("36px");
   await page.locator("#wrap-toggle").click();
   await expect.poll(() => sides(source)).toEqual({ start: false, end: false });
 });

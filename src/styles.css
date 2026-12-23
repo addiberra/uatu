@@ -381,6 +381,13 @@ body {
   /* A row that repeats, where 44 points each would push the reading away: 36
      points on such a page, and still 44px elsewhere. */
   --touch-target-tight: max(44px, calc(36px / var(--rest-scale, 1)));
+  /* The one cue that a line or a column goes on past an edge: how far the
+     content fades there, and the line that marks the cut. Read by Chat's code,
+     .overflow-cue (code and tables), whole files in Source, and a diff inside
+     its shadow root (preview/diff-rows.ts). */
+  --overflow-fade: 36px;
+  --overflow-line: 3px;
+  --overflow-line-color: var(--text-subtle);
   /* The one look of a dialog: the Hub's pages define the same values
      (hub/pages.ts), and the worktree dialog reads them on both.
      shared/dialog-tokens.test.ts holds the two lists equal. */
@@ -5673,31 +5680,46 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   padding: 0.8rem 1rem;
 }
 
-/* A block that scrolls sideways fades at the edge it goes on behind
-   (shared/overflow-cue.ts stamps the sides). */
-.overflow-cue:is([data-overflow-start], [data-overflow-end]) {
-  --overflow-cue-size: 24px;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--overflow-cue-start, 0px),
-    #000 calc(100% - var(--overflow-cue-end, 0px)),
-    transparent
-  );
+/* A block that scrolls sideways fades at the edge it goes on behind, with a
+   line at the cut. --overflow-start and --overflow-end are how far, none where
+   nothing is hidden: shared/overflow-cue.ts stamps the sides, and Chat's code
+   takes them from its own scroll position. */
+.overflow-cue:is([data-overflow-start], [data-overflow-end]),
+html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > code {
+  --overflow-line-start: min(var(--overflow-start, 0px), var(--overflow-line));
+  --overflow-line-end: min(var(--overflow-end, 0px), var(--overflow-line));
+  mask-image: linear-gradient(to right,
+    #000 var(--overflow-line-start), transparent var(--overflow-line-start), #000 var(--overflow-start, 0px),
+    #000 calc(100% - var(--overflow-end, 0px)), transparent calc(100% - var(--overflow-line-end)), #000 calc(100% - var(--overflow-line-end)));
+  background-image: linear-gradient(var(--overflow-line-color) 0 0), linear-gradient(var(--overflow-line-color) 0 0);
+  background-position: left, right;
+  background-size: var(--overflow-line-start) 100%, var(--overflow-line-end) 100%;
+  background-repeat: no-repeat;
 }
 
 .overflow-cue[data-overflow-start] {
-  --overflow-cue-start: var(--overflow-cue-size);
+  --overflow-start: var(--overflow-fade);
 }
 
 .overflow-cue[data-overflow-end] {
-  --overflow-cue-end: var(--overflow-cue-size);
+  --overflow-end: var(--overflow-fade);
+}
+
+/* A table's rows are painted over its background, which has the line: they are
+   tinted, not opaque. */
+.preview table.overflow-cue tr {
+  background-color: transparent;
+}
+
+.preview table.overflow-cue tr:nth-child(2n) {
+  background-color: color-mix(in srgb, var(--text-strong) 4%, transparent);
 }
 
 /* A whole file is too tall a box to mask, which paints it as one layer: the
-   same fade lies over its edges, in the block's own colour. */
+   same fade and line lie over its edges, in the block's own colour. */
 .preview pre.uatu-source-pre > .overflow-cue:is([data-overflow-start], [data-overflow-end]) {
   mask-image: none;
+  background-image: none;
 }
 
 .preview pre.uatu-source-pre:has(> .overflow-cue[data-overflow-start])::before,
@@ -5706,18 +5728,18 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 24px;
+  width: var(--overflow-fade);
   pointer-events: none;
 }
 
 .preview pre.uatu-source-pre::before {
   left: 0;
-  background: linear-gradient(to left, transparent, var(--source-surface));
+  background: linear-gradient(to right, var(--overflow-line-color) var(--overflow-line), var(--source-surface) var(--overflow-line), transparent);
 }
 
 .preview pre.uatu-source-pre::after {
   right: 0;
-  background: linear-gradient(to right, transparent, var(--source-surface));
+  background: linear-gradient(to left, var(--overflow-line-color) var(--overflow-line), var(--source-surface) var(--overflow-line), transparent);
 }
 
 /* Per-line gutter. Each source line is a `.uatu-cl` block; its number is drawn
@@ -9129,11 +9151,11 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 
 @keyframes chat-code-fade-start {
   from { --chat-code-fade-start: 0px; }
-  to { --chat-code-fade-start: 36px; }
+  to { --chat-code-fade-start: var(--overflow-fade); }
 }
 
 @keyframes chat-code-fade-end {
-  from { --chat-code-fade-end: 36px; }
+  from { --chat-code-fade-end: var(--overflow-fade); }
   to { --chat-code-fade-end: 0px; }
 }
 
@@ -9155,15 +9177,11 @@ html:not([data-chat-code-nowrap]) .chat-assistant-content pre:not(.chat-visual *
 
 @supports (animation-timeline: scroll(self inline)) {
   html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > code {
-    mask-image: linear-gradient(to right,
-      #000 calc(var(--chat-code-fade-start) / 12), transparent calc(var(--chat-code-fade-start) / 12), #000 var(--chat-code-fade-start),
-      #000 calc(100% - var(--chat-code-fade-end)), transparent calc(100% - var(--chat-code-fade-end) / 12), #000 calc(100% - var(--chat-code-fade-end) / 12));
-    background:
-      linear-gradient(var(--text-subtle) 0 0) left / calc(var(--chat-code-fade-start) / 12) 100% no-repeat,
-      linear-gradient(var(--text-subtle) 0 0) right / calc(var(--chat-code-fade-end) / 12) 100% no-repeat;
+    --overflow-start: var(--chat-code-fade-start);
+    --overflow-end: var(--chat-code-fade-end);
     animation: chat-code-fade-start linear both, chat-code-fade-end linear both;
     animation-timeline: scroll(self inline), scroll(self inline);
-    animation-range: 0px 36px, calc(100% - 36px) 100%;
+    animation-range: 0px var(--overflow-fade), calc(100% - var(--overflow-fade)) 100%;
   }
 }
 
@@ -9177,8 +9195,8 @@ html:not([data-chat-code-nowrap]) .chat-assistant-content pre:not(.chat-visual *
     background:
       linear-gradient(to right, var(--chat-code-bg) 40%, transparent) left / 3rem 100% no-repeat local,
       linear-gradient(to left, var(--chat-code-bg) 40%, transparent) right / 3rem 100% no-repeat local,
-      linear-gradient(to right, var(--chat-code-shade), transparent) left / 24px 100% no-repeat scroll,
-      linear-gradient(to left, var(--chat-code-shade), transparent) right / 24px 100% no-repeat scroll,
+      linear-gradient(to right, var(--chat-code-shade), transparent) left / var(--overflow-fade) 100% no-repeat scroll,
+      linear-gradient(to left, var(--chat-code-shade), transparent) right / var(--overflow-fade) 100% no-repeat scroll,
       var(--chat-code-bg);
   }
 }

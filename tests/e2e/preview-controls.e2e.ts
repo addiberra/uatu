@@ -5,6 +5,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { expect, standardBeforeEach, test, waitForPreviewToSettle } from "./fixtures";
+import { cutColour, subtle } from "./overflow-helpers";
 import { DUO, PHONE, moveToDisplay, onDisplay, pageScrollTop, scrollPageTo } from "./foldable-helpers";
 import { expectViewerOpen } from "./media-viewer-helpers";
 import { openTreeFile } from "./tree-helpers";
@@ -336,8 +337,9 @@ test.describe("desktop", () => {
       await expect(code).not.toHaveAttribute("data-overflow-start", "");
       expect(await code.locator("[data-gutter]").evaluate(gutter => {
         const cue = getComputedStyle(gutter, "::after");
-        return [cue.backgroundImage.includes("linear-gradient"), Math.round(parseFloat(cue.width) - gutter.parentElement!.clientWidth)];
-      })).toEqual([true, 0]);
+        return [cue.backgroundImage.includes("linear-gradient"), Math.round(parseFloat(cue.width) - gutter.parentElement!.clientWidth), cue.backgroundSize];
+      })).toEqual([true, 0, "0px 100%, 36px 100%"]);
+      expect(await cutColour(page, code, 16)).toBe(await subtle(page));
       await code.evaluate(element => { element.scrollLeft = element.scrollWidth; });
       await expect(code).toHaveAttribute("data-overflow-start", "");
       await expect(code).not.toHaveAttribute("data-overflow-end", "");

@@ -50,7 +50,7 @@ export const DIFF_ROWS_CSS = `
   content: attr(data-old-number);
   grid-area: 1 / 1;
 }
-/* A line that goes on: the app's cue for it (shared/overflow-cue.ts). The
+/* A line that goes on: the app's cue for it (--overflow-fade in styles.css). The
    gutter draws it, being as tall as the rows and staying put as they scroll.
    The scroller is a size container, so 100cqw is what is in view of it. */
 [data-code]:is([data-overflow-start], [data-overflow-end]) > [data-gutter]::after {
@@ -61,11 +61,11 @@ export const DIFF_ROWS_CSS = `
   width: 100cqw;
   pointer-events: none;
   background:
-    linear-gradient(to left, transparent, var(--diffs-bg)) var(--uatu-cue-from, 100%) 0 / var(--uatu-cue-start, 0px) 100% no-repeat,
-    linear-gradient(to right, transparent, var(--diffs-bg)) 100% 0 / var(--uatu-cue-end, 0px) 100% no-repeat;
+    linear-gradient(to right, var(--overflow-line-color) var(--overflow-line), var(--diffs-bg) var(--overflow-line), transparent) var(--uatu-cue-from, 100%) 0 / var(--uatu-cue-start, 0px) 100% no-repeat,
+    linear-gradient(to left, var(--overflow-line-color) var(--overflow-line), var(--diffs-bg) var(--overflow-line), transparent) 100% 0 / var(--uatu-cue-end, 0px) 100% no-repeat;
 }
-[data-code][data-overflow-start] { --uatu-cue-start: 24px; }
-[data-code][data-overflow-end] { --uatu-cue-end: 24px; }`;
+[data-code][data-overflow-start] { --uatu-cue-start: var(--overflow-fade); }
+[data-code][data-overflow-end] { --uatu-cue-end: var(--overflow-fade); }`;
 
 export type DiffRow = { type: string; line: string; otherLine: string | null };
 
