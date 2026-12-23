@@ -93,9 +93,9 @@ for (const touch of [false, true]) test.describe(touch ? "real worktrees touch" 
     const sourceTerminal = await terminal(page, hub.workspaces[0]!.path, "source-cwd");
     await picker(page);
     await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "New branch / worktree" }).click();
-    await page.getByLabel("Name", { exact: true }).fill("feature/browser");
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("menuitem", { name: "From a new branch" }).click();
+    await page.getByLabel("New branch name", { exact: true }).fill("feature/browser");
+    await page.getByRole("button", { name: "Create worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText("Created feature/browser");
     expect(new URL(page.url()).pathname).toContain(`/s/${parentId}/`);
@@ -183,7 +183,7 @@ for (const touch of [false, true]) test.describe(touch ? "real worktrees touch" 
     // holds, so the dialog can no longer reach the occupancy refusal at all.
     await picker(page);
     await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Existing branch", exact: true }).click();
+    await page.getByRole("menuitem", { name: "From an existing branch", exact: true }).click();
     await page.getByRole("dialog").getByRole("combobox").fill("agent/external");
     await expect(page.locator('[role="option"][data-value="local:agent/external"]')).toHaveCount(0);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -201,11 +201,11 @@ for (const touch of [false, true]) test.describe(touch ? "real worktrees touch" 
     // place an unregistered checkout is acted on.
     await picker(page);
     await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Register worktree…", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add existing worktree", exact: true }).click();
     await page.getByRole("dialog").locator(".wt-card").filter({ hasText: "agent/external" })
-      .getByRole("button", { name: "Register workspace", exact: true }).click();
-    await expect(page.getByText("Registration does not move files", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: "Register workspace", exact: true }).click();
+      .getByRole("button", { name: "Add worktree", exact: true }).click();
+    await expect(page.getByText("its files do not move and no conversations are copied", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Add worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     // The registered tree is a checkout in the switcher, named by its branch
     // (its provenance stays on the dashboard). Scoped to THIS test's own

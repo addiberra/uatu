@@ -347,7 +347,7 @@ test.describe("desktop", () => {
     await openSwitcher(page);
     const fork = page.locator("#switcher-new-slot").getByRole("button", { name: "New worktree in atlas", exact: true });
     await fork.click();
-    const forkMenu = menu(page).getByRole("menu", { name: "Create worktree" });
+    const forkMenu = menu(page).getByRole("menu", { name: "New worktree" });
     await expect(forkMenu.getByRole("menuitem").first()).toBeFocused();
     await expect(fork).toHaveAttribute("aria-expanded", "true");
     await fork.evaluate(element => { (element as HTMLElement & { marked?: boolean }).marked = true; });
@@ -787,7 +787,7 @@ test.describe("desktop", () => {
     await openAtlas(hub, page);
     const chip = page.locator("#hub-toggle");
     const newButton = page.locator("#switcher-new-slot").getByRole("button", { name: "New worktree in atlas" });
-    const worktreeMenu = page.getByRole("menu", { name: "Create worktree" });
+    const worktreeMenu = page.getByRole("menu", { name: "New worktree" });
     const tabToNew = async () => {
       for (let presses = 0; presses < 6 && !(await newButton.evaluate(element => element === document.activeElement)); presses += 1) {
         await page.keyboard.press("Tab");
@@ -802,17 +802,17 @@ test.describe("desktop", () => {
     await page.keyboard.press("Enter");
     await expect(worktreeMenu).toBeVisible();
     // Inside the modal dialog's boundary, so a screen reader does not hide it.
-    await expect(menu(page).getByRole("menu", { name: "Create worktree" })).toHaveCount(1);
+    await expect(menu(page).getByRole("menu", { name: "New worktree" })).toHaveCount(1);
     // The menu keeps focus: the switcher's focus guard knows it as its own.
-    await expect(worktreeMenu.getByRole("menuitem", { name: "New branch / worktree" })).toBeFocused();
+    await expect(worktreeMenu.getByRole("menuitem", { name: "From a new branch" })).toBeFocused();
     await page.keyboard.press("ArrowDown");
-    await expect(worktreeMenu.getByRole("menuitem", { name: "Existing branch" })).toBeFocused();
+    await expect(worktreeMenu.getByRole("menuitem", { name: "From an existing branch" })).toBeFocused();
     await page.keyboard.press("ArrowUp");
-    await expect(worktreeMenu.getByRole("menuitem", { name: "New branch / worktree" })).toBeFocused();
+    await expect(worktreeMenu.getByRole("menuitem", { name: "From a new branch" })).toBeFocused();
     await page.keyboard.press("Enter");
-    const dialog = page.getByRole("dialog", { name: "New branch / worktree · atlas" });
+    const dialog = page.getByRole("dialog", { name: "New worktree in atlas" });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByLabel("Name", { exact: true })).toBeVisible();
+    await expect(dialog.getByLabel("New branch name", { exact: true })).toBeVisible();
     await expect(worktreeMenu).toHaveCount(0);
     await expect(menu(page)).toBeHidden();
     await page.keyboard.press("Escape");
