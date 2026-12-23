@@ -1135,7 +1135,8 @@ html.uatu-desktop-host
   background: transparent;
 }
 
-html[data-ui-mode="touch"] .switcher-backdrop {
+html[data-ui-mode="touch"] .switcher-backdrop,
+html[data-ui-mode="touch"] .chat-configuration-dialog::backdrop {
   background: rgba(1, 4, 9, 0.55);
 }
 
@@ -1746,7 +1747,7 @@ html[data-ui-mode="touch"] .switcher {
   padding-right: var(--usable-right);
 }
 
-html[data-ui-mode="touch"] .switcher-grab {
+html[data-ui-mode="touch"] :is(.switcher-grab, .chat-configuration-grab) {
   display: block;
   width: 2.5rem;
   height: 4px;
@@ -7967,29 +7968,28 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
   display: none;
 }
 
+/* One row: Attach, context use, the model, the state and the actions. The
+   model takes the room that is left, so Stop, which stands to the left of
+   Send and only while a turn runs, never moves Send. */
 .chat-composer-actions {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 2.25rem auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-.chat-composer-actions > .chat-context-usage { grid-column: 1; }
-.chat-composer-actions > .chat-configuration-trigger { grid-column: 2; }
-.chat-composer-actions > .chat-composer-status { grid-column: 3; }
-.chat-composer-actions > .chat-send-group { grid-column: 4; }
-
-/* With the attach control present (agent declares attachments) the rail gains
-   a leading fixed column; without it the four-column layout above stands, so
-   capability removal never leaves a hole in the grid. */
-.chat-composer-actions:has(> .chat-attach-button) {
-  grid-template-columns: 2.25rem auto minmax(0, 1fr) 2.25rem auto;
+.chat-composer-actions > .chat-configuration-trigger {
+  flex: 1 1 0;
 }
-.chat-composer-actions:has(> .chat-attach-button) > .chat-attach-button { grid-column: 1; }
-.chat-composer-actions:has(> .chat-attach-button) > .chat-context-usage { grid-column: 2; }
-.chat-composer-actions:has(> .chat-attach-button) > .chat-configuration-trigger { grid-column: 3; }
-.chat-composer-actions:has(> .chat-attach-button) > .chat-composer-status { grid-column: 4; }
-.chat-composer-actions:has(> .chat-attach-button) > .chat-send-group { grid-column: 5; }
+
+.chat-composer-actions > :is(.chat-attach-button, .chat-composer-status, .chat-send-group) {
+  flex: 0 0 auto;
+}
+
+/* Nothing to report, nothing reserved: the model has the room. */
+.chat-composer-actions[data-at-rest] > .chat-composer-status {
+  display: none;
+}
 
 .chat-attach-button {
   display: grid;
@@ -9786,7 +9786,8 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
   background: var(--accent-fill);
 }
 
-/* Send never becomes Stop. Each action has a labelled, separate touch target. */
+/* Send never becomes Stop. Each action has a labelled, separate touch target,
+   Send at the row's end in every state. */
 #chat-send {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
@@ -9963,8 +9964,11 @@ html[data-ui-mode="touch"] .chat-latest:not([hidden]) + .chat-requests-jump {
 
 /* The desktop shell (or notification overlay) reserves the bottom safe area.
    Keeping the touch composer's inset here would reserve it a second time. */
+html[data-ui-mode="desktop"] .chat-composer {
+  padding-top: 0.5rem;
+}
 html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .chat-composer {
-  padding-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
 }
 
 /* Context usage. The collapsed form has to answer "how full is this" on its
@@ -10474,7 +10478,7 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .chat-composer {
    own under the action rail, right-aligned under the status dot, so the
    rail's fixed columns never squeeze them. */
 .chat-composer-actions > .chat-composer-chips {
-  grid-column: 1 / -1;
+  flex: 1 0 100%;
   display: flex;
   justify-content: flex-end;
   gap: 0.4rem;
@@ -11059,6 +11063,11 @@ html[data-ui-mode="touch"] .plan-meter {
 .chat-configuration-header h2 {
   margin: 0;
   font-size: 1rem;
+}
+
+.chat-configuration-grab,
+.chat-configuration-close {
+  display: none;
 }
 
 .chat-configuration-models-section {
@@ -11957,53 +11966,6 @@ html[data-ui-mode="touch"] .chat-question-custom-editor input {
   font-size: 16px;
 }
 
-html[data-ui-mode="touch"] .chat-composer-actions {
-  grid-template-columns: auto minmax(0, 1fr) 2.25rem auto;
-  align-items: center;
-  min-height: 2rem;
-}
-
-/* This touch template outranks the desktop :has() variant (the ui-mode
-   attribute adds specificity), so with the attach control present it must
-   restate the five-column layout itself — otherwise the desktop column
-   assignments land in touch's four-column grid and squeeze the model name
-   into a 2.25rem track. */
-html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-attach-button) {
-  grid-template-columns: 2.25rem auto minmax(0, 1fr) 2.25rem auto;
-}
-
-/* At narrow panel widths, two deliberate rails keep settings usable without
-   shrinking the submission targets. This depends on width, never turn state. */
-@container chat-composer (max-width: min(30rem, 600px)) {
-  .chat-composer-actions,
-  html[data-ui-mode="touch"] .chat-composer-actions {
-    grid-template-columns: auto minmax(0, 1fr) 2.25rem;
-  }
-  .chat-composer-actions:has(> .chat-attach-button),
-  html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-attach-button) {
-    grid-template-columns: 2.25rem auto minmax(0, 1fr) 2.25rem;
-  }
-  .chat-composer-actions > .chat-send-group,
-  .chat-composer-actions:has(> .chat-attach-button) > .chat-send-group {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: end;
-  }
-  .chat-composer-actions:has(.chat-send-group:not([data-steering])) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-  }
-  .chat-composer-actions:has(> .chat-attach-button):has(.chat-send-group:not([data-steering])) {
-    grid-template-columns: 2.25rem auto minmax(0, 1fr) auto auto;
-  }
-  .chat-composer-actions:has(.chat-send-group:not([data-steering])) > .chat-send-group {
-    grid-column: 4;
-    grid-row: 1;
-  }
-  .chat-composer-actions:has(> .chat-attach-button):has(.chat-send-group:not([data-steering])) > .chat-send-group {
-    grid-column: 5;
-  }
-}
-
 html[data-ui-mode="touch"] .chat-configuration-dialog {
   border-radius: 1rem 1rem 0 0;
 }
@@ -12012,10 +11974,28 @@ html[data-ui-mode="touch"] .chat-configuration-sheet {
   max-height: min(var(--chat-configuration-max-height), 42rem);
 }
 
+/* The workspace switcher's sheet, here too: handle, title, cross. On the
+   screen's bottom edge it has no border, which the glass would cut. */
+html[data-ui-mode="touch"] .chat-configuration-dialog[data-covers-bar] { border: 0; }
+html[data-ui-mode="touch"] .chat-configuration-header {
+  gap: 0.5rem;
+  padding: 0.4rem 0.4rem 0.2rem 1rem;
+  border-bottom: 0;
+}
+html[data-ui-mode="touch"] .chat-configuration-header h2 { font-size: 1.15rem; }
+html[data-ui-mode="touch"] .chat-configuration-models-section { padding-top: 0.35rem; }
+html[data-ui-mode="touch"] .chat-configuration-footer { padding-bottom: calc(0.75rem + var(--chat-configuration-inset-bottom, 0px)); }
+html[data-ui-mode="touch"] .chat-configuration-close { display: contents; }
+html[data-ui-mode="touch"] .chat-configuration-done-text { display: none; }
+
 /* In a short visible band, keep the existing 44px targets and reclaim chrome
    padding so a complete model row fits above the settings footer. */
-html[data-ui-mode="touch"][data-chat-short] :is(.chat-configuration-header, .chat-configuration-models-section, .chat-configuration-footer) {
+html[data-ui-mode="touch"][data-chat-short] .chat-configuration-grab { display: none; }
+html[data-ui-mode="touch"][data-chat-short] :is(.chat-configuration-header, .chat-configuration-models-section) {
   padding-block: 0.25rem;
+}
+html[data-ui-mode="touch"][data-chat-short] .chat-configuration-footer {
+  padding-block: 0.25rem calc(0.25rem + var(--chat-configuration-inset-bottom, 0px));
 }
 
 html[data-ui-mode="touch"] .chat-configuration-model {
@@ -12656,6 +12636,23 @@ html[data-ui-mode="touch"] .chat-kept-draft button {
   justify-content: flex-end;
   gap: 0.6rem;
   margin-top: 0.3rem;
+}
+
+/* Desktop: a held message's actions stand beside its text. */
+html[data-ui-mode="desktop"] .chat-queue { container: chat-pending / inline-size; }
+html[data-ui-mode="desktop"] .chat-queued-message {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: 0.25rem 0.5rem;
+}
+html[data-ui-mode="desktop"] .chat-queued-message > * { grid-column: 1; min-width: 0; }
+html[data-ui-mode="desktop"] .chat-queued-heading { margin: 0; }
+html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-column: 2; grid-row: 1 / span 3; align-self: end; margin: 0; }
+@container chat-pending (max-width: 20rem) {
+  html[data-ui-mode="desktop"] .chat-queued-message { grid-template-columns: minmax(0, 1fr); }
+  html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-column: 1; grid-row: auto; margin-top: 0.25rem; }
 }
 
 .chat-queued-tag {
@@ -14396,15 +14393,23 @@ html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-se
 html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; }
 html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: 44px; min-height: 44px; padding: 3px 18px 3px 6px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
 html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
-html[data-ui-mode="touch"] #chat-configuration-done { min-width: 44px; min-height: 44px; }
+html[data-ui-mode="touch"] #chat-configuration-done { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
 html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
 html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--chat-support-size, 11px); line-height: max(16px, 1.2em); text-align: left; }
+/* The model gives way first; what then does not fit, the reasoning before the
+   mode, wraps to a second line the box does not show. */
+html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap: wrap; align-content: flex-start; height: max(16px, 1.2em); }
+.chat-inline-lead { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.chat-inline-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-inline-part { flex: 0 0 auto; white-space: pre; }
 html[data-ui-mode="touch"] .chat-inline-context { color: var(--accent); }
 html[data-ui-mode="touch"] .chat-composer-status { display: none; }
 html[data-ui-mode="touch"] .chat-send-group { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-height: 44px; height: 44px; }
 html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 auto; width: max(44px, 3.9em); height: 44px; min-width: 44px; min-height: 44px; padding-inline: 2px; box-sizing: border-box; font-size: var(--chat-support-size, 11px); }
-html[data-ui-mode="touch"] #chat-send { order: 0; }
-html[data-ui-mode="touch"] #chat-stop { order: 2; }
+/* The keys, while a hardware keyboard types: a line of its own below. */
+html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-keyboard-hint:not([hidden])) { flex-wrap: wrap; row-gap: 2px; }
+html[data-ui-mode="touch"] .chat-keyboard-hint { order: 2; font-size: max(0.75rem, var(--chat-support-size)); line-height: 1.35; }
+html[data-ui-mode="touch"]:is([data-chat-keyboard], [data-chat-composer-row]) .chat-keyboard-hint { display: none; }
 /* Occupancy is already in the picker pill on touch; retain desktop breakdown. */
 html[data-ui-mode="touch"] #chat-context-usage { display: none; }
 /* Touch shows plan usage at the right end of the workspace line above the
@@ -14672,20 +14677,29 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
   max-height: max(0px, min(68dvh, calc(var(--chat-aside-window-height, calc(100dvh - 72px)) - var(--usable-bottom))));
   box-shadow: 0 12px 36px rgb(0 0 0 / 22%);
 }
-.chat-keyboard-hint { display: none; margin: 0.25rem 0 0; color: var(--text-subtle); font-size: 0.75rem; line-height: 1rem; }
+.chat-keyboard-hint { flex: 1 0 100%; margin: 0; color: var(--text-subtle); font-size: 0.75rem; line-height: 1rem; }
+.chat-keyboard-hint[hidden] { display: none; }
 
-/* A pane too narrow for one row gives the model, mode and effort a row of
-   their own beside Attach, whatever the pointer. By id, to outrank the
-   one-rail columns of an agent that cannot steer. The pixel limit keeps one
-   row in a wide pane with enlarged text, where a second row costs the most
-   height. */
+/* A narrow pane keeps the model, the state and the actions in one row, and
+   puts context use and the keys on one line below it. The break is a flex item
+   of its own, so no control wraps by itself. The pixel limit keeps one row in
+   a wide pane with enlarged text, where a second costs the most height. */
 @container chat-composer (max-width: min(34rem, 600px)) {
-  html[data-ui-mode="desktop"] .chat-composer-actions:has(> #chat-attach) { grid-template-columns: auto minmax(0, 1fr) auto; }
-  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-attach { grid-column: 1; grid-row: 1; }
-  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-configuration-trigger { grid-column: 2 / -1; grid-row: 1; }
-  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-context-usage { grid-column: 1 / 3; grid-row: 2; justify-self: start; }
-  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-composer-status { grid-column: 2; grid-row: 2; justify-self: end; }
-  html[data-ui-mode="desktop"] .chat-composer-actions > #chat-send-group { grid-column: 3; grid-row: 2; }
+  html[data-ui-mode="desktop"] .chat-composer-actions { row-gap: 0.125rem; }
+  html[data-ui-mode="desktop"] .chat-composer-actions::before { content: ""; flex: 0 0 100%; order: 1; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage { order: 2; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-keyboard-hint { flex: 1 1 0; order: 3; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-composer-chips { order: 4; }
+  /* As high as the keys beside it, so its arrival moves nothing; the target is higher. */
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary { position: relative; height: 1rem; min-height: 1rem; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary::before { content: ""; position: absolute; inset: -4px 0; }
+}
+/* Narrower still, the model has a row beside Attach alone. */
+@container chat-composer (max-width: min(19rem, 600px)) {
+  html[data-ui-mode="desktop"] .chat-composer-actions { justify-content: flex-end; row-gap: 0.375rem; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > :is(.chat-composer-status, .chat-send-group) { order: 2; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage { margin-right: auto; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-keyboard-hint { flex: 1 0 100%; }
 }
 
 /* Density requires BOTH the chosen desktop mode and primary pointer/hover
@@ -14694,32 +14708,19 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
 @media (pointer: fine) and (hover: hover) {
   html[data-ui-mode="desktop"] .chat-composer { container: chat-composer / inline-size; }
   html[data-ui-mode="desktop"] .chat-work-dock { container: chat-work / inline-size; }
-  html[data-ui-mode="desktop"] .chat-keyboard-hint:not([hidden]) { display: block; }
-  html[data-ui-mode="desktop"] .chat-composer-actions,
-  html[data-ui-mode="desktop"] .chat-composer-actions:has(> .chat-attach-button) {
-    grid-template-columns: 32px auto minmax(0, 1fr) 24px auto;
-    gap: 8px;
-  }
-  html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop, #chat-attach, #chat-configuration-trigger, .chat-context-usage > summary) {
+  html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop, #chat-attach, #chat-configuration-trigger) {
     box-sizing: border-box; min-height: 2rem; height: 2rem; padding-block: 4px;
   }
   html[data-ui-mode="desktop"] #chat-attach { width: 32px; min-width: 32px; border-radius: 6px; }
-  html[data-ui-mode="desktop"] .chat-send-group { min-height: 32px; gap: 8px; flex-wrap: nowrap; }
+  html[data-ui-mode="desktop"] .chat-send-group { height: 32px; gap: 8px; flex-wrap: nowrap; }
   html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop) { min-width: 48px; font-size: 0.8125rem; white-space: nowrap; }
   html[data-ui-mode="desktop"] .chat-composer-status { width: 24px; height: 24px; }
   html[data-ui-mode="desktop"] .chat-worker-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; }
   html[data-ui-mode="desktop"] .chat-worker-row + .chat-worker-row { margin-top: 0; }
   html[data-ui-mode="desktop"] .chat-worker-row .chat-task-stop { min-height: 28px; min-width: 28px; padding: 2px 8px; }
-  html[data-ui-mode="desktop"] .chat-queued-message { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px; }
-  html[data-ui-mode="desktop"] .chat-queued-heading { display: contents; }
-  html[data-ui-mode="desktop"] .chat-queued-message > p { flex: 1 1 180px; min-width: 0; }
-  html[data-ui-mode="desktop"] .chat-queued-row { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; }
   html[data-ui-mode="desktop"] .chat-queued-actions { gap: 8px; }
   html[data-ui-mode="desktop"] .chat-queued-action { box-sizing: border-box; min-height: 32px; min-width: 32px; padding: 4px 8px; white-space: normal; overflow-wrap: anywhere; }
   html[data-ui-mode="desktop"] .chat-queue-batch .chat-queued-action { min-height: 32px; }
-  @container chat-work (max-width: 34rem) {
-    html[data-ui-mode="desktop"] .chat-queued-row { flex-basis: 100%; }
-  }
   @container chat-work (min-width: 40rem) {
     html[data-ui-mode="desktop"] .chat-worker-row:is([data-state]) .chat-worker-inspect {
       min-height: 28px; grid-template-columns: 12px minmax(9rem, 12%) minmax(0, 1fr) minmax(100px, 25%) 52px 62px; grid-template-rows: auto; padding-block: 2px; column-gap: 8px;

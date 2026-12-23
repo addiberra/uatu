@@ -259,7 +259,7 @@ for (const colorScheme of ["light", "dark"] as const) test(`filled buttons share
   expect([...fills]).toHaveLength(1);
 });
 
-for (const hybrid of [false, true]) test(`a narrow Chat keeps model, mode and effort readable (${hybrid ? "touch-first" : "mouse"} desktop)`, async ({ browser, baseURL, request }) => {
+for (const hybrid of [false, true]) test(`a narrow Chat keeps model and mode readable, and effort where it fits (${hybrid ? "touch-first" : "mouse"} desktop)`, async ({ browser, baseURL, request }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 800, height: 700 }, hasTouch: hybrid });
   const page = await context.newPage();
   await page.addInitScript(() => localStorage.setItem("uatu:presentation:v1:%2F:uatu:ui-mode", "desktop"));
@@ -271,15 +271,22 @@ for (const hybrid of [false, true]) test(`a narrow Chat keeps model, mode and ef
   await page.locator("#chat-configuration-mode").selectOption({ label: "Build" });
   await page.locator("#chat-configuration-variant").selectOption({ label: "High" });
   await page.locator("#chat-configuration-done").click();
-  for (const selector of ["#chat-configuration-summary", "#chat-configuration-mode-summary", "#chat-configuration-variant-value"]) {
-    const part = page.locator(selector);
-    await expect(part).toBeVisible();
-    expect(await part.evaluate(element => element.scrollWidth <= element.clientWidth || getComputedStyle(element).display === "inline")).toBe(true);
-  }
+  const readable = async (selectors: string[]) => {
+    for (const selector of selectors) {
+      const part = page.locator(selector);
+      await expect(part).toBeVisible();
+      expect(await part.evaluate(element => element.scrollWidth <= element.clientWidth || getComputedStyle(element).display === "inline")).toBe(true);
+    }
+  };
+  await readable(["#chat-configuration-summary", "#chat-configuration-mode-summary"]);
   const trigger = (await page.locator("#chat-configuration-trigger").boundingBox())!;
   const send = (await page.locator("#chat-send").boundingBox())!;
-  expect(send.y).toBeGreaterThanOrEqual(trigger.y + trigger.height);
+  // One row, which keeps the composer low.
+  expect(Math.abs(send.y + send.height / 2 - trigger.y - trigger.height / 2)).toBeLessThan(2);
+  await expect(page.locator("#chat-configuration-trigger")).toHaveAttribute("aria-label", /High/);
   await expect(page.locator("#chat-configuration-trigger")).toHaveAttribute("title", "Choose model, mode, and reasoning effort");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await readable(["#chat-configuration-summary", "#chat-configuration-mode-summary", "#chat-configuration-variant-value"]);
   await context.close();
 });
 

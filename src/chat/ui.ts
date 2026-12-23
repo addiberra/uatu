@@ -68,7 +68,7 @@ import type { AgentChatStatus, ChatAgent, ChatCapability, ChatMode, ChatAvailabi
 import { formatDiagnostics } from "./diagnostics";
 import { promptSnippet } from "./prompt-snippet";
 import { markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
-import { agentControlledModelLabel, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController } from "./configuration-picker";
+import { AUTO_MODEL_LABEL, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController, renderInlineConfiguration } from "./configuration-picker";
 import { loginActionElement, loginActionFor, type LoginAction } from "./login-action";
 import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
@@ -349,7 +349,9 @@ export function initChat(api = new ChatApiClient()): void {
   const isListedCommand = (text: string): boolean => parsePromptSlashCommand(text, commands) !== undefined;
   let projection: ChatProjection | null = null;
   const stagedConfigurations = new Map<string, ConversationConfiguration>();
-  const configurationLabels = { summary: "Chat settings", inline: "", accessible: [] as string[] };
+  const configurationLabels = { summary: "Chat settings", mode: "", reasoning: "", accessible: [] as string[] };
+  // Once a key comes from one, the composer shows the keys that submit.
+  let hardwareKeyboard = false;
   let configurationPicker: ChatConfigurationPickerController | null = null;
   let stream: ChatEventStream | null = null;
   let inventoryStream: ChatEventStream | null = null;
@@ -2912,6 +2914,27 @@ export function initChat(api = new ChatApiClient()): void {
   const usagePaneSection = document.querySelector('.sidebar-pane[data-pane-id="usage"]');
   if (usagePaneSection) planPinObserver.observe(usagePaneSection, { attributes: true, attributeFilter: ["hidden", "class"] });
 
+  // Stop and the state take room only while there is something to stop or to
+  // report. The change waits for a pressed control to be released, so none
+  // moves under the pointer.
+  const composerActions = document.querySelector<HTMLElement>(".chat-composer-actions");
+  let composerPressed = false;
+  const syncComposerRoom = () => {
+    if (composerPressed) return;
+    const busy = cancelling || isLiveConversationStatus(projection?.status);
+    if (stop && stop.hidden === busy) {
+      const focused = document.activeElement === stop;
+      stop.hidden = !busy;
+      if (focused && !busy) focusConversation();
+    }
+    composerActions?.toggleAttribute("data-at-rest", !busy && composerStatus.dataset.state === "ready");
+  };
+  composerActions?.addEventListener("pointerdown", () => { composerPressed = true; });
+  for (const released of ["pointerup", "pointercancel"]) window.addEventListener(released, () => {
+    // In a task after the release, so its click has been dispatched too.
+    if (composerPressed) setTimeout(() => { composerPressed = false; syncComposerRoom(); }, 0);
+  }, true);
+
   const syncRoutineStatus = (announceEvent = false) => {
     const conversationStatus = projection?.status;
     const { stateName, label } = composerRoutineState({
@@ -2959,6 +2982,7 @@ export function initChat(api = new ChatApiClient()): void {
     }
     if (composerChips) composerChips.hidden = planUsage?.hidden ?? true;
     composerStatus.dataset.state = stateName;
+    syncComposerRoom();
     composerStatus.setAttribute("aria-label", label);
     composerStatus.title = stateName === "working" ? workingText() : label;
     const announcement = composerNote ?? label;
@@ -3013,6 +3037,7 @@ export function initChat(api = new ChatApiClient()): void {
       stop.classList.toggle("has-worker-scope", declares("background-blocking-work"));
       stop.setAttribute("aria-label", workers ? "Stop parent" : "Stop response");
       setText(stop, workers ? "Stop parent" : "Stop");
+      syncComposerRoom();
       stop.title = workers ? "Stop the parent and still-blocking work. Detached workers continue; their later notifications can wake the parent again." : "Stop";
     }
     if (keptDraftNotice) keptDraftNotice.hidden = !composer.hasKeptDraft(activeId);
@@ -3061,11 +3086,11 @@ export function initChat(api = new ChatApiClient()): void {
       || staged.mode && staged.mode !== effective?.mode
       || staged.variant && staged.variant !== effective?.variant
     ));
-    const prefix = nextTurn ? "Next turn · " : "";
-    setText(configurationSummary, prefix + configurationLabels.summary);
+    const scope = nextTurn ? "Next turn" : "";
+    setText(configurationSummary, [configurationLabels.summary, scope].filter(Boolean).join(" · "));
     const inline = document.querySelector<HTMLElement>("#chat-inline-configuration");
     if (inline) {
-      setText(inline, prefix + configurationLabels.inline);
+      renderInlineConfiguration(inline, [declares("models") ? configurationLabels.summary : "", configurationLabels.mode, configurationLabels.reasoning, scope]);
       inline.title = [agent?.name, inline.textContent].filter(Boolean).join(" · ");
     }
     const choices = [["models", "model"], ["modes", "mode"], ["variants", "reasoning effort"]] as const;
@@ -3134,7 +3159,7 @@ export function initChat(api = new ChatApiClient()): void {
       ? models.find(model => sameModel(model.selection, configuration.model!))
       : defaultModel;
     configurationLabels.summary = declares("models")
-      ? (displayedModel ? modelChipName(displayedModel) : configuration.model ? `${configuration.model.providerId}/${configuration.model.modelId}` : agentControlledModelLabel(displayAgentName()))
+      ? (displayedModel ? modelChipName(displayedModel) : configuration.model ? `${configuration.model.providerId}/${configuration.model.modelId}` : AUTO_MODEL_LABEL)
       : "Chat settings";
     const offersMode = declares("modes") && modes.length > 0;
     const offersReasoning = declares("variants") && Boolean(displayedModel?.variants?.length);
@@ -3142,9 +3167,8 @@ export function initChat(api = new ChatApiClient()): void {
     // Steering keeps these choices for future turns. A delegation without a
     // declared default is said once in the dialog ("Let ... choose"), not echoed here.
     const displayedMode = configuration.mode ?? defaultMode?.name;
-    configurationLabels.inline = [displayedMode ? configurationOptionLabel(displayedMode) : agent?.name,
-      declares("models") ? configurationLabels.summary : undefined,
-      configuration.variant ? configurationOptionLabel(configuration.variant) : undefined].filter(Boolean).join(" · ");
+    configurationLabels.mode = displayedMode ? configurationOptionLabel(displayedMode) : "";
+    configurationLabels.reasoning = configuration.variant ? configurationOptionLabel(configuration.variant) : "";
     const showMode = offersMode && Boolean(displayedMode);
     const showReasoning = offersReasoning && Boolean(configuration.variant);
     configurationModeSummary.hidden = !showMode;
@@ -3357,6 +3381,8 @@ export function initChat(api = new ChatApiClient()): void {
           noteStoppedTurn();
           if (event.status === "failed") setComposerError(event.message || "The active turn failed.");
           else if (isLiveConversationStatus(event.status)) setComposerError(null);
+          // The chooser marks this conversation by it once another is shown.
+          conversations = conversations.map(conversation => conversation.id === conversationId ? { ...conversation, status: event.status } : conversation);
           statusMessages.set(conversationId, event.message);
         }
         if (event.type === "conversation.updated") {
@@ -3918,6 +3944,7 @@ export function initChat(api = new ChatApiClient()): void {
     variantSection: configurationVariantSection ?? undefined,
     variantSelect: configurationVariant ?? undefined,
     touchInitialFocus: configurationDone,
+    bottomBar: document.querySelector<HTMLElement>("#touch-tab-bar") ?? undefined,
   }, {
     onModel: stageModel,
     onMode: stageMode,
@@ -4294,6 +4321,13 @@ export function initChat(api = new ChatApiClient()): void {
     const draft = input?.value ?? "";
     return steersWhileBusy(declares) && !sideQuestionOperation(draft) && !localHistoryOperation(draft, commands, declares("reversible-history"));
   }
+  // A key while no software keyboard covers the page comes from a hardware
+  // one. A software keyboard's own keys, where it reports any, have no code.
+  input?.addEventListener("keydown", event => {
+    if (hardwareKeyboard || !event.code || event.code === "Unidentified" || document.documentElement.hasAttribute("data-chat-keyboard")) return;
+    hardwareKeyboard = true;
+    syncSendDescription();
+  });
   function syncSendDescription(): void {
     const touch = document.documentElement.dataset.uiMode === "touch";
     const draft = input?.value ?? "";
@@ -4312,8 +4346,9 @@ export function initChat(api = new ChatApiClient()): void {
     const help = document.querySelector<HTMLElement>("#chat-send-help");
     const hint = document.querySelector<HTMLElement>("#chat-keyboard-hint");
     if (hint) {
-      hint.hidden = !projection || touch || !window.matchMedia("(pointer: fine) and (hover: hover)").matches;
-      setText(hint, keyboardChoice ? "Enter: steer · Alt+Enter: queue" : `Enter: ${verb.toLowerCase()} · Shift+Enter: new line`);
+      hint.hidden = !projection || !hardwareKeyboard && (touch || !window.matchMedia("(pointer: fine) and (hover: hover)").matches);
+      const submits = `${touch ? "Ctrl+Enter" : "Enter"}: ${verb.toLowerCase()}`;
+      setText(hint, [submits, keyboardChoice ? "Alt+Enter: queue" : "", touch ? "Enter: new line" : keyboardChoice ? "" : "Shift+Enter: new line"].filter(Boolean).join(" · "));
     }
     const discovery = document.querySelector<HTMLElement>("#chat-queue-discovery");
     if (discovery) discovery.hidden = !queueDiscovery.visible(!send?.disabled && isLiveConversationStatus(projection?.status)
@@ -5589,7 +5624,12 @@ export function initChat(api = new ChatApiClient()): void {
       announce(message, true);
       setComposerError(`Cancellation failed: ${message}`, conversationId);
     }
-    finally { cancelling = false; syncControls(); }
+    finally {
+      cancelling = false;
+      syncControls();
+      // Its status event went to a stream the reader has left.
+      if (projection?.conversationId !== conversationId) void inventoryReconciler.request();
+    }
   });
 
   const runHistoryOperation = (operation: HistoryOperation, conversationId: string, messageId?: string) => composer.history(operation, conversationId, messageId);

@@ -243,11 +243,12 @@ test("composer stays flush with separate Send and Stop on a stable narrow action
   await page.locator("#chat-input").press("Enter");
   await expect(page.locator("#chat-input")).toHaveValue("Idle first line\n");
   await page.locator("#chat-input").fill("");
-  const idleActions = await page.locator("#chat-send-group").boundingBox();
+  const idleSend = await page.locator("#chat-send").boundingBox();
+  await expect(page.locator("#chat-stop")).toBeHidden();
   await control(request, { action: "status", conversationId: id, status: "running" });
   await expect(page.locator("#chat-stop")).toBeEnabled();
   await expect(page.locator("#chat-send")).toHaveText("Queue");
-  expect(await page.locator("#chat-send-group").boundingBox()).toEqual(idleActions);
+  expect(await page.locator("#chat-send").boundingBox()).toEqual(idleSend);
   await page.locator("#chat-input").focus();
   await expect(page.locator("html")).toHaveAttribute("data-chat-editing", "");
 
@@ -411,12 +412,14 @@ test("software-keyboard geometry keeps the composer in the visual viewport", asy
   await expect(page.locator("#chat-configuration-dialog")).toHaveAttribute("data-presentation", "touch");
   const closedKeyboardBounds = await page.evaluate(() => {
     const dialog = document.querySelector("#chat-configuration-dialog")!.getBoundingClientRect();
-    const surface = document.querySelector("#chat-surface")!.getBoundingClientRect();
     const tabs = document.querySelector("#touch-tab-bar")!.getBoundingClientRect();
-    return { dialogBottom: dialog.bottom, surfaceBottom: surface.bottom, tabTop: tabs.top };
+    return { dialogBottom: dialog.bottom, tabBottom: tabs.bottom };
   });
-  expect(closedKeyboardBounds.dialogBottom).toBeLessThanOrEqual(closedKeyboardBounds.surfaceBottom + 1);
-  expect(closedKeyboardBounds.dialogBottom).toBeLessThanOrEqual(closedKeyboardBounds.tabTop + 1);
+  // The switcher's sheet: over the tab bar, with a handle and a cross.
+  expect(closedKeyboardBounds.dialogBottom).toBeCloseTo(closedKeyboardBounds.tabBottom, 0);
+  await expect(page.locator(".chat-configuration-grab")).toBeVisible();
+  await expect(page.locator("#chat-configuration-done")).toHaveAccessibleName("Close");
+  await expect(page.locator("#chat-configuration-done svg")).toBeVisible();
   await page.locator("#chat-configuration-search").focus();
   await page.evaluate(() => {
     const viewport = window.visualViewport as VisualViewport & { height: number };

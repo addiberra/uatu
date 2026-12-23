@@ -59,6 +59,30 @@ export function agentControlledModelLabel(agentName?: string): string {
   return `Let ${agentName || "the agent"} choose`;
 }
 
+/** What the composer says for {@link agentControlledModelLabel}: its header names the agent already. */
+export const AUTO_MODEL_LABEL = "Auto";
+
+/**
+ * Touch's one-line summary of [model, mode, reasoning, scope]. The model and
+ * mode lead and stay together; the parts after them drop out, last first, when
+ * the line is too narrow (styles.css, .chat-inline-configuration).
+ */
+export function renderInlineConfiguration(element: HTMLElement, [model = "", mode = "", ...rest]: string[]): void {
+  const text = [model, mode, ...rest].filter(Boolean).join(" · ");
+  if (element.textContent === text) return;
+  const doc = element.ownerDocument;
+  const part = (className: string, content: string) => {
+    const span = doc.createElement("span");
+    span.className = className;
+    span.textContent = content;
+    return span;
+  };
+  const lead = part("chat-inline-lead", "");
+  if (model) lead.append(part("chat-inline-model", model));
+  if (mode) lead.append(part("chat-inline-part", model ? ` · ${mode}` : mode));
+  element.replaceChildren(lead, ...rest.filter(Boolean).map((value, index) => part("chat-inline-part", model || mode || index ? ` · ${value}` : value)));
+}
+
 export function modelResultCountLabel(count: number): string {
   return `${count} ${count === 1 ? "model" : "models"}`;
 }
@@ -88,6 +112,8 @@ export type PickerGeometryInput = {
   layoutHeight: number;
   visualTop: number;
   visualHeight: number;
+  /** The bar along the screen's bottom edge, if one shows. A sheet that stands on it covers it. */
+  bottomBar?: Pick<Rect, "top" | "bottom">;
 };
 
 export type PickerGeometry = {
@@ -96,6 +122,8 @@ export type PickerGeometry = {
   width: number;
   bottom: number;
   maxHeight: number;
+  /** The touch sheet reaches the screen's bottom edge, and with it the device's inset there. */
+  coversBar?: boolean;
 };
 
 const DIALOG_GAP = 8;
@@ -111,13 +139,16 @@ export function chatConfigurationPickerGeometry(input: PickerGeometryInput): Pic
     const contentRight = Math.max(contentLeft, surfaceRight - Math.max(0, padding.right));
     const visualBottom = input.visualTop + input.visualHeight;
     const usableTop = Math.max(input.visualTop, input.surface.top + Math.max(0, padding.top));
-    const usableBottom = Math.max(usableTop, Math.min(visualBottom, input.surface.bottom));
+    const bar = input.bottomBar;
+    const coversBar = bar !== undefined && bar.bottom > bar.top && Math.abs(bar.top - input.surface.bottom) <= 2 && bar.bottom <= visualBottom + 1;
+    const usableBottom = Math.max(usableTop, Math.min(visualBottom, coversBar ? bar.bottom : input.surface.bottom));
     return {
       presentation: "touch",
       left: contentLeft,
       width: contentRight - contentLeft,
       bottom: Math.max(0, input.layoutHeight - usableBottom),
       maxHeight: Math.max(0, usableBottom - usableTop),
+      ...(coversBar ? { coversBar } : {}),
     };
   }
 
@@ -157,6 +188,8 @@ export type ChatConfigurationPickerElements = {
   resultStatus: HTMLElement;
   empty: HTMLElement;
   done: HTMLButtonElement;
+  /** The touch tab bar. */
+  bottomBar?: HTMLElement;
   modeSection?: HTMLElement;
   modeSelect?: HTMLSelectElement;
   variantSection?: HTMLElement;
@@ -446,7 +479,7 @@ export function createChatConfigurationPicker(
       } else if (!state.effective?.model || !selected) {
         elements.models.append(makeModelRow(
           agentControlledModelLabel(state.agent?.name),
-          "Agent-controlled model",
+          "Auto · agent-controlled model",
           "",
           !selected,
           false,
@@ -574,12 +607,15 @@ export function createChatConfigurationPicker(
       layoutHeight,
       visualTop: screen.top,
       visualHeight: screen.height,
+      bottomBar: elements.bottomBar?.getBoundingClientRect(),
     });
     elements.dialog.dataset.presentation = geometry.presentation;
     elements.dialog.style.setProperty("--chat-configuration-left", `${geometry.left}px`);
     elements.dialog.style.setProperty("--chat-configuration-width", `${geometry.width}px`);
     elements.dialog.style.setProperty("--chat-configuration-bottom", `${geometry.bottom}px`);
     elements.dialog.style.setProperty("--chat-configuration-max-height", `${geometry.maxHeight}px`);
+    elements.dialog.style.setProperty("--chat-configuration-inset-bottom", geometry.coversBar ? "var(--usable-bottom)" : "0px");
+    elements.dialog.toggleAttribute("data-covers-bar", geometry.coversBar === true);
   };
 
   const finishClose = (): void => {

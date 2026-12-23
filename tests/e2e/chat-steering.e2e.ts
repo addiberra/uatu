@@ -302,7 +302,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
     const conversationId = await newConversation(page);
     const send = page.locator("#chat-send");
     const stop = page.getByRole("button", { name: "Stop response", exact: true });
-    await expect(stop).toBeDisabled();
+    await expect(stop).toBeHidden();
     await submit(page, "Start the work");
     await expect(stop).toBeEnabled();
     await expect(send).toBeVisible();
@@ -328,7 +328,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
     const cancelled = page.waitForResponse(response => response.url().endsWith("/cancel"));
     await stop.click();
     expect((await cancelled).ok()).toBe(true);
-    await expect(stop).toBeDisabled();
+    await expect(stop).toBeHidden();
     await expect(input).toHaveValue("Keep my unsent draft");
     await expect(send).toBeEnabled();
     await expect(held(page)).toHaveAttribute("data-paused");
@@ -748,7 +748,7 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     await page.setViewportSize({ width: 320, height: 740 });
     await bootChat(page, request);
     const conversationId = await newConversation(page);
-    const controls = ["#chat-send", "#chat-stop"];
+    const controls = ["#chat-stop", "#chat-send"];
     const boxes = async () => Promise.all(controls.map(async selector => {
       const box = await page.locator(selector).boundingBox();
       expect(box).not.toBeNull();
@@ -757,11 +757,12 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     // Measured with the tab bar showing, which is also how a send leaves it.
     await page.locator("#chat-input").blur();
     await expect(page.locator("#touch-tab-bar")).toBeVisible();
-    const idle = await boxes();
+    await expect(page.locator("#chat-stop")).toBeHidden();
+    const idle = await page.locator("#chat-send").boundingBox();
     await page.locator("#chat-input").fill("Start narrow work");
     await page.locator("#chat-send").tap();
     await expect(page.locator("#chat-stop")).toBeEnabled();
-    await expect.poll(boxes).toEqual(idle);
+    await expect.poll(() => page.locator("#chat-send").boundingBox()).toEqual(idle);
     const mutations: string[] = [];
     page.on("request", request => {
       if (/\/(prompts|cancel)$/.test(request.url())) mutations.push(request.url());
@@ -780,7 +781,7 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
           expect(box.y).toEqual(before[0]!.y);
         }
       }
-      // The empty gap before Stop is not a hidden extension of its hit area.
+      // The empty gap after Stop is not a hidden extension of its hit area.
       await page.touchscreen.tap(before[1]!.x - 4, before[1]!.y + 22);
       expect(await boxes()).toEqual(before);
       expect(mutations).toEqual([]);
@@ -800,7 +801,7 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     const stopped = page.waitForResponse(response => response.url().endsWith("/cancel"));
     await page.locator("#chat-stop").tap();
     expect((await stopped).ok()).toBe(true);
-    await expect(page.locator("#chat-stop")).toBeDisabled();
+    await expect(page.locator("#chat-stop")).toBeHidden();
     expect(mutations.filter(url => url.endsWith("/cancel"))).toHaveLength(1);
   });
 

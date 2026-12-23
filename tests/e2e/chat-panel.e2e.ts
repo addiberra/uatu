@@ -125,11 +125,7 @@ test.describe("desktop chat panel layout", () => {
         const value = document.querySelector(selector)!.getBoundingClientRect();
         return { top: value.top, bottom: value.bottom, left: value.left, right: value.right, width: value.width, height: value.height };
       };
-      const composer = document.querySelector<HTMLElement>("#chat-composer")!;
-      const css = getComputedStyle(composer);
-      const contentWidth = composer.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-      const twoRows = contentWidth <= 34 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-      return { twoRows, rail: rect(".chat-composer-actions"), trigger: rect("#chat-configuration-trigger"), status: rect("#chat-composer-status"), send: rect("#chat-send"), stop: rect("#chat-stop") };
+      return { rail: rect(".chat-composer-actions"), trigger: rect("#chat-configuration-trigger"), status: rect("#chat-composer-status"), send: rect("#chat-send"), stop: rect("#chat-stop") };
     });
 
     // The rail has settled at a width once two consecutive measurements
@@ -151,24 +147,23 @@ test.describe("desktop chat panel layout", () => {
     for (const fraction of [0.28, 0.42, 0.6]) {
       await page.evaluate(value => document.documentElement.style.setProperty("--chat-fraction", String(value)), fraction);
       const ready = await settled();
-      // The narrow fine-pointer composer deliberately has two rows. Keep
-      // status beside Send/Stop; configuration occupies the row above it.
-      expect(ready.send.top + ready.send.height / 2).toBeCloseTo(ready.status.top + ready.status.height / 2, 0);
-      if (ready.twoRows) expect(ready.trigger.bottom).toBeLessThanOrEqual(ready.status.top);
-      else expect(ready.trigger.top + ready.trigger.height / 2).toBeCloseTo(ready.status.top + ready.status.height / 2, 0);
-      expect(ready.send.top).toBeCloseTo(ready.stop.top, 0);
-      expect(ready.stop.left - ready.send.right).toBeGreaterThanOrEqual(8);
-      expect(ready.send.top + ready.send.height / 2).toBeGreaterThanOrEqual(ready.status.top + ready.status.height / 2);
-      expect(ready.send.right).toBeLessThanOrEqual(ready.rail.right + 1);
+      // At rest the row is the model and Send: nothing to stop or to report.
+      const middle = (box: { top: number; height: number }) => box.top + box.height / 2;
+      expect(middle(ready.trigger)).toBeCloseTo(middle(ready.send), 0);
+      expect(ready.stop.width).toBe(0);
+      expect(ready.send.right).toBeCloseTo(ready.rail.right, 0);
       for (const status of ["sending", "running", "failed", "idle"] as const) {
         await request.post("/__e2e/chat", { data: { action: "status", conversationId, status, ...(status === "failed" ? { message: "fixture failure" } : {}) } });
         await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", status === "running" ? "Working" : status === "idle" ? "Ready" : status[0]!.toUpperCase() + status.slice(1));
         const current = await measure();
-        expect(current.status.width).toBeCloseTo(ready.status.width, 1);
-        expect(current.status.left).toBeCloseTo(ready.status.left, 1);
-        expect(current.send.left).toBeCloseTo(ready.send.left, 1);
-        expect(current.send.top).toBeCloseTo(ready.send.top, 1);
-        expect(current.stop).toEqual(ready.stop);
+        expect(current.send).toEqual(ready.send);
+        expect(current.rail).toEqual(ready.rail);
+        if (status !== "sending" && status !== "running") { expect(current.stop.width).toBe(0); continue; }
+        // Stop stands between the state and Send, on their row.
+        expect(middle(current.stop)).toBeCloseTo(middle(current.send), 0);
+        expect(middle(current.status)).toBeCloseTo(middle(current.send), 0);
+        expect(current.send.left - current.stop.right).toBeGreaterThanOrEqual(8);
+        expect(current.stop.left).toBeGreaterThan(current.status.right);
       }
     }
     const withoutContext = await measure();
@@ -178,9 +173,7 @@ test.describe("desktop chat panel layout", () => {
     } });
     await expect(page.locator("#chat-context-usage")).toBeVisible();
     const withContext = await measure();
-    expect(withContext.rail.right - withContext.status.right).toBeCloseTo(withoutContext.rail.right - withoutContext.status.right, 1);
-    expect(withContext.rail.right - withContext.send.right).toBeCloseTo(withoutContext.rail.right - withoutContext.send.right, 1);
-    expect(withContext.send.left - withContext.status.right).toBeCloseTo(withoutContext.send.left - withoutContext.status.right, 1);
+    expect(withContext.send).toEqual(withoutContext.send);
     await expect(page.locator("#chat-composer-error")).toContainText("fixture failure");
   });
 

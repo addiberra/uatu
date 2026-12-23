@@ -4,6 +4,7 @@ import { parseHTML } from "linkedom";
 import {
   agentControlledModelLabel,
   chatConfigurationPickerGeometry,
+  renderInlineConfiguration,
   createChatConfigurationPicker,
   configurationOptionLabel,
   filterChatModels,
@@ -113,6 +114,28 @@ describe("chatConfigurationPickerGeometry", () => {
       visualTop: 10,
       visualHeight: 500,
     })).toEqual({ presentation: "touch", left: 0, width: 390, bottom: 290, maxHeight: 500 });
+  });
+
+  it("covers a tab bar the surface stands on, and only that", () => {
+    const touch = { ...base, mode: "touch" as const, surface: { top: 0, right: 390, bottom: 750, left: 0, width: 390, height: 750 } };
+    expect(chatConfigurationPickerGeometry({ ...touch, bottomBar: { top: 750, bottom: 800 } }))
+      .toEqual({ presentation: "touch", left: 0, width: 390, bottom: 0, maxHeight: 800, coversBar: true });
+    // A hidden bar, a rail beside the surface, and a bar behind the keyboard.
+    for (const over of [{ bottomBar: { top: 0, bottom: 0 } }, { bottomBar: { top: 0, bottom: 800 } }, { bottomBar: { top: 750, bottom: 800 }, visualHeight: 500 }]) {
+      expect(chatConfigurationPickerGeometry({ ...touch, ...over }).coversBar).toBeUndefined();
+    }
+  });
+});
+
+describe("renderInlineConfiguration", () => {
+  it("leads with the model and mode, and marks what may drop out after them", () => {
+    const { document } = parseHTML("<!doctype html><html><body><span id='pill'></span></body></html>");
+    const pill = document.querySelector<HTMLElement>("#pill")!;
+    renderInlineConfiguration(pill, ["Deep Model", "Plan", "High", ""]);
+    expect(pill.textContent).toBe("Deep Model · Plan · High");
+    expect(pill.querySelector(".chat-inline-lead")!.textContent).toBe("Deep Model · Plan");
+    renderInlineConfiguration(pill, ["", "Plan", "", ""]);
+    expect(pill.textContent).toBe("Plan");
   });
 });
 

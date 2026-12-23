@@ -1286,7 +1286,9 @@ delivery defaults are ignored without deleting browser settings.
 Submission controls have at least 44px targets and 8px gaps. The compact composer
 keeps its inline controls and distinct Send/Stop actions across turn changes.
 Raw-touch hit checking suppresses gap taps that a mobile browser might snap
-onto a nearby action. Stop remains disabled in place while idle.
+onto a nearby action. Stop stands before Send while a turn is live and is absent
+otherwise, so Send keeps its place; it appears and goes only while no pointer is
+down on the row.
 
 Send's accessible name identifies busy delivery and describes hold-to-queue.
 Its dedicated fill token keeps white text above 4.5:1 contrast in both themes.

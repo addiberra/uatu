@@ -1118,7 +1118,6 @@
             <div id="chat-composer-notices" class="chat-composer-notices" role="region" aria-label="Composer feedback and errors; scroll for all messages" tabindex="0">
               <p id="chat-configuration-scope" class="chat-queue-discovery" role="note" hidden><span>Steers keep the active turn’s settings. Changes apply to queued or new turns.</span></p>
               <p id="chat-queue-discovery" class="chat-queue-discovery" hidden>Tap to steer · hold to queue</p>
-              <p id="chat-keyboard-hint" class="chat-keyboard-hint" hidden></p>
               <p id="chat-action-feedback" class="chat-composer-error is-notice" role="status" aria-live="polite" hidden></p>
               <p id="chat-composer-error" class="chat-composer-error" hidden></p>
             </div>
@@ -1162,13 +1161,15 @@
               <span id="chat-composer-status" class="chat-composer-status" data-state="ready" aria-label="Ready" title="Ready" role="img"></span>
               <span id="chat-composer-status-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
               <span id="chat-send-help" class="sr-only">Sends the message.</span>
-              <!-- Send and Stop retain separate targets. -->
+              <!-- Send and Stop retain separate targets. Stop shows while a
+                   turn runs, before Send, which keeps its place. -->
               <span id="chat-send-group" class="chat-send-group">
+                <button id="chat-stop" class="chat-stop-button" type="button" aria-label="Stop response" title="Stop response" disabled hidden>Stop</button>
                 <button id="chat-send" class="chat-primary-button" type="submit" aria-label="Send message" aria-describedby="chat-send-help" title="Send message" disabled>
                   <span class="chat-send-label">Send</span>
                 </button>
-                <button id="chat-stop" class="chat-stop-button" type="button" aria-label="Stop response" title="Stop response" disabled>Stop</button>
               </span>
+              <p id="chat-keyboard-hint" class="chat-keyboard-hint" hidden></p>
               <!-- Chips the login reports beside the status: plan utilization
                    and a standing rate limit. Their own row under the actions
                    on desktop; in touch mode the summary is a narrow two-line
@@ -1253,9 +1254,13 @@
           </dialog>
           <dialog id="chat-configuration-dialog" class="chat-configuration-dialog" aria-labelledby="chat-configuration-title">
             <div class="chat-configuration-sheet">
+              <div class="chat-configuration-grab" aria-hidden="true"></div>
               <header class="chat-configuration-header">
                 <h2 id="chat-configuration-title">Chat configuration</h2>
-                <button id="chat-configuration-done" class="chat-secondary-button" type="button">Done</button>
+                <button id="chat-configuration-done" class="chat-secondary-button" type="button">
+                  <span class="chat-configuration-done-text">Done</span>
+                  <span class="chat-configuration-close"><span class="sr-only">Close</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+                </button>
               </header>
               <section id="chat-configuration-models-section" class="chat-configuration-models-section">
                 <label for="chat-configuration-search">Find a model</label>

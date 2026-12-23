@@ -12,12 +12,13 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 #### Scenario: The strip and the tab announce a waiting conversation
 - **WHEN** a request waits in the workspace, also before Chat has been opened
 - **THEN** the collapsed strip and the touch Chat tab show a badge and include "a conversation needs your answer" in their accessible names
-- **AND** the strip shows in words how many conversations wait, such as "2 waiting", or "Needs answer" while the number is not known
+- **AND** the strip shows in words how many conversations wait, such as "2 waiting", or "Needs your answer" while the number is not known
 
 #### Scenario: The chooser marks what other conversations are doing
 - **WHEN** the user opens the conversation chooser
 - **THEN** every other conversation with a waiting request says "Needs your answer" after its title, and every other one that is working says "Working"
 - **AND** a long title is shortened so that the mark stays in view, and typing a title's first letters still finds it
+- **AND** a conversation's own "Working" goes when its work stops, also after the user has moved to another conversation
 
 #### Scenario: A request arrives in another conversation
 - **WHEN** a request is raised in a conversation other than the one shown
@@ -57,6 +58,13 @@ The visible label of the send control, its accessible name and the keyboard hint
 - **WHEN** no turn is running and nothing is held
 - **THEN** the control reads "Send" and the hint reads "Enter: send"
 
+#### Scenario: The hint names the keys that work
+- **WHEN** the desktop layout shows the composer
+- **THEN** one line below its controls names Enter for sending and Shift+Enter for a new line
+- **WHEN** a key of a hardware keyboard is pressed in the message field in touch mode
+- **THEN** the line shows there too and names Ctrl+Enter for sending and Enter for a new line
+- **AND** it does not show while a software keyboard is open, nor while the composer keeps to one row
+
 #### Scenario: The control is described to assistive technology
 - **WHEN** the delivery of the current draft changes
 - **THEN** the control's accessible description states what activating it does now: send, queue until the turn ends, steer the running turn or ask aside
@@ -86,6 +94,10 @@ A permission card SHALL show the command or resource in a padded code block, cle
 - **WHEN** a permission card offers its choices
 - **THEN** Allow once comes first and is the only filled button, Reject follows it, and Allow always stands at the far side, on a row of its own where the card is narrow
 - **AND** in touch mode each is at least 44px high and wide
+
+#### Scenario: A request waits
+- **WHEN** a card still needs its answer
+- **THEN** its border and its "Needs your answer" badge are amber, as the strip's, the tab's and the chooser's marks are
 
 #### Scenario: A question has no answer yet
 - **WHEN** the step on screen needs an answer and has none
@@ -139,7 +151,7 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 
 #### Scenario: A narrow panel shows the configuration
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
-- **THEN** the model, mode and reasoning level have a row of their own beside Attach
+- **THEN** the configuration, Stop and Send stay on one row, and what does not fit beside them, the context usage first, moves below it
 - **WHEN** the configuration control is still too narrow for all three
 - **THEN** the reasoning level is left out first and the mode stays visible
 
@@ -182,6 +194,11 @@ A step's row SHALL name the command or file it acted on and carry an arrow that 
 - **THEN** the code fades out over the last 24px at that edge until the reader has scrolled to the line's end
 - **AND** the edge it was scrolled away from fades in the same way
 - **AND** a browser without scroll-driven animations shades the edge instead
+
+#### Scenario: A code block shows its controls on a touch screen
+- **WHEN** a finished code block shows Wrap and Copy for a coarse pointer
+- **THEN** they have a row of their own at their full 44px height, and the first line of code begins below it
+- **AND** a tap on the first line reaches the code
 
 #### Scenario: The reader wraps a block's lines
 - **WHEN** the reader activates Wrap on a completed code block
@@ -831,7 +848,9 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 
 #### Scenario: Touch Chat presents composer actions and configuration, with or without Hub automatic-steer policy
 - **WHEN** touch Chat presents composer actions and configuration, with or without Hub automatic-steer policy
-- **THEN** Touch chat SHALL keep inline Attach, one two-line agent/mode/model/effort and actual-context pill, Send with described Space-hold Queue access, and separate Stop.
+- **THEN** Touch chat SHALL keep inline Attach, one two-line pill of model, mode and effort, then actual context,, Send with described Space-hold Queue access, and separate Stop while there is something to stop.
+- **AND** The pill SHALL NOT repeat the agent, which the header names, and SHALL say "Auto" where the agent chooses the model.
+- **AND** Where the pill is too narrow, the effort SHALL drop out first and the model name SHALL be shortened before the mode is lost.
 - **AND** The pill SHALL directly open the existing single adaptive configuration picker and SHALL show actual occupancy plus used/limit where known, explicitly distinguishing estimated values from cumulative usage.
 - **AND** Where no occupancy is reported, the pill SHALL say nothing about context.
 - **AND** The top Options trigger/panel and duplicate touch context circle SHALL be absent.
@@ -1079,7 +1098,8 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 - **WHEN** the reader opens the configuration picker on desktop or touch
 - **THEN** The picker SHALL use one interaction layer.
 - **AND** On desktop it SHALL remain constrained to the Chat panel and appear in relation to the trigger.
-- **AND** In touch mode it SHALL appear as a bottom sheet sized to the current visual viewport above global Chat navigation.
+- **AND** In touch mode it SHALL appear as a bottom sheet with the workspace switcher's form: a handle, its title, a cross and a dark backdrop.
+- **AND** The sheet SHALL stand on the lower edge of the current visual viewport and cover the tab bar there.
 - **AND** It MUST NOT open a second nested sheet for model selection.
 
 #### Scenario: The reader searches the available model inventory or receives no matching results
@@ -1092,7 +1112,7 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 - **WHEN** the reader changes configuration or the effective model is unknown or unavailable
 - **THEN** Choosing model, mode, or reasoning SHALL update the displayed staged configuration immediately and SHALL preserve the existing rule that staged values travel with the next prompt.
 - **AND** An unavailable effective value SHALL remain identifiable but MUST NOT be offered as a newly selectable value.
-- **AND** Where no explicit model override exists, the picker SHALL describe the agent-controlled choice without claiming a model Uatu does not know.
+- **AND** Where no explicit model override exists, the picker SHALL describe the agent-controlled choice without claiming a model Uatu does not know, and the trigger SHALL say "Auto".
 
 #### Scenario: Desktop opens one anchored configuration panel
 - **WHEN** a desktop user activates the configuration trigger
@@ -1101,7 +1121,7 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 
 #### Scenario: Touch opens one viewport-aware bottom sheet
 - **WHEN** a touch user activates the configuration trigger
-- **THEN** one bottom sheet opens above Chat navigation within the current visual viewport
+- **THEN** one bottom sheet opens over the tab bar within the current visual viewport
 - **AND** focusing model search keeps the sheet operable above the software keyboard
 
 #### Scenario: Search matches model identity fields
@@ -1149,6 +1169,211 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 - **WHEN** the user opens the picker, navigates results with the keyboard, and dismisses it
 - **THEN** focus remains within the open picker
 - **AND** dismissal returns focus to the configuration trigger
+
+### Requirement: Chat composer actions keep a stable responsive layout
+
+The composer SHALL keep responsive configuration, status, Send, and separate Stop controls accessible, and Send and the configuration SHALL keep their place across lifecycle changes. Desktop rails and compact touch keyboard layouts SHALL retain their specified target, spacing, viewport, and safe-area behavior. Later fixed-delivery and fine-pointer desktop-density rules supersede earlier delivery-selector and comfortable desktop target geometry.
+
+#### Scenario: Composer controls retain targets and stability across lifecycle and layout states
+- **WHEN** composer controls are displayed, whether or not lifecycle, delivery-menu, panel dimensions or editing state changes
+- **THEN** The Chat composer SHALL present context usage, one flexible configuration trigger, routine status, a persistent visible Send action, and, while a turn is live, a separate Stop action, subject to the compact touch layout below.
+- **AND** A capability-gated delivery selector SHALL precede Send where supported.
+- **AND** Send SHALL NOT become Stop while work runs.
+- **AND** Each submission control SHALL have a target at least 44×44 CSS pixels with at least 8px separation from adjacent submission controls and a visible keyboard-focus indicator.
+- **AND** Stop SHALL be absent when no turn is live, and SHALL show before Send, on its row, while one is.
+- **AND** When Stop goes while it holds focus, focus SHALL move to the conversation, not to the page.
+- **AND** Routine lifecycle changes and opening the delivery menu MUST NOT move or resize Send at unchanged panel dimensions and keyboard/editing state.
+
+#### Scenario: A desktop panel narrows or widens, configuration truncates, or an actionable failure appears
+- **WHEN** a desktop panel narrows or widens, configuration truncates, or an actionable failure appears
+- **THEN** Wide desktop panels SHALL use one non-wrapping rail.
+- **AND** At narrow desktop widths configuration, Stop and Send SHALL keep one rail, with context usage below it.
+- **AND** No rail SHALL reserve room for a control that is absent.
+- **AND** The configuration label SHALL truncate as needed, without shrinking submission targets or causing horizontal overflow.
+- **AND** Resizing MAY switch the entire rail arrangement; individual desktop controls MUST NOT wrap independently.
+- **AND** Actionable failures SHALL remain explanatory text outside the routine status footprint, without horizontally reordering the controls.
+- **AND** Textarea autosizing remains independent of rail stability.
+
+#### Scenario: Touch composition retains its compact contract at every text size
+- **WHEN** the touch composer is displayed, including at enlarged text sizes
+- **THEN** touch uses the compact composition contract below, including reachable primary controls at enlarged text sizes
+
+#### Scenario: Touch software-keyboard or short landscape geometry activates the compact parent composer
+- **WHEN** touch software-keyboard or short landscape geometry activates the compact parent composer
+- **THEN** the composer SHALL instead use compact input and submission rows, retaining the current inline picker and primary actions, when the touch software-keyboard visual band is at most 450px, or a touch landscape band is at most 390px with width at least 600px
+- **AND** Short touch headers SHALL omit the identity row.
+- **AND** Parent-composer viewport handling SHALL keep the header and submission controls within the available visual band without scrolling the outer surface wherever measured physical minima fit; the physical-minimum exception in Desktop work shares measured panel space SHALL govern impossible enlarged bands.
+- **AND** Transcript and dock body scrolling remain separate.
+- **AND** Existing interaction-request answering behavior is unchanged.
+- **AND** Hardware-keyboard editing SHALL retain the bottom safe-area inset without doubling it under a software keyboard.
+
+#### Scenario: Routine lifecycle keeps trailing controls stationary
+- **WHEN** a prompt moves through ready, sending, working, cancelling, and ready states at unchanged Chat-panel dimensions and keyboard/editing state
+- **THEN** Send and the rail retain their dimensions and positions
+- **AND** Stop shows only during live work and is unavailable during its cancellation request
+- **AND** Stop neither appears nor goes while the user presses a control on the rail; it does so after the release
+
+#### Scenario: Narrow desktop panel truncates configuration
+- **WHEN** a desktop Chat panel is too narrow for one rail
+- **THEN** the submission controls and the configuration stay on one non-wrapping row
+- **AND** their minimum target sizes and separation are preserved without horizontal overflow
+- **AND** the configuration label truncates to its available width
+
+#### Scenario: Context usage does not displace the trailing action
+- **WHEN** context usage becomes available or its displayed value changes
+- **THEN** it does not move Send
+- **AND** a change of its value does not change the number of action rows
+
+#### Scenario: Failure remains explanatory
+- **WHEN** sending, cancellation, or the active turn fails
+- **THEN** Chat displays explanatory failure text
+- **AND** the action rails keep their horizontal ordering
+
+#### Scenario: Non-steering narrow composer stays compact
+- **WHEN** an agent without steering is shown in a desktop composer at most 30rem wide
+- **THEN** settings, status, Send and a live turn's Stop share one rail with no empty selector row
+
+#### Scenario: Delivery choice explains its shortcuts and restores focus
+- **WHEN** the delivery menu opens
+- **THEN** its current choice has a visible check and the device-appropriate submit hint (Enter on desktop, Send / Ctrl+Enter on touch), and the other choice has Alt+Enter
+- **AND** Escape restores the previously focused control, including the composer on touch
+- **AND** the selector title explains Send's delivery and whether Enter submits or adds a newline, or why selection is disabled while idle
+- **AND** busy Send's accessible name says Send as steer, Send to queue, or Queue message as appropriate
+- **AND** enabled Send text has at least 4.5:1 contrast in light and dark themes
+
+#### Scenario: Gap taps do not activate adjacent actions
+- **WHEN** a touch lands in the gap between submission controls
+- **THEN** no prompt or cancellation is sent, even if the browser attempts to retarget that tap
+
+#### Scenario: An outside delivery-menu tap consumes activation
+- **WHEN** a touch user taps outside the open delivery menu over an underlying Revert or other action
+- **THEN** the menu closes without activating that action or altering the draft
+- **AND** Escape retains its existing focus-restoration behavior
+
+#### Scenario: Compact parent composer stays in the keyboard band
+- **WHEN** loaded work is shown at 390px width with a 380px or 450px visual band, or at 844px landscape width with a 230px band
+- **THEN** Send, delivery selection and Stop remain fully inside the band with their target sizes and gaps preserved
+- **AND** with both cards collapsed at least 40% of that band remains available to the transcript wherever measured minimum headers, whole actions and composer physically permit it; expanded cards use the measured small-strip policy in Desktop work shares measured panel space, and insufficient short bands retain both headers
+
+#### Scenario: Loaded hardware-keyboard portrait preserves conversation space
+- **WHEN** the 390×844 touch parent composer is focused without a software keyboard, with 47px top and 34px bottom safe insets, workers and pending messages
+- **THEN** with both cards collapsed the aggregate dock is capped at 24% of visual height and the transcript retains at least 40% of visual height in the standard-size layout; with either expanded, measured small-strip capacity replaces those percentages
+- **AND** the composer respects the bottom safe inset and its submission controls remain reachable
+
+### Requirement: Parent stop and worker stop have explicit separate effects
+
+Parent Stop and worker Stop SHALL have separate verified scopes and truthful outcomes. Touch parent-stop and native shell removal SHALL require the specified confirmations; bounded stop receipts, race handling, and unavailable output SHALL never fabricate cancellation or retarget a newer occurrence.
+
+Worker-stop receipts share backgrounding's retention bounds; expiry, eviction, adapter recreation or restart ends deduplication guarantees.
+
+#### Scenario: Parent Stop is offered or invoked while V2 foreground and detached background work coexist
+- **WHEN** parent Stop is displayed or invoked for V2 work, with or without current foreground execution or detached workers
+- **THEN** For V2 background work, Chat SHALL distinguish parent interruption from stopping one verified worker.
+- **AND** Parent Stop SHALL interrupt the current parent execution without explicitly waking pending input, leave held queue/steer behavior governed by the existing cancellation contract, and not stop detached workers.
+- **AND** The UI SHALL explain that still-blocking foreground work can be cancelled by parent interruption and that future provider-owned worker notifications can wake the parent again.
+- **AND** With no parent execution, parent Stop SHALL be absent rather than become a stop-all-workers action.
+
+#### Scenario: A touch reader activates Stop parent while worker records exist
+- **WHEN** a touch reader activates Stop parent while worker records exist
+- **THEN** On touch, activating Stop parent with worker records SHALL first open an in-app scope explanation and confirmation.
+- **AND** Cancelling SHALL make no cancellation request; confirmation SHALL recheck that the same parent still has live work before acting.
+- **AND** Desktop parent-stop behavior and native cancellation scope remain unchanged.
+
+#### Scenario: Worker Stop targets a verified task or races settlement, target reuse, or an ambiguous transport outcome
+- **WHEN** Worker Stop targets a verified task or races settlement, target reuse, or an ambiguous transport outcome
+- **THEN** Worker Stop SHALL resolve the selected task under its verified parent/workspace and target only that worker's native execution.
+- **AND** A known stale, settled, uncertain, foreign, or unrelated task target SHALL be refused without redirecting the request to a newer child occurrence.
+- **AND** while a worker-stop receipt is retained, retries return its retained outcome without redispatch; a transport-ambiguous dispatched outcome remains explicitly unknown and reconnect/reload does not replay it
+- **AND** its default settled retention ends by 15 minutes, capacity eviction can end it sooner, and adapter recreation or process restart ends it entirely
+- **AND** after receipt expiry, capacity eviction, adapter recreation or process restart, an identifier with no retained receipt may be handled as a new request
+- **AND** An accepted interruption SHALL show pending stopping feedback until authoritative settlement; it SHALL NOT overwrite a confirmed completed result with stopped.
+- **AND** Native effects on a worker's own blocking descendants remain provider semantics, not a new stop-all operation.
+
+#### Scenario: Native shell Stop explains removal before activation and reports capture races truthfully
+- **WHEN** native shell Stop is offered
+- **THEN** the UI explains before activation that Stop removes the provider's shell record and output, output can become unavailable and the provider may report a failed result rather than cancellation
+- **WHEN** the confirmed Stop removes the shell record, including a race with final capture or completion
+- **THEN** removal acknowledgement or a missing output record alone does not establish a cancelled job
+- **AND** Uatu SHALL preserve a confirmed completed result if capture and completion already won the race; if removal prevents the final capture and the provider reports error, it SHALL present failed with output-unavailable context rather than force completed or stopped.
+
+#### Scenario: The reader opens, confirms, cancels, or presses Escape in shell-stop confirmation
+- **WHEN** the reader opens, confirms, cancels, or presses Escape in shell-stop confirmation
+- **THEN** Shell Stop SHALL use an in-app confirmation with Cancel initially focused.
+- **AND** Escape SHALL cancel that confirmation without closing the child/output view, restore the invoking control or surviving equivalent, and send no mutation.
+- **AND** Confirmation SHALL revalidate current task state before dispatch.
+
+#### Scenario: Touch parent-stop confirmation explains detached work
+- **WHEN** a touch user activates Stop parent with worker records present
+- **THEN** the confirmation explains still-blocking work, continuing detached workers and possible later provider wakeup
+- **AND** Cancel leaves work untouched while confirmation cancels only the same still-live parent execution
+
+#### Scenario: Stop parent with mixed workers
+- **WHEN** the parent has both still-blocking foreground children and detached background children and the user selects Stop parent
+- **THEN** the parent is interrupted and foreground dependencies follow native cancellation semantics
+- **AND** detached workers continue, stay inspectable, and held user input is not resumed by that stop
+
+#### Scenario: Stop one detached child
+- **WHEN** the user stops one verified running background child
+- **THEN** only that child's execution is targeted and sibling detached workers are not interrupted
+- **AND** the parent is not explicitly interrupted or resumed by Uatu
+
+#### Scenario: Completion wins a stop race
+- **WHEN** a completed worker result is confirmed before the requested interruption settles
+- **THEN** its confirmed completed result remains completed rather than being overwritten with an optimistic stopped outcome
+
+#### Scenario: Worker-stop response is lost upstream
+- **WHEN** OpenCode may have applied a child interruption or shell removal but Uatu loses its response
+- **THEN** Uatu retains an unknown receipt outcome within the bounded retention scope and reconciles state without an automatic mutation retry
+- **AND** same-identifier retries while retained do not issue another interruption or removal
+
+#### Scenario: Removal prevents a shell's final capture
+- **WHEN** shell removal deletes its record/output before the plugin completes its result capture, including after the process has exited, and the provider reports error
+- **THEN** the task shows failed with stop-request and output-unavailable context, not invented cancellation or success
+- **AND** record deletion or a removal acknowledgement is not itself treated as a terminal job notification
+
+#### Scenario: Shell result capture wins the removal race
+- **WHEN** the provider has captured and confirmed a completed shell result before removal makes further output reads unavailable
+- **THEN** the completed result is retained without an optimistic stopped outcome
+- **AND** unavailable additional output is disclosed independently of the completed result
+
+#### Scenario: Stop acknowledgement precedes settlement
+- **WHEN** the provider acknowledges interruption before its cleanup and terminal notification finish
+- **THEN** the task shows Stopping feedback and suppresses duplicate stop requests
+- **AND** its final outcome follows confirmed provider evidence
+
+#### Scenario: Old stop target has been superseded
+- **WHEN** a stop references an old task and reconciliation already identifies a newer execution in that same child session
+- **THEN** the stop is refused without interrupting the newer execution
+
+#### Scenario: Late completion notification resumes a stopped parent
+- **WHEN** OpenCode subsequently wakes the parent for a detached worker's notification after the user stopped an earlier parent turn
+- **THEN** Chat shows that actual new parent activity without claiming that Stop permanently disabled future wakeups
+
+### Requirement: Desktop density follows input capability and actual pane width
+
+Compact desktop density SHALL follow selected UI mode, primary fine-pointer hover capability, and actual pane width. Composer, worker, and pending controls SHALL retain the specified compact target exceptions, metadata, and safe wrapping without altering comfortable/touch behavior.
+
+These desktop target exceptions supersede the comfortable 44px target rules above.
+
+#### Scenario: A fine-pointer desktop pane changes width while composer, worker, and pending controls are present
+- **WHEN** composer, worker or pending controls are displayed in desktop or comfortable/touch mode, including at changing pane widths or input capabilities
+- **THEN** Compact desktop density SHALL require selected desktop UI mode and a primary fine pointer with hover.
+- **AND** Explicit touch/comfortable mode and touch-first hybrid devices SHALL retain existing comfortable targets.
+- **AND** Composer actions SHALL use consistent 32px controls, one row where the actual pane fits; below 34rem context and the keyboard hint SHALL take a second row, retaining Attach, model/mode/effort, context, Send and a live turn's Stop.
+- **AND** At actual work-pane widths of at least 40rem active worker rows SHALL align status, agent, task, model, cumulative tokens and a separate 28px Stop; narrower panes SHALL retain two lines without removing metadata.
+- **AND** Pending actions SHALL be 32px with 4px/8px padding and independent 8px gaps, beside the message they belong to when they fit and below it otherwise.
+- **AND** Delivery and Paused labels, edit/replacement safeguards and unknown receipts SHALL remain available.
+- **AND** No hidden counts, success notices or replacement action menu SHALL be introduced.
+
+#### Scenario: Resizing the pane on a desktop does not turn it into touch UI
+- **WHEN** a fine-pointer desktop chat pane narrows inside a wide viewport
+- **THEN** composer controls deliberately reflow and worker metadata uses two lines while Stop remains separate and reachable
+- **AND** explicit comfortable mode retains its existing targets regardless of viewport width
+
+#### Scenario: Desktop keyboard guidance uses fixed delivery
+- **WHEN** steering/queueing is offered for an ordinary desktop message-field draft
+- **THEN** visible Enter and Alt+Enter hints SHALL state steer and queue respectively, ignoring legacy saved delivery choices
+- **AND** idle or non-choice drafts SHALL show ordinary send/newline guidance without changing pointer hold timing
 
 ### Requirement: Conversation file references navigate through UatuCode safely
 

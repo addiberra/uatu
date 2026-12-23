@@ -191,9 +191,10 @@ keeps the draft. Loading never submits input automatically. Once loaded, you can
 keep drafting while an earlier submission or cancellation is in flight.
 
 The send button says what it will do: **Send**, **Queue** or **Steer** while a
-response runs, **Ask** for a side question. The keyboard hint says the same.
+response runs, **Ask** for a side question. The line of keys below the composer says the same.
+In touch mode it shows once you type on a hardware keyboard.
 **Steer** taps steer ordinary text while OpenCode V2 is busy; the separate
-**Stop** cancels the current response, which keeps a "Stopped" marker. Hold Send continuously for **2.5 seconds**
+**Stop**, shown while a response runs, cancels that response, which keeps a "Stopped" marker. Hold Send continuously for **2.5 seconds**
 to queue automatically, exactly once without releasing: a silent **500ms arming
 delay** precedes the **2-second countdown**. Release before 500ms steers once.
 Releasing during the countdown (500ms–2499ms), dragging outside the original button, Escape, lost capture,
@@ -259,9 +260,10 @@ A choice not yet sent is kept with the draft over a reload, on that device. It i
 dropped when the conversation's configuration has changed since, or when the agent
 no longer offers the model.
 
-Touch keeps Attach and a two-line **agent · mode · model · effort** pill inline.
-Only declared/selected values appear; long names truncate with the full identity
-available to assistive technology and the familiar model chooser on activation.
+Touch keeps Attach and a two-line **model · mode · effort** pill inline. The header
+names the agent, and **Auto** stands for a model the agent chooses.
+Only declared/selected values appear; in a narrow pill the effort drops out and a
+long model name truncates, with the full identity available to assistive technology and the familiar model chooser on activation.
 The second line shows actual context occupancy and known used/limit. It says
 nothing until the agent reports occupancy, and never substitutes cumulative
 worker/session usage.
@@ -306,7 +308,7 @@ Chat's place, and Back returns to the conversation.
 ### Choosing a model
 
 Type in the configuration panel's search and press Enter to take the first
-match. **Let <agent> choose** is available until the conversation has run with a
+match. **Let <agent> choose**, which the composer shows as **Auto**, is available until the conversation has run with a
 model. From then on a prompt that names no model keeps the one in use, so
 start a new conversation to leave the choice to the agent.
 

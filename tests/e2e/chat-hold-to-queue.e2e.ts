@@ -737,12 +737,12 @@ test("touch inline controls retain real labels and minimum targets", async ({ pa
   await boot(page, request);
   await expect(page.locator("#chat-options-toggle, #chat-options-menu, #chat-delivery-toggle, #chat-delivery-menu")).toHaveCount(0);
   await expect(page.locator("#chat-context-usage")).toBeHidden();
-  const metrics = await page.evaluate(() => Object.fromEntries(["chat-attach", "chat-configuration-trigger", "chat-send", "chat-stop"].map(id => {
+  const metrics = await page.evaluate(() => Object.fromEntries(["chat-attach", "chat-configuration-trigger", "chat-send"].map(id => {
     const box = document.getElementById(id)!.getBoundingClientRect();
     return [id, { width: box.width, height: box.height, right: box.right }];
   })));
   for (const box of Object.values(metrics)) { expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44); expect(box.right).toBeLessThanOrEqual(390); }
-  await expect(page.locator("#chat-inline-configuration")).toContainText("Build · Fake Model");
+  await expect(page.locator("#chat-inline-configuration")).toContainText("Fake Model · Build");
   await captureScreenshot(page, testInfo, "inline-composer");
   await page.locator("#chat-configuration-trigger").click();
   await expect(page.locator("#chat-configuration-dialog")).toBeVisible();

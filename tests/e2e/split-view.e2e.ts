@@ -2094,7 +2094,8 @@ test.describe("unfolded iPhone Duo in portrait: working in the stacked split", (
     const sheet = await box(page, "#chat-configuration-dialog");
     expect(pane.top).toBeCloseTo(display.viewport.height / 2, 0);
     expect(sheet.top).toBeGreaterThanOrEqual(pane.top - 0.5);
-    expect(sheet.bottom).toBeLessThanOrEqual(pane.bottom + 0.5);
+    // As the switcher's sheet, over the tab bar below the pane.
+    expect(sheet.bottom).toBeCloseTo((await box(page, "#touch-tab-bar")).bottom, 0);
     expect(sheet.left).toBeGreaterThanOrEqual(pane.left - 0.5);
     expect(sheet.right).toBeLessThanOrEqual(pane.right + 0.5);
     await expect(page.locator("#preview-title")).toBeVisible();
