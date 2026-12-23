@@ -639,7 +639,9 @@ tail -f /tmp/uatu-hub.log
   must explicitly attach or take it over; saved last-active state never causes
   an automatic cross-client attachment.
 - **Stopping a session** from the dashboard terminates its shells — the
-  dashboard asks for confirmation naming the workspace.
+  dashboard asks for confirmation naming the workspace, and says when shells
+  or running agents will be ended. A row says **Awaiting you** while its agent
+  waits for your answer.
 - **Login lockout**: five failed attempts per minute per address; wait a
   minute. Revoke a single device from the dashboard's Devices pane; rotate
   everyone's sessions by deleting `sessions.json` in the state dir.

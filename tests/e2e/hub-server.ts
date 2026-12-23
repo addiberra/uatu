@@ -473,6 +473,8 @@ const accountsControl = fakeAccounts ? Bun.serve({
 const startServer = () => startHubServer({ config, registry, sessions, sessionStore, personalState, personalChatPreferences, notifications,
   ...(workerDismissals ? { workerDismissals } : {}),
   ...(agentAccounts ? { agentAccounts } : {}),
+  // Production watches from start (main.ts); specs that count upstreams keep the default.
+  ...(process.env.UATU_E2E_HUB_WATCH_ACTIVITY === "1" ? { watchActivityFromStart: true } : {}),
   ...(PUSH ? { presenceGraceMs: PRESENCE_GRACE_MS } : {}),
   ...(WORKTREES ? { onboarding, worktrees: worktreesService,
     worktreeReconcilerOptions: { minIntervalMs: 100, periodMs: 500 } } : {}),

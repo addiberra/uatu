@@ -1,0 +1,54 @@
+// Worktrees from the dashboard: the labelled control, why a name is refused,
+// where the new row appears, and Start on a folded repository.
+import { test, expect } from "./hub-fixtures";
+import { captureScreenshot } from "./evidence";
+
+test.use({ hubWorktrees: true, hubCredentials: true, hubWorkspaces: ["mapper"] });
+test.describe.configure({ timeout: 90_000 });
+
+for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phone", width: 390, height: 844 }]) {
+  test(`${size.name}: a new worktree is explained, revealed and marked`, async ({ hub, hubContext }, info) => {
+    const page = await hubContext.newPage();
+    await page.setViewportSize(size);
+    await page.goto(`${hub.origin}/`);
+    const add = page.getByRole("button", { name: "Add worktree to mapper", exact: true });
+    await expect(add).toContainText("Add worktree");
+    await add.click();
+    await page.getByRole("menuitem", { name: "New branch / worktree", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const name = dialog.getByLabel("Name", { exact: true });
+    const create = dialog.getByRole("button", { name: "Create", exact: true });
+    await name.fill(`${size.name}/ux test`);
+    await expect(dialog.getByRole("status").filter({ hasText: "cannot contain spaces" }))
+      .toHaveText(`Branch names cannot contain spaces. Try ${size.name}/ux-test.`);
+    await expect(create).toBeDisabled();
+    await name.fill(`${size.name}/ux-test`);
+    await expect(dialog.getByText("cannot contain spaces")).toBeHidden();
+    await create.click();
+
+    const toast = page.locator("[data-worktree-confirmation]");
+    await expect(toast).toContainText(`Created ${size.name}/ux-test`);
+    const created = page.locator(".row.is-new", { hasText: `${size.name}/ux-test` });
+    await expect(created).toBeVisible();
+    await expect(created).toBeInViewport();
+    await expect(created.getByRole("button", { name: "Delete worktree", exact: true })).toHaveClass(/danger/);
+    await captureScreenshot(page, info, `worktree-created-${size.name}`);
+    // It leaves by itself.
+    await expect(toast).toHaveCount(0, { timeout: 15_000 });
+  });
+}
+
+test("a folded repository offers Start beside its summary", async ({ hub, hubContext }, info) => {
+  const page = await hubContext.newPage();
+  expect((await page.request.post(`${hub.origin}/api/hub/sessions/mapper/stop`)).ok()).toBe(true);
+  await page.goto(`${hub.origin}/`);
+  const folded = page.locator('[data-disclosure="mapper-inactive"]');
+  await expect(folded).not.toHaveAttribute("open");
+  await expect(folded.locator(":scope > summary")).toHaveText("mapper · all stopped");
+  const start = page.getByRole("button", { name: "Start mapper", exact: true });
+  await expect(start).toBeVisible();
+  await captureScreenshot(page, info, "dashboard-folded");
+  await start.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Start workspace", exact: true }).click();
+  await expect(page).toHaveURL(/\/s\/mapper\/$/);
+});

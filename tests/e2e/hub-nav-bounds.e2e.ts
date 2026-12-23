@@ -18,10 +18,14 @@ for (const width of [320, 390, 1440]) test.describe(`Hub navigation at ${width}p
   test.use({ viewport: { width, height: width === 320 ? 568 : 900 }, isMobile: width < 600, hasTouch: width < 600 });
   test("notifications, navigation and worktree dialogs fit the visible viewport", async ({ hub, hubContext }, info) => {
     const page = await hubContext.newPage();
-    // Settings' navigation is the widest: it alone carries Notifications.
+    // Settings alone carries Notifications, in its own pane: the navigation
+    // is the same on every Hub page.
     await page.goto(`${hub.origin}/settings`);
     const nav = page.getByRole("navigation", { name: "Hub", exact: true });
-    await expect(nav.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+    const notifications = page.getByRole("button", { name: "Notifications", exact: true });
+    await expect(notifications).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Notifications", exact: true })).toHaveCount(0);
+    await withinViewport(page, notifications);
     await page.evaluate(() => document.fonts.ready);
     const metrics = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth, visibleWidth: visualViewport!.width }));
     await saveEvidence(info, "bounds.json", JSON.stringify(metrics, null, 2));

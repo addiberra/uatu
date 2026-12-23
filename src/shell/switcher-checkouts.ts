@@ -309,7 +309,8 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
       items.push({
         id,
         label,
-        danger: true,
+        // Only deletion removes files; removing from Uatu keeps them.
+        danger: id === "delete",
         choose: button => openWorktreeDialog(
           { api, source: dialogSource(workspace), ...dialog },
           () => restoreFocusForWorkspace(workspace.id, button),

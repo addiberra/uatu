@@ -591,3 +591,25 @@ test.describe("in-app notice for questions elsewhere", () => {
     });
   });
 });
+
+// The dashboard says the same: the state the activity topic carries reaches
+// its rows through the Hub state, and stopping says what will be ended.
+test("a dashboard row says its agent awaits an answer, and Stop names it", async ({ hub, hubContext }) => {
+  const staged = await stageActivity(hub, hubContext);
+  const page = await hubContext.newPage();
+  await page.goto(`${hub.origin}/s/alpha/`);
+  await expectStaged(page);
+
+  await page.goto(`${hub.origin}/`);
+  const row = (id: string) => page.locator("#sessions .row", { has: page.getByRole("link", { name: id, exact: true }) });
+  await expect(row("beta").getByText("Awaiting you", { exact: true })).toBeVisible();
+  await expect(row("alpha").getByText("Awaiting you")).toHaveCount(0);
+
+  await row("beta").getByRole("button", { name: "Stop beta", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: 'Stop workspace "beta"?' });
+  await expect(dialog).toContainText("An agent is waiting for your answer; it will be stopped.");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await answerQuestion(staged);
+  await expect(row("beta").getByText("Awaiting you")).toHaveCount(0, { timeout: 12_000 });
+});

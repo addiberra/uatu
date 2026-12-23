@@ -51,6 +51,9 @@ const SHARED_STYLE = `
     --text-strong: light-dark(#1f2328, #e6edf3);
     --accent: light-dark(#0969da, #4493f8);
     --accent-soft: light-dark(#ddf4ff, #121d2f);
+    /* Filled buttons carry white text, so the fill is darker than --accent in
+       dark mode to stay at 4.5:1. */
+    --accent-fill: light-dark(#0969da, #1f6feb);
     --surface: light-dark(#ffffff, #0d1117);
     --surface-raised: light-dark(#ffffff, #161b22);
     --surface-subtle: light-dark(#f6f8fa, #161b22);
@@ -62,6 +65,7 @@ const SHARED_STYLE = `
     --success-strong: light-dark(#1a7f37, #3fb950);
     --danger: light-dark(#cf222e, #f85149);
     --attention: light-dark(#bf8700, #d29922);
+    --attention-text: light-dark(#7d4e00, #d29922);
     --pane-header-bg: light-dark(#fbfcfd, #161b22);
     --mono-font-family: "Hack Nerd Font Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
@@ -105,15 +109,16 @@ const SHARED_STYLE = `
      transparent titlebar/tab bar and announces the covered height as
      --titlebar-inset on <html>; pad below it so nothing renders under the
      native chrome. Plain browsers see the 0px default. */
-  main { position: relative; max-width: 680px; margin: 0 auto; padding: calc(2.5rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
-  .hub-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem; margin: -1.25rem 0 1.5rem; }
+  main { position: relative; max-width: 680px; margin: 0 auto; padding: calc(1.25rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
+  .hub-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem; margin: 0 0 1.25rem; }
   .hub-nav a { padding: 0.3rem 0.65rem; border-radius: 0.375rem; color: var(--text-subtle); font-size: 0.78rem; font-weight: 600; }
   .hub-nav a:hover { background: var(--surface-muted); color: var(--text-strong); text-decoration: none; }
   .hub-nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
   /* Notification enrollment mounts another action at runtime. Wrap rather
      than widening the page (and shifting fixed dialogs off phone screens). */
   @media (max-width: 600px) {
-    .hub-nav a, .hub-nav button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
+    .hub-nav { gap: 0; }
+    .hub-nav a, .hub-nav button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding-inline: 0.4rem; }
   }
   .sign-out { margin: 0; }
   .sign-out button {
@@ -125,8 +130,8 @@ const SHARED_STYLE = `
   .sign-out button:hover { color: var(--text-strong); background: var(--surface-muted); }
 
   /* Brand header — the watcher, centered, wordmark beneath. */
-  .hub-header { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; margin: 0.5rem 0 2rem; }
-  .brand-logo { display: block; width: 76px; height: 76px; flex-shrink: 0; }
+  .hub-header { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0 0 0.75rem; }
+  .brand-logo { display: block; width: 40px; height: 40px; flex-shrink: 0; }
   .brand-logo path[fill="#0a1c38"] { fill: light-dark(#0a1c38, #dbe4f0); }
   .brand-logo #eye {
     transform-box: view-box;
@@ -141,7 +146,7 @@ const SHARED_STYLE = `
     99%           { transform: scaleY(1); }
   }
   @media (prefers-reduced-motion: reduce) { .brand-logo #eye { animation: none; } }
-  .brand-wordmark { margin: 0; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text-strong); }
+  .brand-wordmark { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; color: var(--text-strong); }
 
   /* Panes — mirrors .sidebar-pane/.pane-header. */
   .pane {
@@ -186,6 +191,7 @@ const SHARED_STYLE = `
   }
   .row:last-child { border-bottom: 0; }
   .row:hover { background: var(--surface-subtle); }
+  .row.is-new { background: var(--accent-soft); box-shadow: inset 3px 0 var(--accent); }
   .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
   .row-title { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
   .row-title a, .row-title strong {
@@ -208,7 +214,7 @@ const SHARED_STYLE = `
   .row-detail { color: var(--text-subtle); font-size: 0.72rem; }
   .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
   .row[data-workspace] .row-title a, .row[data-workspace] .row-title strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
-  @media(max-width:600px) { .row[data-workspace] { flex-wrap: wrap; } .row[data-workspace] .row-main { flex-basis: calc(100% - 2rem); } .row[data-workspace] .row-actions { flex: 1 0 100%; } }
+  @media(max-width:600px) { :is(#sessions, #workspaces) .row, .row[data-workspace] { flex-wrap: wrap; } :is(#sessions, #workspaces) .row-main, .row[data-workspace] .row-main { flex-basis: calc(100% - 2rem); } :is(#sessions, #workspaces) .row-actions, .row[data-workspace] .row-actions { flex: 1 0 100%; } }
 
   /* Indicator dot — mirrors .indicator-dot/.connection-state. */
   .indicator-dot {
@@ -232,14 +238,15 @@ const SHARED_STYLE = `
   /* Chips for git status. */
   .chip {
     flex-shrink: 0;
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 600;
     padding: 0.05rem 0.45rem;
     border-radius: 999px;
     border: 1px solid var(--border-medium);
     color: var(--text-subtle);
   }
-  .chip.is-warn { border-color: var(--attention); color: var(--attention); }
+  .chip.is-warn, .chip.is-attention { border-color: var(--attention); color: var(--attention-text); }
+  .row-awaiting { align-self: flex-start; }
 
   /* Buttons — quiet by default, like the SPA's chrome. */
   button {
@@ -258,8 +265,12 @@ const SHARED_STYLE = `
   button:hover { background: var(--surface-muted); }
   button:disabled { opacity: 0.5; cursor: default; }
   button:disabled:hover { background: var(--surface); filter: none; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #ffffff; }
+  button.primary:hover { filter: brightness(0.94); background: var(--accent-fill); }
+  /* Secondary actions that must not compete with the row's primary one. */
+  button.add-worktree { display: inline-flex; align-items: center; gap: 0.3rem; }
+  button.quiet { border-color: transparent; background: transparent; color: var(--text-subtle); }
+  button.quiet:hover { color: var(--text-strong); background: var(--surface-muted); }
   button.danger { color: var(--danger); }
   button.danger:hover { border-color: var(--danger); background: var(--surface-muted); }
 
@@ -324,7 +335,7 @@ const SHARED_STYLE = `
   .credential-section h3 { margin: 0 0 0.45rem; color: var(--text-strong); font-size: 0.76rem; }
   .credential-summary { margin: 0.25rem 0 0; color: var(--text-subtle); font-size: 0.72rem; overflow-wrap: anywhere; }
   .readiness { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
-  .chip.is-ready { border-color: var(--success); color: var(--success); }
+  .chip.is-ready { border-color: var(--success); color: var(--success-strong); }
   .credential-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.65rem; }
   .credential-actions .credential-unlock { flex: 1 0 100%; margin-top: 0.15rem; }
   .inline-form { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.55rem; align-items: end; }
@@ -344,7 +355,7 @@ const SHARED_STYLE = `
   .workspace-assignment-list { margin-top: 0.6rem; border: 1px solid var(--border-soft); border-radius: 0.375rem; background: var(--surface); }
   .workspace-assignment-list .assignment-row { padding: 0.55rem 0.65rem; }
   .assignment-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
-  .assignment-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.4rem; border: 1px solid var(--border-medium); border-radius: 999px; color: var(--text-subtle); font-size: 0.68rem; }
+  .assignment-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.4rem; border: 1px solid var(--border-medium); border-radius: 999px; color: var(--text-subtle); font-size: 0.6875rem; }
   .assignment-pill button { border: 0; padding: 0 0.1rem; color: var(--danger); background: transparent; line-height: 1; }
   .workspace-assignment-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .workspace-assignment-form input:disabled { color: var(--text-subtle); background: var(--surface-muted); }
@@ -356,20 +367,28 @@ const SHARED_STYLE = `
   .credential-dialog h2 { margin: 0; font-size: 0.9rem; }
   .credential-dialog .form-stack { padding: 1rem; }
   .credential-dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+  .hub-confirm h2, .hub-confirm p { margin: 0; overflow-wrap: anywhere; }
+  .hub-confirm p { font-size: 0.85rem; }
+  .hub-confirm button.danger { border-color: var(--danger); }
   .advisory { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-soft); background: light-dark(#fff8c5, #2d2405); color: var(--text-strong); font-size: 0.76rem; }
-  .advisory span { flex: 1; }
+  .advisory > span, .advisory details { flex: 1; min-width: 0; }
+  .advisory summary { cursor: pointer; color: var(--text-subtle); }
+  .add-section { border-top: 1px solid var(--border-soft); }
+  .add-section h3 { margin: 0; padding: 0.75rem 1rem 0; color: var(--text-strong); font-size: 0.85rem; }
+  .add-section > .row-detail { margin: 0.15rem 0 0; padding: 0 1rem; overflow-wrap: anywhere; }
+  .add-section .pane-meta { display: block; padding: 0.15rem 1rem 0.35rem; white-space: normal; overflow-wrap: anywhere; }
   .advisory button { background: transparent; }
   .paste-option { border-top: 1px solid var(--border-soft); padding-top: 0.45rem; }
   .paste-option summary { cursor: pointer; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .paste-option textarea { margin-top: 0.35rem; }
   .secret-paste-heading { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   textarea.secret-paste-masked { -webkit-text-security: disc; }
-  .restart-required { color: var(--attention); font-weight: 600; }
+  .restart-required { color: var(--attention-text); font-weight: 600; }
   .tool-row { align-items: flex-start; }
   .tool-controls { flex: 1; min-width: 0; }
   .tool-controls .inline-form { margin-top: 0.35rem; }
   .tool-results { margin-top: 0.3rem; color: var(--text-subtle); font-size: 0.7rem; }
-  .copy-status { color: var(--success); font-size: 0.72rem; align-self: center; }
+  .copy-status { color: var(--success-strong); font-size: 0.72rem; align-self: center; }
   .clone-panel { border-top: 1px solid var(--border-soft); background: var(--surface-subtle); }
   .clone-status { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem 0; }
   .clone-status strong { font-size: 0.78rem; color: var(--text-strong); }
@@ -391,8 +410,9 @@ const SHARED_STYLE = `
   .clone-response { padding-top: 0; align-items: end; }
   .clone-response label { flex: 1; min-width: 0; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .clone-response input { display: block; margin-top: 0.2rem; }
-  .folder-create-form { border-bottom: 1px solid var(--border-soft); align-items: flex-start; }
-  .folder-create-form input { min-width: 10rem; }
+  .folder-create-form { flex-wrap: wrap; align-items: flex-end; }
+  .folder-create-form label { flex: 1 1 12rem; min-width: 0; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
+  .folder-create-form input { display: block; margin-top: 0.2rem; }
   .folder-create-form .local-error { flex: 1 0 100%; margin: 0; }
   .folder-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
   @media (max-width: 520px) {
@@ -416,7 +436,7 @@ const SHARED_STYLE = `
   .error-text { color: var(--danger); font-size: 0.8rem; margin: 0.75rem 0; }
   .local-error { color: var(--danger); font-size: 0.76rem; margin: 0.35rem 0 0; }
   .hub-version {
-    margin: -1.5rem 0 2rem;
+    margin: -0.75rem 0 1rem;
     text-align: center;
     color: var(--text-subtle);
     font-size: 0.72rem;
@@ -495,7 +515,7 @@ type AuthenticatedPage = "dashboard" | "clone" | "settings";
 // Settings only. Every Hub page keeps an existing enrollment's push worker
 // registered, without prompting.
 function notificationsScript(current: AuthenticatedPage): string {
-  const options = `{ apiUrl: "/api/hub/notifications", stateUrl: "/api/hub/state", workerUrl: "/push-worker.js", hosts: ".hub-nav" }`;
+  const options = `{ apiUrl: "/api/hub/notifications", stateUrl: "/api/hub/state", workerUrl: "/push-worker.js", hosts: "#notifications-host" }`;
   const call = current === "settings" ? "mountNotifications" : "reconcileNotifications";
   return `<script type="module">
 import { ${call} } from "/hub-assets/notifications.js";
@@ -523,8 +543,13 @@ export function hubPresentationPage(title: string, body: string, current: Authen
   return page(title, authenticatedChrome(current) + body);
 }
 
-export function loginPage(options: { error?: string; next?: string } = {}): string {
-  const error = options.error ? `<p class="error-text">${escapeHtml(options.error)}</p>` : "";
+export function loginPage(options: { error?: string; next?: string; name?: string } = {}): string {
+  const error = options.error ? `<p id="login-error" class="error-text" role="alert">${escapeHtml(options.error)}</p>` : "";
+  // A refused attempt keeps the typed user name (whether or not such a user
+  // exists) and puts the caret in the password field, described by the error.
+  const name = options.name ? ` value="${escapeHtml(options.name)}"` : "";
+  const nameFocus = options.name ? "" : " autofocus";
+  const passwordState = `${options.name ? " autofocus" : ""}${options.error ? ' aria-describedby="login-error"' : ""}`;
   // Return-to target carried from the gate's redirect; server-validated
   // (safeReturnPath) before rendering AND again on submit, escaped here.
   const next = options.next ? `<input type="hidden" name="next" value="${escapeHtml(options.next)}" />` : "";
@@ -543,11 +568,11 @@ export function loginPage(options: { error?: string; next?: string } = {}): stri
     ${error}${next}
     <label style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem; font-weight: 600; color: var(--text-strong);">
       User
-      <input type="text" name="name" autocomplete="username" autofocus />
+      <input type="text" name="name" autocomplete="username"${name}${nameFocus} />
     </label>
     <label style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.78rem; font-weight: 600; color: var(--text-strong);">
       Password
-      <input type="password" name="password" autocomplete="current-password" />
+      <input type="password" name="password" autocomplete="current-password"${passwordState} />
     </label>
     <div><button type="submit" class="primary">Sign in</button></div>
   </form>
@@ -560,24 +585,35 @@ export function loginPage(options: { error?: string; next?: string } = {}): stri
 function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: string): string {
   const sharedUidWarning = escapeHtml(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
   const sharedUidDismissalKey = JSON.stringify(`uatu.hub.notice.shared-uid-v1:${hubUserScope(authenticatedUser)}`);
-  const sharedUidAdvisory = `<p class="advisory" data-shared-uid-warning><span>${sharedUidWarning}</span><button type="button" data-dismiss-shared-uid>Dismiss</button></p>`;
+  const sharedUidAdvisory = `<div class="advisory" data-shared-uid-warning><details><summary>Workspaces are not isolated from each other: any of them can use credentials assigned to another.</summary><p data-shared-uid-details>${sharedUidWarning}</p></details><button type="button" data-dismiss-shared-uid>Dismiss</button></div>`;
   const addFolder = `<section class="pane">
-  <div class="pane-header"><h2>Add workspace</h2><span id="browse-path" class="pane-meta"></span></div>
-  <p class="empty" style="padding-top: 0;">Create a new workspace, pick an existing folder below, or clone a repository. New workspaces are added stopped; start them when you are ready.</p>
-  <form id="new-folder-form" class="form-row folder-create-form">
-    <input id="new-folder-name" type="text" required aria-label="New folder name" placeholder="New folder name" />
-    <button type="submit">Create folder</button>
-    <button type="button" id="create-workspace-open">Create workspace</button>
-    <p id="new-folder-error" class="local-error" role="alert" hidden></p>
-  </form>
-  <p id="defaults-fallback-notice" class="local-error" role="alert" hidden style="padding: 0 1rem;"></p>
-  <p id="browser-error" class="local-error" role="alert" hidden style="padding: 0 1rem;"></p>
-  <div id="browser" class="folder-browser"><p class="empty">Loading…</p></div>
+  <div class="pane-header"><h2>Add workspace</h2></div>
+  <p class="empty">Open a folder that is already on this machine, create a new one, or clone a repository. New workspaces are added stopped; start them when you are ready.</p>
+  <section class="add-section" aria-labelledby="open-folder-title">
+    <h3 id="open-folder-title">Open an existing folder</h3>
+    <span id="browse-path" class="pane-meta"></span>
+    <p id="defaults-fallback-notice" class="local-error" role="alert" hidden style="padding: 0 1rem;"></p>
+    <p id="browser-error" class="local-error" role="alert" hidden style="padding: 0 1rem;"></p>
+    <div id="browser" class="folder-browser"><p class="empty">Loading…</p></div>
+  </section>
+  <section class="add-section" aria-labelledby="create-title">
+    <h3 id="create-title">Create</h3>
+    <p class="row-detail">In the folder shown above. “Create folder” only makes a directory; “Create workspace” also initializes Git and adds it.</p>
+    <form id="new-folder-form" class="form-row folder-create-form">
+      <label>New folder name<input id="new-folder-name" type="text" required /></label>
+      <button type="submit">Create folder</button>
+      <button type="button" id="create-workspace-open">Create workspace</button>
+      <p id="new-folder-error" class="local-error" role="alert" hidden></p>
+    </form>
+  </section>
   ${sharedUidAdvisory}
-  <form class="form-stack" id="clone-form" style="border-top: 1px solid var(--border-soft);">
-    <input type="text" id="clone-url" placeholder="Clone a repository into this folder — git URL" aria-label="Git clone URL" />
-    <input type="text" id="clone-folder-name" placeholder="Checkout folder name (defaults from the URL)" aria-label="Checkout folder name" />
-    <input type="text" id="clone-display-name" maxlength="64" placeholder="Workspace name (defaults from the checkout folder)" aria-label="Workspace display name" />
+  <section class="add-section" aria-labelledby="clone-title">
+  <h3 id="clone-title">Clone a repository</h3>
+  <p class="row-detail">Into the folder shown above.</p>
+  <form class="form-stack" id="clone-form">
+    <label>Git URL<input type="text" id="clone-url" /></label>
+    <label>Folder name (optional, defaults from the URL)<input type="text" id="clone-folder-name" /></label>
+    <label>Workspace name (optional, defaults from the folder)<input type="text" id="clone-display-name" maxlength="64" /></label>
     <label>Clone credential
       <select id="clone-credential" aria-describedby="clone-credential-help"><option value="">None — answer prompts interactively</option></select>
     </label>
@@ -597,6 +633,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <p class="local-error" id="clone-form-error" role="alert" hidden></p>
     <div><button type="submit">Clone</button></div>
   </form>
+  </section>
   <div id="clone-panel" class="clone-panel" hidden>
     <div class="clone-status">
       <span id="clone-indicator" class="indicator-dot is-live"></span>
@@ -701,7 +738,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       <label>Private key file<input name="privateKeyFile" type="file" /></label>
       <details class="paste-option">
         <summary>Paste a private key instead</summary>
-        <label><span class="secret-paste-heading">Private key <button type="button" data-reveal-secret="ssh-private-key" aria-controls="ssh-private-key" aria-pressed="false">Reveal</button></span><textarea id="ssh-private-key" class="secret-paste-masked" name="privateKey" autocomplete="off"></textarea></label>
+        <div><span class="secret-paste-heading"><label for="ssh-private-key">SSH private key</label> <button type="button" data-reveal-secret="ssh-private-key" aria-controls="ssh-private-key" aria-pressed="false">Reveal</button></span><textarea id="ssh-private-key" class="secret-paste-masked" name="privateKey" autocomplete="off"></textarea></div>
       </details>
       <label>Existing passphrase, if any<input name="passphrase" type="password" autocomplete="off" /></label>
       <p class="empty" style="padding-top: 0;">The key keeps its current passphrase. Keys without one stay available without unlocking.</p>
@@ -723,7 +760,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <summary>Import OpenPGP private key</summary>
     <form id="openpgp-import-form" class="form-stack">
       <label>Name<input name="name" type="text" required /></label>
-      <label><span class="secret-paste-heading">Private key <button type="button" data-reveal-secret="openpgp-private-key" aria-controls="openpgp-private-key" aria-pressed="false">Reveal</button></span><textarea id="openpgp-private-key" class="secret-paste-masked" name="privateKey" autocomplete="off" required></textarea></label>
+      <div><span class="secret-paste-heading"><label for="openpgp-private-key">OpenPGP private key</label> <button type="button" data-reveal-secret="openpgp-private-key" aria-controls="openpgp-private-key" aria-pressed="false">Reveal</button></span><textarea id="openpgp-private-key" class="secret-paste-masked" name="privateKey" autocomplete="off" required></textarea></div>
       <p class="local-error" data-form-error role="alert" hidden></p>
       <div><button class="primary" type="submit">Import OpenPGP key</button></div>
     </form>
@@ -751,11 +788,11 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
 </section>
 `;
   const dashboard = `<section class="pane">
-  <div class="pane-header"><h2>Sessions</h2></div>
+  <div class="pane-header"><h2>Running workspaces</h2></div>
   <div id="sessions"><p class="empty">Loading…</p></div>
 </section>
 <section class="pane">
-  <div class="pane-header"><h2>Workspaces</h2></div>
+  <div class="pane-header"><h2>Stopped workspaces</h2></div>
   <div id="workspaces"><p class="empty">Loading…</p></div>
 </section>`;
   const agentAccounts = `<section class="pane" id="agent-accounts-pane">
@@ -776,10 +813,15 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <div><button type="submit" class="primary" disabled>Save</button></div>
   </form>
 </section>`;
-  const settings = `${personalChat}${credentials}${agentAccounts}<section class="pane">
+  const notifications = `<section class="pane">
+  <div class="pane-header"><h2>Notifications</h2></div>
+  <div class="form-row" style="align-items: center; flex-wrap: wrap;"><span class="row-detail" style="flex: 1 1 14rem;">Get told on this device when an agent needs an answer or finishes.</span><span id="notifications-host"></span></div>
+</section>`;
+  const settings = `${notifications}${personalChat}${credentials}${agentAccounts}<section class="pane">
   <div class="pane-header"><h2>Workspace defaults</h2></div>
   <form id="workspace-defaults-form" class="form-stack">
-    <p id="workspace-defaults-status" class="row-detail" style="margin: 0;">Loading…</p>
+    <p id="workspace-defaults-status" class="row-detail" role="status" style="margin: 0;">Loading…</p>
+    <div id="workspace-defaults-retry-row" hidden><button type="button" id="workspace-defaults-retry">Retry</button></div>
     <label>Default workspace parent
       <input id="workspace-defaults-parent" type="text" placeholder="/absolute/path/to/workspaces" aria-describedby="workspace-defaults-help" />
     </label>
@@ -850,6 +892,68 @@ async function api(path, body) {
   }
   return payload;
 }
+// The Hub's own confirmation and text dialogs, in place of the browser's
+// confirm and prompt boxes. Resolves null when cancelled (Cancel or Escape),
+// else true, or the typed text when an input was asked for. A dangerous
+// action starts with Cancel focused.
+let hubDialogCount = 0;
+function hubDialog(options) {
+  return new Promise(resolve => {
+    const dialog = el("dialog", "credential-dialog hub-confirm");
+    const form = el("form", "form-stack");
+    const id = "hub-dialog-" + (++hubDialogCount);
+    const title = el("h2", null, options.title);
+    title.id = id + "-title";
+    dialog.setAttribute("aria-labelledby", title.id);
+    form.appendChild(title);
+    const body = el("div", "form-stack-body");
+    body.id = id + "-body";
+    for (const text of options.body || []) body.appendChild(el("p", null, text));
+    if (body.childElementCount) { form.appendChild(body); dialog.setAttribute("aria-describedby", body.id); }
+    let input = null;
+    if (options.input) {
+      const label = el("label", null, options.input.label);
+      input = document.createElement("input");
+      input.type = "text";
+      input.value = options.input.value;
+      if (options.input.maxLength) input.maxLength = options.input.maxLength;
+      label.appendChild(input);
+      form.appendChild(label);
+    }
+    const actions = el("div", "folder-dialog-actions");
+    const cancel = el("button", null, "Cancel");
+    cancel.type = "button";
+    const confirm = el("button", options.danger ? "danger" : "primary", options.confirm);
+    confirm.type = "submit";
+    actions.append(cancel, confirm);
+    form.appendChild(actions);
+    let result = null;
+    cancel.onclick = () => dialog.close();
+    form.onsubmit = event => {
+      event.preventDefault();
+      result = input ? input.value : true;
+      dialog.close();
+    };
+    dialog.addEventListener("close", () => { dialog.remove(); resolve(result); });
+    dialog.appendChild(form);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    (input || (options.danger ? cancel : confirm)).focus();
+    if (input) input.select();
+  });
+}
+async function askConfirm(options) { return (await hubDialog(options)) === true; }
+// What stopping a workspace ends: its shells and its agents' work, named only
+// when there are any. Shells are omitted by the Hub when it could not count
+// them, which is not the same as none.
+function stopConsequences(w) {
+  const lines = [];
+  if (!w.shells) lines.push("Any open shells will be terminated.");
+  else if (w.shells.length) lines.push(w.shells.length === 1 ? "Its open shell will be terminated." : "Its " + w.shells.length + " open shells will be terminated.");
+  if (w.awaiting) lines.push("An agent is waiting for your answer; it will be stopped.");
+  else if (w.working) lines.push("Its running agent work will be stopped.");
+  return lines;
+}
 function shellSummary(shells) {
   if (!shells || shells.length === 0) return "no shells";
   const labels = shells.map(s => s.label + (s.attached ? "" : " · detached"));
@@ -872,7 +976,7 @@ function el(tag, className, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
-function row({ title, href, titleClick, path, detail, live, chip, chipWarn, button, buttons }) {
+function row({ title, href, titleClick, path, detail, live, chip, chipWarn, button, buttons, awaiting }) {
   const div = el("div", "row");
   if (live !== undefined) {
     const dot = el("span", "indicator-dot" + (live ? " is-live" : ""));
@@ -895,6 +999,7 @@ function row({ title, href, titleClick, path, detail, live, chip, chipWarn, butt
   main.appendChild(titleRow);
   if (path) main.appendChild(el("div", "row-path", path));
   if (detail) main.appendChild(el("div", "row-detail", detail));
+  if (awaiting) main.appendChild(el("span", "chip is-attention row-awaiting", "Awaiting you"));
   div.appendChild(main);
   const specs = buttons ?? (button ? [button] : []);
   const actions = el("div", "row-actions");
@@ -1111,9 +1216,9 @@ function credentialCard(credential) {
   };
   actions.appendChild(testButton);
   const enabledButton = el("button", null, credential.enabled ? "Disable" : "Enable");
-  enabledButton.onclick = () => {
+  enabledButton.onclick = async () => {
     if (credential.enabled && providerCliCredential(credential)
-      && !confirm("Disabling this provider CLI token may stop running workspaces that still use it and terminate their shells. Continue?")) return;
+      && !(await askConfirm({ title: "Disable this token?", body: ["Disabling this provider CLI token may stop running workspaces that still use it and terminate their shells."], confirm: "Disable", danger: true }))) return;
     return credentialAction(credential.id, credential.enabled ? "disable" : "enable", {}, enabledButton, credential.enabled ? "Disabling…" : "Enabling…", actionError);
   };
   actions.appendChild(enabledButton);
@@ -1122,7 +1227,7 @@ function credentialCard(credential) {
     const assigned = (credential.assignments || []).length > 0;
     const detail = assigned ? " This will also remove all workspace assignments." : "";
     const stopDetail = providerCliCredential(credential) ? " This may stop running workspaces that still use the token and terminate their shells." : "";
-    if (!confirm('Delete credential "' + credential.name + '"?' + detail + stopDetail + " Existing external connections may remain authenticated until they end.")) return;
+    if (!(await askConfirm({ title: 'Delete credential "' + credential.name + '"?', body: [(detail + stopDetail + " Existing external connections may remain authenticated until they end.").trim()], confirm: "Delete", danger: true }))) return;
     await credentialAction(credential.id, "delete", { confirm: true, unassign: assigned }, deleteButton, "Deleting…", actionError);
   };
   actions.appendChild(deleteButton);
@@ -1215,7 +1320,7 @@ async function removeWorkspaceAssignment(entry, workspace, button, actionError) 
     return;
   }
   const role = entry.assignment.role === "authentication" ? "authentication" : "signing";
-  if (!confirm('"' + (workspace.name || workspace.id) + '" is running. Stop it and remove its ' + role + ' credential assignment? Its shells will be terminated.')) return;
+  if (!(await askConfirm({ title: 'Stop "' + (workspace.name || workspace.id) + '" and remove its ' + role + ' credential?', body: ["The workspace is running. Its shells will be terminated."], confirm: "Stop and remove", danger: true }))) return;
   setLocalError(actionError, "");
   await withBusy(button, "…", async () => {
     try {
@@ -1506,9 +1611,11 @@ function workspaceById(id) {
 // directory browser's Start rows. On success the button STAYS busy — the
 // overlay owns the screen until the session page replaces us.
 async function startRegisteredWorkspace(w, button, errorTarget) {
-  if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments) && !confirm(
-    'No credentials are assigned to "' + workspaceLabel(w) + '". Git authentication and commit signing may be unavailable, but the workspace can still start. Continue?'
-  )) return;
+  if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments) && !(await askConfirm({
+    title: 'Start "' + workspaceLabel(w) + '" without credentials?',
+    body: ["No credentials are assigned to it, so Git authentication and commit signing may not work."],
+    confirm: "Start workspace",
+  }))) return;
   const target = errorTarget || actionErrorFor(button);
   setLocalError(target, "");
   if (!(await prepareWorkspaceResume(w, target))) return;
@@ -1531,7 +1638,11 @@ async function startRegisteredWorkspace(w, button, errorTarget) {
 // Rename workspace changes only the mutable display name — safe while the
 // session is running or stopped; the id, URL, and folder are untouched.
 async function renameWorkspace(w, button, refreshView) {
-  const next = prompt('Rename workspace "' + workspaceLabel(w) + '"', workspaceLabel(w));
+  const next = await hubDialog({
+    title: 'Rename workspace "' + workspaceLabel(w) + '"',
+    input: { label: "Workspace name", value: workspaceLabel(w), maxLength: 64 },
+    confirm: "Rename",
+  });
   if (next === null) return;
   const errorTarget = actionErrorFor(button);
   setLocalError(errorTarget, "");
@@ -1626,7 +1737,7 @@ async function requestFolderMutation(endpoint, request) {
     if (!error.payload?.needsStop) throw error;
     const workspaceIds = error.payload.workspaceIds || [];
     const names = workspaceIds.length ? workspaceIds.map(id => '"' + id + '"').join(", ") : "the affected workspaces";
-    if (!confirm("Stop " + names + " and continue? Their running sessions and shells will be terminated.")) {
+    if (!(await askConfirm({ title: "Stop " + names + " and continue?", body: ["Their shells and agent work will be terminated."], confirm: "Stop and continue", danger: true }))) {
       return null;
     }
     return api(endpoint, { ...request, stop: true });
@@ -1650,7 +1761,7 @@ function openRenameFolder(folder, name, button) {
   input.select();
 }
 async function removeFolder(folder, name, button) {
-  if (!confirm('Remove empty folder "' + name + '"? Only empty folders can be removed. This cannot be undone.')) return;
+  if (!(await askConfirm({ title: 'Remove empty folder "' + name + '"?', body: ["Only empty folders can be removed. This cannot be undone."], confirm: "Remove folder", danger: true }))) return;
   const errorTarget = actionErrorFor(button);
   setLocalError(errorTarget, "");
   await withBusy(button, "Removing…", async () => {
@@ -1809,6 +1920,9 @@ async function refresh(force) {
     state = await readHubState();
   } catch { return; }
   if (!state) return;
+  // A dialog may have opened while the request was out; a repaint would pull
+  // the row out from under it.
+  if (!force && (uiBusy > 0 || document.querySelector("dialog[open]"))) return;
 
   // Capture at render time, not before the request: the user may have moved
   // focus while it was in flight. Rebuilt rows are matched by owner + action.
@@ -1835,17 +1949,20 @@ async function refresh(force) {
       path: w.path,
       detail: workspaceCredentialSummary(w) + " · " + shellSummary(w.shells),
       live: true,
+      awaiting: w.awaiting,
       buttons: [
         {
-          label: "Rename workspace",
-          ariaLabel: "Rename workspace " + workspaceLabel(w),
-          onClick: button => renameWorkspace(w, button, () => refresh(true)),
+          label: "Open",
+          ariaLabel: "Open " + workspaceLabel(w),
+          className: "primary",
+          onClick: () => openSession(w.id),
         },
         {
           label: "Stop",
+          ariaLabel: "Stop " + workspaceLabel(w),
           className: "danger",
           onClick: async button => {
-            if (!confirm('Stop session "' + workspaceLabel(w) + '"? Its shells will be terminated.')) return;
+            if (!(await askConfirm({ title: 'Stop workspace "' + workspaceLabel(w) + '"?', body: stopConsequences(w), confirm: "Stop workspace", danger: true }))) return;
             const errorTarget = actionErrorFor(button);
             setLocalError(errorTarget, "");
             await withBusy(button, "Stopping…", async () => {
@@ -1854,9 +1971,15 @@ async function refresh(force) {
             });
           },
         },
+        {
+          label: "Rename workspace",
+          ariaLabel: "Rename workspace " + workspaceLabel(w),
+          className: "quiet",
+          onClick: button => renameWorkspace(w, button, () => refresh(true)),
+        },
       ],
     })),
-    "No sessions running — start a workspace below.",
+    "No workspaces running — start one below.",
   );
 
   const stopped = state.workspaces.filter(w => !w.running);
@@ -1870,18 +1993,19 @@ async function refresh(force) {
         {
           label: "Start",
           ariaLabel: "Start " + workspaceLabel(w),
+          className: "primary",
           onClick: button => startRegisteredWorkspace(w, button),
         },
         {
           label: "Rename workspace",
           ariaLabel: "Rename workspace " + workspaceLabel(w),
+          className: "quiet",
           onClick: button => renameWorkspace(w, button, () => refresh(true)),
         },
         {
           // Remove from Hub unregisters only; the folder stays on disk.
           label: "Remove from Hub",
           ariaLabel: "Remove " + workspaceLabel(w) + " from Hub",
-          className: "danger",
           onClick: async button => {
             const errorTarget = actionErrorFor(button);
             setLocalError(errorTarget, "");
@@ -1921,24 +2045,10 @@ async function refresh(force) {
           },
         };
         const actions = node.querySelector(".row-actions");
-        // Bug 2: a running workspace (main checkout or worktree child) must
-        // offer Open — the same openSession() path the folder browser's
-        // running rows use (around L1558) — not just an implicit
-        // title-link click. dashboard-groups.ts also stopped destroying the
-        // main row's own title link (which carried this same navigation),
-        // but the explicit button is what the spec (hub-dashboard spec:
-        // 'a running workspace SHALL offer Open') and the folder browser's
-        // own precedent both call for, and it is unambiguous for touch and
-        // keyboard users.
-        if (w.running) {
-          const open = el("button", null, "Open");
-          open.setAttribute("aria-label", "Open " + workspaceLabel(w));
-          open.onclick = () => openSession(w.id);
-          actions.prepend(open);
-        }
         if (!w.parentId && w.branch) node.querySelector(".row-title").append(el("span", "chip", w.branch));
         const action = (label, view) => {
           const button = el("button", null, label);
+          if (view === "delete") button.className = "danger";
           button.onclick = () => openWorktreeDialog({ ...target, view, id: w.id }, button);
           actions.append(button); return button;
         };
@@ -1952,7 +2062,7 @@ async function refresh(force) {
         // button of its own. It is offered one: the forget route stops the
         // workspace before unregistering it, as its dialog says.
         if (!forget && w.availability) {
-          forget = el("button", "danger", "Remove from Uatu");
+          forget = el("button", null, "Remove from Uatu");
           actions.append(forget);
         }
         // Capability is Hub-wide, not proof that this row is a repository.
@@ -2019,7 +2129,8 @@ async function refresh(force) {
           if (allowed.delete) action("Delete worktree", "delete");
         } else if (w.createWorktree === true) {
           const fork = el("button"); fork.setAttribute("aria-label", "Add worktree to " + workspaceLabel(w)); fork.setAttribute("aria-haspopup", "menu");
-          fork.innerHTML = worktreeForkIcon;
+          fork.innerHTML = worktreeForkIcon + "<span>Add worktree</span>";
+          fork.className = "add-worktree";
           fork.onclick = () => openWorktreeFork(target, fork); actions.append(fork);
         }
       });
@@ -2077,7 +2188,7 @@ async function loadDevices() {
           },
         },
   }));
-  renderInto(document.getElementById("devices"), rows, "No active sessions.");
+  renderInto(document.getElementById("devices"), rows, "No signed-in devices.");
 }
 function initClonePage() {
 initSharedUidAdvisory();
@@ -2258,6 +2369,9 @@ addWorkspaceDialog.addEventListener("cancel", event => {
 // step so locked credentials go through the masked unlock flow). Returns the
 // onboarding result, or null when the user declined or an error was shown;
 // the form is preserved for correction on failure.
+function gitInitQuestion(folder) {
+  return { title: "Initialize a Git repository?", body: ['"' + folder + '" is not a Git repository. Uatu can run git init there and add it.'], confirm: "Initialize and add" };
+}
 async function submitAddWorkspace(start) {
   if (!pendingAddWorkspace) return null;
   const folder = pendingAddWorkspace.folder;
@@ -2271,14 +2385,14 @@ async function submitAddWorkspace(start) {
   };
   if (start) request.start = true;
   if (!pendingAddWorkspace.git) {
-    if (!confirm('"' + folder + '" is not a git repository. Initialize one with git init and add it?')) return null;
+    if (!(await askConfirm(gitInitQuestion(folder)))) return null;
     request.init = true;
   }
   try {
     return await api("/api/hub/workspaces/configure", request);
   } catch (error) {
     if (error.payload && error.payload.needsInit) {
-      if (!confirm('"' + folder + '" is not a git repository. Initialize one with git init and add it?')) return null;
+      if (!(await askConfirm(gitInitQuestion(folder)))) return null;
       try { return await api("/api/hub/workspaces/configure", { ...request, init: true }); }
       catch (inner) { setLocalError(addWorkspaceError, inner.message); return null; }
     }
@@ -2364,8 +2478,8 @@ function setCreateWorkspaceBusy(busy) {
 }
 document.getElementById("create-workspace-open").onclick = () => {
   createWorkspaceParent.textContent = "In " + (browsePath || "the default workspace folder");
-  createWorkspaceFolder.value = "";
-  createWorkspaceName.value = "";
+  createWorkspaceFolder.value = document.getElementById("new-folder-name").value;
+  createWorkspaceName.value = createWorkspaceFolder.value;
   createNameLinked = true;
   setLocalError(createWorkspaceError, "");
   updateOnboardingCredentialSelects();
@@ -2512,7 +2626,7 @@ function setClonePhase(phase, label) {
   const labels = {
     cloning: "Cloning…",
     registering: "Registering workspace…",
-    starting: "Starting session…",
+    starting: "Starting workspace…",
   };
   clonePhase.textContent = label || labels[phase] || phase || "Working…";
 }
@@ -2586,12 +2700,12 @@ async function finishClone(result) {
     "clone-failed": "Clone failed.",
     "register-failed": "Workspace registration failed.",
     "start-failed": result.workspaceId
-      ? "Workspace added stopped, but the requested session start failed. Start it from its folder row or the dashboard."
-      : "Clone completed, but the session could not start.",
+      ? "Workspace added stopped, but it could not be started. Start it from its folder row or the dashboard."
+      : "Clone completed, but the workspace could not be started.",
     "cleanup-failed": "Clone cleanup failed; review the output and workspace state.",
     succeeded: result.running === false
       ? "Workspace added. Start it from its folder row or the dashboard."
-      : "Clone complete. Opening session…",
+      : "Clone complete. Opening workspace…",
   };
   const error = result.error || result.message;
   setClonePhase(status, labels[status] || error || "Clone ended.");
@@ -2801,15 +2915,22 @@ function describeWorkspaceDefaults(state) {
   if (state.configuredAvailable) return "Configured default: " + state.configured;
   return "Configured default " + state.configured + " is currently unavailable; onboarding falls back to " + state.effective + ".";
 }
+function setWorkspaceDefaultsAvailable(available) {
+  for (const control of document.querySelectorAll("#workspace-defaults-parent, #workspace-defaults-form button:not(#workspace-defaults-retry)")) control.disabled = !available;
+  const retry = document.getElementById("workspace-defaults-retry-row");
+  if (retry) retry.hidden = available;
+}
 async function loadWorkspaceDefaults() {
   const status = document.getElementById("workspace-defaults-status");
   try {
     const response = await fetch("/api/hub/settings/workspace-defaults");
     if (!response.ok) {
-      status.textContent = "Workspace defaults are unavailable.";
+      setWorkspaceDefaultsAvailable(false);
+      status.textContent = "Workspace defaults are unavailable, so they cannot be changed right now.";
       return;
     }
     const state = await response.json();
+    setWorkspaceDefaultsAvailable(true);
     status.textContent = describeWorkspaceDefaults(state);
     const input = document.getElementById("workspace-defaults-parent");
     if (!input.value.trim() || input.dataset.autofilled === "true") {
@@ -2817,7 +2938,8 @@ async function loadWorkspaceDefaults() {
       input.dataset.autofilled = "true";
     }
   } catch {
-    status.textContent = "Workspace defaults could not be loaded.";
+    setWorkspaceDefaultsAvailable(false);
+    status.textContent = "Workspace defaults could not be loaded, so they cannot be changed right now.";
   }
 }
 function initWorkspaceDefaults() {
@@ -2850,13 +2972,15 @@ function initWorkspaceDefaults() {
       } catch (error) { setLocalError(errorTarget, error.message); }
     });
   };
+  const retry = document.getElementById("workspace-defaults-retry");
+  if (retry) retry.onclick = () => loadWorkspaceDefaults();
   loadWorkspaceDefaults();
 }
 function initSettingsPage() {
   initSharedUidAdvisory();
   createPersonalChatPreferencesPane(document, window).start();
   initWorkspaceDefaults();
-  const agentAccountsPane = createAgentAccountsPane();
+  const agentAccountsPane = createAgentAccountsPane(askConfirm);
   agentAccountsPane.start();
   for (const reveal of document.querySelectorAll("[data-reveal-secret]")) {
     const field = document.getElementById(reveal.dataset.revealSecret);
@@ -2916,7 +3040,10 @@ if (pageMode === "dashboard") {
   });
   loadDashboardCredentials().catch(() => {});
   refresh();
-  window.addEventListener("uatu:worktrees-changed", () => refresh(true));
+  window.addEventListener("uatu:worktrees-changed", event => {
+    if (event.detail?.createdId) renderDashboardGroups.reveal(event.detail.createdId);
+    refresh(true);
+  });
   setInterval(refresh, 5000);
 } else if (pageMode === "settings") {
   initSettingsPage();
@@ -2948,7 +3075,7 @@ export function stoppedSessionPage(
   const name = displayName || workspaceId;
   const label = escapeHtml(name);
   const detail = registered
-    ? `The session for <strong>${label}</strong> is not running.`
+    ? `<strong>${label}</strong> is stopped.`
     : `No workspace <strong>${escapeHtml(workspaceId)}</strong> is registered on this hub.`;
   const jsonInScript = (value: unknown) => JSON.stringify(value).replaceAll("<", "\\u003c");
   const recordReturn = registered && returnContext
@@ -2992,10 +3119,10 @@ export function stoppedSessionPage(
   </script>${recordReturn}`
     : `<p class="empty"><a href="/">Back to the dashboard</a></p>`;
   return page(
-    "UatuCode Hub — session unavailable",
+    registered ? "UatuCode Hub — workspace not running" : "UatuCode Hub — workspace not found",
     `${brandHeader()}
 <section class="pane">
-  <div class="pane-header"><h2>Session unavailable</h2></div>
+  <div class="pane-header"><h2>${registered ? "Workspace not running" : "Workspace not found"}</h2></div>
   <p class="empty" style="font-size: 0.85rem;">${detail}</p>
   ${actions}
 </section>`,

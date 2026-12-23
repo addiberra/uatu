@@ -414,8 +414,8 @@ export function createHubFetchHandler(deps: HubDeps) {
     // Every HTML failure renders through here. Passing the target at four
     // separate call sites is how it came to be dropped at all four; one
     // helper means a branch added later cannot quietly lose it again.
-    const errorPage = (error: string, status: number): Response =>
-      htmlResponse(loginPage({ error, next: formTarget(returnTarget) }), status);
+    const errorPage = (error: string, status: number, name?: string): Response =>
+      htmlResponse(loginPage({ error, next: formTarget(returnTarget), name }), status);
     // JSON logins are the native-client path (no page to render, no
     // Origin header sent) — their failures answer as JSON so a client can
     // distinguish "wrong password" from transport trouble.
@@ -473,7 +473,7 @@ export function createHubFetchHandler(deps: HubDeps) {
       // Deliberately identical for wrong password and unknown user.
       return isJson
         ? json(401, { error: "invalid credentials" }, NO_STORE_HEADERS)
-        : errorPage("invalid credentials", 401);
+        : errorPage("invalid credentials", 401, name);
     }
     limiter.reset(ip);
 
@@ -592,6 +592,9 @@ export function createHubFetchHandler(deps: HubDeps) {
           path: entry.path,
           backend: entry.backend,
           running: running !== undefined,
+          // Present only when true: what the activity topic says about the
+          // running workspace's agent, for the dashboard's rows.
+          ...(running !== undefined ? deps.liveBroker?.agentState(entry.id) : undefined),
           credentialRestartRequired: sessions.credentialRestartRequired(entry.id),
           // A linked worktree's OWN assignment rows — normally none. Its
           // effective credentials are its parent's, inherited live through
