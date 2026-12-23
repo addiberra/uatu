@@ -758,10 +758,35 @@ html.uatu-desktop-host
 
 .hub-toggle-label {
   flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.hub-toggle-name,
+.hub-toggle-branch {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A long branch gives way before the workspace name does. */
+.hub-toggle-name {
+  flex: 0 1 auto;
+  max-width: 70%;
+}
+
+.hub-toggle-name:only-child {
+  max-width: 100%;
+}
+
+.hub-toggle-branch {
+  flex: 1 1 0;
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
 /* The live dot (the base .indicator-dot rules only color the dot inside
@@ -805,8 +830,9 @@ html.uatu-desktop-host
   border: 1px solid var(--notice-warn-border);
   border-radius: 999px;
   background: var(--notice-warn-bg);
-  color: var(--attention);
-  font-size: 0.68rem;
+  /* The attention amber is under 4.5:1 on its light fill. */
+  color: light-dark(#7d4e00, var(--attention));
+  font-size: 0.6875rem;
   font-weight: 700;
 }
 
@@ -1376,7 +1402,7 @@ html[data-ui-mode="touch"] .switcher-row-more {
 
 /* Colour on line 2 marks the one fact to act on. */
 .switcher-part.is-awaiting {
-  color: var(--attention);
+  color: light-dark(#7d4e00, var(--attention));
   font-weight: 600;
 }
 
@@ -1516,7 +1542,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.15rem;
+  gap: 0;
   min-width: 0;
   padding: 0 0.4rem;
   border: 0;
@@ -1534,7 +1560,22 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   color: var(--text-subtle);
 }
 
+.touch-switcher-branch {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-subtle);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.touch-switcher-branch[hidden] {
+  display: none;
+}
+
 .touch-switcher-name {
+  line-height: 1.2;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1550,7 +1591,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   margin: 0;
 }
 
-.touch-switcher[data-stopped] :is(.touch-switcher-top, .touch-switcher-name) {
+.touch-switcher[data-stopped] :is(.touch-switcher-top, .touch-switcher-name, .touch-switcher-branch) {
   opacity: 0.55;
 }
 
@@ -1705,6 +1746,22 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
    and the state title is the thing a mouse user comes here for. */
 .connection-state[aria-disabled="true"] {
   cursor: default;
+}
+
+/* A 24px hit area around the small status line, drawn over the header so it
+   grows no layout; touch pointers get 44px below. */
+.connection-state::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  top: 50%;
+  height: 24px;
+  transform: translateY(-50%);
+}
+
+html[data-ui-mode="touch"] .connection-state::after {
+  height: 44px;
 }
 
 .connection-state:focus-visible {
@@ -10100,6 +10157,10 @@ html[data-ui-mode="touch"] .sidebar-mode-row {
 }
 html[data-ui-mode="touch"] .sidebar-mode-row:not([data-open]) { display: none; }
 html[data-ui-mode="touch"] .follow-switch { min-height: 44px; }
+html[data-ui-mode="touch"] .sidebar-header-actions .icon-button { min-width: 44px; min-height: 44px; }
+html[data-ui-mode="touch"] .sidebar-tools-row { padding: 0.4rem 0 0; }
+html[data-ui-mode="touch"] .sidebar-search-button { min-height: 44px; justify-content: center; }
+html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { flex: 0 1 auto; }
 /* Under the brand: the pane stack. The workspace switcher is the tab bar's
    button on touch. */
 html[data-ui-mode="touch"] .sidebar-hub-row { display: none; }

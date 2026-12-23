@@ -195,7 +195,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // two), this repository's group first.
     await openSwitcherFromFiles(page);
     const touchMode = (await page.locator("html").getAttribute("data-ui-mode")) === "touch";
-    if (touchMode) await expect(page.locator("#switcher-button .touch-switcher-name")).toHaveText("feature/dialog");
+    if (touchMode) await expect(page.locator("#switcher-button .touch-switcher-branch")).toHaveText("feature/dialog");
     else await expect(page.locator("#hub-current .hub-toggle-branch")).toHaveText("feature/dialog");
     await expect(page.locator("#switcher-status")).toContainText(parentId);
     await expect(page.locator("#switcher-status")).toContainText("feature/dialog");

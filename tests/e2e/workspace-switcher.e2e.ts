@@ -81,6 +81,50 @@ test.describe("desktop", () => {
     await captureScreenshot(page, testInfo, "switcher-desktop-open");
   });
 
+  test("the chip and the touch button name the workspace first, then its branch; a long name is cut", async ({ hub, hubContext }) => {
+    const page = await hubContext.newPage();
+    await openAtlas(hub, page);
+    const long = "atlas-documentation-for-the-payments-platform-team";
+    await page.route(url => url.pathname === "/api/hub/state", async route => {
+      const answer = await route.fetch();
+      const state = await answer.json() as { workspaces: { id: string; displayName?: string }[] };
+      for (const workspace of state.workspaces) if (workspace.id === "atlas") workspace.displayName = long;
+      await route.fulfill({ response: answer, json: state });
+    });
+    await page.reload();
+    const chip = page.locator("#hub-toggle");
+    await expect(chip.locator(".hub-toggle-name")).toHaveText(long);
+    await expect(chip.locator(".hub-toggle-branch")).toHaveText("main");
+    await expect(chip).toHaveAttribute("title", `Switch. Working in ${long}, main.`);
+    // The name is cut, and the branch stays on the chip beside it.
+    const boxes = await chip.evaluate(element => {
+      const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+      const name = element.querySelector<HTMLElement>(".hub-toggle-name")!;
+      return { chip: element.getBoundingClientRect().right, branch: box(".hub-toggle-branch").right, branchWidth: box(".hub-toggle-branch").width, cut: name.scrollWidth > name.clientWidth };
+    });
+    expect(boxes.cut).toBe(true);
+    expect(boxes.branchWidth).toBeGreaterThan(20);
+    expect(boxes.branch).toBeLessThanOrEqual(boxes.chip);
+  });
+
+  test("searching preselects the first match, visibly and accessibly, and Enter opens it", async ({ hub, hubContext }) => {
+    const page = await hubContext.newPage();
+    await openAtlas(hub, page);
+    await openSwitcher(page);
+    // Nothing is preselected before the user searches.
+    await expect(search(page)).not.toHaveAttribute("aria-activedescendant");
+    await search(page).fill("beacon");
+    const first = checkoutRows(page).first();
+    await expect(first).toHaveAttribute("aria-selected", "true");
+    await expect(first).toHaveClass(/is-active/);
+    await expect(search(page)).toHaveAttribute("aria-activedescendant", (await first.getAttribute("id"))!);
+    await search(page).fill("");
+    await expect(search(page)).not.toHaveAttribute("aria-activedescendant");
+    await search(page).fill("beacon");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`${hub.origin}/s/beacon/`);
+  });
+
   test("a branch that shares its repository's name still follows it on the card and the chip", async ({ hub, hubContext }) => {
     const page = await hubContext.newPage();
     await openAtlas(hub, page);
@@ -1025,7 +1069,8 @@ test.describe("touch", () => {
     try {
       await page.reload();
       const button = page.locator("#switcher-button");
-      await expect(button.locator(".touch-switcher-name")).toHaveText("Detached HEAD");
+      await expect(button.locator(".touch-switcher-name")).toHaveText("atlas");
+      await expect(button.locator(".touch-switcher-branch")).toHaveText("Detached HEAD");
       await expect(button).toHaveAccessibleName("Switch. Working in atlas, Detached HEAD.");
     } finally {
       git("checkout", "--quiet", "main");

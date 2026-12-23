@@ -311,7 +311,6 @@ export function initHubNav(): void {
     return {
       repository,
       name: branch ?? (current ? checkoutName(current) : currentId),
-      branchLike: branch !== null,
       running: listedRunning,
       // From the folded list: the stream's word that the child is gone
       // dims the dot before the list confirms the stop.
