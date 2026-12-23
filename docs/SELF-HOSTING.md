@@ -628,9 +628,9 @@ tail -f /tmp/uatu-hub.log
 
 ## Day-2 notes
 
-- **Dashboard**: running sessions show live shell detail (count,
-  attached/detached, foreground process) — an agent chewing away in a
-  session is visible at a glance. Jump-in URLs and bookmarks are stable per
+- **Dashboard**: running workspaces show their terminals (how many are open or
+  running in the background, and what runs in each) and whether an agent is
+  **Working**. Jump-in URLs and bookmarks are stable per
   workspace.
 - **Losing connectivity is fine**: closing the iPad's lid, a train tunnel, a
   hub-reachability blip — terminal sessions detach and reattach with their
@@ -639,9 +639,9 @@ tail -f /tmp/uatu-hub.log
   must explicitly attach or take it over; saved last-active state never causes
   an automatic cross-client attachment.
 - **Stopping a session** from the dashboard terminates its shells — the
-  dashboard asks for confirmation naming the workspace, and says when shells
+  dashboard asks for confirmation naming the workspace, and says when terminals
   or running agents will be ended. A row says **Awaiting you** while its agent
-  waits for your answer.
+  waits for your answer; select it to open that conversation.
 - **Login lockout**: five failed attempts per minute per address; wait a
   minute. Revoke a single device from the dashboard's Devices pane; rotate
   everyone's sessions by deleting `sessions.json` in the state dir.

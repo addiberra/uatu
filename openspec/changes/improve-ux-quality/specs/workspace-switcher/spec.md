@@ -79,7 +79,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 #### Scenario: States on line 2
 - **WHEN** other checkouts await the user, work, finished, are stopped, are missing, or conflict
 - **THEN** line 2's state reads `Awaiting you` (amber), `Working` (with a spinner in place of the status dot), `Finished`, `Stopped` (with a hollow dot), `Missing checkout` / `Missing folder`, or `Identity conflict`, and an idle running checkout carries no state word
-- **AND** a missing or conflicting checkout cannot be opened; its More actions offer Retry refresh and Remove from Uatu
+- **AND** a missing or conflicting checkout cannot be opened; its More actions offer Retry refresh and Remove from UatuCode
 
 #### Scenario: Going to another checkout
 - **WHEN** the user taps a running checkout's row

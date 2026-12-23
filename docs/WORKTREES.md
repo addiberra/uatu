@@ -40,10 +40,10 @@ It is the same view from the switcher and the dashboard.
 Checkouts Uatu has already registered are managed where you already see
 them. A switcher Checkouts row goes to (or starts) its checkout, and its
 **More actions** button (⋯) offers what that checkout allows: **Delete
-worktree**, **Remove from Uatu** and, for a missing or replaced path, **Retry
-refresh**. The Hub dashboard's rows offer Open, Start, the same Delete worktree
-and Remove from Uatu, and the same retry inline. Both open the same
-confirmations. The switcher has no row for the checkout you are working in, so
+worktree**, **Remove from UatuCode** and, for a missing or replaced path, **Retry
+refresh**. The Hub dashboard's rows offer Open, Stop or Start, and the same
+retry inline; Delete worktree, Remove from UatuCode and Rename workspace are
+under **More**. Both open the same confirmations. The switcher has no row for the checkout you are working in, so
 it is never deleted from inside itself.
 
 ### Branch choices
@@ -141,10 +141,10 @@ A removed or replaced registered path stays visible as unavailable in the switch
 and the dashboard, with a **Retry refresh** that re-reads it (in the switcher
 row's More actions, inline on the dashboard). Uatu refuses to start
 it rather than recreate the directory, silently forget it, or move your
-conversation to another checkout. Resolve the path, or use **Remove from Uatu**
+conversation to another checkout. Resolve the path, or use **Remove from UatuCode**
 on the stopped registration, when you no longer need it.
 
-## Delete versus remove from Uatu
+## Delete versus remove from UatuCode
 
 **Delete worktree** is a secondary action for a verified Uatu-created linked
 checkout. The confirmation identifies the parent and branch. **Stop and delete**
@@ -188,7 +188,7 @@ finished after ten minutes it is stopped, some files may already be gone, and
 the checkout stays registered so you can refresh and review the deletion
 again.
 
-**Remove from Uatu** forgets a workspace's registration and associated Hub
+**Remove from UatuCode** forgets a workspace's registration and associated Hub
 personal state, stopping its Uatu sessions first if it is running as part of
 the same confirmed action. It keeps the checkout, files, branch and creation
 provenance. This is also how to forget an external checkout.
