@@ -294,7 +294,13 @@ Subagent worker rows SHALL report truthful latest execution model and effort, cu
 - **AND** launcher aliases/repeated child occurrences do not add another cost to receipts
 - **AND** a provider without an authoritative aggregate remains not reported even when message prices are available, while explicit reported zero remains zero
 
-Where an agent declares that it can run work in the background, Chat SHALL present live background tasks as a state of the conversation distinct from working and idle: the composer status SHALL name how many tasks run, a list SHALL name each task with its description and progress where reported, each confirmed running and controllable task SHALL offer a stop action, and a settled task SHALL appear in the timeline as a row with its outcome and summary. The state SHALL be populated when an existing conversation with live background work is opened, and SHALL clear when the agent authoritatively reports no live tasks. An agent that does not declare the capability SHALL show none of it.
+#### Scenario: An agent can run work in the background
+- **WHEN** an agent declares that it can run work in the background and tasks are live
+- **THEN** Chat SHALL present them as a state of the conversation distinct from working and idle, and the composer status SHALL name how many tasks run
+- **AND** a list SHALL name each task with its description and progress where reported, and each confirmed running and controllable task SHALL offer a stop action
+- **AND** a settled task SHALL appear in the timeline as a row with its outcome and summary
+- **AND** the state SHALL be populated when an existing conversation with live background work is opened, and SHALL clear when the agent authoritatively reports no live tasks
+- **AND** an agent that does not declare the capability SHALL show none of it
 
 Background tasks SHALL remain visible while the parent also has a foreground turn, subject to the compact touch visibility rules in "Background inspection and controls remain accessible and workspace-confined". When only background work remains, the parent composer SHALL remain usable without requiring those workers to finish. If recovery cannot establish current task state, Chat SHALL distinguish last-known state from current evidence, show that status is unavailable, and withhold controls whose target cannot be verified. Missing or failed reads alone MUST NOT be reported as successful completion or cancellation. A later successful reconciliation SHALL clear the uncertainty.
 
