@@ -1,0 +1,35 @@
+## MODIFIED Requirements
+
+### Requirement: A split control turns the second pane off and on
+On a roomy viewport the tab bar SHALL hold one split control after the four tabs: a pressed toggle with an accessible name and a touch target of at least 44 by 44 CSS px that turns the Preview pane off and on. The split SHALL be on by default side by side and off by default stacked, and the choice SHALL persist per device, separately for each arrangement. With the split off, the active surface SHALL fill the usable area. The control SHALL NOT render on a viewport that is not roomy.
+
+#### Scenario: A full-width terminal
+- **WHEN** Terminal and Preview are showing on a 951 by 669 viewport and the user turns the split off
+- **THEN** Terminal fills the usable area and gains columns
+- **AND** the same session and output are shown
+
+#### Scenario: The choice survives a reload
+- **WHEN** the user turns the split off and reloads on the same device
+- **THEN** the app boots with the split off
+
+#### Scenario: The choice survives a fold
+- **WHEN** the user turns the split off, folds the device, and unfolds it
+- **THEN** the split is still off
+
+#### Scenario: Portrait starts with one surface
+- **WHEN** touch mode first runs on a 669 by 951 viewport with no stored choice
+- **THEN** the active surface is shown alone and the split control is not pressed
+- **AND** pressing it shows Preview in the top pane
+
+#### Scenario: Rotation keeps each arrangement's choice
+- **WHEN** the user has the split on side by side and off stacked, and rotates the device back and forth
+- **THEN** landscape shows two panes and portrait shows one each time
+
+#### Scenario: No control on a phone
+- **WHEN** the tab bar renders on a viewport that is not roomy
+- **THEN** it holds the four tabs and no split control
+
+#### Scenario: The control on the Preview tab
+- **WHEN** Preview is the active tab on a roomy viewport, where the choice changes nothing on screen
+- **THEN** the control's label reads `Split on` or `Split off`, and its accessible name says that it shows or hides Preview beside the other tabs
+- **AND** on the other tabs the label reads `Split`

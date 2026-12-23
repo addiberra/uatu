@@ -40,7 +40,7 @@ The desktop panel header SHALL provide minimize, fullscreen, and Close controls.
 
 #### Scenario: The toggle restores a minimized panel
 - **WHEN** the panel is minimized in desktop mode and the user presses Ctrl+` or activates a Terminal toggle
-- **THEN** the panel returns to its normal size with focus in the active pane, instead of being hidden
+- **THEN** the panel returns to its normal size, or fills the work area when the window has no room for both, with focus in the active pane, instead of being hidden
 
 #### Scenario: Header controls are easy to hit
 - **WHEN** the panel header renders
@@ -105,3 +105,142 @@ In touch mode the panel header SHALL hide the split, dock-toggle, minimize and f
 #### Scenario: Geometry state survives touch mode
 - **WHEN** a session whose panel is right-docked and split is viewed in touch mode and later in desktop mode
 - **THEN** the desktop view renders the panel right-docked with its split panes intact
+
+### Requirement: Terminal panel is resizable and persistent
+
+The panel SHALL remain resizable within the limits the visible work sets, with its display modes, and responsive fallback. Dock, dimensions, display mode, visibility, split geometry, and pane arrangement SHALL be client state, namespaced by workspace/base path in browser storage or owned by the native client where applicable. These values MUST NOT become personal Hub workspace state or apply to another client. Legacy terminal persistence keys SHALL not be migrated when this model is enabled.
+
+#### Scenario: Drag resizes only the current client
+- **WHEN** a user resizes a terminal panel on one client
+- **THEN** its xterm grids refit and the client stores the new local dimension
+- **AND** another client's terminal geometry is unchanged
+
+#### Scenario: Dock dimensions remain independent locally
+- **WHEN** a client stores bottom height and right width values
+- **THEN** switching docks restores the corresponding local dimension
+
+#### Scenario: Narrow viewport adapts without overwriting preference
+- **WHEN** a locally right-docked terminal enters a narrow viewport
+- **THEN** it falls back to bottom presentation
+- **AND** the local right-dock preference remains available when the viewport widens
+
+#### Scenario: Legacy terminal keys are ignored
+- **WHEN** only legacy terminal persistence and reattach-hint keys exist
+- **THEN** the new terminal model starts from current defaults and inventory
+
+#### Scenario: The terminal leaves the work its room
+- **WHEN** the user drags the bottom terminal's divider, moves it by key, or restores a taller stored height, and the window has room for both
+- **THEN** the terminal stops where an open Chat still shows its whole composer and Preview still has a readable strip
+- **AND** a smaller window, or a composer that grows, shrinks the terminal the same way, and the stored size stays the one the user chose
+
+#### Scenario: No room for the terminal beside the work
+- **WHEN** a desktop window is too short for the bottom terminal and the work together
+- **THEN** one of them is shown whole: the terminal filling the work area, or the work above the terminal's header row
+- **AND** the terminal's own controls and the ways into Preview and Chat change which one, and the stored display mode stays as it was, so a taller window shows both again
+
+### Requirement: Terminal entry point lives in the sidebar
+The control that toggles the terminal panel's visibility SHALL be located in the sidebar's mode-control region, adjacent to (and orthogonal with) the Author/Review mode controls. The control SHALL give the toggle shortcut in its tooltip and, where there is room, as a badge. The terminal SHALL NOT be presented as a third mutually-exclusive mode alongside Author and Review.
+
+#### Scenario: Sidebar toggle reveals the terminal
+- **WHEN** the user clicks the "Terminal" control in the sidebar with the panel hidden
+- **THEN** the panel becomes visible
+- **AND** the Author/Review mode selection is unchanged
+
+#### Scenario: Mode switches preserve terminal visibility
+- **WHEN** the panel is visible
+- **AND** the user toggles between Author and Review modes
+- **THEN** the panel remains visible across the switch
+- **AND** all attached PTYs remain alive
+
+#### Scenario: No terminal entry point in the preview toolbar
+- **WHEN** the UI renders with the embedded-terminal feature enabled
+- **THEN** there is no terminal toggle button rendered inside the preview toolbar
+
+#### Scenario: The shortcut is written as the platform writes it
+- **WHEN** the Terminal control renders on Linux or Windows, or on macOS
+- **THEN** its shortcut reads ``Ctrl+` `` or ``⌃` `` in the badge and in the tooltips of the sidebar and rail controls
+- **AND** the badge hides before the control's label is cut
+
+### Requirement: Touch devices get a terminal keybar
+
+Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-C/D/Z, arrows, Page Up/Down, Home, End, Paste, sticky Ctrl, and terminal switching. Keys SHALL use the focused PTY's typed-input path. Keybar actions MUST preserve terminal focus except the switcher, which takes focus while open and returns it on dismissal. The row SHALL NOT appear on fine-pointer devices, SHALL sit above a home-indicator inset, and SHALL disable switching with other non-selection keys during Select.
+
+#### Scenario: Sticky Ctrl exposes and consumes its single-shot latch
+- **WHEN** Ctrl is tapped on the keybar
+- **THEN** its armed state is visually indicated and MUST be exposed through `aria-pressed`
+- **AND** the next printable character is composed to its control character before PTY delivery and releases the latch; tapping Ctrl again while armed cancels it
+
+#### Scenario: Terminal switching has an accessible name and state
+- **WHEN** the coarse-pointer keybar is shown
+- **THEN** its switch action MUST name the terminal switcher accessibly and expose sheet state with `aria-expanded`
+- **AND** activation toggles that sheet rather than opening another
+
+#### Scenario: Every Paste activation retains gesture, cardinality, and paste semantics
+- **WHEN** the coarse-pointer keybar provides Paste or a user activates it
+- **THEN** Paste MUST remain keyboard-operable and request the clipboard from release-time or equivalent semantic button activation carrying transient user activation
+- **AND** each activation MUST read the clipboard at most once and paste at most once, sending non-empty text through xterm's paste path with newline normalization and bracketed-paste handling
+- **AND** unavailable Clipboard API, synchronous failure, rejected read, or empty text MUST be inert without PTY input or an uncaught error
+
+#### Scenario: Interrupting a process from an iPad
+- **WHEN** a user on a coarse-pointer device runs a foreground process and taps the keybar's Control-C
+- **THEN** the byte 0x03 reaches the PTY and the process receives the interrupt
+- **AND** the terminal keeps keyboard focus
+
+#### Scenario: Paging through a TUI
+- **WHEN** a user on a coarse-pointer device has a pager open and taps the keybar's Page Down
+- **THEN** the sequence 0x1b `[6~` reaches the PTY
+- **AND** the terminal keeps keyboard focus
+
+#### Scenario: Switch opens the terminal switcher
+- **WHEN** a user on a coarse-pointer device taps the keybar's switch action
+- **THEN** the terminal switcher opens over the terminal surface
+- **AND** the control reports `aria-expanded="true"`
+
+#### Scenario: Switch toggles rather than stacking
+- **WHEN** the user taps the switch action while the switcher is already open
+- **THEN** the switcher closes and focus returns to the visible pane
+- **AND** no second sheet is created
+
+#### Scenario: Touch Paste waits for release-time activation
+- **WHEN** a user presses the keybar's Paste with a non-mouse pointer
+- **THEN** the press preserves terminal focus without requesting the clipboard
+- **AND** the clipboard read starts from the release-time or equivalent semantic activation
+
+#### Scenario: Pasting a command from the clipboard
+- **WHEN** a user activates the keybar's Paste and the platform grants a non-empty clipboard read
+- **THEN** the clipboard text is forwarded through xterm's paste path to the focused pane
+- **AND** bracketed-paste markers are emitted when the shell has enabled bracketed-paste mode
+- **AND** the terminal keeps keyboard focus
+
+#### Scenario: A touch activation pastes exactly once
+- **WHEN** one touch produces its pointer and click event sequence on the Paste control
+- **THEN** the clipboard is read at most once
+- **AND** the clipboard text is pasted at most once
+
+#### Scenario: Keyboard user activates Paste
+- **WHEN** a keyboard user focuses the Paste button and activates it with Enter or Space
+- **THEN** the clipboard read and xterm paste follow the same behavior as touch activation
+
+#### Scenario: Clipboard read cannot provide text
+- **WHEN** the Clipboard API is unavailable, invocation throws synchronously, the read rejects, or the clipboard is empty
+- **THEN** nothing is written to the PTY
+- **AND** no error escapes the Paste action
+- **AND** the terminal keeps keyboard focus
+
+#### Scenario: Sticky Ctrl composes a reverse-search
+- **WHEN** the user taps the keybar's Ctrl (the key shows its armed state) and then types `r` on the software keyboard
+- **THEN** the byte 0x12 reaches the PTY instead of the letter r
+- **AND** the latch releases so the following typed character arrives unmodified
+
+#### Scenario: Arming Ctrl twice cancels it
+- **WHEN** the user taps Ctrl and then taps Ctrl again before typing
+- **THEN** the latch is released and the next typed character reaches the PTY unmodified
+
+#### Scenario: Desktop layouts are unchanged
+- **WHEN** the terminal panel renders on a fine-pointer device
+- **THEN** no keybar row is shown
+
+#### Scenario: The row says that more keys follow
+- **WHEN** the keys do not all fit, as on a 390px phone
+- **THEN** the four arrow keys are within the first view and a control at the row's end shows that more keys follow and scrolls to them
+- **AND** at the end of the row, or when every key fits, that control is not shown

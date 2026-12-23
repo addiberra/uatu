@@ -18,6 +18,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **WHEN** the same workspace is shown in desktop mode
 - **THEN** the sidebar header's chip shows the branch glyph with the session's liveness dot, `uatu` and then `feat/switcher` in muted text, with the same accessible name as the touch button
 - **AND** activating it opens the switcher
+- **AND** the dot shows running only while the page is connected; while it connects or reconnects the dot is neutral, whatever the Hub last reported
 
 #### Scenario: A long workspace name
 - **WHEN** the workspace name is longer than the chip
@@ -43,6 +44,57 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 #### Scenario: Standalone checkout with a `.git` file and unreadable HEAD
 - **WHEN** a standalone workspace uses a `.git` file (such as `--separate-git-dir`), has no registered worktree children, and its HEAD cannot be read
 - **THEN** without extending `/api/hub/state`, the Hub publishes neither branch nor `createWorktree`, so the switcher falls back to the workspace's display name (matching the Hub dashboard)
+
+### Requirement: Checkout rows show what helps you choose
+**Checkouts** SHALL list every Hub workspace except the current one, which the status card names, ordered by who needs you. Each row SHALL have at most two lines, and tapping it SHALL go to its checkout. The heading SHALL carry **+ New** when the current repository can host worktrees. When the checkouts belong to more than one repository, they SHALL be grouped by repository, with a compact heading for a group whose rows do not name it; with one repository there SHALL be no heading.
+
+#### Scenario: Two lines and an order
+- **WHEN** the switcher lists other checkouts
+- **THEN** line 1 is the checkout's name: the repository for a main checkout, the branch for a worktree, the display name otherwise
+- **AND** line 2, muted, is the branch unless line 1 already is the branch; then, when another workspace has the same name (for a worktree, another of its repository's), the shortest tail of the workspace's path that the others do not share (`…/work/api`; the whole path in the row's accessible name), or its stable id when no path is known; then one state
+- **AND** on a 390px phone a long branch or path is cut on its own and the state word stays whole, so `Awaiting you` never reads as idle
+- **AND** rows are ordered awaiting you, working, finished, idle, stopped, then unavailable; without headings, that order runs across the repository's checkouts and plain folders alike
+
+#### Scenario: Checkouts of two repositories
+- **WHEN** the switcher opens in `atlas · main` and the Hub also has `atlas`'s worktrees `feature/alpha` and `fix/pane-heights` and the repository `beacon` with its worktree `feat/search`
+- **THEN** Checkouts shows a group headed `atlas` holding `feature/alpha` and `fix/pane-heights`, then a group headed `beacon` holding `beacon` and `feat/search`, each group a labelled group named by its repository
+- **AND** each heading is the repository's name, small and muted, and sticks to the top of the scrolling list while its group's rows pass under it
+- **AND** groups are ordered by the row that needs the user most, as rows are; among equals the current repository's group comes first, the others follow by name, and folders outside any repository come last under `Other folders`; within a group the rows keep their two lines and their order by who needs you, and no row repeats its repository on line 2
+- **AND** the current checkout's repository counts even without another row of its own, so a list of only `beacon`'s checkouts still has its heading
+- **AND** folders outside any repository never count as a repository, so one repository and a plain folder have no headings
+- **AND** when a Hub list refresh (such as another repository being registered or forgotten, or a same-name repository adding path detail) turns the list from flat to grouped or back while the switcher is open, every row and its clickable link stay the same element and live layout shifts wait for an in-flight pointer press to release, so a press on a row is not lost; on release the whole dialog catches up, so a section the refresh emptied folds and the search's `aria-expanded` follows
+- **AND** typing `beacon` in the search lists that repository's checkouts under their heading
+
+#### Scenario: Repositories with one checkout each
+- **WHEN** a group holds only its repository's main checkout, whose row already reads the repository's name
+- **THEN** the group has no visible heading, and keeps the repository as its accessible name
+- **AND** a list made only of such groups reads as one plain list
+
+#### Scenario: Repositories that share a name
+- **WHEN** two repositories in the list share the name `atlas`, at `/home/me/work/atlas` and `/home/me/play/atlas`
+- **THEN** each heading adds the shortest tail of its path that the other does not share (`atlas · …/work/atlas`, `atlas · …/play/atlas`), so the two differ even on a 390px phone
+- **AND** when the shared name is too long for the heading, the name is cut and the tail stays whole
+- **AND** each group's accessible name and the heading's tooltip carry the whole path
+
+#### Scenario: States on line 2
+- **WHEN** other checkouts await the user, work, finished, are stopped, are missing, or conflict
+- **THEN** line 2's state reads `Awaiting you` (amber), `Working` (with a spinner in place of the status dot), `Finished`, `Stopped` (with a hollow dot), `Missing checkout` / `Missing folder`, or `Identity conflict`, and an idle running checkout carries no state word
+- **AND** a missing or conflicting checkout cannot be opened; its More actions offer Retry refresh and Remove from Uatu
+
+#### Scenario: Going to another checkout
+- **WHEN** the user taps a running checkout's row
+- **THEN** the page navigates to that checkout's stable session URL; a stopped one is started first (`Starting…` on its row), and a locked credential routes to the Hub's start flow
+- **AND** a modified click or middle click keeps the link's open-elsewhere behaviour
+- **AND** leaving the page closes the switcher, so the browser's Back to a page kept in its back/forward cache does not show the sheet still open over it
+
+#### Scenario: Creating a worktree
+- **WHEN** the user activates **+ New** in the Checkouts heading
+- **THEN** the worktree menu opens (New branch / worktree, Existing branch, Register worktree…) for the current repository
+- **AND** after creation the user stays where they are, and the existing confirmation offers Open
+
+#### Scenario: Privacy of other workspaces
+- **WHEN** other workspaces report activity
+- **THEN** their rows show states only, never conversation content or titles
 
 ## ADDED Requirements
 

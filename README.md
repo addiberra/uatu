@@ -25,7 +25,7 @@
 
 `uatu` is a watch UI for following what an AI coding agent is doing in a
 codebase. Run the hub, add a folder from its dashboard, and uatu keeps a
-preview in sync with the files as they change. Flip the **Follow**
+preview in sync with the files as they change. Flip the **Follow latest change**
 switch on to jump to whichever file just changed; flip it off and click a
 file to stay there — the file you're viewing still reloads in place when it
 changes on disk. Today it's a live preview and file browser; over time it
@@ -40,7 +40,7 @@ cognitive debt.
 - Syntax highlighting for source files, plus per-file copy-to-clipboard on every code block
 - Cross-document `.md`/`.adoc` link navigation; live reload over one server-sent-events stream per tab, however many panes are open
 - **Rendered / Source / Diff** view chooser per document; Diff renders only the active file's changes against the resolved compare base via [`@pierre/diffs`](https://diffs.com/)
-- **Follow switch** for the agent-collab workflow — on = auto-jump to the latest changed file, off = stay on the file you're reading (it still reloads in place when it changes on disk)
+- **Follow latest change** switch for the agent-collab workflow — on = auto-jump to the latest changed file, off = stay on the file you're reading (it still reloads in place when it changes on disk)
 - Side-by-side / stacked split layouts for Source + Rendered
 - Whole-repo browsing that follows VS Code: Gitignored files and folders show muted, big ignored folders such as `node_modules/` and `build/` are read when expanded, and `.uatu.json ignore.exclude` hides anything else
 - Sidebar with Change Overview, Files, and Git Log — toggle individual panes from the per-pane menu
