@@ -1,0 +1,195 @@
+// Where the reader is in a document: the same line stays at the top from one
+// view to another, find brings its match into view in either pane of Both, and
+// the header's own controls move nothing.
+
+import type { APIRequestContext, Page } from "@playwright/test";
+
+import { expect, standardBeforeEach, test } from "./fixtures";
+import { PHONE, onDisplay } from "./foldable-helpers";
+import { chooseLayout } from "./view-helpers";
+
+const LONG = [
+  "# Long",
+  "",
+  "Read [the second section](#section-2) first.",
+  "",
+  ...Array.from({ length: 12 }, (_, section) => [
+    `## Section ${section}`,
+    "",
+    ...Array.from({ length: 8 }, (_, line) => `Paragraph ${line} of section ${section}, long enough that Rendered breaks it over several lines while Source keeps it on one, so the two never have the same height; it ends with the word tail${section}x${line}.\n`),
+  ]).flat(),
+].join("\n");
+const CHANGED = LONG.replace("Paragraph 3 of section 2,", "Paragraph 3 of section two,").replace("Paragraph 5 of section 9,", "Paragraph 5 of section nine,");
+
+async function open(page: Page, request: APIRequestContext, seed: Record<string, unknown> = {}): Promise<void> {
+  await request.post("/__e2e/reset", { data: { extras: { "long.md": LONG }, ...seed } });
+  await page.goto("/long.md");
+  await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+  await expect(page.locator("#preview-path")).toHaveText("long.md");
+  await expect(page.locator("#preview h2")).toHaveCount(12);
+}
+
+type View = "rendered" | "source" | "both" | "diff";
+
+async function choose(page: Page, view: View): Promise<void> {
+  await page.locator(`#view-${view}`).click();
+  await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
+  const shown = { rendered: "#preview > h2", source: "#preview > pre.uatu-source-pre", both: "#preview.is-split", diff: "#preview .uatu-diff-body" }[view];
+  await expect(page.locator(shown).first()).toBeVisible();
+}
+
+// The distance from the visible document's top to a paragraph or its line, in
+// the one view on screen, or in the pane asked for.
+const below = (page: Page, text: string, pane = "#preview") => page.evaluate(([wanted, within]) => {
+  const root = document.querySelector<HTMLElement>(within!)!;
+  const node = [...root.querySelectorAll<HTMLElement>("p, h2, .uatu-cl")].find(element => element.textContent!.includes(wanted!))!;
+  const header = document.querySelector(".preview-header")!.getBoundingClientRect().bottom;
+  return node.getBoundingClientRect().top - Math.max(header, root.getBoundingClientRect().top);
+}, [text, pane]);
+
+const scrollShell = (page: Page, to: number) => page.locator(".preview-shell").evaluate((shell, top) => { shell.scrollTop = top; }, to);
+const shellTop = (page: Page) => page.locator(".preview-shell").evaluate(shell => shell.scrollTop);
+
+test.afterEach(async ({ request }) => {
+  await request.post("/__e2e/reset");
+});
+
+test.describe("desktop", () => {
+  test.beforeEach(async ({ page, request }) => {
+    await standardBeforeEach(page, request);
+    await page.setViewportSize({ width: 1440, height: 800 });
+  });
+
+  test("the paragraph being read stays at the top through every view", async ({ page, request }) => {
+    await open(page, request, { git: true, dirty: { "long.md": CHANGED } });
+    const text = "Paragraph 3 of section two";
+    await scrollShell(page, await shellTop(page) + await below(page, text) - 20);
+    const start = await shellTop(page);
+    expect(start).toBeGreaterThan(400);
+    for (const view of ["source", "rendered", "both", "rendered", "both", "source", "diff", "source", "rendered"] as const) {
+      await choose(page, view);
+      if (view === "diff") continue;
+      const pane = view === "both" ? ".preview-pane-rendered" : "#preview";
+      await expect.poll(async () => Math.abs(await below(page, text, pane) - 20), { message: view }).toBeLessThan(40);
+      if (view === "both") expect(Math.abs(await below(page, text, ".preview-pane-source") - 20)).toBeLessThan(60);
+    }
+    expect(Math.abs(await shellTop(page) - start)).toBeLessThan(40);
+  });
+
+  test("a place reached in Both is kept when one view replaces it, and an unscrolled round trip is exact", async ({ page, request }) => {
+    await open(page, request);
+    await scrollShell(page, 1234);
+    await choose(page, "source");
+    await choose(page, "rendered");
+    expect(await shellTop(page)).toBe(1234);
+    await choose(page, "both");
+    await page.locator(".preview-pane-source").hover();
+    // A little at a time, as a reader does.
+    for (let step = 0; step < 40 && await below(page, "Section 8", ".preview-pane-source") > 5; step++) {
+      await page.mouse.wheel(0, Math.min(200, await below(page, "Section 8", ".preview-pane-source")));
+      await page.waitForTimeout(50);
+    }
+    await choose(page, "rendered");
+    await expect.poll(async () => Math.abs(await below(page, "Section 8"))).toBeLessThan(40);
+  });
+
+  for (const layout of ["split-h", "split-v"] as const) {
+    test(`find shows its match in the pane that holds it: ${layout}`, async ({ page, request }) => {
+      await open(page, request);
+      await chooseLayout(page, layout);
+      await expect(page.locator(".preview-pane-source .uatu-cl").first()).toBeVisible();
+      await page.locator("#preview").click();
+      await page.keyboard.press("ControlOrMeta+f");
+      await page.locator("#find-query").fill("tail7x4");
+      await expect(page.locator("#find-status")).toHaveText("1 of 2");
+      const seen = () => page.evaluate(() => {
+        const range = [...(CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.entries()]
+          .find(([name]) => name.includes("current"))![1].values().next().value!;
+        const match = range.getBoundingClientRect();
+        const pane = range.startContainer.parentElement!.closest<HTMLElement>(".preview-pane")!;
+        const box = pane.getBoundingClientRect();
+        const bar = document.querySelector(".find-bar-inner")!.getBoundingClientRect();
+        const covered = match.top < bar.bottom && match.right > bar.left && match.left < bar.right;
+        return {
+          side: pane.dataset.splitSide,
+          shown: !covered && match.top >= box.top && match.bottom <= box.bottom && match.left >= box.left && match.right <= box.right,
+        };
+      });
+      const both = async (side: string) => {
+        await expect.poll(seen).toEqual({ side, shown: true });
+        // And stays there: the other pane follows it, not the other way round.
+        await page.waitForTimeout(300);
+        expect(await seen()).toEqual({ side, shown: true });
+        await expect.poll(async () => Math.abs(await below(page, "Paragraph 4 of section 7", side === "source" ? ".preview-pane-rendered" : ".preview-pane-source"))).toBeLessThan(700);
+      };
+      await both("source");
+      await page.keyboard.press("Enter");
+      await both("rendered");
+      await page.keyboard.press("Shift+Enter");
+      await both("source");
+    });
+  }
+
+  test("Tab through the header and the find bar moves nothing in the document", async ({ page, request }) => {
+    await open(page, request, { git: true, dirty: { "long.md": CHANGED } });
+    await choose(page, "diff");
+    await page.setViewportSize({ width: 1440, height: 420 });
+    for (const view of ["source", "diff"] as const) {
+      await choose(page, view);
+      await scrollShell(page, 120);
+      const place = await shellTop(page);
+      expect(place).toBeGreaterThan(0);
+      await page.locator(`#view-${view}`).focus();
+      const visited: string[] = [];
+      for (let step = 0; step < 8; step++) {
+        await page.keyboard.press("Tab");
+        const id = await page.evaluate(() => document.activeElement!.closest(".preview-header") ? document.activeElement!.id || "option" : "");
+        if (!id) break;
+        visited.push(id);
+        expect(await shellTop(page), `${view}: ${id}`).toBe(place);
+      }
+      expect(visited).toContain("wrap-toggle");
+    }
+    await page.keyboard.press("ControlOrMeta+f");
+    const place = await shellTop(page);
+    for (let step = 0; step < 4; step++) {
+      await page.keyboard.press("Tab");
+      expect(await shellTop(page)).toBe(place);
+    }
+  });
+
+  test("the preview is busy only while something is on its way", async ({ page, request }) => {
+    await open(page, request, { git: true, dirty: { "long.md": CHANGED } });
+    const preview = page.locator("#preview");
+    await expect(preview).not.toHaveAttribute("aria-busy");
+    for (const view of ["both", "source", "diff", "rendered"] as const) {
+      await choose(page, view);
+      await expect(preview).not.toHaveAttribute("aria-busy");
+    }
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/document?**", async route => { await held; await route.continue(); });
+    await page.goto("/README.md", { waitUntil: "commit" });
+    await expect(preview).toHaveAttribute("aria-busy", "true");
+    release();
+    await expect(page.locator("#preview-path")).toHaveText("README.md");
+    await expect(preview).not.toHaveAttribute("aria-busy");
+  });
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true });
+
+  test("the paragraph being read stays at the top on a phone", async ({ page, request }) => {
+    await onDisplay(page, PHONE);
+    await open(page, request);
+    if (await page.locator("#touch-tab-preview").isVisible()) await page.locator("#touch-tab-preview").tap();
+    const text = "Paragraph 2 of section 5";
+    await page.locator("#preview p", { hasText: text }).evaluate(node => node.scrollIntoView({ block: "start", behavior: "instant" }));
+    const at = await below(page, text);
+    for (const view of ["source", "rendered", "both", "source", "rendered"] as const) {
+      await choose(page, view);
+      await expect.poll(async () => Math.abs(await below(page, text, view === "both" ? ".preview-pane-rendered" : "#preview") - at), { message: view }).toBeLessThan(90);
+    }
+  });
+});

@@ -853,7 +853,7 @@ test.describe("touch preview chrome", () => {
 
   test("every preview control takes a tap 21px above and below its centre, in a one-row toolbar", async ({ page }) => {
     const missed = () => page.evaluate(() => {
-      const controls = document.querySelectorAll<HTMLElement>(".preview-toolbar button, .uatu-layout-toolbar button");
+      const controls = document.querySelectorAll<HTMLElement>(".preview-toolbar button, .view-options button");
       const shown = [...controls].filter(control => control.getClientRects().length > 0);
       const misses: string[] = [];
       for (const control of shown) {
