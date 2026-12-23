@@ -67,7 +67,11 @@ describe("pageTitle", () => {
     expect(pageTitle("my-project")).toBe("my-project — UatuCode");
   });
 
-  it("falls back to plain UatuCode without a label", () => {
+  it("puts the open file first, where a tab strip shows it", () => {
+    expect(pageTitle("my-project", "guide.md")).toBe("guide.md · my-project — UatuCode");
+  });
+
+  it("falls back to the product name without a label", () => {
     expect(pageTitle(null)).toBe("UatuCode");
   });
 });

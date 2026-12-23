@@ -167,6 +167,8 @@ const sanitizeSchema: Schema = (() => {
       pre: withClass(baseAttributes.pre),
       code: withClass(baseAttributes.code),
       span: withClass(baseAttributes.span),
+      // Callout markers in listings: `<b class="conum">(1)</b>`.
+      b: [["className", "conum"], ...(baseAttributes.b ?? [])],
       table: withClass(baseAttributes.table),
       tr: withClass(baseAttributes.tr),
       td: withClass(baseAttributes.td),

@@ -5,7 +5,7 @@
 // alongside the other preview body writers.
 
 import { escapeHtml } from "../shared/html";
-import { clearPreviewType } from "./header";
+import { clearPreviewType, setPreviewHeading } from "./header";
 import { releasePreviewZoom } from "./media-zoom";
 import { hideViewToggle } from "./view-mode";
 import { clearUpdateSignal, syncFileFactsStrip } from "./file-facts-strip";
@@ -14,12 +14,11 @@ import { refreshOutline } from "./outline";
 import { cancelDiffPresentation } from "./diff";
 import { releaseMediaPreview } from "../media/preview";
 import { setReloadNotice } from "./presented-render";
+import { leaveShownDocument } from "./scroll-memory";
 
-const previewTitleElementMaybe = document.querySelector<HTMLElement>("#preview-title");
-const previewPathElementMaybe = document.querySelector<HTMLElement>("#preview-path");
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
 
-if (!previewTitleElementMaybe || !previewPathElementMaybe || !previewElementMaybe) {
+if (!previewElementMaybe) {
   throw new Error("uatu UI failed to initialize (preview/empty)");
 }
 
@@ -27,16 +26,14 @@ if (!previewTitleElementMaybe || !previewPathElementMaybe || !previewElementMayb
 // throw-if-null guard above doesn't survive into function bodies (the
 // hoisted function declarations sit outside the if-block's control-flow
 // scope), so we re-alias to `T` here.
-const previewTitleElement: HTMLElement = previewTitleElementMaybe;
-const previewPathElement: HTMLElement = previewPathElementMaybe;
 const previewElement: HTMLElement = previewElementMaybe;
 
 export function renderEmptyPreview(title: string, body: string) {
+  leaveShownDocument();
   releaseMediaPreview();
   cancelDiffPresentation();
   releasePreviewZoom();
-  previewTitleElement.textContent = title;
-  previewPathElement.textContent = body;
+  setPreviewHeading(title, body);
   clearPreviewType();
   hideViewToggle();
   clearUpdateSignal();

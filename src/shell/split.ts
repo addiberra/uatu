@@ -20,6 +20,7 @@
 
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
 import { screenViewport, takesText } from "../shared/visual-viewport";
+import { syncPreviewHeaderWidth } from "./preview-header-width";
 import { previewScrollRoot, scrollportRect } from "./preview-scroll-root";
 import { getSelectionGeneration } from "./selection";
 import {
@@ -275,6 +276,11 @@ function captureReading(): void {
     reading = null;
     return;
   }
+  reading = findReading(preview, root) ?? reading;
+}
+
+/** The first block of the document below the reading line, and how far below; null when nothing there is the document's. */
+function findReading(preview: HTMLElement, root: HTMLElement): ReadingPosition | null {
   const line = readingLine(root);
   // With Source and Rendered side by side the Rendered pane is what scrolls,
   // and the place is taken from it: a line of Source beside it moves by its
@@ -292,12 +298,22 @@ function captureReading(): void {
       if (inside === null && hit && hit !== within && holds(within, hit)) inside = hit;
       continue;
     }
-    reading = { block, offset: block.getBoundingClientRect().top - line };
-    return;
+    return { block, offset: block.getBoundingClientRect().top - line };
   }
   // No block at any probe, as inside a tall diagram narrower than its box:
   // what the first probe was in is the place, and the last one noted is not.
-  if (inside !== null) reading = { block: inside, offset: inside.getBoundingClientRect().top - line };
+  return inside === null ? null : { block: inside, offset: inside.getBoundingClientRect().top - line };
+}
+
+/** Run a change that reflows the document, and keep the block at the reading line where it was. */
+export function keepReading(change: () => void): void {
+  const preview = previewElement();
+  const root = previewScrollRoot();
+  const kept = preview && root.scrollTop > 0 ? findReading(preview, root) : null;
+  change();
+  if (!kept?.block.isConnected) return;
+  const moved = kept.block.getBoundingClientRect().top - readingLine(root) - kept.offset;
+  if (Math.abs(moved) >= 1) root.scrollTop += moved;
 }
 
 /** Put the noted block back where it was, in whichever element scrolls Preview now. */
@@ -314,6 +330,8 @@ function restoreReading(): void {
   // A re-render replaced the document and nothing has noted the new one yet,
   // as while Preview is hidden: leave it where it is.
   if (!reading.block.isConnected) return;
+  // The header's height follows its width, which the move may have changed.
+  syncPreviewHeaderWidth();
   root.scrollTop += reading.block.getBoundingClientRect().top - readingLine(root) - reading.offset;
 }
 

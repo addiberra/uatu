@@ -10,6 +10,7 @@ import { installAnchorHandlers } from "./preview/anchors";
 import { initPreviewMediaZoom } from "./preview/media-zoom";
 import { initViewModeControls, scheduleDiffPrewarmWhenIdle } from "./preview/view-mode";
 import { initOutline } from "./preview/outline";
+import { attachPreviewHeaderWidth } from "./shell/preview-header-width";
 import { attachAutoStackObserver } from "./preview/layout";
 import { initSidebarCollapse, initSidebarWidth } from "./sidebar/shell";
 import { initSidebarPanes } from "./sidebar/panes";
@@ -145,6 +146,7 @@ initPreviewMediaZoom();
 initViewModeControls();
 initOutline();
 attachAutoStackObserver();
+attachPreviewHeaderWidth();
 
 // Pull the URL token into sessionStorage and strip it from `location.search`
 // before anything else reads the URL. Pathname/hash are preserved.

@@ -1,0 +1,87 @@
+## MODIFIED Requirements
+
+### Requirement: Layout chooser in the preview header
+
+Markdown/AsciiDoc previews SHALL expose an inline layout chooser above the body as a sibling above `#preview` in the preview shell, not inside the pinned header pill. It MUST be a radio control labelled **Single**, **Side by side**, and **Stacked**, in the segmented-pill primitive the header view chooser and Diff toggle use. Side by side SHALL be hidden while two columns do not fit.
+
+#### Scenario: Preview kind or view mode determines layout-chooser visibility
+- **WHEN** a non-document preview (commit view, review-score view, empty state) or a text/source document with identical rendered/source views (such as `.ts`, `.py`, `.json`) is active
+- **THEN** the layout chooser SHALL NOT appear
+
+#### Scenario: Diff suppresses layout orientation until another view is selected
+- **WHEN** Diff is active
+- **THEN** the layout chooser SHALL be hidden because Diff is single-pane with no split orientation in this version; these split layouts pair Source and Rendered only
+- **WHEN** the view returns to Rendered or Source for a Markdown/AsciiDoc document
+- **THEN** the layout chooser SHALL return
+
+#### Scenario: Layout chooser appears for Markdown documents
+- **WHEN** the active preview is a Markdown document
+- **AND** the active view-mode is Rendered or Source
+- **THEN** an inline layout chooser is rendered above the document body with three segments (Single, Side by side, Stacked)
+
+#### Scenario: Layout chooser appears for AsciiDoc documents
+- **WHEN** the active preview is an AsciiDoc document
+- **AND** the active view-mode is Rendered or Source
+- **THEN** an inline layout chooser is rendered above the document body with three segments (Single, Side by side, Stacked)
+
+#### Scenario: Layout chooser is hidden for source / text files
+- **WHEN** the active preview is a text or source file (for example `.ts`, `.py`, `.json`)
+- **THEN** no inline layout chooser is rendered above the document body
+
+#### Scenario: Layout chooser is hidden for non-document previews
+- **WHEN** the active preview is a commit view, review-score view, or the empty state
+- **THEN** no inline layout chooser is rendered above the document body
+
+#### Scenario: Layout chooser is hidden when the active view-mode is Diff
+- **WHEN** the active view-mode is Diff for a Markdown or AsciiDoc document
+- **THEN** no inline layout chooser is rendered above the document body
+
+#### Scenario: Layout chooser reappears when leaving Diff view-mode
+- **WHEN** the active view-mode changes from Diff to Rendered or Source
+- **AND** the active preview is a Markdown or AsciiDoc document
+- **THEN** the inline layout chooser is rendered above the document body
+
+#### Scenario: Side by side does not fit
+- **WHEN** the preview is too narrow for two columns
+- **THEN** the chooser shows Single and Stacked only
+- **AND** a stored side-by-side preference shows as Stacked
+
+### Requirement: Side-by-side auto-stacks at narrow widths without overwriting preference
+
+If stored layout is **side-by-side** but available preview-body width is below the readable two-pane threshold (480 px, never below `2 × minPaneSize` plus resizer width), the system SHALL render **stacked** without changing the stored preference. Above that threshold again, it SHALL restore side-by-side without user action.
+
+#### Scenario: Available width determines automatic fallback
+- **WHEN** side-by-side cannot fit two readable panes
+- **THEN** the fallback threshold SHALL be no smaller than `2 × minPaneSize` plus resizer width, and the fallback MUST NOT overwrite the stored layout preference
+
+#### Scenario: Auto-stack engages at narrow widths
+- **WHEN** the layout preference is side-by-side
+- **AND** the preview body width drops below the side-by-side threshold (for example because the sidebar is opened, the window is resized, or the terminal is docked side)
+- **THEN** the preview body renders in stacked layout
+- **AND** the stored layout preference remains side-by-side
+
+#### Scenario: Auto-stack releases when width grows back
+- **WHEN** the layout is auto-stacked because of narrow width
+- **AND** the preview body width grows above the side-by-side threshold
+- **THEN** the preview body renders in side-by-side layout without user action
+
+#### Scenario: Auto-stack does not engage when preference is stacked or single
+- **WHEN** the layout preference is stacked or single
+- **THEN** the auto-stack fallback has no effect regardless of preview body width
+
+## ADDED Requirements
+
+### Requirement: Preview choosers follow the keyboard conventions of radio groups
+The view chooser, the layout chooser and the Diff style toggle SHALL each have one Tab stop, on the checked choice. The arrow keys SHALL move the focus to the next or previous visible choice, wrapping around, and select it.
+
+#### Scenario: Arrow key changes the view
+- **WHEN** Rendered has the focus and the reader presses Right Arrow
+- **THEN** Source is focused and selected
+
+#### Scenario: Tab leaves the group
+- **WHEN** a choice has the focus and the reader presses Tab
+- **THEN** the focus moves past the group's other choices
+
+#### Scenario: Focus survives the rerender
+- **WHEN** an arrow key changes the Diff style and the diff renders again
+- **THEN** the focus is on the newly selected style

@@ -44,8 +44,10 @@ export function identityHue(roots: RootGroup[]): number {
   return fnv1a(key) % 360;
 }
 
-export function pageTitle(label: string | null): string {
-  return label === null ? "UatuCode" : `${label} — UatuCode`;
+// The open file first: a tab strip cuts titles off at the end.
+export function pageTitle(label: string | null, openName: string | null = null): string {
+  const place = [openName, label].filter(Boolean).join(" · ");
+  return place ? `${place} — UatuCode` : "UatuCode";
 }
 
 // Fixed saturation/lightness keep every hue legible on light and dark tab
@@ -92,6 +94,16 @@ function escapeXml(value: string): string {
 
 const FAVICON_ID = "project-favicon";
 
+let currentLabel: string | null = null;
+let currentOpenName: string | null = null;
+
+// What the preview shows: a file's name, a commit's subject, or null when it
+// shows neither. Called by the preview header with every heading it writes.
+export function setPageOpenName(name: string | null): void {
+  currentOpenName = name;
+  document.title = pageTitle(currentLabel, currentOpenName);
+}
+
 // Title + favicon only. The in-app marker renders inside the Change
 // Overview pane (sidebar/change-overview.ts), which already names each
 // repository — it reuses identityHue/identityColor so a single-repo
@@ -100,7 +112,8 @@ export function applyProjectIdentity(roots: RootGroup[]): void {
   if (typeof document === "undefined") return;
 
   const label = projectLabel(roots);
-  document.title = pageTitle(label);
+  currentLabel = label;
+  document.title = pageTitle(label, currentOpenName);
 
   let favicon = document.getElementById(FAVICON_ID) as HTMLLinkElement | null;
 

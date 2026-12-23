@@ -10,6 +10,7 @@
 // two events on different buttons, the browser fired no click, and the user's
 // layout choice was silently dropped.
 
+import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
 import type { ViewLayout } from "../shared/types";
 
 export const LAYOUT_TOOLBAR_SEGMENTS: ReadonlyArray<{ value: ViewLayout; label: string; title: string }> = [
@@ -24,6 +25,7 @@ export function renderLayoutToolbar(
   doc: Document,
   current: ViewLayout,
   onSelect: (next: ViewLayout) => void,
+  sideBySideFits = true,
 ): HTMLElement {
   const toolbar = doc.createElement("div");
   toolbar.className = "uatu-layout-toolbar";
@@ -42,18 +44,29 @@ export function renderLayoutToolbar(
     toolbar.appendChild(button);
   }
 
-  syncLayoutToolbar(toolbar, current);
+  attachRadioKeys(toolbar);
+  syncLayoutToolbar(toolbar, current, sideBySideFits);
   return toolbar;
 }
 
+// The layout on screen: a stored side-by-side is shown stacked while the
+// preview is too narrow for it (see layout.ts).
+export function shownLayout(current: ViewLayout, sideBySideFits: boolean): ViewLayout {
+  return current === "split-h" && !sideBySideFits ? "split-v" : current;
+}
+
 // Reflect `current` on an existing toolbar's segments without touching the
-// elements themselves.
-export function syncLayoutToolbar(toolbar: HTMLElement, current: ViewLayout): void {
+// elements themselves. Side by side is offered only where it fits.
+export function syncLayoutToolbar(toolbar: HTMLElement, current: ViewLayout, sideBySideFits = true): void {
+  const shown = shownLayout(current, sideBySideFits);
   for (const button of toolbar.querySelectorAll<HTMLElement>(".uatu-layout-toolbar-segment")) {
-    const isActive = button.getAttribute("data-layout-value") === current;
+    const value = button.getAttribute("data-layout-value");
+    button.toggleAttribute("hidden", value === "split-h" && !sideBySideFits);
+    const isActive = value === shown;
     button.setAttribute("aria-checked", String(isActive));
     button.classList.toggle("is-active", isActive);
   }
+  syncRadioTabStop(toolbar);
 }
 
 // Ensure the toolbar exists (or doesn't) as the sibling directly above
@@ -64,6 +77,7 @@ export function ensureLayoutToolbar(
   show: boolean,
   current: ViewLayout,
   onSelect: (next: ViewLayout) => void,
+  sideBySideFits = true,
 ): void {
   const existing = shell.querySelector<HTMLElement>(".uatu-layout-toolbar");
   if (!show) {
@@ -71,11 +85,11 @@ export function ensureLayoutToolbar(
     return;
   }
   if (existing) {
-    syncLayoutToolbar(existing, current);
+    syncLayoutToolbar(existing, current, sideBySideFits);
     if (existing.nextElementSibling !== preview) {
       shell.insertBefore(existing, preview);
     }
     return;
   }
-  shell.insertBefore(renderLayoutToolbar(shell.ownerDocument, current, onSelect), preview);
+  shell.insertBefore(renderLayoutToolbar(shell.ownerDocument, current, onSelect, sideBySideFits), preview);
 }

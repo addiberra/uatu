@@ -516,3 +516,120 @@ test.describe("repository updates while Diff is open", () => {
     expect(diffRequests).toHaveLength(1);
   });
 });
+
+const CHANGED_SOURCE = {
+  git: true,
+  dirty: {
+    "README.md": "# Uatu\n\nA *changed* line with `code` and a [link](guides/setup.md).\n",
+    "feature.md": "# Feature\n\nCommitted branch change.\n\n- An added `item` with **bold** text.\n",
+  },
+};
+
+test("every painted diff token reads at 4.5:1 in both themes, on tinted rows", async ({ page, request }, testInfo) => {
+  await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
+  await page.reload();
+  await openTreeFile(page, "README.md");
+  await page.locator("#view-diff").click();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    const token = (name: string) => page.evaluate(property => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = `var(--${property})`;
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return color;
+    }, name);
+    for (const [type, name] of [["change-addition", "diff-added-bg"], ["change-deletion", "diff-deleted-bg"]] as const) {
+      const row = page.locator(`[data-line][data-line-type="${type}"]`).first();
+      await expect(row).toBeVisible();
+      // The row is painted with the app's colour, not a dilution of it.
+      const [painted, wanted] = await Promise.all([row.evaluate(element => getComputedStyle(element).backgroundColor), token(name)]);
+      expect(await sameColor(page, painted, wanted), `${scheme} ${type}: ${painted} against ${wanted}`).toBe(true);
+      const spans = page.locator(`[data-line][data-line-type="${type}"] span:not(:has(*))`);
+      const count = await spans.count();
+      expect(count).toBeGreaterThan(0);
+      for (let at = 0; at < count; at += 1) {
+        const ratio = await textContrast(spans.nth(at));
+        expect(ratio, `${scheme} ${type} "${await spans.nth(at).textContent()}": ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    await captureScreenshot(page, testInfo, `diff-tokens-${scheme}`);
+  }
+});
+
+// Whether two CSS colours paint the same pixel, whatever notation each uses.
+async function sameColor(page: import("@playwright/test").Page, a: string, b: string): Promise<boolean> {
+  return page.evaluate(colors => {
+    const pixels = colors.map(color => {
+      const context = document.createElement("canvas").getContext("2d")!;
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      return [...context.getImageData(0, 0, 1, 1).data];
+    });
+    return pixels[0]!.every((value, at) => Math.abs(value - pixels[1]![at]!) <= 1);
+  }, [a, b]);
+}
+
+test("the header names the file's type and counts once while Diff is open", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
+  await page.reload();
+  await openTreeFile(page, "README.md");
+  await page.locator("#view-diff").click();
+  await expect(page.locator("[data-line]").first()).toBeVisible();
+  await expect(page.locator("#preview-type")).toHaveText("markdown");
+  await expect(page.locator(".file-facts-added")).toHaveCount(1);
+  await expect(page.locator(".file-facts-removed")).toHaveCount(1);
+  await expect(page.locator("[data-additions-count]")).toHaveCount(0);
+});
+
+test("an unchanged file opens its document in one click and keeps the Diff preference", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
+  await page.reload();
+  await openTreeFile(page, "README.md");
+  await page.locator("#view-diff").click();
+  await expect(page.locator("[data-line]").first()).toBeVisible();
+
+  await openTreeFile(page, "links-demo.md");
+  const show = page.locator(".uatu-diff-show-document");
+  await expect(show).toBeVisible();
+  await show.click();
+  await expect(page.locator("#preview h1")).toHaveText("Markdown Cross-Document Links");
+  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
+
+  // The next file, and a reload, are back in Diff.
+  await openTreeFile(page, "README.md");
+  await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("[data-line]").first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
+});
+
+test("a Split diff falls back to Unified without room for two columns and returns with it", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
+  await page.reload();
+  await openTreeFile(page, "README.md");
+  await page.locator("#view-diff").click();
+  await page.locator('[data-style-value="split"]').click();
+  const pierre = page.locator("[data-diff-type]").first();
+  await expect(pierre).toHaveAttribute("data-diff-type", "split");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(pierre).toHaveAttribute("data-diff-type", "single");
+  await expect(page.locator(".uatu-diff-toolbar")).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(pierre).toHaveAttribute("data-diff-type", "split");
+  await expect(page.locator('[data-style-value="split"]')).toHaveAttribute("aria-checked", "true");
+});
+
+test("arrow keys choose the diff style and the focus stays on the toggle", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
+  await page.reload();
+  await openTreeFile(page, "README.md");
+  await page.locator("#view-diff").click();
+  await page.locator('[data-style-value="unified"]').focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('[data-style-value="split"]')).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator('[data-style-value="split"]')).toBeFocused();
+  await expect(page.locator('.uatu-diff-toolbar [tabindex="0"]')).toHaveCount(1);
+});

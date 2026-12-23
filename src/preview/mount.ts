@@ -17,9 +17,9 @@ import { applyDiffForActiveDocument } from "./diff";
 import { renderEmptyPreview } from "./empty";
 import {
   clearPreviewType,
-  previewPathElement,
   previewBaseUrl,
-  previewTitleElement,
+  setFileHeading,
+  setFilePath,
   setPreviewBase,
   setPreviewType,
 } from "./header";
@@ -45,7 +45,8 @@ import { currentMermaidThemeInputs } from "./mermaid";
 import { refreshOutline } from "./outline";
 import { clearUpdateSignal, signalActiveDocumentUpdated, syncFileFactsStrip } from "./file-facts-strip";
 import { attachMetadataCardToggleListener, renderMetadataCard } from "./metadata-card";
-import { syncViewToggle } from "./view-mode";
+import { documentShown, leaveShownDocument } from "./scroll-memory";
+import { resumeDiffFor, syncViewToggle } from "./view-mode";
 import { getSelectedDestination, getSelectionActivation, getSelectionGeneration, setPreviewMode } from "../shell/selection";
 import { createDocumentLoadGuard } from "./load-generation";
 import { documentRevisionKey } from "../shell/document-state";
@@ -243,8 +244,7 @@ export async function applyDocumentPayload(
   // Common header / title updates are payload-driven and identical across
   // single and split layouts.
   setPreviewMode({ kind: "document" });
-  previewTitleElement.textContent = payload.title;
-  previewPathElement.textContent = payload.path;
+  setFileHeading(payload.title, payload.path);
   setPreviewType(payload);
   previewElement.classList.remove("empty");
   setPreviewBase(payload.path);
@@ -506,6 +506,7 @@ export async function loadDocument(
       same ? onPresented : undefined, same ? trigger : "request");
   })) return false;
   const presented = await executeLoadDocument(documentId, trigger);
+  if (presented && appState.selectedId === documentId) documentShown(documentId);
   if (selectionGeneration === getSelectionGeneration() && appState.selectedId === documentId) onPresented?.();
   return presented;
 }
@@ -514,6 +515,8 @@ export async function loadDocument(
 // False when the fetch failed (the preview shows why, or keeps the render the
 // reload failed to replace) or a newer load overtook this one.
 async function executeLoadDocument(documentId: string, trigger: DocumentLoadTrigger): Promise<boolean> {
+  if (lastLoadedDocumentId !== documentId) leaveShownDocument();
+  resumeDiffFor(documentId);
   const requestedView = appState.viewMode;
   const requestedLayout = appState.viewLayout;
   const loadToken = documentLoadGuard.begin(documentId, requestedView, requestedLayout);
@@ -720,7 +723,7 @@ function renderUnavailableDocument(
   const destination = getSelectedDestination();
   setPreviewMode({ kind: "empty" });
   renderEmptyPreview(destination?.name ?? "File unavailable", message);
-  previewPathElement.textContent = destination?.relativePath ?? documentId;
+  setFilePath(destination?.relativePath ?? documentId);
   refreshOutline(null);
   syncFileFactsStrip({ kind: "hidden" });
   mountLayoutToolbar(false);

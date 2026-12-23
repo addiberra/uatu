@@ -6,6 +6,7 @@
 // Type-only import — erased at compile time, so the runtime module still
 // loads exclusively through the dynamic import below.
 import type { SupportedLanguages } from "@pierre/diffs";
+import { attachRadioKeys, syncRadioTabStop } from "../shared/radio-group";
 import type { DiffStyle, FileFacts } from "../shared/types";
 
 // The server's diff route attaches `fileFacts` on top of the diff variants
@@ -74,6 +75,12 @@ const PRELOADED_LANGS = [
 
 type PierreModule = typeof import("@pierre/diffs");
 
+// GitHub's palettes chosen for the diff's tints: with the backgrounds
+// styles.css sets (--diffs-bg-*-override), every token colour reads at 4.5:1
+// or better on context, added, removed and changed-word backgrounds.
+// syntax-contrast.test.ts computes it.
+export const DIFF_THEMES = { light: "github-light-high-contrast", dark: "github-dark-default" } as const;
+
 let pierreModulePromise: Promise<PierreModule> | null = null;
 let highlighterPromise: Promise<void> | null = null;
 const loadedLangs = new Set<string>(PRELOADED_LANGS);
@@ -89,7 +96,7 @@ async function ensureHighlighter(): Promise<void> {
     // Cast: Pierre types `langs` as a tightened BundledLanguage union;
     // our allowlist matches at runtime but uses plain string literals.
     await pierre.preloadHighlighter({
-      themes: ["github-light", "github-dark"],
+      themes: Object.values(DIFF_THEMES),
       langs: PRELOADED_LANGS as unknown as Parameters<typeof pierre.preloadHighlighter>[0]["langs"],
     });
   })();
@@ -101,7 +108,7 @@ async function loadLanguage(lang: string): Promise<void> {
   loadedLangs.add(lang);
   const pierre = await getPierre();
   await pierre.preloadHighlighter({
-    themes: ["github-light", "github-dark"],
+    themes: Object.values(DIFF_THEMES),
     langs: [lang] as unknown as Parameters<typeof pierre.preloadHighlighter>[0]["langs"],
   });
 }
@@ -169,6 +176,9 @@ export type RenderDiffOptions = {
   // Default "unified" (stacked, classic git-diff layout). "split" puts
   // deletions and additions side-by-side inside Pierre.
   diffStyle?: DiffStyle;
+  // False where the preview is too narrow for two columns: the diff is drawn
+  // unified whatever `diffStyle` says, and the style toggle is hidden.
+  twoColumnsFit?: boolean;
   // Soft word-wrap for long diff lines. When true, Pierre wraps lines
   // (overflow: "wrap"); when false/undefined it scrolls horizontally
   // (overflow: "scroll", Pierre's default). The global preference lives in
@@ -178,6 +188,9 @@ export type RenderDiffOptions = {
   // The app owns persistence and re-render — this module just renders
   // what it's told.
   onDiffStyleChange?: (next: DiffStyle) => void;
+  // Offered as "Show document" on a card that has no diff to show for the
+  // file; the app shows the file itself.
+  onShowDocument?: () => void;
 };
 
 export async function renderDocumentDiff(
@@ -190,10 +203,10 @@ export async function renderDocumentDiff(
 
   switch (payload.kind) {
     case "unsupported-no-git":
-      host.appendChild(stateCard("No git history available."));
+      host.appendChild(stateCard("No git history available.", options.onShowDocument));
       return;
     case "unchanged":
-      host.appendChild(stateCard(`No changes against ${payload.baseRef}.`));
+      host.appendChild(stateCard(`No changes against ${payload.baseRef}.`, options.onShowDocument));
       return;
     case "binary":
       host.appendChild(stateCard(`Binary file changed against ${payload.baseRef}.`));
@@ -220,9 +233,13 @@ export async function renderDocumentDiff(
     host.appendChild(notice);
   }
 
-  const diffStyle: DiffStyle = options.diffStyle ?? "unified";
+  const twoColumnsFit = options.twoColumnsFit ?? true;
+  const chosenStyle: DiffStyle = options.diffStyle ?? "unified";
+  const diffStyle: DiffStyle = twoColumnsFit ? chosenStyle : "unified";
   if (options.onDiffStyleChange) {
-    host.appendChild(renderDiffStyleToggle(diffStyle, options.onDiffStyleChange));
+    const toggle = renderDiffStyleToggle(chosenStyle, options.onDiffStyleChange);
+    toggle.toggleAttribute("hidden", !twoColumnsFit);
+    host.appendChild(toggle);
   }
   const body = document.createElement("div");
   body.className = "uatu-diff-body";
@@ -246,6 +263,18 @@ const COMPACT_NUMBERS_CSS = `
 [data-indicators=bars] [data-line-type][data-column-number]::before { width: var(--uatu-diff-bar-width, 4px); }
 [data-separator=line-info], [data-separator=line-info-basic], [data-separator=metadata] { height: var(--uatu-diff-separator-height, 32px); }`;
 
+// Pierre dilutes the row colours it is given to about an eighth of their
+// strength. The app's tokens are finished row colours, so take them whole.
+const ROW_COLORS_CSS = `
+  [data-line-type^="change-"] {
+    --mix-light: 0%;
+    --mix-dark: 0%;
+  }
+`;
+
+const HEADER_COUNTS_CSS = `
+[data-additions-count], [data-deletions-count] { display: none; }`;
+
 async function renderWithPierre(
   host: HTMLElement,
   payload: Extract<DocumentDiffPayload, { kind: "text" }>,
@@ -265,12 +294,17 @@ async function renderWithPierre(
       await loadLanguage(languageHint);
     }
 
+    const newName = filenameFromPatch(payload.patch, "+++") ?? "file";
+    const oldName = payload.oldPath ?? filenameFromPatch(payload.patch, "---") ?? newName;
     const diff = new pierre.FileDiff({
-      unsafeCSS: COMPACT_NUMBERS_CSS,
+      unsafeCSS: COMPACT_NUMBERS_CSS + ROW_COLORS_CSS + HEADER_COUNTS_CSS,
+      // The preview header names the file and counts its lines. Pierre's own
+      // header adds something only for a rename: the old name.
+      disableFileHeader: oldName === newName || newName === "file",
       // Dual theme + system themeType: Pierre emits both palettes and
       // switches on `prefers-color-scheme` itself, so an OS scheme flip
       // restyles an already-rendered diff without a re-render.
-      theme: { light: "github-light", dark: "github-dark" },
+      theme: DIFF_THEMES,
       themeType: "system",
       diffStyle,
       // "wrap" soft-wraps long lines; "scroll" (Pierre's default) keeps
@@ -306,8 +340,6 @@ async function renderWithPierre(
       ? ("text" as SupportedLanguages)
       : undefined;
     if (payload.oldContents !== undefined && payload.newContents !== undefined) {
-      const newName = filenameFromPatch(payload.patch, "+++") ?? "file";
-      const oldName = payload.oldPath ?? filenameFromPatch(payload.patch, "---") ?? newName;
       diff.render({
         oldFile: { name: oldName, contents: payload.oldContents, ...(forcedLang ? { lang: forcedLang } : {}) },
         newFile: { name: newName, contents: payload.newContents, ...(forcedLang ? { lang: forcedLang } : {}) },
@@ -377,13 +409,25 @@ function renderDiffStyleToggle(
     toolbar.appendChild(button);
   }
 
+  attachRadioKeys(toolbar);
+  syncRadioTabStop(toolbar);
   return toolbar;
 }
 
-function stateCard(text: string): HTMLElement {
+function stateCard(text: string, onShowDocument?: () => void): HTMLElement {
   const div = document.createElement("div");
   div.className = "uatu-diff-state";
-  div.textContent = text;
+  const message = document.createElement("p");
+  message.textContent = text;
+  div.appendChild(message);
+  if (onShowDocument) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "uatu-diff-show-document";
+    button.textContent = "Show document";
+    button.addEventListener("click", onShowDocument);
+    div.appendChild(button);
+  }
   return div;
 }
 

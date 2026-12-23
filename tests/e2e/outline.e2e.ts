@@ -282,3 +282,43 @@ test("copy-source copies the raw document text to the clipboard", async ({ page 
   expect(clipboard).toContain("= AsciiDoc Cheat Sheet");
   expect(clipboard).toContain(":toc:");
 });
+
+test("closing the outline keeps the reading position", async ({ page }) => {
+  // Where the "Tables" heading sits in the viewport.
+  const top = () => page.locator("#preview h2", { hasText: "Tables" }).first().evaluate(heading => heading.getBoundingClientRect().top);
+  // A real click where the toggle is: click() would first scroll the pinned
+  // header to its static place.
+  const toggle = async () => {
+    const box = (await page.locator("#outline-toggle").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  await openTreeFile(page, "asciidoc-cheatsheet.adoc");
+  await page.locator("#outline-toggle").click();
+  await page.locator(".uatu-outline-link", { hasText: "Tables" }).click();
+  await expect.poll(top).toBeLessThan(220);
+  // Close mid-scroll or after it, the heading asked for is what stays.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".uatu-outline")).toBeHidden();
+  await expect.poll(top).toBeLessThan(220);
+  expect(await top()).toBeGreaterThan(0);
+
+  const before = await top();
+  await toggle();
+  await expect(page.locator(".uatu-outline")).toBeVisible();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2);
+  await toggle();
+  await expect(page.locator(".uatu-outline")).toBeHidden();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2);
+});
+
+test("Enter in the filter opens the only match", async ({ page }) => {
+  await openTreeFile(page, "asciidoc-cheatsheet.adoc");
+  await page.locator("#outline-toggle").click();
+  const filter = page.locator(".uatu-outline input");
+  await filter.fill("e");
+  await filter.press("Enter");
+  await expect.poll(() => page.locator(".preview-shell").evaluate(shell => shell.scrollTop)).toBe(0);
+  await filter.fill("Tables");
+  await filter.press("Enter");
+  await expect.poll(() => page.locator("#preview h2", { hasText: "Tables" }).first().evaluate(heading => heading.getBoundingClientRect().top)).toBeLessThan(220);
+});

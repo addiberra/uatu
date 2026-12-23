@@ -426,7 +426,8 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
       const rows = document.querySelector("#preview diffs-container")!.shadowRoot!.querySelectorAll("[data-line]");
       for (const row of rows) {
         const rect = row.getBoundingClientRect();
-        if (rect.height > 0 && rect.top >= top - 2) return row.textContent;
+        // Every other line is blank, and says nothing about where this is.
+        if (rect.height > 0 && rect.top >= top - 2 && row.textContent?.trim()) return row.textContent;
       }
       return null;
     });

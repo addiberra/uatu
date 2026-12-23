@@ -295,3 +295,32 @@ test("user can re-enable follow after a direct-link arrival and catch up to the 
   await expect(page.locator("#follow-toggle")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
 });
+
+test("Back and Forward return to each document's scroll position", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { extras: { "long.md": `# Long\n\n${"A paragraph.\n\n".repeat(80)}` } } });
+  await page.reload();
+  const shell = page.locator(".preview-shell");
+  const scrollTop = () => shell.evaluate(element => element.scrollTop);
+  await openTreeFile(page, "asciidoc-cheatsheet.adoc");
+  await expect(page.locator("#preview-title")).toHaveText("AsciiDoc Cheat Sheet");
+  await shell.evaluate(element => element.scrollTo(0, 900));
+  await expect.poll(scrollTop).toBe(900);
+
+  await openTreeFile(page, "long.md");
+  await expect(page.locator("#preview-path")).toHaveText("long.md");
+  await expect.poll(scrollTop).toBe(0);
+  await shell.evaluate(element => element.scrollTo(0, 120));
+  await expect.poll(scrollTop).toBe(120);
+
+  await page.goBack();
+  await expect(page.locator("#preview-path")).toHaveText("asciidoc-cheatsheet.adoc");
+  await expect.poll(async () => Math.abs((await scrollTop()) - 900)).toBeLessThan(5);
+  await page.goForward();
+  await expect(page.locator("#preview-path")).toHaveText("long.md");
+  await expect.poll(async () => Math.abs((await scrollTop()) - 120)).toBeLessThan(5);
+
+  // Opening a document anew starts at its top.
+  await openTreeFile(page, "asciidoc-cheatsheet.adoc");
+  await expect(page.locator("#preview-title")).toHaveText("AsciiDoc Cheat Sheet");
+  await expect.poll(scrollTop).toBe(0);
+});

@@ -147,3 +147,17 @@ test("Diff wrap toggles in place with no new diff fetch", async ({ page, request
   await flushPageRequests(page);
   expect(diffFetches).toBe(0);
 });
+
+test("Wrap is offered in the split layouts and wraps their source pane", async ({ page }) => {
+  await openTreeFile(page, "README.md");
+  await expect(page.locator("#wrap-control")).toBeHidden();
+  for (const layout of ["split-h", "split-v"]) {
+    await page.locator(`.uatu-layout-toolbar [data-layout-value="${layout}"]`).click();
+    await expect(page.locator(`#preview.is-${layout}`)).toBeVisible();
+    await expect(page.locator("#wrap-control")).toBeVisible();
+    await page.locator("#wrap-toggle").click();
+    await expect(page.locator(".preview-pane-source pre.is-wrapped")).toBeVisible();
+    await page.locator("#wrap-toggle").click();
+    await expect(page.locator(".preview-pane-source pre.is-wrapped")).toHaveCount(0);
+  }
+});
