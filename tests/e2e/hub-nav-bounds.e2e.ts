@@ -42,23 +42,23 @@ for (const width of [320, 390, 1440]) test.describe(`Hub navigation at ${width}p
     }
 
     await page.goto(hub.origin);
-    await page.getByRole("button", { name: "Add worktree to nav-bounds", exact: true }).click();
-    await page.getByRole("menuitem", { name: "New branch / worktree", exact: true }).click();
+    await page.getByRole("button", { name: "New worktree in nav-bounds", exact: true }).click();
+    await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByLabel("Name", { exact: true })).toBeVisible();
-    await dialog.getByLabel("Name", { exact: true }).fill(`bounds-${width}`);
+    await expect(dialog.getByLabel("New branch name", { exact: true })).toBeVisible();
+    await dialog.getByLabel("New branch name", { exact: true }).fill(`bounds-${width}`);
     // Keep a visible gutter for the dialog shadow as well as its border.
     await withinViewport(page, dialog, 8);
     for (const control of await dialog.locator("button:visible, input:visible").all()) await withinViewport(page, control);
     await captureScreenshot(page, info, `hub-create-${width}`);
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await dialog.getByRole("button", { name: "Create worktree", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText(`Created bounds-${width}`);
     const row = page.locator(".row[data-workspace]", { hasText: `bounds-${width}` });
     await expect(row).toBeAttached();
     for (const disclosure of await page.locator("[data-disclosure]:not([open])").all()) await disclosure.locator("summary").click();
     await chooseMore(row, "Delete worktree");
-    await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Delete worktree", exact: true })).toBeVisible();
     await withinViewport(page, dialog, 8);
     for (const control of await dialog.locator("button:visible, input:visible").all()) await withinViewport(page, control);
     await captureScreenshot(page, info, `hub-delete-${width}`);

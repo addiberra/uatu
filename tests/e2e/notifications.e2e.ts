@@ -60,7 +60,7 @@ test("device enrollment uses a user gesture and survives workspace navigation an
   await page.getByRole("button", { name: "Manage notifications", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Notifications", exact: true });
   await expect(dialog.getByRole("button", { name: "Enable notifications", exact: true })).toBeEnabled();
-  await expect(dialog.locator('fieldset input:checked')).toHaveCount(0);
+  await expect(dialog.locator('.notification-workspaces input:checked')).toHaveCount(0);
   await dialog.getByRole("checkbox", { name: "alpha", exact: true }).check();
   await dialog.getByRole("button", { name: "Enable notifications", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("saved");
@@ -74,13 +74,13 @@ test("device enrollment uses a user gesture and survives workspace navigation an
   await expect(dialog.getByRole("button", { name: "Save preferences" })).toBeEnabled();
   await expect(dialog.getByRole("checkbox", { name: "alpha", exact: true })).toBeChecked();
   await expect(dialog.getByRole("checkbox", { name: "beta", exact: true })).not.toBeChecked();
-  await dialog.getByRole("checkbox", { name: "Successful turn completion" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "Finished replies" }).uncheck();
   await dialog.getByRole("button", { name: "Save preferences" }).click();
   await expect(dialog.getByRole("status")).toContainText("saved");
   await page.reload();
   await page.getByRole("button", { name: "Manage notifications", exact: true }).first().click();
   await expect(dialog.getByRole("button", { name: "Save preferences" })).toBeEnabled();
-  await expect(dialog.getByRole("checkbox", { name: "Successful turn completion" })).not.toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Finished replies" })).not.toBeChecked();
   expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(reg => new URL(reg.active!.scriptURL).pathname))).toEqual(["/push-worker.js"]);
   // An older page's cleanup removed the registration. A current page must
   // recover the worker and offer explicit subscription renewal.

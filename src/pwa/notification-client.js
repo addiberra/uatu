@@ -63,21 +63,26 @@ export function mountNotifications(options) {
   const dialog = document.createElement("dialog");
   dialog.id = "uatu-notifications";
   dialog.setAttribute("aria-labelledby", "uatu-notifications-title");
-  dialog.innerHTML = `<h2 id="uatu-notifications-title">Notifications</h2>
-    <p role="status" aria-live="polite"></p><fieldset class="notification-workspaces"><legend>Workspaces on this device</legend>
-    <label class="notification-all"><input type="checkbox" name="allWorkspaces"> All workspaces, including ones added later</label></fieldset>
+  // Its look is the Hub's own dialog (hub/pages.ts); the rules here are what
+  // only a list of checkboxes needs.
+  dialog.className = "credential-dialog";
+  dialog.innerHTML = `<div class="form-stack"><h2 id="uatu-notifications-title">Notifications</h2>
+    <p role="status" aria-live="polite"></p>
+    <fieldset><legend>Notify me about</legend>
     <label><input type="checkbox" name="needsAnswer" checked> Questions and permission requests</label>
-    <label><input type="checkbox" name="completed" checked> Successful turn completion</label>
+    <label><input type="checkbox" name="completed" checked> Finished replies</label></fieldset>
+    <fieldset class="notification-workspaces"><legend>Workspaces on this device</legend>
+    <label class="notification-all"><input type="checkbox" name="allWorkspaces"> All workspaces, including ones added later</label></fieldset>
     <p class="notification-help">Notifications use this browser or installed app's permission. Signing out or expiration of this login stops future notifications.</p>
-    <div class="notification-actions"><button type="button" data-enable disabled>Enable notifications</button><button type="button" data-disable hidden>Disable on this device</button><button type="button" data-close>Close</button></div>`;
+    <div class="dialog-actions"><button type="button" class="danger" data-disable hidden>Disable on this device</button><button type="button" data-close>Close</button><button type="button" class="primary" data-enable disabled>Enable notifications</button></div></div>`;
   const style = document.createElement("style");
-  style.textContent = `#uatu-notifications{box-sizing:border-box;width:min(32rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;padding:1.25rem;border:1px solid var(--border-soft,#888);border-radius:12px;background:var(--surface,Canvas);color:var(--text-strong,CanvasText);font:inherit}#uatu-notifications::backdrop{background:#0006}#uatu-notifications label{display:flex;gap:.5rem;align-items:center;margin:.65rem 0}#uatu-notifications input{width:auto;min-height:0}#uatu-notifications .notification-actions{display:flex;flex-wrap:wrap;gap:.5rem}#uatu-notifications button{min-height:40px;padding:.4rem .65rem}#uatu-notifications .notification-help{font-size:.85em;opacity:.8}#uatu-notifications .notification-all{padding-bottom:.4rem;border-bottom:1px solid var(--border-soft,#888)}#uatu-notifications .notification-workspaces label:not(.notification-all):has(input:disabled){opacity:.5}.hub-nav .uatu-notifications-trigger{font:inherit;cursor:pointer}`;
+  style.textContent = `#uatu-notifications p{margin:0;color:var(--text-subtle);font-size:var(--dialog-text-size)}#uatu-notifications .notification-help{font-size:.76rem}#uatu-notifications fieldset{min-width:0;margin:0;padding:0;border:0}#uatu-notifications legend{padding:0;color:var(--text-subtle);font-size:.72rem;font-weight:600}#uatu-notifications label{display:flex;gap:.5rem;align-items:center;min-height:1.9rem;color:var(--text-strong);font-size:.85rem;font-weight:400;overflow-wrap:anywhere}#uatu-notifications label>input{margin:0}#uatu-notifications [data-disable]{margin-inline-end:auto}#uatu-notifications .notification-workspaces label:not(.notification-all):has(input:disabled){opacity:.5}@media(any-pointer:coarse),(max-width:600px){#uatu-notifications label{min-height:44px}}.hub-nav .uatu-notifications-trigger{font:inherit;cursor:pointer}`;
   document.head.append(style);
   document.body.append(dialog);
   const status = dialog.querySelector('[role="status"]');
   const enable = dialog.querySelector("[data-enable]");
   const disable = dialog.querySelector("[data-disable]");
-  const workspaces = dialog.querySelector("fieldset");
+  const workspaces = dialog.querySelector(".notification-workspaces");
   const all = dialog.querySelector('[name="allWorkspaces"]');
   // The rule stands in for the list; the ticks stay so turning it off restores them.
   const applyMode = () => { for (const input of workspaces.querySelectorAll('input:not([name="allWorkspaces"])')) input.disabled = all.checked; };
@@ -99,7 +104,7 @@ export function mountNotifications(options) {
   const open = async () => {
     if (busy) return;
     dialog.showModal();
-    status.textContent = "Loading notification settings...";
+    status.textContent = "Loading notification settings…";
     enable.disabled = true;
     try {
       const [state, hub] = await Promise.all([request(apiUrl()), request(options.stateUrl)]);
