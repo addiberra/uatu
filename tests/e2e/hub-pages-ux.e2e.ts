@@ -6,8 +6,10 @@ import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseMore, test, expect } from "./hub-fixtures";
+import { chooseMore, chooseNewWorktree, test, expect } from "./hub-fixtures";
 import { captureScreenshot } from "./evidence";
+import { emulateDuoDevice } from "./duo-device";
+import { cssInsets, DUO } from "./foldable-helpers";
 
 test.use({ hubWorkspaces: ["alpha", "beta", "gamma"], hubCredentials: true, hubWorktrees: true });
 
@@ -48,8 +50,9 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const alpha = section(page, "alpha");
     const open = alpha.getByRole("button", { name: "Open alpha", exact: true });
     await expect(open).toHaveClass(/primary/);
-    // Name, Open and Stop share the first line; New worktree and More, the
-    // second: one checkout is one row. Rare actions are in More alone.
+    // One checkout is one row, and its actions share the name's line. Rare
+    // actions are in More alone; on a phone Stop and New worktree join them.
+    const phone = size.width < 600;
     const middle = async (locator: Locator) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
     const link = alpha.getByRole("link", { name: "alpha: main (main checkout)", exact: true });
     await expect(link).toHaveText("alpha");
@@ -61,9 +64,12 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     expect(await place.locator(".row-path-name").evaluate(node => [node.textContent, node.scrollWidth <= node.clientWidth + 1])).toEqual(["/alpha", true]);
     expect(Math.abs(await middle(link) - await middle(open))).toBeLessThan(4);
     const more = alpha.getByRole("button", { name: "More actions for alpha", exact: true });
-    expect(Math.abs(await middle(more) - await middle(alpha.getByRole("button", { name: "New worktree in alpha", exact: true })))).toBeLessThan(2);
+    expect(Math.abs(await middle(more) - await middle(open))).toBeLessThan(2);
+    for (const name of ["Stop alpha", "New worktree in alpha"]) await expect(alpha.getByRole("button", { name, exact: true })).toBeVisible({ visible: !phone });
+    // Nothing is assigned on this Hub, so no row spends a line on that.
+    await expect(alpha).not.toContainText("credentials");
     await expect(alpha.getByRole("button", { name: /^(Rename|Remove)/ })).toHaveCount(0);
-    expect((await alpha.boundingBox())!.height).toBeLessThan(size.width < 600 ? 180 : 110);
+    expect((await alpha.boundingBox())!.height).toBeLessThan(phone ? 100 : 75);
     // A row's text keeps a readable width beside or above its actions.
     expect((await alpha.locator(".row-place").boundingBox())!.width).toBeGreaterThan(size.width < 600 ? 280 : 250);
     const tops = await page.locator(".hub-nav :is(a, button)").evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().top)));
@@ -72,21 +78,24 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     expect((await alpha.boundingBox())!.y).toBeLessThan(size.width < 600 ? 260 : 220);
     await captureScreenshot(page, info, `dashboard-${size.name}`);
 
-    await alpha.getByRole("button", { name: "Stop alpha", exact: true }).click();
+    if (phone) await chooseMore(alpha, "Stop workspace");
+    else await alpha.getByRole("button", { name: "Stop alpha", exact: true }).click();
     const stop = page.getByRole("dialog", { name: 'Stop workspace "alpha"?' });
     await expect(stop.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
     await expect(stop).toContainText("Its agents and terminals will stop. Your files stay as they are.");
     await page.keyboard.press("Escape");
     await expect(stop).toHaveCount(0);
     await expect(open).toBeVisible();
+    if (phone) await expect(more).toBeFocused();
 
     // By keyboard: More opens on its first item, Escape comes back to it.
     await more.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("menuitem", { name: "Rename workspace", exact: true })).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: phone ? "New worktree" : "Rename workspace", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
     await page.keyboard.press("Enter");
+    if (phone) { await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); }
     await page.keyboard.press("Enter");
     const rename = page.getByRole("dialog", { name: 'Rename workspace "alpha"' });
     const field = rename.getByLabel("Workspace name");
@@ -123,10 +132,9 @@ test("stopping, starting and removing by keyboard keep the user's place, and a s
   await expect(said).toHaveText("gamma stopped");
   await expect(start).toHaveCSS("outline-style", "solid");
 
-  // The row says it has no credentials and links to where they are assigned.
+  // More leads to where credentials are assigned.
   await page.locator('[data-disclosure="gamma-inactive"] > summary').click();
-  await expect(section(page, "gamma")).toContainText("No credentials assigned");
-  await page.getByRole("link", { name: "Assign credentials to gamma", exact: true }).click();
+  await chooseMore(section(page, "gamma"), "Assign credentials");
   await expect(page).toHaveURL(`${hub.origin}/settings?assign=gamma#workspace-assignments`);
   const workspace = page.locator(".workspace-assignment-form select").first();
   await expect(workspace).toHaveValue("gamma");
@@ -177,6 +185,8 @@ test.describe("touch", () => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), address).toBe(true);
       }
       await page.goto(`${hub.origin}/`);
+      // A phone's row has Stop in More, away from Open.
+      if (width === 390) return;
       const open = (await page.getByRole("button", { name: "Open beta", exact: true }).boundingBox())!;
       const stop = (await page.getByRole("button", { name: "Stop beta", exact: true }).boundingBox())!;
       expect(stop.x - (open.x + open.width)).toBeGreaterThanOrEqual(12);
@@ -226,8 +236,10 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(folder).toHaveValue(path.join(root, "nested"));
     await page.keyboard.press("Enter");
     await expect(folder).toHaveValue(root);
-    // Removing a folder looks quieter than adding it.
-    await expect(page.getByRole("button", { name: "Remove folder nested", exact: true })).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    // Removing a folder looks like the Hub's other destructive actions.
+    const remove = page.getByRole("button", { name: "Remove folder nested", exact: true });
+    await expect(remove).toHaveCSS("color", "rgb(207, 34, 46)");
+    await expect(remove).toHaveCSS("border-top-color", "rgb(208, 215, 222)");
 
     // The credential notice belongs to Clone, whose fields it is about.
     const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
@@ -235,16 +247,18 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(page.locator("[data-shared-uid-warning]")).toHaveCount(1);
     await captureScreenshot(page, info, "add-workspace-folder");
 
-    // The typed name is not asked for again; Enter creates.
+    // The typed name is not asked for again, and the action in focus opens the
+    // new workspace; Create only leaves it stopped.
     await page.getByLabel("New folder name").fill("atlas demo");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Create workspace", exact: true });
     await expect(dialog).toContainText(path.join(root, "atlas demo"));
     await expect(dialog.getByLabel("Folder name", { exact: true })).toBeHidden();
     await expect(dialog.getByLabel("Workspace name")).toBeHidden();
-    await expect(dialog.getByRole("button", { name: "Create workspace", exact: true })).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Create and open", exact: true })).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Create and open", exact: true })).toHaveClass(/primary/);
     await captureScreenshot(page, info, "create-workspace");
-    await page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: "Create only", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator("#browser-status")).toHaveText('"atlas demo" was added. It is stopped; press Start and open to use it.');
     await expect(page.getByRole("button", { name: "Start and open atlas demo", exact: true })).toBeFocused();
@@ -252,12 +266,12 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     // A refused name brings its field back.
     await page.getByLabel("New folder name").fill("atlas demo");
     await page.getByRole("button", { name: "Create workspace", exact: true }).click();
-    await dialog.getByRole("button", { name: "Create workspace", exact: true }).click();
+    await page.keyboard.press("Enter");
     await expect(dialog.getByRole("alert")).toBeVisible();
     const name = dialog.getByLabel("Folder name", { exact: true });
     await expect(name).toBeFocused();
     await name.fill("second demo");
-    await dialog.getByRole("button", { name: "Create and start", exact: true }).click();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/s\/second-demo\//);
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -373,18 +387,19 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const middle = ({ top, tall }: Awaited<ReturnType<typeof look>>) => Math.abs(top + tall / 2 - size.height / 2);
 
     await page.goto(`${hub.origin}/`);
-    await page.getByRole("button", { name: "Stop alpha", exact: true }).click();
+    if (size.width < 600) await chooseMore(section(page, "alpha"), "Stop workspace");
+    else await page.getByRole("button", { name: "Stop alpha", exact: true }).click();
     const stop = await look("stop");
     expect(middle(stop)).toBeLessThan(2);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "New worktree in alpha", exact: true }).click();
+    await chooseNewWorktree(page, "alpha");
     await page.getByRole("menuitem", { name: "Add existing worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toContainText("already in UatuCode");
     const existing = await look("add-existing");
     expect(shared(existing)).toEqual(shared(stop));
     expect(middle(existing)).toBeLessThan(2);
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "New worktree in alpha", exact: true }).click();
+    await chooseNewWorktree(page, "alpha");
     await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
     const branch = dialog.getByRole("combobox");
@@ -405,6 +420,75 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     expect(shared(notifications)).toEqual(shared(stop));
     expect(middle(notifications)).toBeLessThan(2);
     await expect(page.getByRole("dialog").getByRole("group", { name: "Notify me about" })).toBeVisible();
+  });
+}
+
+test("the dashboard uses a desktop's width, and a path fits its row", async ({ hub, hubContext }) => {
+  const page = await hubContext.newPage();
+  for (const width of [1440, 1024, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${hub.origin}/`);
+    const alpha = section(page, "alpha");
+    await expect(alpha).toBeVisible();
+    expect((await alpha.boundingBox())!.width).toBeGreaterThan(Math.min(width - 60, 980));
+    expect(await alpha.locator(".row-path-parents").evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
+test("the add and create dialogs lead with opening, on one line on a phone", async ({ hub, hubContext }) => {
+  const page = await hubContext.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${hub.origin}/clone`);
+  await page.getByLabel("New folder name").fill("not made");
+  await page.keyboard.press("Enter");
+  const oneLine = async (name: string, labels: string[]) => {
+    const dialog = page.getByRole("dialog", { name, exact: true });
+    const buttons = dialog.locator(".dialog-actions button");
+    await expect(buttons).toHaveText(labels);
+    await expect(buttons.last()).toHaveClass(/primary/);
+    expect(new Set(await buttons.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))).size).toBe(1);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  };
+  await oneLine("Create workspace", ["Cancel", "Create only", "Create and open"]);
+  await page.locator("#browser").getByRole("button", { name: /^(Add this folder|Add workspace for)/ }).first().click();
+  await oneLine("Add workspace", ["Cancel", "Add only", "Add and open"]);
+});
+
+for (const name of ["folded", "foldedLandscape", "unfoldedLandscape", "unfoldedPortrait"] as const) {
+  test.describe(`iPhone Duo, ${name}`, () => {
+    test.use({ viewport: DUO[name].viewport, screen: DUO[name].viewport, hasTouch: true, isMobile: true });
+    test("nothing on a Hub page can be pressed under the home indicator, wherever it is scrolled", async ({ hub, hubContext, browser }) => {
+      const { width, height } = DUO[name].viewport;
+      const inset = cssInsets(DUO[name]).bottom;
+      const check = async (page: Page, address: string) => {
+        await page.goto(`${hub.origin}${address}`);
+        await expect(page.getByText("Loading…").filter({ visible: true })).toHaveCount(0);
+        // More than the screen holds, so every page scrolls.
+        await page.evaluate(() => { const more = document.querySelector(".pane")!; for (let i = 0; i < 12; i++) more.after(more.cloneNode(true)); });
+        const found = await page.evaluate(async ({ width, height, inset }) => {
+          const under: string[] = [];
+          for (let top = 0; top <= document.documentElement.scrollHeight - innerHeight; top += 37) {
+            scrollTo(0, top);
+            for (let x = 4; x < width; x += 24) for (const y of [height - inset + 1, height - 14, height - 2]) {
+              const hit = document.elementFromPoint(x, y);
+              if (hit && hit !== document.body && hit !== document.documentElement) under.push(`${top}: ${hit.tagName} ${hit.textContent?.slice(0, 20)}`);
+            }
+          }
+          scrollTo(0, document.documentElement.scrollHeight);
+          return under.slice(0, 3);
+        }, { width, height, inset });
+        expect(found, address).toEqual([]);
+      };
+      const page = await hubContext.newPage();
+      await emulateDuoDevice(page);
+      for (const address of ["/", "/clone", "/settings", "/s/not-registered/"]) await check(page, address);
+      const signedOut = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true });
+      const login = await signedOut.newPage();
+      await emulateDuoDevice(login);
+      await check(login, "/login");
+      await signedOut.close();
+    });
   });
 }
 
@@ -437,7 +521,7 @@ for (const width of [1440, 390]) {
     });
     expect(overlaps).toEqual([]);
 
-    await alpha.getByRole("button", { name: /^Stop / }).click();
+    await chooseMore(alpha, "Stop workspace");
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     expect(await dialog.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);

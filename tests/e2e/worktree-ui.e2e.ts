@@ -20,7 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 
-import { chooseMore, test, expect, expectListboxOwnsOnlyOptions, forgetHubWorkspace, openWorkspaceSwitcher, registerHubFolder } from "./hub-fixtures";
+import { chooseMore, chooseNewWorktree, test, expect, expectListboxOwnsOnlyOptions, forgetHubWorkspace, openWorkspaceSwitcher, registerHubFolder } from "./hub-fixtures";
 import { captureScreenshot, saveEvidence } from "./evidence";
 import { expectTouchTarget } from "./touch-target-helpers";
 
@@ -849,7 +849,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
         else Reflect.deleteProperty(document, "visibilityState");
       }
     });
-    await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
+    await chooseNewWorktree(page, parentId);
     await page.getByRole("menuitem", { name: "Add existing worktree", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByRole("heading", { name: "Add existing worktree", exact: true })).toBeVisible();
