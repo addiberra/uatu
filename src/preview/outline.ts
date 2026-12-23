@@ -24,6 +24,7 @@ import {
   previewScrollRoot,
   scrollportRect,
 } from "../shell/preview-scroll-root";
+import { keepReading } from "../shell/split";
 import { coarsePointer, onUiModeChange } from "../shell/ui-mode";
 import { presentationLocalStorage } from "../shell/presentation-storage";
 import { tabBarBottomInset } from "../shell/tab-bar";
@@ -154,6 +155,13 @@ function ensurePanel(): HTMLElement {
   filter.placeholder = "Filter headings…";
   filter.setAttribute("aria-label", "Filter headings");
   filter.addEventListener("input", () => applyFilter());
+  filter.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    const matches = [...(listElement?.querySelectorAll<HTMLElement>(".uatu-outline-link:not([hidden])") ?? [])];
+    if (matches.length !== 1) return;
+    event.preventDefault();
+    matches[0]!.click();
+  });
 
   const list = document.createElement("nav");
   list.className = "uatu-outline-list";
@@ -433,25 +441,56 @@ function revealActiveEntry(): void {
   list.scrollTop += activeRect.top - listRect.top - (list.clientHeight - activeRect.height) / 2;
 }
 
+// The heading an entry is scrolling to, while it is: closing the outline then
+// must finish the jump, not hold the place the scroll was passing through.
+let jumpingTo: Element | null = null;
+let jumpTimer: ReturnType<typeof setTimeout> | undefined;
+
+function endJump(): void {
+  clearTimeout(jumpTimer);
+  jumpingTo = null;
+}
+
+function jumpTo(heading: Element): void {
+  heading.scrollIntoView({ behavior: "smooth", block: "start" });
+  endJump();
+  jumpingTo = heading;
+  // Engines without `scrollend`, and a jump that had nowhere to scroll.
+  jumpTimer = setTimeout(endJump, 1000);
+}
+
 function setOpen(next: boolean): void {
+  const changed = next !== open;
   open = next;
-  if (panel) {
-    panel.hidden = !next;
-    if (next) {
-      layoutPanel();
-      // After layout, so the list has its final height to centre within.
-      revealActiveEntry();
-    } else {
-      releaseGutter();
-    }
+  const shown = panel;
+  const hadFocus = shown?.contains(document.activeElement) ?? false;
+  const wasRail = shown?.dataset.presentation === "rail";
+  if (shown) {
+    const arrange = (): void => {
+      shown.hidden = !next;
+      if (next) layoutPanel();
+      else releaseGutter();
+    };
+    // The rail's gutter reflows the document: the reader stays on the block
+    // they were on. A remount that keeps the panel as it was moves nothing.
+    if (changed) keepReading(arrange);
+    else arrange();
+    // After layout, so the list has its final height to centre within.
+    if (next) revealActiveEntry();
   }
+  if (changed && !next && wasRail && jumpingTo?.isConnected) {
+    jumpingTo.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+  // The toggle sits in the sticky header: a plain focus() would scroll the
+  // document back to where the header starts.
+  if (!next && hadFocus) outlineToggleButton.focus({ preventScroll: true });
   outlineToggleButton.setAttribute("aria-pressed", String(next));
   // Focusing the filter raises the software keyboard over the very list the
   // panel was opened to read. Gated on the pointer rather than the presentation
   // because this is an input-device question — an iPad in desktop mode still
   // has no cursor — matching how the keybar and size steppers are gated.
   if (next && filterInput && !coarsePointer()) {
-    filterInput.focus();
+    filterInput.focus({ preventScroll: true });
   }
 }
 
@@ -495,7 +534,7 @@ function buildList(headings: OutlineHeading[]): void {
     link.href = heading.id ? `#${heading.id}` : "#";
     link.addEventListener("click", event => {
       event.preventDefault();
-      heading.element.scrollIntoView({ behavior: "smooth", block: "start" });
+      jumpTo(heading.element);
       setActiveLink(heading.element);
       // A sheet covers the document it just navigated, so staying open would
       // hide the destination. The rail sits beside the document and stays, as
@@ -859,7 +898,11 @@ export function initOutline(): void {
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && open) {
       setOpen(false);
-      outlineToggleButton.focus();
+      outlineToggleButton.focus({ preventScroll: true });
     }
   });
+  // The jump is over when it arrives, or when the reader scrolls instead.
+  for (const type of ["scrollend", "wheel", "touchmove"]) {
+    document.addEventListener(type, endJump, { capture: true, passive: true });
+  }
 }
