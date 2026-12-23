@@ -23,6 +23,7 @@ import {
 } from "./search-model";
 import { setSidebarCollapsed } from "../shell/sidebar-visibility";
 import { revealFilesSurface } from "../shell/tab-bar";
+import { attachOverflowCue, syncOverflowCue } from "../shared/overflow-cue";
 import { detectIsMac } from "../terminal/clipboard";
 import { revealPane, schedulePaneHeightNormalization, syncPaneDom } from "./panes";
 import { openSearchResult } from "./search-open";
@@ -353,6 +354,7 @@ function render(): void {
   renderNotice();
   renderResults();
   syncCompact(summary.state);
+  syncOverflowCue(resultsElement);
 }
 
 // Without results the pane takes only its field, and Files the height. While
@@ -617,6 +619,7 @@ export function noteSearchCorpusChange(): void {
 
 // Boot-time wiring. Called once by app.ts.
 export function initSearchPane(): void {
+  attachOverflowCue([resultsElement]);
   for (const opener of document.querySelectorAll<HTMLButtonElement>("#sidebar-search, #rail-search")) {
     if (detectIsMac()) {
       opener.title = "Search in files (⇧⌘F)";

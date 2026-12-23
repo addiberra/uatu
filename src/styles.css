@@ -2376,6 +2376,11 @@ h2 {
   overflow-y: auto;
 }
 
+/* The list goes on: its last lines fade (shared/overflow-cue.ts). */
+.search-results[data-overflow-below] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+}
+
 .search-file {
   margin-bottom: 0.3rem;
 }
@@ -4702,6 +4707,29 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   padding: 0.6rem 1.25rem;
   font-size: 0.8rem;
   overflow-wrap: anywhere;
+}
+
+/* The open file is not in the filtered list, and how to see it there. */
+.files-hidden-notice {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  margin: 0;
+  padding: 0.15rem 1.25rem;
+  border-bottom: 1px solid var(--border-soft);
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.files-hidden-notice:empty {
+  display: none;
+}
+
+.files-hidden-notice span {
+  min-width: 0;
 }
 
 .tree-empty-action {
