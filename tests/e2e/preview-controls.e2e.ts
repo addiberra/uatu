@@ -577,6 +577,26 @@ test.describe("touch", () => {
     }
   });
 
+  for (const [name, display] of Object.entries({ phone: PHONE, "folded iPhone Duo": DUO.folded })) {
+    test(`the find bar has its field on one row and every button on the next: ${name}`, async ({ page, request }) => {
+      await onDisplay(page, display);
+      await open(page, request, "long.md");
+      await page.keyboard.press("ControlOrMeta+f");
+      await expect(page.locator("#find-query")).toBeFocused();
+      const rows = () => page.locator(".find-bar-inner").evaluate(bar => {
+        const middle = (element: Element) => { const box = element.getBoundingClientRect(); return Math.round(box.top + box.height / 2); };
+        return { field: middle(bar.querySelector("#find-query")!), buttons: [...new Set([...bar.querySelectorAll("button")].filter(button => button.checkVisibility()).map(middle))] };
+      });
+      for (const query of ["", "Section 7", "zzzqqq"]) {
+        await page.locator("#find-query").fill(query);
+        await expect(page.locator("#find-status")).toHaveText(query === "" ? "" : query === "zzzqqq" ? "No results" : /of/);
+        const now = await rows();
+        expect(now.buttons, query).toHaveLength(1);
+        expect(now.buttons[0], query).toBeGreaterThan(now.field);
+      }
+    });
+  }
+
   test("a scrolled phone keeps two rows of the header in every view, drawn on one line", async ({ page, request }) => {
     await onDisplay(page, PHONE);
     await open(page, request, "long.md", { git: true, dirty: { "long.md": LONG.replaceAll("Paragraph 3", "Changed 3") } });

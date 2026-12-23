@@ -2762,7 +2762,8 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
    grow with the text, the buttons with a finger. */
 @container (max-width: calc(16.5rem + 288px)) {
   html[data-ui-mode="touch"] .find-bar-inner { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.25rem; }
-  html[data-ui-mode="touch"] .find-query { flex: 1 1 8rem; }
+  html[data-ui-mode="touch"] .find-query { flex: 1 1 max(8rem, 100% - 10.5rem); }
+  html[data-ui-mode="touch"] .find-status { min-width: 4rem; }
 }
 
 .find-status[data-state="invalid"],
