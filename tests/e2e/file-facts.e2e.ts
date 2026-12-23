@@ -4,6 +4,7 @@ import { promises as fs } from "node:fs";
 import { workspacePath } from "./config";
 import { openTreeFile, revealTreeRow, treeRow } from "./tree-helpers";
 import { standardBeforeEach } from "./fixtures";
+import { chooseLayout } from "./view-helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await standardBeforeEach(page, request);
@@ -40,7 +41,7 @@ test("facts strip remains visible across Rendered, Source, and split layouts", a
   await expect(strip(page)).toBeVisible();
 
   // Split layout still has one shared strip, never one copy per pane.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split.is-split-h")).toBeVisible();
   await expect(strip(page)).toBeVisible();
   await expect(page.locator("#file-facts-strip")).toHaveCount(1);

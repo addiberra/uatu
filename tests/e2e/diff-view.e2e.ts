@@ -6,6 +6,7 @@ import { openTreeFile, revealTreeRow, treeRow } from "./tree-helpers";
 import { showGitLogPane, standardBeforeEach } from "./fixtures";
 import { captureScreenshot } from "./evidence";
 import { diffNumberColumn } from "./diff-helpers";
+import { chooseLayout } from "./view-helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await standardBeforeEach(page, request);
@@ -346,7 +347,7 @@ test("Diff view exposes a Unified / Split layout toggle that persists across rel
 
 test("Diff segment stays reachable from split layout on Markdown / AsciiDoc", async ({ page }) => {
   // Activate side-by-side on a markdown document.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split-h")).toBeVisible();
 
   // All three view segments must remain visible so the user can leave
@@ -370,7 +371,7 @@ test("Source file under a stored split-layout preference still shows the view ch
   // markdown file in split layout to a source file (where split has no
   // effect — the doc has no separate rendered representation) hid the
   // chooser entirely.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator(".uatu-layout-toolbar [data-layout-value='split-h']")).toHaveAttribute("aria-checked", "true");
 
   await fs.writeFile(workspacePath("split-source.ts"), "export const value = 1;\n", "utf8");

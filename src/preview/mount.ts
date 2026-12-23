@@ -32,6 +32,7 @@ import {
   mountLayoutToolbar,
   syncLayoutChooser,
 } from "./layout";
+import { attachLinkScroll } from "./link-scroll";
 import { renderImagePreview } from "./image";
 import { imageSources, refreshImageRevisions } from "./image-revision";
 import { preparePreviewHtml } from "./svg-images";
@@ -47,7 +48,7 @@ import { refreshOutline } from "./outline";
 import { clearUpdateSignal, signalActiveDocumentUpdated, syncFileFactsStrip } from "./file-facts-strip";
 import { attachMetadataCardToggleListener, renderMetadataCard } from "./metadata-card";
 import { documentShown, leaveShownDocument } from "./scroll-memory";
-import { openViewFor, syncViewToggle } from "./view-mode";
+import { openViewFor, syncViewToggle, wrapsNow } from "./view-mode";
 import { getSelectedDestination, getSelectionActivation, getSelectionGeneration, setPreviewMode } from "../shell/selection";
 import { createDocumentLoadGuard } from "./load-generation";
 import { documentRevisionKey } from "../shell/document-state";
@@ -330,10 +331,8 @@ export async function renderSinglePayload(
   // one with a split form is in the single layout only, or in a split that
   // fell back to it (presentedRender.covers lets a reload in that split keep it).
   notePresentedRender(payload.id, documentSupportsSplit(payload) ? "single" : appState.viewLayout);
-  // For markdown / asciidoc, mount the inline layout chooser above the
-  // preview body so users can switch between Single / Side by side /
-  // Stacked from beside the content — same pattern as the diff view's
-  // Unified / Split.
+  // Both views chosen, and only one could be loaded: how to arrange them stays
+  // on offer.
   mountLayoutToolbar(documentSupportsSplit(payload));
   attachMetadataCardToggleListener(previewElement);
   // Installs lazy rendering and resolves on setup — diagrams stream in as
@@ -347,7 +346,7 @@ export async function renderSinglePayload(
   // so the inspector pane can produce accurate `@path#L<a>-<b>` references.
   if (payload.view === "source") {
     attachLineNumbers(previewElement);
-    applySourceWrap(previewElement, appState.wrap);
+    applySourceWrap(previewElement, wrapsNow());
   }
   attachCopyButtons(previewElement);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
@@ -421,6 +420,15 @@ export async function fetchDocumentView(
   }
 }
 
+/** The document's source text, as its Source view shows it. */
+export async function documentSource(documentId: string): Promise<string | null> {
+  const payload = documentViewCache.get(documentId)?.source ?? await fetchDocumentView(documentId, "source");
+  if (!payload) return null;
+  const template = document.createElement("template");
+  template.innerHTML = payload.html;
+  return template.content.textContent;
+}
+
 // Mount two payloads as a split layout. The Source pane uses the same
 // source-rendering DOM shape that single Source view uses (whole-file `<pre>`
 // with the distinguishing `uatu-source-pre` class plus the line-number gutter),
@@ -475,7 +483,8 @@ export async function renderSplitPayloads(
   await renderMermaidDiagrams(renderedPane, currentMermaidThemeInputs(), previewObserverRoot);
   if (!isCurrent()) return;
   attachLineNumbers(sourcePane);
-  applySourceWrap(sourcePane, appState.wrap);
+  attachLinkScroll(sourcePane, renderedPane, renderedPayload.kind);
+  applySourceWrap(sourcePane, wrapsNow());
   attachCopyButtons(sourcePane);
   attachCopyButtons(renderedPane);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));

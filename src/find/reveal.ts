@@ -6,7 +6,7 @@
 // same text index and the same `CSS.highlights` registry the find bar uses,
 // without opening the bar or setting a query.
 
-import { clearHighlights, ensureShadowHighlightStyles, paintMatches, revealRange } from "./highlight";
+import { clearHighlights, ensureShadowHighlightStyles, onHighlightsPainted, paintMatches, revealRange } from "./highlight";
 import { previewScrollRoot } from "../shell/preview-scroll-root";
 import { buildTextIndex, locateSpan, toRange } from "./text-index";
 
@@ -41,6 +41,7 @@ const previewShellElement: HTMLElement = previewShellElementMaybe;
 // highlight the wrong place. A count mismatch therefore refuses the reveal so
 // the caller falls back to Source, where the ordinal is exact.
 export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: number): boolean {
+  markDiagram(null);
   if (text.length === 0) {
     return false;
   }
@@ -103,7 +104,7 @@ function nthIndexOf(haystack: string, needle: string, n: number): number {
 // Non-overlapping, the same way `nthIndexOf` steps and the server sweep
 // counts — the comparison against `sourceTotal` is only meaningful when both
 // sides count identically.
-function countOccurrences(haystack: string, needle: string): number {
+export function countOccurrences(haystack: string, needle: string): number {
   let count = 0;
   let at = haystack.indexOf(needle);
   while (at !== -1) {
@@ -111,6 +112,41 @@ function countOccurrences(haystack: string, needle: string): number {
     at = haystack.indexOf(needle, at + needle.length);
   }
   return count;
+}
+
+// A diagram is a picture: a match in its source is shown by marking the whole
+// drawing and bringing it into view. The mark goes with the next reveal, a
+// find, or the document.
+let markedDiagram: HTMLElement | null = null;
+
+function markDiagram(diagram: HTMLElement | null): void {
+  markedDiagram?.classList.remove("is-search-match");
+  markedDiagram = diagram;
+  diagram?.classList.add("is-search-match");
+}
+
+onHighlightsPainted(() => markDiagram(null));
+
+export function revealDiagram(diagram: HTMLElement): void {
+  clearHighlights();
+  markDiagram(diagram);
+  const show = (): void => diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
+  show();
+  previewShellElement.focus({ preventScroll: true });
+  if (!diagram.classList.contains("mermaid-pending")) return;
+  // Not drawn yet: its height, and that of diagrams above it, is still to
+  // come. Shown once more when it is drawn, unless the reader has moved on.
+  const settle = new MutationObserver(() => {
+    if (diagram.classList.contains("mermaid-pending")) return;
+    done();
+    if (markedDiagram === diagram) requestAnimationFrame(show);
+  });
+  const done = (): void => {
+    settle.disconnect();
+    for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) document.removeEventListener(type, done, true);
+  };
+  settle.observe(diagram, { attributes: true, attributeFilter: ["class"] });
+  for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) document.addEventListener(type, done, { capture: true, passive: true });
 }
 
 export function clearExternalMatch(): void {

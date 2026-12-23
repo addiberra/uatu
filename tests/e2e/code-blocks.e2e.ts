@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 import { openTreeFile, treeRow } from "./tree-helpers";
 import { standardBeforeEach } from "./fixtures";
 import { installClipboardMock, readClipboardMock } from "./chat-helpers";
+import { chooseLayout } from "./view-helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await standardBeforeEach(page, request);
@@ -131,7 +132,7 @@ test("split-view source pane and rendered AsciiDoc listing blocks keep verbatim 
   // Split view: source pane keeps the file's trailing newline verbatim while
   // the rendered pane strips only the Markdown fence's synthesized terminator.
   await openTreeFile(page, "split-copy.md");
-  await page.locator(".uatu-layout-toolbar [data-layout-value='split-h']").click();
+  await chooseLayout(page, "split-h");
   await expect(page.locator("#preview.is-split.is-split-h")).toBeVisible();
 
   const sourceCopy = page.locator("#preview pre.uatu-source-pre .code-copy");
@@ -147,7 +148,7 @@ test("split-view source pane and rendered AsciiDoc listing blocks keep verbatim 
   expect(await readClipboardMock(page)).toBe("echo hello");
 
   // Rendered AsciiDoc listing block keeps its verbatim contents.
-  await page.locator(".uatu-layout-toolbar [data-layout-value='single']").click();
+  await chooseLayout(page, "single");
   await openTreeFile(page, "guide.adoc");
   const adocCopy = page.locator("#preview .listingblock pre .code-copy");
   await expect(adocCopy).toHaveCount(1);

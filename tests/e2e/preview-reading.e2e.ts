@@ -253,21 +253,18 @@ test("task checkboxes are named by their task", async ({ page, request }) => {
   await expect(page.getByRole("checkbox", { name: "Write the notes", exact: true })).not.toBeChecked();
 });
 
-test("a split says what it shows, marks neither view as the choice, and a view's button leaves it", async ({ page, request }, testInfo) => {
+test("Both says what it shows, is the only marked view, and a view's button leaves it", async ({ page, request }, testInfo) => {
   await openReading(page, request);
-  await expect(page.getByRole("radiogroup", { name: "Show Source and Rendered" })).toBeVisible();
-  await page.getByRole("radio", { name: "Side by side, Source and Rendered" }).click();
+  await page.getByRole("radio", { name: "Both, Source and Rendered together" }).click();
   await expect(page.locator("#preview")).toHaveClass(/is-split-h/);
-  for (const id of ["#view-rendered", "#view-source"]) {
-    await expect(page.locator(id)).toHaveAttribute("aria-checked", "false");
-    await expect(page.locator(id)).toHaveClass(/is-shown/);
-    await expect(page.locator(id)).toHaveAttribute("title", /^Shown in the split\./);
-  }
+  await expect(page.getByRole("radiogroup", { name: "Arrange Source and Rendered" })).toBeVisible();
+  await expect(page.locator("#view-control .is-active")).toHaveText(["Both"]);
+  await expect(page.locator('#view-control [aria-checked="true"]')).toHaveText(["Both"]);
   await captureScreenshot(page, testInfo, "split-views");
   await page.locator("#view-source").click();
   await expect(page.locator("#preview")).not.toHaveClass(/is-split/);
   await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
-  await expect(page.getByRole("radio", { name: "Single view" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radiogroup", { name: "Arrange Source and Rendered" })).toBeHidden();
   await expect(page.locator("#preview pre.uatu-source-pre")).toBeVisible();
 });
 

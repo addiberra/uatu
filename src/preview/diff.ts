@@ -21,10 +21,11 @@ import {
 } from "./header";
 import { syncFileFactsStrip } from "./file-facts-strip";
 import { mountLayoutToolbar, sideBySideFits, syncLayoutChooser } from "./layout";
+import { keepDiffReading } from "../shell/split";
 import { documentDiffCache, documentViewCache, type RenderedDocument } from "./mount";
 import { refreshOutline } from "./outline";
 import { setReloadNotice } from "./presented-render";
-import { extensionToLanguage, openInsteadOfEmptyDiff, showDocumentInsteadOfDiff, syncViewToggle } from "./view-mode";
+import { extensionToLanguage, openInsteadOfEmptyDiff, showDocumentInsteadOfDiff, syncViewToggle, wrapsNow } from "./view-mode";
 import { getSelectionGeneration, setPreviewMode } from "../shell/selection";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -175,6 +176,8 @@ export async function fetchDocumentDiff(documentId: string): Promise<DocumentDif
 }
 
 let diffRenderGeneration = 0;
+// Whether the diff on screen was drawn with its lines wrapped.
+let shownWrapped = false;
 
 export async function renderDiffIntoPreview(
   documentId: string,
@@ -236,8 +239,7 @@ export async function renderDiffIntoPreview(
   // document-diff-view module; the markdown/asciidoc layout toolbar must
   // not bleed across from a previous render of the same document.
   mountLayoutToolbar(false);
-  // The outline + copy-source are Rendered-view affordances; Diff has neither.
-  refreshOutline(null);
+  refreshOutline(doc && doc.kind !== "binary" ? { id: documentId, kind: doc.kind, view: "diff" } : null);
 
   // Wrap the diff host so styles target `.uatu-diff-host` consistently
   // whether or not Pierre's Shadow DOM is in play.
@@ -248,10 +250,11 @@ export async function renderDiffIntoPreview(
   const host = document.createElement("div");
   host.className = "uatu-diff-host";
   previewElement.appendChild(host);
+  shownWrapped = wrapsNow();
   await renderDocumentDiff(host, payload, languageHint, {
     diffStyle: appState.diffStyle,
     twoColumnsFit: sideBySideFits(),
-    wrap: appState.wrap,
+    wrap: shownWrapped,
     onDiffStyleChange: next => {
       void applyDiffStyle(next);
     },
@@ -304,13 +307,14 @@ export async function applyDiffStyle(next: DiffStyle): Promise<void> {
   await rerenderActiveDiff();
 }
 
-// The preview crossed the width two columns need. A stored split diff changes
-// how it is drawn; a unified one only gains or loses the toggle.
-export function refitDiffStyle(): void {
+// The preview crossed the width two columns need, or that of a phone, where
+// prose wraps until the reader chooses. A stored split diff changes how it is
+// drawn; a unified one only gains or loses the toggle.
+export function refitDiff(columnsChanged: boolean): void {
+  if (!previewElement.querySelector(".uatu-diff-host")) return;
   const toolbar = previewElement.querySelector<HTMLElement>(".uatu-diff-toolbar");
-  if (!toolbar) return;
-  if (appState.diffStyle === "split") void rerenderActiveDiff();
-  else toolbar.toggleAttribute("hidden", !sideBySideFits());
+  if (shownWrapped !== wrapsNow() || (toolbar && columnsChanged && appState.diffStyle === "split")) void rerenderActiveDiff();
+  else toolbar?.toggleAttribute("hidden", !sideBySideFits());
 }
 
 // Re-render the active diff in place using the cached payload — no network
@@ -324,8 +328,7 @@ async function rerenderActiveDiff(): Promise<void> {
   ) {
     return;
   }
-  const cached = documentDiffCache.get(appState.selectedId);
-  if (cached) {
-    await renderDiffIntoPreview(appState.selectedId, cached);
-  }
+  const selected = appState.selectedId;
+  const cached = documentDiffCache.get(selected);
+  if (cached) await keepDiffReading(() => renderDiffIntoPreview(selected, cached));
 }

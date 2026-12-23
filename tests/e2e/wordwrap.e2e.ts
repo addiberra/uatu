@@ -5,6 +5,7 @@ import { workspacePath } from "./config";
 import { openTreeFile, revealTreeRow, treeRow } from "./tree-helpers";
 import { standardBeforeEach } from "./fixtures";
 import { flushPageRequests } from "./sync-helpers";
+import { chooseLayout } from "./view-helpers";
 
 test.beforeEach(async ({ page, request }) => {
   await standardBeforeEach(page, request);
@@ -152,7 +153,7 @@ test("Wrap is offered in the split layouts and wraps their source pane", async (
   await openTreeFile(page, "README.md");
   await expect(page.locator("#wrap-control")).toBeHidden();
   for (const layout of ["split-h", "split-v"]) {
-    await page.locator(`.uatu-layout-toolbar [data-layout-value="${layout}"]`).click();
+    await chooseLayout(page, layout);
     await expect(page.locator(`#preview.is-${layout}`)).toBeVisible();
     await expect(page.locator("#wrap-control")).toBeVisible();
     await page.locator("#wrap-toggle").click();
