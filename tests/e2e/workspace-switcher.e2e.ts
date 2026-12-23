@@ -1198,7 +1198,7 @@ test.describe("touch", () => {
         return { inside: rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5, whole: node.scrollWidth <= node.clientWidth, cut: node.scrollWidth > node.clientWidth };
       };
       const repo = part(".switcher-status-repo");
-      const branch = part("strong");
+      const branch = part(".switcher-status-branch");
       const state = part(".switcher-status-stopped");
       return { repoCut: repo.cut, branchInside: branch.inside, branchWhole: branch.whole, stateInside: state.inside, stateWhole: state.whole };
     });

@@ -46,6 +46,7 @@ import {
   foldNewerActivity,
   repositoryTitle,
   switcherBadge,
+  switcherBadgeNames,
   workspaceName,
   type HubWorkspaceSummary,
   type WorkspaceActivityMap,
@@ -316,7 +317,7 @@ export function initHubNav(): void {
       // dims the dot before the list confirms the stop.
       live: currentSessionRunning(latest, currentId) === true,
       badge,
-      badgeLabel: switcherBadgeLabel(badge),
+      badgeLabel: switcherBadgeLabel(badge, switcherBadgeNames(latest, activity, currentId, badge)),
       start: rowStart.get(currentId) ?? null,
       unavailable: current?.availability ? checkoutStateWord(current, activity, latest)?.text ?? null : null,
     };

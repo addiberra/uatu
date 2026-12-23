@@ -66,7 +66,7 @@ async function askInBorealis(hub: HubE2EInfo, itemId: string): Promise<() => Pro
  */
 async function quietBaseline(page: Page): Promise<void> {
   await expect(page.locator("#switcher-button")).toBeVisible();
-  await expect(page.locator("#switcher-button")).not.toHaveAttribute("aria-label", /awaiting/);
+  await expect(page.locator("#switcher-button")).not.toHaveAttribute("aria-label", /your answer/);
   await page.waitForTimeout(QUIET_BEFORE_NOTICE_MS + 100);
 }
 
@@ -243,8 +243,8 @@ test("iPhone Duo, folded: the switcher button and its badge sit in the rail belo
     const badge = button.locator(".hub-activity-badge");
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/is-awaiting/);
-    await expect(badge).toHaveText("1 waiting");
-    await expect(button).toHaveAttribute("aria-label", /1 other workspace awaiting your reply/);
+    await expect(badge).toHaveText("1");
+    await expect(button).toHaveAttribute("aria-label", /1 other workspace needs your answer/);
     const [terminal, cell, mark] = [await rect(page.locator("#touch-tab-terminal")), await rect(button), await rect(badge)];
     // The last cell of the rail: under the tabs, inside the inset, down to the bottom safe edge.
     expect(cell.top).toBeGreaterThanOrEqual(terminal.bottom - 0.5);

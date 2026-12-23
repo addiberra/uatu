@@ -193,22 +193,20 @@ function renderChrome(): void {
     if (label) paintNames(label, workspace, branch);
     const dot = toggle.querySelector<HTMLElement>(".indicator-dot");
     if (dot) dot.className = facts.live ? "indicator-dot is-live" : "indicator-dot";
-    paintFace(toggle, facts, spoken, true);
+    paintFace(toggle, facts, spoken);
   }
 
   if (button) {
     const name = button.querySelector<HTMLElement>(".touch-switcher-name");
     if (name) {
       name.textContent = middleTruncate(workspace, 16);
-      name.title = workspace;
     }
     const detail = button.querySelector<HTMLElement>(".touch-switcher-branch");
     if (detail) {
       detail.hidden = branch === null;
       detail.textContent = branch === null ? "" : middleTruncate(branch, 18);
-      detail.title = branch ?? "";
     }
-    paintFace(button, facts, spoken, false);
+    paintFace(button, facts, spoken, true);
   }
 
   if (rail) paintFace(rail, facts, spoken, true);
@@ -234,21 +232,21 @@ function paintNames(label: HTMLElement, workspace: string, branch: string | null
 }
 
 // What every switcher face (the desktop chip, the touch button, the rail's
-// glyph) carries: the badge, the stopped dimming and the spoken name, which
-// the chip and the rail also show as their tooltip.
-function paintFace(face: HTMLElement, facts: SwitcherHubFacts, spoken: string, tooltip: boolean): void {
-  paintBadge(face.querySelector<HTMLElement>(".hub-activity-badge"), facts.badge);
+// glyph) carries: the badge, the stopped dimming and the spoken name, which is
+// its tooltip too. The bar's and the rail's badge is `compact`, a number.
+function paintFace(face: HTMLElement, facts: SwitcherHubFacts, spoken: string, compact = false): void {
+  paintBadge(face.querySelector<HTMLElement>(".hub-activity-badge"), facts.badge, compact);
   face.toggleAttribute("data-stopped", facts.running === false);
   face.setAttribute("aria-label", spoken);
-  if (tooltip) face.title = spoken;
+  face.title = spoken;
 }
 
-function paintBadge(badge: HTMLElement | null, value: SwitcherHubFacts["badge"]): void {
+function paintBadge(badge: HTMLElement | null, value: SwitcherHubFacts["badge"], compact: boolean): void {
   if (!badge) return;
   badge.hidden = value === null;
   const className = `hub-activity-badge${value ? ` is-${value.kind}` : ""}`;
   if (badge.className !== className) badge.className = className;
-  badge.textContent = switcherBadgeText(value);
+  badge.textContent = switcherBadgeText(value, compact);
 }
 
 // --- Opening and closing --------------------------------------------------------
@@ -543,7 +541,7 @@ function renderStatus(panel: HTMLElement, current: SwitcherHub): void {
   }
   const value = row.querySelector<HTMLElement>(".switcher-status-value")!;
   const where = facts.repository
-    ? `<span class="switcher-status-repo">${escapeHtml(facts.repository)}</span><span class="switcher-sep" aria-hidden="true">·</span><strong>${escapeHtml(facts.name)}</strong>`
+    ? `<strong class="switcher-status-repo">${escapeHtml(facts.repository)}</strong><span class="switcher-sep" aria-hidden="true">·</span><span class="switcher-status-branch">${escapeHtml(facts.name)}</span>`
     : `<strong>${escapeHtml(facts.name)}</strong>`;
   const notRunning = unavailable ?? (stopped ? "Stopped" : null);
   const valueHtml = `${where}${notRunning ? `<span class="switcher-sep" aria-hidden="true">·</span><span class="switcher-status-stopped">${escapeHtml(notRunning)}</span>` : ""}`;

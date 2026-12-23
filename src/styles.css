@@ -641,8 +641,6 @@ body.is-resizing-sidebar {
   display: flex;
 }
 
-/* The rail's switcher: its attention badge sits under the label, inside the
-   button, on two lines where one is too wide. */
 .rail-switcher[hidden] {
   display: none;
 }
@@ -651,20 +649,23 @@ body.is-resizing-sidebar {
   opacity: 0.55;
 }
 
+.rail-switcher {
+  position: relative;
+}
+
 .rail-switcher .hub-activity-badge:not([hidden]) {
-  max-width: 100%;
-  height: auto;
+  position: absolute;
+  top: 1px;
+  left: calc(50% + 8px);
+  min-width: 16px;
+  height: 16px;
   margin: 0;
-  padding: 0.1rem 0.2rem;
-  border-radius: 0.5rem;
+  padding: 0 3px;
   font-size: 11px;
-  line-height: 1.15;
-  text-align: center;
-  white-space: normal;
 }
 
 /* A phone-sized or short window keeps its room: icons alone, their names in
-   the tooltips, and the badge's words turned to run down the rail. */
+   the tooltips, and the switcher's number under its glyph. */
 @media (max-width: 480px), (max-width: 30rem), (max-height: 420px) {
   :root {
     --sidebar-rail-width: 36px;
@@ -675,9 +676,7 @@ body.is-resizing-sidebar {
   }
 
   .rail-switcher .hub-activity-badge:not([hidden]) {
-    padding: 0.25rem 0.1rem;
-    white-space: nowrap;
-    writing-mode: vertical-rl;
+    position: static;
   }
 }
 
@@ -951,14 +950,19 @@ html.uatu-desktop-host
   overflow: hidden;
 }
 
+/* The workspace's name has the chip's first line to itself. The second holds
+   the branch and, at its far end, what other workspaces want: that is not
+   this one's state, so it does not stand beside this one's name. */
 .hub-toggle-button {
   appearance: none;
   width: 100%;
-  min-height: 2.1rem;
-  display: flex;
+  min-height: 2.75rem;
+  display: grid;
+  grid-template: "glyph name name chevron" auto "glyph branch badge chevron" auto / auto minmax(0, 1fr) auto auto;
+  align-content: center;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.4rem 0.6rem;
+  column-gap: 0.45rem;
+  padding: 0.3rem 0.6rem;
   background: transparent;
   border: 0;
   color: var(--text-strong);
@@ -973,22 +977,22 @@ html.uatu-desktop-host
   background: var(--surface-muted);
 }
 
-.hub-toggle-button[data-stopped] .hub-toggle-label,
+.hub-toggle-button[data-stopped] :is(.hub-toggle-name, .hub-toggle-branch),
 .hub-toggle-button[data-stopped] .switcher-chip-glyph {
   opacity: 0.6;
 }
 
 .hub-toggle-button .switcher-chevron {
+  grid-area: chevron;
   color: var(--text-subtle);
-  flex-shrink: 0;
 }
 
 /* The branch glyph, with the session's liveness as a small dot on it. */
 .switcher-chip-glyph {
+  grid-area: glyph;
   position: relative;
   display: inline-grid;
   place-items: center;
-  flex-shrink: 0;
   color: var(--text-subtle);
 }
 
@@ -1003,11 +1007,7 @@ html.uatu-desktop-host
 }
 
 .hub-toggle-label {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
-  min-width: 0;
+  display: contents;
 }
 
 .hub-toggle-name,
@@ -1018,18 +1018,12 @@ html.uatu-desktop-host
   white-space: nowrap;
 }
 
-/* A long branch gives way before the workspace name does. */
 .hub-toggle-name {
-  flex: 0 1 auto;
-  max-width: 70%;
-}
-
-.hub-toggle-name:only-child {
-  max-width: 100%;
+  grid-area: name;
 }
 
 .hub-toggle-branch {
-  flex: 1 1 0;
+  grid-area: branch;
   color: var(--text-subtle);
   font-size: 0.75rem;
   font-weight: 500;
@@ -1060,10 +1054,11 @@ html.uatu-desktop-host
   }
 }
 
-/* Other workspaces' activity, in the same words on every face: a warm pill
-   (`1 waiting`) when an interaction awaits the user, a pink one (`1 done`)
-   when work finished unviewed, a quiet one (`1 working`) while agents merely
-   work. The controls' names say it in full. */
+/* Other workspaces' activity: a warm pill (`1 other waiting`) when an
+   interaction awaits the user, a pink one (`1 other done`) when work finished
+   unviewed, a quiet one (`1 other working`) while agents merely work. The
+   touch bar and the rails have room for the number alone, at the glyph's
+   shoulder. The controls' names and tooltips say it in full. */
 .hub-activity-badge {
   display: inline-flex;
   align-items: center;
@@ -1071,9 +1066,9 @@ html.uatu-desktop-host
   flex-shrink: 0;
   min-width: 1.15rem;
   height: 1.15rem;
-  /* Taller than the label's line box: without pulling it back into the
-     flex line, the chip grows by ~2 px when the pill appears and every row
-     below jumps each time a question arrives or is answered. */
+  /* Taller than the branch's line box: without pulling it back into the
+     line, the chip grows when the pill appears and every row below jumps
+     each time a question arrives or is answered. */
   margin-block: -0.25rem;
   padding: 0 0.35rem;
   border: 1px solid var(--border-medium);
@@ -1101,17 +1096,13 @@ html.uatu-desktop-host
   color: var(--finished);
 }
 
-/* In a narrow or large-text sidebar the branch gives way, and the badge goes
-   to a line of its own, so the workspace's name keeps its room. */
+.hub-toggle-button .hub-activity-badge {
+  grid-area: badge;
+}
+
+/* In a narrow or large-text sidebar the badge has the second line alone. */
 @container switcher-chip (max-width: 13rem) {
-  .hub-toggle-button {
-    flex-wrap: wrap;
-  }
-  .hub-toggle-label {
-    flex-basis: 40%;
-  }
   .hub-toggle-button .hub-activity-badge {
-    order: 1;
     font-size: min(0.6875rem, 13px);
   }
   .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
@@ -1272,7 +1263,7 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   flex: none;
 }
 
-.switcher-status-value strong {
+.switcher-status-value :is(strong, .switcher-status-branch) {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -1283,12 +1274,9 @@ html:not([data-ui-mode="touch"]) .switcher-lists > .switcher-head {
   flex: 1 1 0;
   min-width: 3ch;
   max-width: max-content;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-subtle);
 }
 
-.switcher-status-stopped {
+:is(.switcher-status-branch, .switcher-status-stopped) {
   color: var(--text-subtle);
 }
 
@@ -1854,31 +1842,20 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
 
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
-  top: min(0.25rem, 4px);
-  right: min(0.3rem, 5px);
+  top: 3px;
+  left: calc(50% + 11px);
+  min-width: 17px;
+  height: 17px;
   margin: 0;
-  height: min(1.1rem, 18px);
-  min-height: 0;
-  font-size: min(0.6875rem, 11px);
-}
-
-/* A phone's button has no room for the count beside a centred glyph: the
-   glyph makes way. */
-@media (max-width: 600px) and (min-height: 501px) {
-  .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
-    align-self: flex-start;
-    margin-inline-start: 0.1rem;
-  }
-  .touch-switcher .hub-activity-badge {
-    padding-inline: 0.25rem;
-  }
+  padding: 0 4px;
+  font-size: 11px;
 }
 
 .touch-switcher[data-stopped] :is(.touch-switcher-top, .touch-switcher-name, .touch-switcher-branch) {
   opacity: 0.55;
 }
 
-/* A short touch screen: the slim bar; glyph, name and count on one line,
+/* A short touch screen: the slim bar; glyph, count and name on one line,
    the tap box still 44px tall. */
 @media (max-height: 500px) {
   html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
@@ -1895,6 +1872,10 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
   html[data-ui-mode="touch"] .touch-switcher .hub-activity-badge:not([hidden]) {
     position: static;
+    margin-inline-start: -0.3rem;
+  }
+  html[data-ui-mode="touch"] :is(.touch-switcher-name, .touch-switcher-branch) {
+    order: 1;
   }
 }
 
@@ -15149,12 +15130,6 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
    Side by side the terminal is the left pane, and a right rail is Preview's. */
 html[data-ui-mode="touch"][data-active-tab="terminal"]:is([data-tab-bar="rail-left"], [data-tab-bar="rail-right"]:not([data-split="side"])) .touch-tab-bar {
   color-scheme: dark;
-}
-
-/* The switcher's glyph makes way for the count, as on a phone. */
-html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-switcher:has(.hub-activity-badge:not([hidden])) .touch-switcher-top {
-  align-self: flex-start;
-  margin-inline-start: 0.75rem;
 }
 
 html[data-ui-mode="touch"][data-tab-bar="rail-right"] .touch-tab-bar {

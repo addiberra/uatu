@@ -99,8 +99,8 @@ every checkout — a worktree shows **atlas** · probe/first-attempt exactly as
 its main checkout shows **atlas** · main — and its chip and touch button name
 the branch. Its **Other workspaces** list holds every other checkout in two lines:
 the name (the repository for a main checkout, the branch for a worktree), then
-the branch when the name is not the branch, and one state such as `Awaiting
-you`, `Working` or `Stopped`. A row that reads `Awaiting you` opens Chat on the
+the branch when the name is not the branch, and one state such as `Needs
+your answer`, `Working` or `Stopped`. A row that reads `Needs your answer` opens Chat on the
 conversation that waits. With more than one repository, the rows sit under
 a small heading per repository, the current one first.
 
