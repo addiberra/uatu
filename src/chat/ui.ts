@@ -4204,7 +4204,7 @@ export function initChat(api = new ChatApiClient()): void {
     const plain = !isListedCommand(draft) && currentPendingAttachments().length === 0;
     const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && plain;
     // One decision for the button's word, its accessible name and the hint.
-    const [verb, sendAction] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
+    const [verb, sendAction]: ["Ask" | "Send" | "Steer" | "Queue", string] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
       : localHistoryOperation(draft, commands, declares("reversible-history")) ? ["Send", "Send message"]
       : live && steersWhileBusy(declares) && plain || keyboardChoice ? ["Steer", "Send as steer; hold 2.5 seconds to queue"]
       : live ? ["Queue", steersWhileBusy(declares) ? "Send to queue" : "Queue message"]
@@ -4224,8 +4224,15 @@ export function initChat(api = new ChatApiClient()): void {
       && !composer.uploading(activeConversationId() ?? "") && Boolean(input?.value.trim()));
     const keys = sendSupportsHold() && !isListedCommand(input?.value ?? "") && currentPendingAttachments().length === 0
       ? `${touch ? "Ctrl+Enter" : "Enter"}: Steer; Alt+Enter: Queue while working`
-      : `${touch ? "Ctrl+Enter" : "Enter"} sends`;
-    if (help) setText(help, `${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}Enter activates Send immediately. In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`);
+      : `${touch ? "Ctrl+Enter" : "Enter"} ${verb.toLowerCase()}s`;
+    // What activating the button does with this draft, in the state it is in.
+    const outcome = {
+      Ask: "Asks the side question now.",
+      Steer: "Steers the running turn with this message.",
+      Queue: "Queues this message until the current turn ends.",
+      Send: "Sends this message now.",
+    }[verb];
+    if (help) setText(help, `${outcome} ${sendSupportsHold() ? "Hold Send or Space: after 0.5 seconds, a 2-second queue countdown starts. Release before the countdown sends; release during it or Escape cancels. " : ""}In the message field, ${keys}.${touch ? " Enter adds a new line." : ""}`);
   }
 
   revertedItems?.addEventListener("pointerdown", event => {
