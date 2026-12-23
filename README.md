@@ -198,7 +198,7 @@ instead.
 ## Web notifications
 
 The hub can send Web Push notifications when an agent asks a question, requests
-permission, or successfully finishes a turn. Open **Notifications** in the hub's
+permission, or successfully finishes a turn. Open **Manage notifications** in the hub's
 Settings (a workspace reaches it from its workspace switcher) to choose workspaces and event categories for
 that browser or installed app. Tick **All workspaces** to cover every workspace
 on the hub, including ones registered later, or pick workspaces one by one;
@@ -213,7 +213,7 @@ restart the hub:
 ```
 
 On iPhone and iPad, use HTTPS, add Uatu to the Home Screen, and enable
-notifications from the installed app, under **Notifications** in the hub's
+notifications from the installed app, under **Manage notifications** in the hub's
 Settings (a workspace reaches Settings from its workspace switcher). Supported desktop browsers can enroll
 without installation. Plain HTTP to a remote LAN address does not support push.
 The hub needs outbound access to the browser's push service; no Apple developer

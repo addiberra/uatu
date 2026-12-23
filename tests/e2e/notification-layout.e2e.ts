@@ -26,7 +26,7 @@ for (const engine of ["chromium", "webkit"] as const) {
     const context = await browser.newContext({ storageState: await hubContext.storageState(),
       viewport: { width: 1194, height: 834 }, hasTouch: true, isMobile: true });
     const page = await context.newPage();
-    const notifications = page.getByRole("button", { name: "Notifications", exact: true });
+    const notifications = page.getByRole("button", { name: "Manage notifications", exact: true });
     try {
       await page.addInitScript(basePath => {
         localStorage.setItem(`uatu:presentation:v1:${encodeURIComponent(basePath)}:uatu:ui-mode`, "desktop");

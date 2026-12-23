@@ -12,22 +12,19 @@ broken never blocks the others.
 
 The workspace switcher's footer links to **Settings**, which holds
 **Personal chat preferences**.
-The compact **Keep workers running when I steer** switch
-defaults ON only for an absent account record. It belongs to your account on
-that Hub across devices and workspaces, not other users, machine agent logins,
-workspace defaults or standalone chat. Saved OFF survives Hub restart.
-Settings refreshes on entry/focus/reconnect; stale saves show a conflict rather
-than overwriting another device. Unreadable persisted state reports unavailable
-instead of resetting OFF. The API is authenticated, no-store and versioned,
-with server-selected identity and compare-revision writes. Changes take effect
-only after **Save**. The one-line helper names the account scope; **Learn more**
-keeps the all-jobs, shared-workspace and native-resume caveats available.
-The switch shows ON/OFF. Changing it shows **Unsaved changes — Save to apply**;
-returning to the confirmed saved value restores **Saved**. Refreshes preserve an
-unsaved choice without silently applying it or rebasing it onto a competing
-revision. A conflict keeps the choice and reports the saved setting for review
-before another explicit Save. Unavailable settings and unconfirmed saves retain
-their distinct explanatory messages; no background refresh replays a save.
+The **Keep workers running when I steer** switch is ON until you change it. It
+belongs to your account on that Hub, across devices and workspaces: not to other
+users, machine agent logins, workspace defaults or standalone chat. A saved OFF
+survives a Hub restart.
+
+Switching it saves at once: the page shows **Saving…**, then **Saved** when the
+Hub has stored it. If another device changed the setting first, the switch shows
+that device's value and says that yours was not saved. If the save cannot be
+confirmed, the switch shows the value the Hub holds and asks you to try again;
+no background refresh replays a save. Settings reads the current value on
+entry, focus and reconnect. When the stored settings cannot be read, the page
+says so instead of showing OFF. The API is authenticated, no-store and
+versioned, with server-selected identity and compare-revision writes.
 
 With verified private Hub-to-child trust, ON considers one background request
 after an accepted composer steer, Queue → Steer, held Send now, paused-batch

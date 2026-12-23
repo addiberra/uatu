@@ -159,7 +159,7 @@ configuration change. Without this setting, normal use continues and the
 Notifications form explains that sender configuration is required.
 
 Each browser profile or Home Screen installation enrolls independently through
-**Notifications** in the Hub's Settings (a workspace reaches Settings through
+**Manage notifications** in the Hub's Settings (a workspace reaches Settings through
 its switcher). Users choose needs-answer and successful turn-completion
 alerts, and either **All workspaces** or a list of workspaces. All workspaces is
 a standing rule: a workspace registered later is covered from the moment the

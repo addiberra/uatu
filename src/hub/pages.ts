@@ -64,6 +64,11 @@ const SHARED_STYLE = `
     --success-soft: light-dark(#dafbe1, #12261e);
     --success-strong: light-dark(#1a7f37, #3fb950);
     --danger: light-dark(#cf222e, #f85149);
+    /* The confirmed destructive button, as .modal-button-danger there. */
+    --danger-fill: light-dark(#d1242f, #da3633);
+    --danger-fill-hover: light-dark(#b91c25, #b62324);
+    /* Keyboard focus, everywhere: see the :focus-visible rule below. */
+    --focus-ring: 2px solid var(--accent);
     --attention: light-dark(#bf8700, #d29922);
     --attention-text: light-dark(#7d4e00, #d29922);
     --pane-header-bg: light-dark(#fbfcfd, #161b22);
@@ -75,6 +80,12 @@ const SHARED_STYLE = `
     font-display: swap;
   }
   * { box-sizing: border-box; }
+  /* Controls speak in the interface's face, and focus is drawn one way: both
+     rules are the workspace page's (styles.css). A control whose surroundings
+     clip an outside ring sets only outline-offset: -2px. */
+  :where(button, input, select, textarea) { font-family: inherit; }
+  :focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
   /* An installed app covers the whole screen (the status bar style in the
      head), so the page pads by the device's insets itself. They arrive in
      screen points and are divided by the resting scale the head script
@@ -202,6 +213,8 @@ const SHARED_STYLE = `
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .row-title a { display: inline-block; min-width: 1.5rem; min-height: 1.5rem; line-height: 1.5rem; }
+  .row-title a:focus-visible { outline-offset: -2px; }
   .row-title a:hover { color: var(--accent); text-decoration: none; }
   .row-path {
     color: var(--text-subtle);
@@ -212,6 +225,7 @@ const SHARED_STYLE = `
     white-space: nowrap;
   }
   .row-detail { color: var(--text-subtle); font-size: 0.72rem; }
+  .row-detail a { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; font-weight: 600; white-space: nowrap; }
   .row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.4rem; }
   .row[data-workspace] .row-title a, .row[data-workspace] .row-title strong { white-space: normal; overflow-wrap: anywhere; overflow: visible; }
   @media(max-width:600px) { :is(#sessions, #workspaces) .row, .row[data-workspace] { flex-wrap: wrap; } :is(#sessions, #workspaces) .row-main, .row[data-workspace] .row-main { flex-basis: calc(100% - 2rem); } :is(#sessions, #workspaces) .row-actions, .row[data-workspace] .row-actions { flex: 1 0 100%; } }
@@ -249,7 +263,7 @@ const SHARED_STYLE = `
   .row-awaiting { align-self: flex-start; }
 
   /* Buttons — quiet by default, like the SPA's chrome. */
-  button {
+  button, a.button {
     font: inherit;
     font-size: 0.78rem;
     font-weight: 600;
@@ -262,7 +276,8 @@ const SHARED_STYLE = `
     flex-shrink: 0;
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
-  button:hover { background: var(--surface-muted); }
+  a.button { display: inline-flex; align-items: center; }
+  button:hover, a.button:hover { background: var(--surface-muted); text-decoration: none; }
   button:disabled { opacity: 0.5; cursor: default; }
   button:disabled:hover { background: var(--surface); filter: none; }
   button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #ffffff; }
@@ -277,6 +292,9 @@ const SHARED_STYLE = `
   input[type="text"], input[type="password"], textarea, select {
     font: inherit;
     font-size: 0.85rem;
+    /* A value, or an example standing in for one, is not a heading: the
+       label's weight stays on the label. */
+    font-weight: 400;
     color: var(--text-strong);
     background: var(--surface);
     border: 1px solid var(--border-medium);
@@ -295,19 +313,35 @@ const SHARED_STYLE = `
     :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="image"], [type="hidden"]), textarea, select, [contenteditable]:not([contenteditable="false"])) { font-size: var(--zoom-free-text, 16px); }
     input[type="text"], input[type="password"], textarea, select { font-size: max(var(--zoom-free-text, 16px), 0.85rem); }
   }
+  ::placeholder { color: var(--text-subtle); opacity: 1; font-style: italic; }
+  input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin: 0; flex-shrink: 0; }
+  input[type="file"] { min-height: 1.75rem; font-weight: 400; }
   textarea { min-height: 6rem; resize: vertical; font-family: var(--mono-font-family); }
   select { width: 100%; }
-  input:focus-visible, button:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+  summary { min-height: 1.5rem; }
+  /* The link after it wraps onto its own line here. */
+  @media (max-width: 600px) { .detail-separator { display: none; } }
+  summary:focus-visible { outline-offset: -2px; }
+  /* A finger's targets: 44px, and room between an action and its opposite. */
+  @media (any-pointer: coarse), (max-width: 600px) {
+    button, a.button { min-height: 44px; padding-inline: 0.9rem; }
+    .row-title a, .row-detail a { min-width: 44px; min-height: 44px; line-height: 44px; }
+    .hub-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+    .row-actions { gap: 0.75rem; }
+    input[type="file"] { min-height: 44px; padding-block: 0.6rem; box-sizing: border-box; }
+    .choice-row label { min-height: 44px; }
+    summary { min-height: 44px; }
+    input[type="text"], input[type="password"], select { min-height: 44px; }
+    summary, .credential-create > summary, .credential-card > summary, .workspace-credential-section > summary { padding-block: 0.8rem; }
   }
 
   .form-row { display: flex; gap: 0.5rem; padding: 0.6rem 1rem; }
   .form-stack { display: grid; gap: 0.55rem; padding: 0.75rem 1rem; }
   .form-stack label, .field-label { color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .form-stack label > input, .form-stack label > textarea, .form-stack label > select { display: block; margin-top: 0.2rem; }
+  .form-stack .choice-row > input { margin-top: 0; }
   .choice-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-  .choice-row label { display: inline-flex; gap: 0.35rem; align-items: center; color: var(--text-strong); }
+  .choice-row label, label.choice-row { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 1.5rem; color: var(--text-strong); }
   #personal-chat-preferences-form { gap: 0.4rem; }
   #personal-chat-preferences-form p { margin: 0; }
   #personal-chat-preferences-form .personal-chat-switch { display: flex; gap: 0.65rem; align-items: center; min-height: 44px; color: var(--text-strong); font-size: 0.85rem; cursor: pointer; }
@@ -316,12 +350,9 @@ const SHARED_STYLE = `
   .personal-chat-switch input::after { content: ""; position: absolute; width: 18px; height: 18px; top: 13px; left: 3px; border-radius: 50%; background: var(--text-strong); }
   .personal-chat-switch input:checked::before { background: var(--accent); border-color: var(--accent); }
   .personal-chat-switch input:checked::after { left: 23px; background: white; }
-  .personal-chat-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .personal-chat-switch input:disabled { opacity: 0.5; cursor: default; }
-  .personal-chat-learn summary { display: flex; align-items: center; min-height: 44px; width: fit-content; color: var(--text-subtle); font-size: 0.75rem; cursor: pointer; }
-  .personal-chat-learn summary::before { content: "▸ "; margin-right: 0.4rem; }
-  .personal-chat-learn[open] summary::before { content: "▾ "; }
-  #personal-chat-preferences-form button { min-width: 44px; min-height: 44px; }
+  /* The confirmation sits beside the switch, so it moves nothing. */
+  .personal-chat-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.75rem; }
   .credential-create { border-top: 1px solid var(--border-soft); }
   .credential-create summary { cursor: pointer; padding: 0.6rem 1rem; font-size: 0.78rem; font-weight: 600; }
   .credential-card { border-bottom: 1px solid var(--border-soft); }
@@ -349,37 +380,44 @@ const SHARED_STYLE = `
   .assignment-add h4 { grid-column: 1 / -1; margin: 0; font-size: 0.72rem; color: var(--text-subtle); }
   .assignment-add .assignment-help { grid-column: 1 / -1; margin: 0; color: var(--text-subtle); font-size: 0.7rem; }
   .assignment-add > button { justify-self: start; }
-  .workspace-credential-section { padding: 0.75rem 1rem; border-top: 1px solid var(--border-soft); background: var(--surface-subtle); }
-  .workspace-credential-section > summary { cursor: pointer; color: var(--text-strong); font-size: 0.78rem; font-weight: 700; }
+  .workspace-credential-section { padding: 0 1rem 0.75rem; border-top: 1px solid var(--border-soft); background: var(--surface-subtle); }
+  .workspace-credential-section > summary { cursor: pointer; margin-inline: -1rem; padding: 0.75rem 1rem; color: var(--text-strong); font-size: 0.78rem; font-weight: 700; }
   .workspace-credential-section > .credential-summary { margin-left: 1.1rem; }
   .workspace-assignment-list { margin-top: 0.6rem; border: 1px solid var(--border-soft); border-radius: 0.375rem; background: var(--surface); }
   .workspace-assignment-list .assignment-row { padding: 0.55rem 0.65rem; }
   .assignment-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.2rem; }
   .assignment-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0.4rem; border: 1px solid var(--border-medium); border-radius: 999px; color: var(--text-subtle); font-size: 0.6875rem; }
-  .assignment-pill button { border: 0; padding: 0 0.1rem; color: var(--danger); background: transparent; line-height: 1; }
-  .workspace-assignment-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .assignment-pill button { border: 0; min-width: 1.5rem; min-height: 1.5rem; padding: 0; color: var(--danger); background: transparent; line-height: 1; }
+  /* Two columns, the workspace across both: names fit without being cut. */
+  .workspace-assignment-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-assignment-form > label:first-of-type { grid-column: 1 / -1; }
   .workspace-assignment-form input:disabled { color: var(--text-subtle); background: var(--surface-muted); }
   /* A modal dialog opens over the page, in the top layer, where the body's
      padding does not reach: its own box is the usable area, and the browser
      centres it there. */
   .credential-dialog { inset: var(--usable-top) var(--usable-right) var(--usable-bottom) var(--usable-left); width: min(30rem, calc(100vw - var(--usable-left) - var(--usable-right) - 2rem)); max-height: calc(100dvh - var(--usable-top) - var(--usable-bottom) - 2rem); overflow: auto; padding: 0; color: var(--text-strong); background: var(--surface-raised); border: 1px solid var(--border-medium); border-radius: 0.5rem; box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.3); }
-  .credential-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .credential-dialog::backdrop, dialog[data-worktree-dialog]::backdrop { background: light-dark(rgba(15, 23, 42, 0.45), rgba(0, 0, 0, 0.6)); }
   .credential-dialog h2 { margin: 0; font-size: 0.9rem; }
   .credential-dialog .form-stack { padding: 1rem; }
   .credential-dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
   .hub-confirm h2, .hub-confirm p { margin: 0; overflow-wrap: anywhere; }
   .hub-confirm p { font-size: 0.85rem; }
-  .hub-confirm button.danger { border-color: var(--danger); }
+  .hub-confirm button.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #ffffff; }
+  .hub-confirm button.danger:hover { background: var(--danger-fill-hover); }
   .advisory { display: flex; align-items: flex-start; gap: 0.75rem; margin: 0; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-soft); background: light-dark(#fff8c5, #2d2405); color: var(--text-strong); font-size: 0.76rem; }
   .advisory > span, .advisory details { flex: 1; min-width: 0; }
   .advisory summary { cursor: pointer; color: var(--text-subtle); }
-  .add-section { border-top: 1px solid var(--border-soft); }
-  .add-section h3 { margin: 0; padding: 0.75rem 1rem 0; color: var(--text-strong); font-size: 0.85rem; }
-  .add-section > .row-detail { margin: 0.15rem 0 0; padding: 0 1rem; overflow-wrap: anywhere; }
-  .add-section .pane-meta { display: block; padding: 0.15rem 1rem 0.35rem; white-space: normal; overflow-wrap: anywhere; }
+  .add-intro { margin: 0 0 1.25rem; color: var(--text-subtle); font-size: 0.8rem; }
+  .add-section > .row-detail { margin: 0; padding: 0.75rem 1rem 0; overflow-wrap: anywhere; }
+  .browse-target { font-family: var(--mono-font-family); color: var(--text-strong); overflow-wrap: anywhere; }
+  .form-stack .advisory { border: 1px solid var(--border-soft); border-radius: 0.375rem; padding: 0.6rem 0.75rem; }
+  /* The whole row goes up, not only its words. */
+  .parent-row { gap: 0.5rem; color: var(--text-strong); font-size: 0.85rem; font-weight: 600; min-height: 44px; }
+  .parent-row:hover { text-decoration: none; }
+  .parent-row:focus-visible { outline-offset: -2px; }
   .advisory button { background: transparent; }
   .paste-option { border-top: 1px solid var(--border-soft); padding-top: 0.45rem; }
-  .paste-option summary { cursor: pointer; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
+  .paste-option summary { cursor: pointer; padding-block: 0.25rem; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .paste-option textarea { margin-top: 0.35rem; }
   .secret-paste-heading { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
   textarea.secret-paste-masked { -webkit-text-security: disc; }
@@ -414,6 +452,8 @@ const SHARED_STYLE = `
   .folder-create-form label { flex: 1 1 12rem; min-width: 0; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .folder-create-form input { display: block; margin-top: 0.2rem; }
   .folder-create-form .local-error { flex: 1 0 100%; margin: 0; }
+  .dialog-options > summary { cursor: pointer; padding-block: 0.25rem; color: var(--text-strong); font-size: 0.78rem; font-weight: 600; }
+  .dialog-options > label { display: block; margin-top: 0.55rem; }
   .folder-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
   @media (max-width: 520px) {
     .form-row { flex-wrap: wrap; }
@@ -432,7 +472,7 @@ const SHARED_STYLE = `
     .folder-browser .row-actions { flex: 1 0 100%; justify-content: flex-end; }
     .folder-create-form button { flex: 1 1 auto; }
   }
-  .empty { padding: 0.75rem 1rem; color: var(--text-subtle); font-size: 0.8rem; }
+  .empty { margin: 0; padding: 0.9rem 1rem; color: var(--text-subtle); font-size: 0.8rem; }
   .error-text { color: var(--danger); font-size: 0.8rem; margin: 0.75rem 0; }
   .local-error { color: var(--danger); font-size: 0.76rem; margin: 0.35rem 0 0; }
   .hub-version {
@@ -586,36 +626,38 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   const sharedUidWarning = escapeHtml(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
   const sharedUidDismissalKey = JSON.stringify(`uatu.hub.notice.shared-uid-v1:${hubUserScope(authenticatedUser)}`);
   const sharedUidAdvisory = `<div class="advisory" data-shared-uid-warning><details><summary>Workspaces are not isolated from each other: any of them can use credentials assigned to another.</summary><p data-shared-uid-details>${sharedUidWarning}</p></details><button type="button" data-dismiss-shared-uid>Dismiss</button></div>`;
-  const addFolder = `<section class="pane">
-  <div class="pane-header"><h2>Add workspace</h2></div>
-  <p class="empty">Open a folder that is already on this machine, create a new one, or clone a repository. New workspaces are added stopped; start them when you are ready.</p>
-  <section class="add-section" aria-labelledby="open-folder-title">
-    <h3 id="open-folder-title">Open an existing folder</h3>
-    <span id="browse-path" class="pane-meta"></span>
-    <p id="defaults-fallback-notice" class="local-error" role="alert" hidden style="padding: 0 1rem;"></p>
-    <p id="browser-error" class="local-error" role="alert" hidden style="padding: 0 1rem;"></p>
-    <div id="browser" class="folder-browser"><p class="empty">Loading…</p></div>
-  </section>
-  <section class="add-section" aria-labelledby="create-title">
-    <h3 id="create-title">Create</h3>
-    <p class="row-detail">In the folder shown above. “Create folder” only makes a directory; “Create workspace” also initializes Git and adds it.</p>
-    <form id="new-folder-form" class="form-row folder-create-form">
-      <label>New folder name<input id="new-folder-name" type="text" required /></label>
-      <button type="submit">Create folder</button>
-      <button type="button" id="create-workspace-open">Create workspace</button>
-      <p id="new-folder-error" class="local-error" role="alert" hidden></p>
-    </form>
-  </section>
-  ${sharedUidAdvisory}
-  <section class="add-section" aria-labelledby="clone-title">
-  <h3 id="clone-title">Clone a repository</h3>
-  <p class="row-detail">Into the folder shown above.</p>
+  const addFolder = `<p class="add-intro">Open a folder that is already on this machine, create a new one, or clone a repository. New workspaces are added stopped; start them when you are ready.</p>
+<section class="pane add-section" aria-labelledby="open-folder-title">
+  <div class="pane-header"><h2 id="open-folder-title">Open an existing folder</h2></div>
+  <form id="browse-form" class="form-row folder-create-form">
+    <label>Folder path<input id="browse-path" type="text" placeholder="e.g. /srv/projects" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+    <button type="submit">Go to folder</button>
+    <p id="browser-error" class="local-error" role="alert" hidden></p>
+    <p id="defaults-fallback-notice" class="local-error" role="alert" hidden></p>
+    <p id="browser-status" class="row-detail" hidden style="flex: 1 0 100%; margin: 0;"></p>
+  </form>
+  <div id="browser" class="folder-browser"><p class="empty">Loading…</p></div>
+</section>
+<section class="pane add-section" aria-labelledby="create-title">
+  <div class="pane-header"><h2 id="create-title">Create a workspace</h2></div>
+  <p class="row-detail">In <span class="browse-target" data-browse-target>the folder shown above</span>. A workspace is a new folder with a Git repository, added to the Hub. “Create folder only” just makes the folder.</p>
+  <form id="new-folder-form" class="form-row folder-create-form">
+    <label>New folder name<input id="new-folder-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+    <button type="submit" id="create-workspace-open">Create workspace</button>
+    <button type="button" id="create-folder" class="quiet">Create folder only</button>
+    <p id="new-folder-error" class="local-error" role="alert" hidden></p>
+  </form>
+</section>
+<section class="pane add-section" aria-labelledby="clone-title">
+  <div class="pane-header"><h2 id="clone-title">Clone a repository</h2></div>
+  <p class="row-detail">Into <span class="browse-target" data-browse-target>the folder shown above</span>.</p>
   <form class="form-stack" id="clone-form">
-    <label>Git URL<input type="text" id="clone-url" /></label>
+    <label>Git URL<input type="text" id="clone-url" placeholder="e.g. https://github.com/owner/repository.git" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
     <label>Folder name (optional, defaults from the URL)<input type="text" id="clone-folder-name" /></label>
     <label>Workspace name (optional, defaults from the folder)<input type="text" id="clone-display-name" maxlength="64" /></label>
+    ${sharedUidAdvisory}
     <label>Clone credential
-      <select id="clone-credential" aria-describedby="clone-credential-help"><option value="">None — answer prompts interactively</option></select>
+      <select id="clone-credential" aria-describedby="clone-credential-help"><option value="">None (ask me if needed)</option></select>
     </label>
     <p id="clone-credential-help" class="row-detail" style="margin: 0;">Used only for this clone. Only credentials compatible with the URL are shown; interactive responses are used once and are not saved.</p>
     <label>Workspace authentication
@@ -633,7 +675,6 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <p class="local-error" id="clone-form-error" role="alert" hidden></p>
     <div><button type="submit">Clone</button></div>
   </form>
-  </section>
   <div id="clone-panel" class="clone-panel" hidden>
     <div class="clone-status">
       <span id="clone-indicator" class="indicator-dot is-live"></span>
@@ -651,6 +692,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <p id="clone-response-help" class="empty" style="padding-top: 0;">Available for any Git or SSH prompt. Responses are not shown in this log.</p>
     <p class="local-error" id="clone-action-error" role="alert" hidden></p>
   </div>
+</section>
   <dialog id="rename-folder-dialog" class="credential-dialog" aria-labelledby="rename-folder-title">
     <form id="rename-folder-form" class="form-stack">
       <h2 id="rename-folder-title">Rename folder</h2>
@@ -667,13 +709,16 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       <h2 id="add-workspace-title">Add workspace</h2>
       <p id="add-workspace-path" class="row-detail" style="margin: 0; word-break: break-all;"></p>
       <label>Workspace name<input id="add-workspace-name" type="text" maxlength="64" required /></label>
-      <label>Authentication
-        <select id="add-workspace-auth"><option value="">None</option></select>
-      </label>
-      <label id="add-workspace-host-label">Authentication host<input id="add-workspace-host" type="text" placeholder="github.com" /></label>
-      <label>Commit signing
-        <select id="add-workspace-signing"><option value="">None</option></select>
-      </label>
+      <details class="dialog-options">
+        <summary>Credentials (optional)</summary>
+        <label>Authentication
+          <select id="add-workspace-auth"><option value="">None</option></select>
+        </label>
+        <label id="add-workspace-host-label">Authentication host<input id="add-workspace-host" type="text" placeholder="e.g. github.com" /></label>
+        <label>Commit signing
+          <select id="add-workspace-signing"><option value="">None</option></select>
+        </label>
+      </details>
       <p id="add-workspace-error" class="local-error" role="alert" hidden></p>
       <div class="folder-dialog-actions">
         <button id="add-workspace-cancel" type="button">Cancel</button>
@@ -686,30 +731,33 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <form id="create-workspace-form" class="form-stack">
       <h2 id="create-workspace-title">Create workspace</h2>
       <p id="create-workspace-parent" class="row-detail" style="margin: 0; word-break: break-all;"></p>
-      <label>Folder name<input id="create-workspace-folder" type="text" required /></label>
-      <label>Workspace name<input id="create-workspace-name" type="text" maxlength="64" required /></label>
-      <label>Authentication
-        <select id="create-workspace-auth"><option value="">None</option></select>
-      </label>
-      <label id="create-workspace-host-label">Authentication host<input id="create-workspace-host" type="text" placeholder="github.com" /></label>
-      <label>Commit signing
-        <select id="create-workspace-signing"><option value="">None</option></select>
-      </label>
-      <p class="row-detail" style="margin: 0;">Creates the folder, runs git init, and adds the workspace stopped.</p>
+      <label id="create-workspace-folder-label">Folder name<input id="create-workspace-folder" type="text" /></label>
+      <details class="dialog-options">
+        <summary>Workspace name and credentials (optional)</summary>
+        <label>Workspace name<input id="create-workspace-name" type="text" maxlength="64" /></label>
+        <label>Authentication
+          <select id="create-workspace-auth"><option value="">None</option></select>
+        </label>
+        <label id="create-workspace-host-label">Authentication host<input id="create-workspace-host" type="text" placeholder="e.g. github.com" /></label>
+        <label>Commit signing
+          <select id="create-workspace-signing"><option value="">None</option></select>
+        </label>
+      </details>
+      <p class="row-detail" style="margin: 0;">Creates the folder, runs git init, and adds the workspace stopped. “Create and start” also opens it.</p>
       <p id="create-workspace-error" class="local-error" role="alert" hidden></p>
       <div class="folder-dialog-actions">
         <button id="create-workspace-cancel" type="button">Cancel</button>
+        <button id="create-workspace-start" type="button">Create and start</button>
         <button id="create-workspace-submit" class="primary" type="submit">Create workspace</button>
       </div>
     </form>
   </dialog>
-</section>
 `;
   const credentials = `<section class="pane" id="credentials-pane">
   <div class="pane-header"><h2>Credentials</h2><span id="credentials-meta" class="pane-meta">Loading…</span></div>
   ${sharedUidAdvisory}
   <div id="credentials"><p class="empty">Loading…</p></div>
-  <details class="workspace-credential-section">
+  <details class="workspace-credential-section" id="workspace-assignments">
     <summary>Workspace assignments</summary>
     <p class="credential-summary">Assign authentication and signing credentials together.</p>
     <div id="workspace-credential-assignments"><p class="empty">Loading…</p></div>
@@ -750,7 +798,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <summary>Generate OpenPGP key</summary>
     <form id="openpgp-generate-form" class="form-stack">
       <label>Name<input name="name" type="text" required /></label>
-      <label>User ID<input name="userId" type="text" placeholder="Name &lt;email@example.com&gt;" required /></label>
+      <label>User ID<input name="userId" type="text" placeholder="e.g. Ada Lovelace &lt;ada@example.com&gt;" required /></label>
       <label>Passphrase<input name="passphrase" type="password" autocomplete="new-password" required /></label>
       <p class="local-error" data-form-error role="alert" hidden></p>
       <div><button class="primary" type="submit">Generate OpenPGP key</button></div>
@@ -769,7 +817,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <summary>Add HTTPS or provider token</summary>
     <form id="token-form" class="form-stack">
       <label>Name<input name="name" type="text" required /></label>
-      <label>Provider host<input name="host" type="text" placeholder="github.com" required /></label>
+      <label>Provider host<input name="host" type="text" placeholder="e.g. github.com" required /></label>
       <label>Username<input name="username" type="text" /></label>
       <label>Token<input name="token" type="password" autocomplete="off" required /></label>
       <div class="choice-row field-label">Purpose
@@ -805,12 +853,10 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   const personalChat = `<section class="pane" id="personal-chat-preferences-pane">
   <div class="pane-header"><h2>Personal chat preferences</h2></div>
   <form id="personal-chat-preferences-form" class="form-stack">
-    <label class="personal-chat-switch"><input id="personal-chat-auto-background" type="checkbox" role="switch" disabled aria-describedby="personal-chat-preferences-help" /><span>Keep workers running when I steer</span></label>
-    <p id="personal-chat-preferences-help" class="row-detail">Applies to your account on this Hub.</p>
-    <details class="personal-chat-learn"><summary>Learn more</summary><p class="row-detail">Default ON, across devices and workspaces; not other users. This does not change machine-wide agent logins or workspace defaults. After accepted steer actions (including Queue → Steer, Send now and submitted replacements), not job starts, all eligible blocking jobs, including shell commands, can continue without being stopped. Shared workspace effects are visible to other users, without changing their preferences. Native resume may cancel blockers first; backgrounding is not atomic or a guarantee of immediate delivery. Standalone has no Hub account automation or manual chat Continue control; native agent facilities and the background-work API remain available.</p></details>
-    <p id="personal-chat-preferences-status" class="row-detail" role="status">Loading…</p>
+    <div class="personal-chat-row"><label class="personal-chat-switch"><input id="personal-chat-auto-background" type="checkbox" role="switch" disabled aria-describedby="personal-chat-preferences-help" /><span>Keep workers running when I steer</span></label>
+    <p id="personal-chat-preferences-status" class="row-detail" role="status">Loading…</p></div>
+    <p id="personal-chat-preferences-help" class="row-detail">When you send a message while the agent is still replying, the subagents and shell commands it has running carry on in the background instead of being stopped. Applies to your account on this Hub.</p>
     <p id="personal-chat-preferences-error" class="local-error" role="alert" hidden></p>
-    <div><button type="submit" class="primary" disabled>Save</button></div>
   </form>
 </section>`;
   const notifications = `<section class="pane">
@@ -823,7 +869,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <p id="workspace-defaults-status" class="row-detail" role="status" style="margin: 0;">Loading…</p>
     <div id="workspace-defaults-retry-row" hidden><button type="button" id="workspace-defaults-retry">Retry</button></div>
     <label>Default workspace parent
-      <input id="workspace-defaults-parent" type="text" placeholder="/absolute/path/to/workspaces" aria-describedby="workspace-defaults-help" />
+      <input id="workspace-defaults-parent" type="text" placeholder="e.g. /srv/workspaces" aria-describedby="workspace-defaults-help" />
     </label>
     <p id="workspace-defaults-help" class="row-detail" style="margin: 0;">The initial location for Create workspace, Clone, and folder browsing. Workspaces can still be added from anywhere.</p>
     <p id="workspace-defaults-error" class="local-error" role="alert" hidden></p>
@@ -844,6 +890,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
 <div data-hub-page="${pageName}">
 <p id="hub-version" class="hub-version" data-built="${escapeHtml(BUILD.buildTime ?? "")}"></p>
 <p id="action-error" class="error-text" hidden></p>
+<p id="hub-announcement" class="visually-hidden" role="status"></p>
 ${content}
 </div>
 <script>
@@ -970,14 +1017,19 @@ function credentialAssignmentSummary(assignments) {
 function hasCredentialAssignments(assignments) {
   return (assignments?.authentication?.length || 0) + (assignments?.signing?.length || 0) > 0;
 }
+// Where a workspace gets credentials: the assignment form in Settings, open
+// and on that workspace.
+function assignCredentialsUrl(workspace) { return "/settings?assign=" + encodeURIComponent(workspace.id) + "#workspace-assignments"; }
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
-function row({ title, href, titleClick, path, detail, live, chip, chipWarn, button, buttons, awaiting }) {
+function row({ title, href, titleClick, path, detail, detailLink, owner, live, chip, chipWarn, button, buttons, awaiting }) {
   const div = el("div", "row");
+  // Who the row is about: what a repaint finds the same row by.
+  if (owner) div.setAttribute(owner[0], owner[1]);
   if (live !== undefined) {
     const dot = el("span", "indicator-dot" + (live ? " is-live" : ""));
     div.appendChild(dot);
@@ -998,7 +1050,16 @@ function row({ title, href, titleClick, path, detail, live, chip, chipWarn, butt
   if (chip) titleRow.appendChild(el("span", "chip" + (chipWarn ? " is-warn" : ""), chip));
   main.appendChild(titleRow);
   if (path) main.appendChild(el("div", "row-path", path));
-  if (detail) main.appendChild(el("div", "row-detail", detail));
+  if (detail) {
+    const line = el("div", "row-detail", detail);
+    if (detailLink) {
+      const link = el("a", null, detailLink.text);
+      link.href = detailLink.href;
+      link.setAttribute("aria-label", detailLink.label);
+      line.append(" ", el("span", "detail-separator", "· "), link);
+    }
+    main.appendChild(line);
+  }
   if (awaiting) main.appendChild(el("span", "chip is-attention row-awaiting", "Awaiting you"));
   div.appendChild(main);
   const specs = buttons ?? (button ? [button] : []);
@@ -1023,6 +1084,9 @@ let uiBusy = 0;
 async function withBusy(button, busyLabel, action) {
   uiBusy += 1;
   const original = button.textContent;
+  // Disabling a control drops its focus; it gets it back, or the control
+  // that took its place does.
+  const anchor = document.activeElement === button ? focusAnchor(button) : null;
   button.disabled = true;
   button.textContent = busyLabel;
   try {
@@ -1031,6 +1095,7 @@ async function withBusy(button, busyLabel, action) {
     uiBusy -= 1;
     button.disabled = false;
     button.textContent = original;
+    restoreFocus(anchor);
   }
 }
 function renderInto(container, rows, emptyText) {
@@ -1044,6 +1109,9 @@ function renderInto(container, rows, emptyText) {
 let credentialCatalog = [];
 let dashboardWorkspaces = [];
 let credentialsLoaded = false;
+// The workspace the assignment form is on: the one a link here named, then
+// the one last picked. The form is rebuilt after every change.
+let assignTarget = null;
 const openCredentialIds = new Set();
 const credentialPath = "/api/hub/credentials";
 const toolPath = "/api/hub/credential-tools";
@@ -1253,6 +1321,8 @@ function workspaceAssignmentForm(actionError) {
   // A linked worktree inherits its parent's credentials live and holds no
   // assignments of its own, so it is not offered here.
   for (const item of dashboardWorkspaces.filter(item => !item.parentId)) workspace.appendChild(new Option((item.displayName || item.id) + " · " + item.path, item.id));
+  if (dashboardWorkspaces.some(item => item.id === assignTarget && !item.parentId)) workspace.value = assignTarget;
+  workspace.onchange = () => { assignTarget = workspace.value; };
   workspaceLabel.appendChild(workspace);
   const authenticationLabel = el("label", null, "🔑 Authentication");
   const authentication = document.createElement("select");
@@ -1273,9 +1343,12 @@ function workspaceAssignmentForm(actionError) {
   host.type = "text";
   host.value = "github.com";
   hostLabel.appendChild(host);
-  const help = el("p", "assignment-help", "Selected credentials replace the current defaults. The host scopes an authentication assignment; token credentials use their configured host.");
+  const help = el("p", "assignment-help", credentialCatalog.length
+    ? "Selected credentials replace the current defaults. The host scopes an authentication assignment; token credentials use their configured host."
+    : "There are no credentials to assign yet. Generate or import one below first.");
   const button = el("button", null, "Assign selected");
-  form.append(workspaceLabel, authenticationLabel, signingLabel, hostLabel, help, button);
+  button.disabled = !credentialCatalog.length;
+  form.append(workspaceLabel, authenticationLabel, hostLabel, signingLabel, help, button);
   const updateHost = () => {
     const selected = credentialCatalog.find(item => item.id === authentication.value);
     host.disabled = !selected;
@@ -1449,7 +1522,7 @@ async function loadTools() {
       const label = el("label", null, "Absolute path override");
       const input = document.createElement("input");
       input.type = "text";
-      input.placeholder = tool.path || "/absolute/path/to/" + tool.tool;
+      input.placeholder = "e.g. " + (tool.path || "/usr/bin/" + tool.tool);
       label.appendChild(input);
       const save = el("button", null, "Save override");
       const test = el("button", null, "Test");
@@ -1601,21 +1674,23 @@ function workspaceCredentialSummary(w) {
     + (owner === w ? "" : " · inherited from " + workspaceLabel(owner));
   return w.credentialRestartRequired ? summary + " · Restart required" : summary;
 }
+// Offered on a row that states it has none. A linked worktree has its
+// parent's, which that row offers.
+function assignCredentialsLink(w) {
+  if (w.parentId || hasCredentialAssignments(w.credentialAssignments)) return undefined;
+  return { text: "Assign credentials", label: "Assign credentials to " + workspaceLabel(w), href: assignCredentialsUrl(w) };
+}
 function workspaceById(id) {
   return dashboardWorkspaces.find(entry => entry.id === id)
     || { id, displayName: id, credentialAssignments: { authentication: [], signing: [] } };
 }
 // Starts a registered stopped workspace through the credential-aware flow:
-// confirm missing assignments, unlock locked ones through the masked dialog,
-// start, and navigate. Shared by the dashboard's Start action and the
+// unlock locked ones through the masked dialog, start, and navigate. Missing
+// assignments ask nothing here, in the switcher or on the stopped-workspace
+// page: the row states them and links to where they are assigned. Shared by the dashboard's Start action and the
 // directory browser's Start rows. On success the button STAYS busy — the
 // overlay owns the screen until the session page replaces us.
 async function startRegisteredWorkspace(w, button, errorTarget) {
-  if (!hasCredentialAssignments(workspacePolicyOwner(w).credentialAssignments) && !(await askConfirm({
-    title: 'Start "' + workspaceLabel(w) + '" without credentials?',
-    body: ["No credentials are assigned to it, so Git authentication and commit signing may not work."],
-    confirm: "Start workspace",
-  }))) return;
   const target = errorTarget || actionErrorFor(button);
   setLocalError(target, "");
   if (!(await prepareWorkspaceResume(w, target))) return;
@@ -1633,6 +1708,7 @@ async function startRegisteredWorkspace(w, button, errorTarget) {
     uiBusy -= 1;
     button.disabled = false;
     button.textContent = original;
+    if (document.activeElement === document.body) button.focus();
   }
 }
 // Rename workspace changes only the mutable display name — safe while the
@@ -1773,10 +1849,19 @@ async function removeFolder(folder, name, button) {
     }
   });
 }
-async function loadBrowser({ fallbackToParent = false } = {}) {
+// Goes to another folder. The page stays where it was if that cannot be read.
+async function openFolder(target) {
+  if (!(await loadBrowser({ target }))) return;
+  const browser = document.getElementById("browser");
+  const count = browser.querySelectorAll("[data-folder]").length;
+  document.getElementById("browser-status").hidden = true;
+  announce("Showing " + browsePath + ", " + (count === 1 ? "1 folder" : count + " folders"));
+  if (document.activeElement === document.body) (browser.querySelector("a") || document.getElementById("browse-path")).focus();
+}
+async function loadBrowser({ fallbackToParent = false, target = browsePath } = {}) {
   let listing;
   try {
-    const query = browsePath === null ? "" : "?path=" + encodeURIComponent(browsePath);
+    const query = target === null ? "" : "?path=" + encodeURIComponent(target);
     const response = await fetch("/api/hub/browse" + query);
     if (!response.ok) {
       if (fallbackToParent && response.status === 404 && browseParent) {
@@ -1795,17 +1880,22 @@ async function loadBrowser({ fallbackToParent = false } = {}) {
     setLocalError(document.getElementById("browser-error"), error.message || "This folder could not be refreshed. Check the Hub connection.");
     return false;
   }
+  // A repaint of the same folder leaves a path being typed alone.
+  const pathField = document.getElementById("browse-path");
+  if (target !== browsePath || pathField.value === "" || pathField.value === browsePath) pathField.value = listing.path;
   browsePath = listing.path;
   browseParent = listing.parent;
   setLocalError(document.getElementById("browser-error"), "");
-  document.getElementById("browse-path").textContent = listing.path;
+  for (const name of document.querySelectorAll("[data-browse-target]")) name.textContent = listing.path;
   const rows = [];
   if (listing.parent) {
-    rows.push(row({
-      title: "..",
-      titleClick: () => { browsePath = listing.parent; loadBrowser(); },
-      detail: "up",
-    }));
+    const up = el("a", "row parent-row");
+    const arrow = el("span", null, "↑");
+    arrow.setAttribute("aria-hidden", "true");
+    up.append(arrow, el("span", null, "Parent folder"));
+    up.href = "#";
+    up.onclick = event => { event.preventDefault(); openFolder(listing.parent); };
+    rows.push(up);
   }
   for (const dir of listing.dirs) {
     const folder = childFolderPath(listing.path, dir.name);
@@ -1815,7 +1905,8 @@ async function loadBrowser({ fallbackToParent = false } = {}) {
     // running ones Open. Filesystem actions keep explicit folder nouns.
     rows.push(row({
       title: dir.name,
-      titleClick: () => { browsePath = folder; loadBrowser(); },
+      owner: ["data-folder", folder],
+      titleClick: () => openFolder(folder),
       detail: registered && dir.displayName && dir.displayName !== dir.name ? 'workspace "' + dir.displayName + '"' : undefined,
       chip: registered ? (dir.running ? "running" : "stopped") : (dir.git ? "git" : "no git"),
       chipWarn: !registered && !dir.git,
@@ -1833,11 +1924,11 @@ async function loadBrowser({ fallbackToParent = false } = {}) {
             ariaLabel: "Add workspace for " + dir.name,
             onClick: () => openAddWorkspaceDialog(folder, dir.name, dir.git),
           },
-        { label: "Rename folder", ariaLabel: "Rename folder " + dir.name, onClick: button => openRenameFolder(folder, dir.name, button) },
+        { label: "Rename folder", ariaLabel: "Rename folder " + dir.name, className: "quiet", onClick: button => openRenameFolder(folder, dir.name, button) },
         {
           label: "Remove folder",
           ariaLabel: "Remove folder " + dir.name,
-          className: "danger",
+          className: "quiet",
           onClick: button => removeFolder(folder, dir.name, button),
         },
       ],
@@ -1927,12 +2018,7 @@ async function refresh(force) {
   // Capture at render time, not before the request: the user may have moved
   // focus while it was in flight. Rebuilt rows are matched by owner + action.
   const focused = document.activeElement;
-  const dashboardFocus = focused instanceof HTMLElement && focused.closest('#sessions, #workspaces');
-  const focusOwner = dashboardFocus && focused.closest('[data-workspace], [data-disclosure], [data-repository]');
-  const ownerAttribute = focusOwner && ['data-workspace', 'data-disclosure', 'data-repository'].find(key => focusOwner.hasAttribute(key));
-  const ownerValue = ownerAttribute && focusOwner.getAttribute(ownerAttribute);
-  const focusLabel = dashboardFocus && (focused.getAttribute('aria-label') || focused.textContent);
-  const focusTag = dashboardFocus && focused.tagName;
+  const anchor = focused instanceof HTMLElement && focused.closest('#sessions, #workspaces') ? focusAnchor(focused) : null;
 
   const versionLine = document.getElementById("hub-version");
   const builtAt = new Date(versionLine.dataset.built || "");
@@ -1948,6 +2034,8 @@ async function refresh(force) {
       href: sessionUrl(w.id),
       path: w.path,
       detail: workspaceCredentialSummary(w) + " · " + shellSummary(w.shells),
+      detailLink: assignCredentialsLink(w),
+      owner: ["data-workspace", w.id],
       live: true,
       awaiting: w.awaiting,
       buttons: [
@@ -1966,7 +2054,7 @@ async function refresh(force) {
             const errorTarget = actionErrorFor(button);
             setLocalError(errorTarget, "");
             await withBusy(button, "Stopping…", async () => {
-              try { await api("/api/hub/sessions/" + encodeURIComponent(w.id) + "/stop"); await refresh(true); }
+              try { await api("/api/hub/sessions/" + encodeURIComponent(w.id) + "/stop"); await refresh(true); focusStart(w.id); announce(workspaceLabel(w) + " stopped"); }
               catch (error) { setLocalError(errorTarget, error.message); }
             });
           },
@@ -1974,7 +2062,6 @@ async function refresh(force) {
         {
           label: "Rename workspace",
           ariaLabel: "Rename workspace " + workspaceLabel(w),
-          className: "quiet",
           onClick: button => renameWorkspace(w, button, () => refresh(true)),
         },
       ],
@@ -1988,6 +2075,8 @@ async function refresh(force) {
       title: workspaceLabel(w),
       path: w.path,
       detail: workspaceCredentialSummary(w),
+      detailLink: assignCredentialsLink(w),
+      owner: ["data-workspace", w.id],
       live: false,
       buttons: [
         {
@@ -1999,7 +2088,6 @@ async function refresh(force) {
         {
           label: "Rename workspace",
           ariaLabel: "Rename workspace " + workspaceLabel(w),
-          className: "quiet",
           onClick: button => renameWorkspace(w, button, () => refresh(true)),
         },
         {
@@ -2012,6 +2100,7 @@ async function refresh(force) {
             try {
               await api("/api/hub/workspaces/" + encodeURIComponent(w.id) + "/forget");
               await refresh();
+              announce(workspaceLabel(w) + " removed from the Hub. Its folder is unchanged.");
             } catch (error) { setLocalError(errorTarget, error.message); }
           },
         },
@@ -2029,7 +2118,7 @@ async function refresh(force) {
       const rendered = document.getElementById(container).querySelectorAll(".row");
       entries.forEach((w, index) => {
         const node = rendered[index]; if (!node) return;
-        nodes.set(w.id, node); node.dataset.workspace = w.id;
+        nodes.set(w.id, node); node.setAttribute("data-workspace", w.id);
         // The JSON family's presence AND value: state.worktreeApi is both
         // the capability signal and the family's base path. Every worktree
         // view is rendered here by the same client module the in-workspace
@@ -2137,11 +2226,57 @@ async function refresh(force) {
     }
     renderDashboardGroups(dashboardWorkspaces, nodes);
   }
-  if (ownerAttribute && !focused.isConnected && document.activeElement === document.body && !document.querySelector('dialog[open], [role="menu"]')) {
-    const owner = Array.from(document.querySelectorAll('[' + ownerAttribute + ']')).find(node => node.getAttribute(ownerAttribute) === ownerValue);
-    const replacement = owner && Array.from(owner.querySelectorAll('button, a, summary')).find(node => node.tagName === focusTag && (focusTag === 'SUMMARY' || (node.getAttribute('aria-label') || node.textContent) === focusLabel));
-    if (replacement) replacement.focus({ preventScroll: true });
-  }
+  restoreFocus(anchor);
+}
+// What a rebuilt list needs to give a control its focus back: whose row or
+// card it was in, what it was, and the pane around it.
+function focusAnchor(node) {
+  const keys = ["data-workspace", "data-disclosure", "data-repository", "data-credential-id", "data-folder"];
+  const owner = node.closest(keys.map(key => "[" + key + "]").join(", "));
+  const key = owner && keys.find(name => owner.hasAttribute(name));
+  return { node, key, value: key && owner.getAttribute(key), tag: node.tagName, label: node.getAttribute("aria-label") || node.textContent, pane: node.closest(".pane") };
+}
+// Inside a closed disclosure a control can still have a box, so that alone
+// does not say it is on screen.
+function canFocus(node) {
+  return node.isConnected && !node.disabled && node.getClientRects().length > 0 && (!node.checkVisibility || node.checkVisibility());
+}
+// Only focus that fell to the page is given back, never focus the user has
+// since put elsewhere. In order: the same control, the same action on the
+// same row, the Start of a workspace that stopped, that row's first control,
+// the heading of its pane.
+function restoreFocus(anchor) {
+  if (!anchor || document.activeElement !== document.body || document.querySelector('dialog[open], [role="menu"]')) return;
+  if (canFocus(anchor.node)) { anchor.node.focus({ preventScroll: true }); return; }
+  const owner = anchor.key && Array.from(document.querySelectorAll("[" + anchor.key + "]")).find(node => node.getAttribute(anchor.key) === anchor.value);
+  const controls = owner ? Array.from(owner.querySelectorAll("button, a[href], summary")).filter(canFocus) : [];
+  const same = controls.find(node => node.tagName === anchor.tag && (anchor.tag === "SUMMARY" || (node.getAttribute("aria-label") || node.textContent) === anchor.label));
+  if (!same && anchor.key === "data-workspace" && focusStart(anchor.value)) return;
+  const target = same || controls[0] || (anchor.pane && anchor.pane.querySelector("h2"));
+  if (!target) return;
+  if (target.tagName === "H2") target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+}
+// Focus for a workspace that has just stopped, true when it took it: its new
+// Start, which for a folded repository is the one beside the summary. A
+// folded worktree is unfolded, so its row is there to act on.
+function focusStart(id) {
+  if (document.activeElement !== document.body) return false;
+  const node = Array.from(document.querySelectorAll("[data-workspace]")).find(entry => entry.getAttribute("data-workspace") === id);
+  const start = node && node.querySelector('button[aria-label^="Start "]');
+  if (!start) return false;
+  const beside = !node.dataset.parent && node.closest(".dashboard-inactive")?.querySelector(":scope > button");
+  if (!beside) for (let fold = node.closest("details"); fold; fold = fold.parentElement.closest("details")) fold.open = true;
+  const target = canFocus(start) ? start : beside;
+  if (target) target.focus();
+  return Boolean(target);
+}
+// Says what an action did, for someone who cannot see the row move.
+function announce(text) {
+  const live = document.getElementById("hub-announcement");
+  if (!live) return;
+  live.textContent = "";
+  setTimeout(() => { live.textContent = text; }, 50);
 }
 // The device-session list: every active session of the signed-in user,
 // with per-session revocation. Revoking the current session IS sign-out and
@@ -2219,7 +2354,7 @@ const cloneUnlock = document.getElementById("clone-unlock");
 const cloneUnlockPassphrase = document.getElementById("clone-unlock-passphrase");
 const cloneFormError = document.getElementById("clone-form-error");
 const cloneActionError = document.getElementById("clone-action-error");
-const cloneSubmit = cloneForm.querySelector("button");
+const cloneSubmit = cloneForm.querySelector('button[type="submit"]');
 const cloneOutputLimit = 64 * 1024;
 const cloneJobStorageKey = "uatu.activeCloneJob";
 let cloneJobId = sessionStorage.getItem(cloneJobStorageKey);
@@ -2227,20 +2362,25 @@ let cloneEvents = null;
 let cloneBusy = false;
 let clonePromptText = "";
 
-newFolderForm.onsubmit = async event => {
+document.getElementById("browse-form").onsubmit = event => {
   event.preventDefault();
+  const typed = document.getElementById("browse-path").value.trim();
+  if (typed) openFolder(typed);
+};
+document.getElementById("create-folder").onclick = async event => {
   // Same contract as the rename dialog: the server accepts visible padded
   // names, so only emptiness is judged trimmed and the typed name is
   // submitted as-is.
   const name = newFolderName.value;
-  if (!name.trim()) return;
+  if (!name.trim()) { setLocalError(newFolderError, "Enter a name for the folder."); newFolderName.focus(); return; }
   setLocalError(newFolderError, "");
-  const button = newFolderForm.querySelector('button[type="submit"]');
+  const button = event.currentTarget;
   await withBusy(button, "Creating…", async () => {
     try {
       await api("/api/hub/folders/create", { parent: browsePath, name });
       newFolderName.value = "";
       await refreshAfterFolderMutation();
+      announce("Folder " + name + " created");
     } catch (error) {
       setLocalError(newFolderError, 'Could not create "' + name + '": ' + error.message);
     }
@@ -2322,6 +2462,8 @@ const createWorkspaceHost = document.getElementById("create-workspace-host");
 const createWorkspaceSigning = document.getElementById("create-workspace-signing");
 const createWorkspaceError = document.getElementById("create-workspace-error");
 const createWorkspaceCancel = document.getElementById("create-workspace-cancel");
+const createWorkspaceStart = document.getElementById("create-workspace-start");
+const createWorkspaceFolderLabel = document.getElementById("create-workspace-folder-label");
 const createWorkspaceSubmit = document.getElementById("create-workspace-submit");
 let pendingAddWorkspace = null;
 let addWorkspaceBusy = false;
@@ -2413,26 +2555,53 @@ addWorkspaceForm.onsubmit = async event => {
   pendingAddWorkspace = null;
   addWorkspaceDialog.close();
   await refreshAfterFolderMutation();
+  showAddedWorkspace(result);
 };
-addWorkspaceStart.onclick = async () => {
-  if (addWorkspaceBusy) return;
-  setLocalError(addWorkspaceError, "");
+// Resolves whether the credentials picked for a workspace that is to start
+// can be used: true when none is locked, or once they have been unlocked.
+async function unlockSelectedForStart(...selects) {
   // The requested first start runs inside the commit's lifecycle section
   // on the server — a separate start after the commit could target an
   // entry another client already forgot. Locked selected credentials
   // would doom that in-commit start, so they go through the masked
   // unlock dialog first.
-  const lockedSelected = [...new Set([addWorkspaceAuth.value, addWorkspaceSigning.value]
+  const lockedSelected = [...new Set(selects.map(select => select.value)
     .filter(Boolean)
     .map(id => credentialCatalog.find(item => item.id === id))
     .filter(item => item && isCredentialLocked(item)))];
-  if (lockedSelected.length > 0 && !(await unlockCredentialsDialog(
+  return lockedSelected.length === 0 || await unlockCredentialsDialog(
     "Unlock credentials to start the workspace",
     "The selected workspace credentials must be unlocked before the started session can use them.",
     "Unlock and start",
     lockedSelected,
     loadCloneCredentials,
-  ))) return;
+  );
+}
+// Where a workspace that was just added but is not open leaves the user: its
+// folder's row above, with the outcome in words and its Start in focus.
+function showAddedWorkspace(result) {
+  const label = result.workspace.displayName || result.workspace.id;
+  if (result.startError || result.recoveryRequired) {
+    setLocalError(
+      document.getElementById("browser-error"),
+      result.startError
+        ? 'Could not start "' + label + '": ' + result.startError
+        : '"' + label + '" was added stopped: ' + result.recoveryRequired,
+    );
+  } else {
+    const status = document.getElementById("browser-status");
+    status.textContent = '"' + label + '" was added. It is stopped; press Start to open it.';
+    status.hidden = false;
+    announce(status.textContent);
+  }
+  const node = Array.from(document.querySelectorAll("[data-folder]")).find(entry => entry.getAttribute("data-folder") === result.workspace.path);
+  const start = node && node.querySelector('button[aria-label^="Start "]');
+  if (start) start.focus();
+}
+addWorkspaceStart.onclick = async () => {
+  if (addWorkspaceBusy) return;
+  setLocalError(addWorkspaceError, "");
+  if (!(await unlockSelectedForStart(addWorkspaceAuth, addWorkspaceSigning))) return;
   setAddWorkspaceBusy(true);
   addWorkspaceStart.textContent = "Adding…";
   const result = await submitAddWorkspace(true);
@@ -2448,15 +2617,7 @@ addWorkspaceStart.onclick = async () => {
   }
   // The configuration committed; a failed requested start (or a pending
   // recovery) leaves the stopped workspace in place.
-  const label = result.workspace.displayName || result.workspace.id;
-  setLocalError(
-    document.getElementById("browser-error"),
-    result.startError
-      ? 'Could not start "' + label + '": ' + result.startError
-      : result.recoveryRequired
-        ? '"' + label + '" was added stopped: ' + result.recoveryRequired
-        : '"' + label + '" was added stopped.',
-  );
+  showAddedWorkspace(result);
 };
 
 // --- Create workspace dialog ---------------------------------------------
@@ -2471,55 +2632,78 @@ createWorkspaceName.addEventListener("input", () => {
 });
 function setCreateWorkspaceBusy(busy) {
   createWorkspaceBusy = busy;
-  for (const control of [createWorkspaceFolder, createWorkspaceName, createWorkspaceAuth, createWorkspaceHost, createWorkspaceSigning, createWorkspaceCancel, createWorkspaceSubmit]) {
+  for (const control of [createWorkspaceFolder, createWorkspaceName, createWorkspaceAuth, createWorkspaceHost, createWorkspaceSigning, createWorkspaceCancel, createWorkspaceStart, createWorkspaceSubmit]) {
     control.disabled = busy;
   }
   if (!busy) syncAuthHost(createWorkspaceAuth, createWorkspaceHost);
 }
-document.getElementById("create-workspace-open").onclick = () => {
-  createWorkspaceParent.textContent = "In " + (browsePath || "the default workspace folder");
-  createWorkspaceFolder.value = document.getElementById("new-folder-name").value;
+newFolderForm.onsubmit = event => {
+  event.preventDefault();
+  setLocalError(newFolderError, "");
+  // A name already typed on the page is not asked for again; it is part of
+  // the path shown. A refused name brings its field back.
+  const name = newFolderName.value;
+  const named = Boolean(name.trim());
+  createWorkspaceParent.textContent = named && browsePath ? childFolderPath(browsePath, name) : "In " + (browsePath || "the default workspace folder");
+  createWorkspaceFolderLabel.hidden = named;
+  createWorkspaceFolder.value = name;
   createWorkspaceName.value = createWorkspaceFolder.value;
   createNameLinked = true;
   setLocalError(createWorkspaceError, "");
   updateOnboardingCredentialSelects();
   setCreateWorkspaceBusy(false);
   createWorkspaceDialog.showModal();
-  createWorkspaceFolder.focus();
+  (named ? createWorkspaceSubmit : createWorkspaceFolder).focus();
 };
 createWorkspaceCancel.onclick = () => createWorkspaceDialog.close();
 createWorkspaceDialog.addEventListener("cancel", event => {
   if (createWorkspaceBusy) event.preventDefault();
 });
-createWorkspaceForm.onsubmit = async event => {
-  event.preventDefault();
+async function createWorkspace(button, start) {
   if (createWorkspaceBusy) return;
   setLocalError(createWorkspaceError, "");
+  if (!createWorkspaceFolder.value.trim()) {
+    setLocalError(createWorkspaceError, "Enter a name for the folder.");
+    createWorkspaceFolder.focus();
+    return;
+  }
   const authentication = authSelectionFrom(createWorkspaceAuth, createWorkspaceHost, createWorkspaceError);
   if (authentication === null) return;
+  if (start && !(await unlockSelectedForStart(createWorkspaceAuth, createWorkspaceSigning))) return;
   setCreateWorkspaceBusy(true);
-  createWorkspaceSubmit.textContent = "Creating…";
+  const original = button.textContent;
+  button.textContent = "Creating…";
   try {
-    await api("/api/hub/workspaces/create", {
+    const request = {
       parent: browsePath,
       folderName: createWorkspaceFolder.value,
-      displayName: createWorkspaceName.value.trim(),
+      displayName: createWorkspaceName.value.trim() || createWorkspaceFolder.value.trim(),
       authentication,
       signing: createWorkspaceSigning.value || null,
-    });
+    };
+    if (start) request.start = true;
+    const result = await api("/api/hub/workspaces/create", request);
     createWorkspaceDialog.close();
+    newFolderName.value = "";
     await refreshAfterFolderMutation();
+    if (result.started) openSession(result.workspace.id);
+    else showAddedWorkspace(result);
   } catch (error) {
     // Actionable failures preserve the form. A retained initialized
     // repository is called out with its retry path.
     const retained = error.payload && error.payload.retainedPath;
+    createWorkspaceFolderLabel.hidden = false;
+    createWorkspaceParent.textContent = "In " + (browsePath || "the default workspace folder");
     setLocalError(createWorkspaceError, retained
       ? error.message + ' Use "Add workspace" on the retained folder to finish adding it.'
       : error.message);
   }
   setCreateWorkspaceBusy(false);
-  createWorkspaceSubmit.textContent = "Create workspace";
-};
+  button.textContent = original;
+  if (createWorkspaceDialog.open) createWorkspaceFolder.focus();
+}
+createWorkspaceForm.onsubmit = event => { event.preventDefault(); createWorkspace(createWorkspaceSubmit, false); };
+createWorkspaceStart.onclick = () => createWorkspace(createWorkspaceStart, true);
 
 function remoteKind(url) {
   const value = url.trim().toLowerCase();
@@ -2576,7 +2760,7 @@ function updateCloneCredentials() {
   const selected = cloneCredential.value;
   const url = document.getElementById("clone-url").value;
   const kind = remoteKind(url);
-  cloneCredential.replaceChildren(new Option("None — answer prompts interactively", ""));
+  cloneCredential.replaceChildren(new Option("None (ask me if needed)", ""));
   for (const credential of credentialCatalog.filter(item => cloneCompatible(item, kind, url))) {
     const suffix = isCredentialLocked(credential) ? " (unlock required)" : "";
     cloneCredential.appendChild(new Option(credential.name + " · " + credentialHost(credential) + suffix, credential.id));
@@ -2769,7 +2953,7 @@ cloneForm.onsubmit = async event => {
   const folderName = folderNameInput.value.trim();
   const selectedCredential = credentialCatalog.find(item => item.id === cloneCredential.value);
   if (!url) return;
-  const button = event.target.querySelector("button");
+  const button = cloneSubmit;
   uiBusy += 1;
   cloneBusy = true;
   button.disabled = true;
@@ -2920,15 +3104,19 @@ function setWorkspaceDefaultsAvailable(available) {
   const retry = document.getElementById("workspace-defaults-retry-row");
   if (retry) retry.hidden = available;
 }
-async function loadWorkspaceDefaults() {
+// Why the setting cannot be changed, and after a retry that did not help,
+// what still works and who can help.
+function workspaceDefaultsUnavailable(retried) {
+  setWorkspaceDefaultsAvailable(false);
+  document.getElementById("workspace-defaults-status").textContent = retried
+    ? "Tried again at " + new Date().toLocaleTimeString() + " and the Hub still could not answer. You can still add workspaces: go to any folder in Add workspace. If this goes on, restart the Hub or ask whoever runs it to check its log."
+    : "The Hub could not load this setting, so it cannot be changed right now.";
+}
+async function loadWorkspaceDefaults(retried) {
   const status = document.getElementById("workspace-defaults-status");
   try {
     const response = await fetch("/api/hub/settings/workspace-defaults");
-    if (!response.ok) {
-      setWorkspaceDefaultsAvailable(false);
-      status.textContent = "Workspace defaults are unavailable, so they cannot be changed right now.";
-      return;
-    }
+    if (!response.ok) { workspaceDefaultsUnavailable(retried); return; }
     const state = await response.json();
     setWorkspaceDefaultsAvailable(true);
     status.textContent = describeWorkspaceDefaults(state);
@@ -2937,10 +3125,7 @@ async function loadWorkspaceDefaults() {
       input.value = state.configured || "";
       input.dataset.autofilled = "true";
     }
-  } catch {
-    setWorkspaceDefaultsAvailable(false);
-    status.textContent = "Workspace defaults could not be loaded, so they cannot be changed right now.";
-  }
+  } catch { workspaceDefaultsUnavailable(retried); }
 }
 function initWorkspaceDefaults() {
   const form = document.getElementById("workspace-defaults-form");
@@ -2973,8 +3158,26 @@ function initWorkspaceDefaults() {
     });
   };
   const retry = document.getElementById("workspace-defaults-retry");
-  if (retry) retry.onclick = () => loadWorkspaceDefaults();
+  retry.onclick = async () => {
+    await withBusy(retry, "Retrying…", async () => {
+      await loadWorkspaceDefaults(true);
+      // Retry goes away once it has helped.
+      if (!input.disabled && document.activeElement === document.body) input.focus();
+    });
+  };
   loadWorkspaceDefaults();
+}
+// A workspace's "Assign credentials" link lands on the assignment form, on
+// that workspace, once the form is there.
+async function openLinkedAssignment(loaded) {
+  if (location.hash !== "#workspace-assignments") return;
+  assignTarget = new URLSearchParams(location.search).get("assign");
+  const section = document.getElementById("workspace-assignments");
+  section.open = true;
+  await loaded;
+  section.scrollIntoView({ block: "start" });
+  const field = section.querySelector("form select");
+  if (field && document.activeElement === document.body) field.focus({ preventScroll: true });
 }
 function initSettingsPage() {
   initSharedUidAdvisory();
@@ -3025,9 +3228,8 @@ function initSettingsPage() {
     loadTools();
     loadWorkspaceDefaults();
   });
-  loadSettingsState();
+  openLinkedAssignment(Promise.all([loadSettingsState(), loadCredentials()]));
   loadDevices();
-  loadCredentials();
   loadTools();
 }
 if (pageMode === "dashboard") {
@@ -3071,6 +3273,9 @@ export function stoppedSessionPage(
   registered: boolean,
   displayName?: string,
   returnContext?: { user: string; path: string },
+  // The workspace to assign credentials to, when this one has none: itself,
+  // or the parent whose credentials a linked worktree uses.
+  unassigned?: string,
 ): string {
   const name = displayName || workspaceId;
   const label = escapeHtml(name);
@@ -3081,13 +3286,14 @@ export function stoppedSessionPage(
   const recordReturn = registered && returnContext
     ? `\n  <script type="module">(${recordStoppedHubReturn.toString()})(document, window, ${jsonInScript(hubReturnKey(returnContext.user))}, ${jsonInScript(workspaceId)}, ${jsonInScript(returnContext.path)}, ${jsonInScript(name)}, ${jsonInScript(sessionBasePath(encodeURIComponent(workspaceId)))}, (${createHubReturnRules.toString()})().hubReturnLocation, ${writeWhileShown.toString()});</script>`
     : "";
-  // A registered stopped workspace offers Start and Configure directly
+  // A registered stopped workspace offers Start directly
   // instead of dead-ending on a link back to the dashboard.
   const actions = registered
-    ? `<div class="form-row" style="padding: 0 1rem 1rem;">
+    ? `${unassigned === undefined ? "" : `<p class="row-detail" style="margin: 0; padding: 0 1rem 0.9rem;">No credentials are assigned to it, so Git sign-in and commit signing may not work. <a href="/settings?assign=${encodeURIComponent(unassigned)}#workspace-assignments">Assign credentials</a></p>`}
+  <div class="form-row" style="padding: 0 1rem 1rem; flex-wrap: wrap;">
     <button id="stopped-start" class="primary" type="button">Start</button>
-    <a href="/settings" style="align-self: center;">Configure</a>
-    <a href="/" style="align-self: center;">Dashboard</a>
+    <a class="button" href="/">Dashboard</a>
+    <a class="button" href="/settings">Settings</a>
   </div>
   <p id="stopped-error" class="local-error" role="alert" hidden style="margin: 0 1rem 1rem;"></p>
   <script>
@@ -3114,6 +3320,7 @@ export function stoppedSessionPage(
         errorTarget.hidden = false;
         button.disabled = false;
         button.textContent = "Start";
+        if (document.activeElement === document.body) button.focus();
       }
     };
   </script>${recordReturn}`
