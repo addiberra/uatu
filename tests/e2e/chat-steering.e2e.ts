@@ -831,8 +831,16 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     await expect(steers(page)).toHaveText([/Touch steer/]);
     await input.fill("Private draft");
     await steers(page).locator("[data-queue-edit]").tap();
-    await expect(input).toHaveValue("Touch steer\nPrivate draft");
+    // The private draft is set aside whole, and one tap away.
+    await expect(input).toHaveValue("Touch steer");
     await expect(input).toBeFocused();
+    const other = page.locator("#chat-kept-draft-swap");
+    await other.tap();
+    await expect(input).toHaveValue("Private draft");
+    await input.fill("");
+    await other.tap();
+    await expect(input).toHaveValue("Touch steer");
+    await expect(other).toBeHidden();
     await expect(dock(page)).toHaveCount(0);
     await sendChoice("First touch steer", "steer");
     await sendChoice("Second touch steer", "steer");

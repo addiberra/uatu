@@ -1,6 +1,6 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 
-import { chooseChatModel, openChatConfiguration, openChatPanel } from "./chat-helpers";
+import { chooseChatModel, openChatConfiguration, openChatPanel, openChatPending } from "./chat-helpers";
 import { captureScreenshot } from "./evidence";
 import { expect, test } from "./fixtures";
 
@@ -116,11 +116,104 @@ test("overflowing code says so, and its Copy button reads as in a document", asy
   const block = page.locator(".chat-assistant-content pre");
   await expect(block).toHaveCount(2);
   const code = block.first().locator("code");
-  expect(await code.evaluate(element => element.scrollWidth > element.clientWidth && getComputedStyle(element).backgroundAttachment.includes("local"))).toBe(true);
-  expect(await block.first().locator(".chat-code-copy").evaluate(element => getComputedStyle(element, "::before").content)).toBe('"Copy"');
+  expect(await code.evaluate(element => element.scrollWidth > element.clientWidth && element.scrollLeft === 0)).toBe(true);
+  // The code fades at the edge it goes on past, and only there.
+  const fade = () => code.evaluate(element => ["start", "end"].map(edge => Math.round(parseFloat(getComputedStyle(element).getPropertyValue(`--chat-code-fade-${edge}`)))));
+  await expect.poll(fade).toEqual([0, 24]);
+  await code.evaluate(element => { element.scrollLeft = 200; });
+  await expect.poll(fade).toEqual([24, 24]);
+  await code.evaluate(element => { element.scrollLeft = element.scrollWidth; });
+  await expect.poll(fade).toEqual([24, 0]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(fade).toEqual([24, 0]);
+  expect(await block.last().locator("code").evaluate(element => parseFloat(getComputedStyle(element).getPropertyValue("--chat-code-fade-end")))).toBe(0);
+  expect(await block.first().getByRole("button", { name: "Copy code block" }).evaluate(element => getComputedStyle(element, "::before").content)).toBe('"Copy"');
   // One line of code does not cost four lines of block.
   expect(await block.last().evaluate(element => element.getBoundingClientRect().height)).toBeLessThanOrEqual(76);
   await captureScreenshot(page, testInfo, "chat-code-overflow");
+});
+
+test("a queued message under edit has the field to itself, and the draft comes back after it is sent", async ({ page, request }) => {
+  const conversationId = await boot(page, request, exchange(0));
+  await control(request, { action: "status", conversationId, status: "running" });
+  const input = page.locator("#chat-input"), held = page.locator("#chat-queue .is-held");
+  await input.fill("Run the tests after that");
+  await input.press("Enter");
+  await expect(held).toHaveCount(1);
+  await input.fill("Something else entirely");
+  await openChatPending(page);
+  await held.getByRole("button", { name: /^Edit/ }).click();
+  await expect(input).toHaveValue("Run the tests after that");
+  const kept = page.locator("#chat-kept-draft");
+  await expect(kept).toBeVisible();
+  await kept.getByRole("button").click();
+  await expect(input).toHaveValue("Something else entirely");
+  await kept.getByRole("button").click();
+  await expect(input).toHaveValue("Run the tests after that");
+  await input.press("Enter");
+  await expect(held).toHaveCount(1);
+  await expect(held).toContainText("Run the tests after that");
+  await expect(input).toHaveValue("Something else entirely");
+  await expect(kept).toBeHidden();
+});
+
+test("a paused message says that the next one sends it first, and that is what happens", async ({ page, request }) => {
+  await boot(page, request, exchange(0));
+  const input = page.locator("#chat-input"), held = page.locator("#chat-queue .is-held");
+  for (const text of ["Start", "Waiting"]) { await input.fill(text); await expect(page.locator("#chat-send")).toBeEnabled(); await input.press("Enter"); await expect(input).toHaveValue(""); }
+  await expect(held).toHaveCount(1);
+  await page.locator("#chat-stop").click();
+  await expect(held.locator(".chat-queued-tag")).toHaveText("Your next message sends this first");
+  await input.fill("Fresh");
+  await input.press("Enter");
+  await expect(page.locator("#chat-items .chat-user-message").last()).toContainText("Waiting");
+  await expect(held).toContainText("Fresh");
+});
+
+test("an empty conversation says what to ask, and an example fills the field without sending", async ({ page, request }) => {
+  await boot(page, request, []);
+  const empty = page.locator("#chat-empty"), input = page.locator("#chat-input");
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText("Ask Fixture Agent about this workspace");
+  await expect(empty).toContainText("can read the files here");
+  let prompts = 0;
+  page.on("request", sent => { if (sent.url().endsWith("/prompts")) prompts++; });
+  const example = empty.getByRole("button").first();
+  const text = await example.textContent();
+  await example.click();
+  await expect(input).toHaveValue(text!.trim());
+  await expect(input).toBeFocused();
+  expect(prompts).toBe(0);
+  await input.press("Enter");
+  await expect(page.locator("#chat-items .chat-user-message")).toContainText(text!.trim());
+  await expect(empty).toBeHidden();
+});
+
+test("the model picker keeps its place while the search narrows, and Enter takes the first match", async ({ page, request }) => {
+  await boot(page, request, []);
+  await openChatConfiguration(page);
+  const dialog = page.locator("#chat-configuration-dialog"), search = page.locator("#chat-configuration-search");
+  const top = async () => (await search.boundingBox())!.y;
+  const before = await top();
+  await search.pressSequentially("sonnet");
+  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(1);
+  await search.press("Enter");
+  const chosen = dialog.locator('.chat-configuration-model[aria-pressed="true"]');
+  await expect(chosen).toContainText("Sonnet");
+  await expect(chosen).toBeFocused();
+  // Nothing has been sent, so the agent may still be left to choose.
+  await search.fill("");
+  const agent = dialog.locator(".chat-configuration-model").filter({ hasText: "Let Fixture Agent choose" });
+  await agent.click();
+  await expect(agent).toHaveAttribute("aria-pressed", "true");
+  await expect(agent).toBeFocused();
+});
+
+test("a rail dot names its message on hover and focus", async ({ page, request }) => {
+  await boot(page, request, exchanges(4));
+  const dot = page.locator("#chat-prompt-rail button").first();
+  await dot.hover();
+  await expect(page.locator("#chat-prompt-rail-label")).toContainText("Question 0");
 });
 
 test("the prompt rail keeps to a short transcript", async ({ page, request }) => {
@@ -171,5 +264,58 @@ test.describe("touch", () => {
     await expect(page.locator("#chat-inline-configuration")).toBeVisible();
     await expect(page.locator("#chat-inline-context")).toBeHidden();
     await expect(page.locator("#chat-composer")).not.toContainText("Context not reported");
+  });
+
+  test("file names in a reply are finger sized without reaching into each other", async ({ page, request }) => {
+    await boot(page, request, [exchange(0)[0], { id: "part:a", type: "assistant_message", createdAt: at(1), completedAt: at(1), markdown: "- `guides/setup.md` loads first and then explains the rest of it\n- `README.md` comes next\n- `guides/setup.md` again, `README.md`" }]);
+    const names = page.locator('[data-chat-item-id="part:a"]').getByRole("button");
+    await expect(names).toHaveCount(4);
+    const boxes = await names.evaluateAll(all => all.map(element => { const box = element.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom] as const; }));
+    for (const [index, a] of boxes.entries()) {
+      expect(a[3] - a[1]).toBeGreaterThanOrEqual(28);
+      for (const b of boxes.slice(index + 1)) expect(Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5).toBe(false);
+    }
+  });
+
+  test("Back from a file opened in Chat returns to the conversation, and Forward to the file", async ({ page, request }) => {
+    await boot(page, request, [exchange(0)[0], { id: "part:a", type: "assistant_message", createdAt: at(1), completedAt: at(1), markdown: "See `guides/setup.md`." }]);
+    const html = page.locator("html"), name = page.getByRole("button", { name: "guides/setup.md" });
+    // The second round opens the document that is already shown.
+    for (let round = 0; round < 2; round++) {
+      await name.tap();
+      await expect(html).toHaveAttribute("data-active-tab", "preview");
+      await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+      await page.goBack();
+      await expect(html).toHaveAttribute("data-active-tab", "chat");
+      await expect(name).toBeVisible();
+      await page.goForward();
+      await expect(html).toHaveAttribute("data-active-tab", "preview");
+      await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+      if (round === 0) await page.locator("#touch-tab-chat").tap();
+    }
+  });
+});
+
+test.describe("touch on a tablet", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  test("a conversation read at its end is at its end from the first frame of the split", async ({ page, request }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await boot(page, request, exchanges(12));
+    await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(2);
+    // Read after each painted frame: an eased catch-up would show the gap.
+    const gaps = await page.evaluate(async () => {
+      const timeline = document.querySelector("#chat-timeline")!, before = timeline.clientHeight;
+      const gap = () => Math.round(timeline.scrollHeight - timeline.clientHeight - timeline.scrollTop);
+      document.querySelector<HTMLElement>("#split-toggle")!.click();
+      const seen: number[] = [];
+      for (let frame = 0; frame < 30; frame++) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)));
+        if (timeline.clientHeight !== before) seen.push(gap());
+      }
+      return seen;
+    });
+    expect(gaps.length).toBeGreaterThan(5);
+    expect(Math.max(...gaps.slice(2))).toBeLessThanOrEqual(2);
   });
 });
