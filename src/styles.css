@@ -2674,6 +2674,12 @@ html[data-ui-mode="touch"] .find-slot {
   html[data-ui-mode="touch"] :is(.find-toggle, .find-nav-button) { flex: 0 0 auto; }
 }
 
+/* A desktop's Chat panel is that narrow at its usual width. */
+@container (max-width: 30rem) {
+  html:not([data-ui-mode="touch"]) #chat-find-slot .find-bar-inner { flex-wrap: wrap; justify-content: flex-end; row-gap: 0.25rem; }
+  html:not([data-ui-mode="touch"]) #chat-find-slot .find-query { flex: 1 1 calc(100% - 10rem); }
+}
+
 /* The narrowest have no room for the field beside six buttons: the field and
    the count take the first row, the buttons the second. */
 @container (max-width: 22.5rem) {
@@ -7432,7 +7438,7 @@ html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions 
   border-radius: 4px;
   background: var(--surface);
   color: var(--text-strong);
-  font-size: 0.8rem;
+  font-size: max(0.8rem, calc(11px / var(--rest-scale, 1)));
 }
 
 .chat-read-error {

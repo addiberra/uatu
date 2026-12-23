@@ -164,7 +164,10 @@ test.describe("a keyboard, however the platform reports it", () => {
     await page.evaluate(() => window.visualViewport!.dispatchEvent(new Event("resize")));
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
-    expect(await gapUnderControls(page)).toBeGreaterThanOrEqual(cssInsets(display).bottom);
+    // The inset lies under the composer, or within it: its controls stay clear of the home indicator, once.
+    const clearance = await page.evaluate(() => window.innerHeight - document.querySelector(".chat-composer-actions")!.getBoundingClientRect().bottom);
+    expect(clearance).toBeGreaterThanOrEqual(cssInsets(display).bottom);
+    expect(clearance).toBeLessThan(2 * cssInsets(display).bottom);
   });
 
   test("a rotation with the keyboard open is judged against the new viewport", async ({ page, request }) => {
