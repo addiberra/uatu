@@ -544,7 +544,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
     const cancel = page.waitForResponse(response => response.url().endsWith("/cancel"));
     await page.locator("#chat-stop").click();
     expect((await cancel).status()).toBe(200);
-    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Cancelled");
+    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Stopped");
     await expect.poll(async () => (await fakeSession(request, conversationId))?.running).toBe(false);
     // Nothing was delivered, and every entry reads paused.
     expect((await fakeSession(request, conversationId))?.pending.map(entry => entry.payload.text)).toEqual(["First steer", "Second steer"]);
@@ -602,7 +602,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
     const conversationId = await startTurn(page, request);
     expect(await submit(page, "Stranded")).toMatchObject({ delivery: "steer" });
     await page.locator("#chat-stop").click();
-    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Cancelled");
+    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Stopped");
     await expect(steers(page).filter({ hasText: "Stranded" })).toHaveAttribute("data-paused", "");
     expect(await submit(page, "And this")).toMatchObject({ delivery: "steer" });
     await expect(page.locator("#chat-items")).toContainText("Stranded");
@@ -684,7 +684,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
     expect(await submit(page, "Steer one")).toMatchObject({ delivery: "steer" });
     expect(await submit(page, "Held one", "Alt+Enter")).toMatchObject({ delivery: "queue" });
     await page.locator("#chat-stop").click();
-    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Cancelled");
+    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Stopped");
     await expect(page.locator("#chat-queue .chat-queued-message[data-paused]")).toHaveCount(2);
 
     await page.reload();

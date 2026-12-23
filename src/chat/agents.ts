@@ -225,6 +225,9 @@ export class MultiAgentChatService implements MultiAgentWorkspaceChatService {
       for (const notification of feed.snapshot()) publish({ type: "notification", notification });
       this.notificationUnsubscribes.push(feed.listen(publish));
     }
+    // A request raised or answered, or a finished turn, changes how the
+    // conversation chooser marks a conversation, so clients list again.
+    this.notificationUnsubscribes.push(this.notificationFeed.listen(() => this.inventoryHub.tick()));
     // The store is workspace state shared across agents — same backing
     // directory the per-agent stacks resolve, one authority for routes.
     this.attachmentStore = options.attachmentStore ?? createAttachmentStore({ workspacePath: options.workspacePath });

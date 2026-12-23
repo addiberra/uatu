@@ -3,9 +3,13 @@ import { parseHTML } from "linkedom";
 
 import {
   announceConversationInventory,
+  conversationMark,
   renderConversationInventoryAwareness,
   renderSelectedConversationDeleted,
+  renderWaitingElsewhere,
+  waitingConversationToOpen,
 } from "./inventory-presentation";
+import type { ConversationSummary } from "./types";
 
 const html = await Bun.file(`${import.meta.dir}/../index.html`).text();
 
@@ -40,6 +44,46 @@ describe("conversation inventory presentation", () => {
     expect(indicator.querySelector(".chat-conversation-unseen-number")?.textContent).toBe("0");
     expect(tab.getAttribute("aria-label")).toBe("Chat");
     expect(strip.getAttribute("aria-label")).toBe("Open chat panel");
+  });
+
+  const conversation = (id: string, status: ConversationSummary["status"] = "idle"): ConversationSummary => ({ id, title: `Title ${id}`, createdAt: 1, updatedAt: 1, status });
+
+  test("a waiting conversation outranks the count on every way into Chat", () => {
+    const document = shell();
+    const strip = document.querySelector<HTMLElement>("#chat-expand")!;
+    renderConversationInventoryAwareness(document, 0, true);
+    expect(strip.getAttribute("aria-label")).toBe("Open chat panel, a conversation needs your answer");
+    expect(strip.hasAttribute("data-chat-waiting")).toBe(true);
+    renderConversationInventoryAwareness(document, 2, true);
+    expect(document.querySelector("#touch-tab-chat")!.getAttribute("aria-label")).toBe("Chat, a conversation needs your answer, 2 new conversations");
+    renderConversationInventoryAwareness(document, 0);
+    expect(strip.hasAttribute("data-chat-waiting")).toBe(false);
+  });
+
+  test("marks say what a conversation is doing, waiting first", () => {
+    expect(conversationMark(conversation("a", "running"), true)).toBe("Needs your answer · ");
+    expect(conversationMark(conversation("a", "running"), false)).toBe("Working · ");
+    expect(conversationMark(conversation("a", "background"), false)).toBe("Working · ");
+    expect(conversationMark(conversation("a", "interrupted"), false)).toBe("");
+  });
+
+  test("a fresh opening leads to the most recent waiting conversation unless the remembered one waits", () => {
+    const list = [conversation("new"), conversation("wait-1"), conversation("wait-2")];
+    expect(waitingConversationToOpen(list, new Set(["wait-2", "wait-1"]), "new")).toBe("wait-1");
+    expect(waitingConversationToOpen(list, new Set(["wait-2", "wait-1"]), "wait-2")).toBeNull();
+    expect(waitingConversationToOpen(list, new Set(), "new")).toBeNull();
+    expect(waitingConversationToOpen(list, new Set(["gone"]), null)).toBeNull();
+  });
+
+  test("the shortcut names the conversation it opens", () => {
+    const document = shell();
+    const button = document.querySelector<HTMLElement>("#chat-conversation-waiting")!;
+    renderWaitingElsewhere(document, [conversation("a"), conversation("b")]);
+    expect(button.hidden).toBe(false);
+    expect(button.dataset.conversation).toBe("a");
+    expect(button.getAttribute("aria-label")).toBe("2 conversations need your answer. Open Title a");
+    renderWaitingElsewhere(document, []);
+    expect(button.hidden).toBe(true);
   });
 
   test("announces count changes in the dedicated polite region", () => {

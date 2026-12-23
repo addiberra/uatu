@@ -113,7 +113,7 @@ test.describe("chat message queue", () => {
 
     // Cancel stops the agent; the held message stays, visibly queued.
     await page.locator("#chat-stop").click();
-    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Cancelled");
+    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Stopped");
     await expect(page.locator("#chat-queue .is-held")).toHaveCount(1);
 
     // Even a trailing idle transition delivers nothing while dormant.
@@ -148,7 +148,7 @@ test.describe("chat message queue", () => {
     await expect(held.locator("[data-queue-steer], [data-queue-send-now]")).toHaveCount(0);
 
     await page.locator("#chat-stop").click();
-    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Cancelled");
+    await expect(page.locator("#chat-composer-status")).toHaveAttribute("aria-label", "Stopped");
     await expect(held.locator("[data-queue-send-now]")).toHaveCount(3);
     await expect(page.locator("#chat-queue .is-held[data-paused]")).toHaveCount(3);
     await openChatPending(page);

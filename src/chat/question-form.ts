@@ -48,6 +48,35 @@ export function collectQuestionAnswers(form: HTMLFormElement): string[][] {
   return [...form.querySelectorAll<HTMLElement>("[data-question-panel]")].map(panelAnswers);
 }
 
+/**
+ * Says at the options themselves that this question still owes an answer, and
+ * returns the control to answer it with. The mark goes as soon as there is one.
+ */
+export function markQuestionMissing(form: HTMLFormElement, index: number): HTMLElement | null {
+  const panel = form.querySelectorAll<HTMLElement>("[data-question-panel]")[index];
+  if (!panel) return null;
+  if (!panel.querySelector("[data-question-missing]")) {
+    const note = form.ownerDocument.createElement("p");
+    note.className = "chat-question-missing";
+    note.setAttribute("data-question-missing", "");
+    note.id = `${panel.id}-missing`;
+    note.textContent = "This question needs an answer.";
+    panel.querySelector("legend")?.after(note);
+    panel.classList.add("is-missing");
+    panel.setAttribute("aria-describedby", note.id);
+  }
+  const { toggle, input } = customControls(panel);
+  return toggle?.checked && input ? input : panel.querySelector<HTMLElement>("input");
+}
+
+function clearQuestionMissing(panel: HTMLElement): void {
+  const note = panel.querySelector("[data-question-missing]");
+  if (!note) return;
+  note.remove();
+  panel.classList.remove("is-missing");
+  panel.removeAttribute("aria-describedby");
+}
+
 export function syncQuestionForm(form: HTMLFormElement): void {
   const panels = [...form.querySelectorAll<HTMLElement>("[data-question-panel]")];
   if (panels.length === 0) return;
@@ -57,6 +86,7 @@ export function syncQuestionForm(form: HTMLFormElement): void {
   // if the form had been answered for you (GitHub #520 — every step of an
   // all-optional form wore a tick from the start).
   const selections = panels.map(panel => panelAnswers(panel).length > 0);
+  panels.forEach((panel, index) => { if (selections[index]) clearQuestionMissing(panel); });
   form.querySelectorAll<HTMLButtonElement>("[data-question-tab]").forEach((tab, index) => {
     tab.setAttribute("aria-selected", String(index === activeIndex));
     tab.classList.toggle("is-active", index === activeIndex);

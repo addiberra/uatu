@@ -490,7 +490,7 @@ export class TimelineRenderer {
     const auto = autoOpen(metadata.status, output) && !closed;
     const label = item.type === "tool" ? describeToolDetail(item).label : "Shell";
     const status = worker ? workerStateLabel(worker.status, worker.stateUncertain, worker.activity)
-      : item.type === "tool" ? activityStatusText(item.status, item.elapsedMs) : metadata.status;
+      : item.type === "tool" ? activityStatusText(item.status, item.elapsedMs) : activityStatusText(metadata.status, undefined);
     const template = buildNode(activityShell(escapeHtmlAttribute(item.id), worker ? workerActivityStatus(worker) : metadata.status, label, metadata.command, "", open, auto, closed, timestampAttribute(item.createdAt), status));
     const node = old ?? template;
     if (old) {
@@ -941,7 +941,7 @@ function renderGroup(id: string, awaiting: boolean, open: boolean): string {
 function stepName(item: ActivityItem): { label: string; subject: string | undefined } {
   if (item.type === "file_change") return { label: FILE_CHANGE_LABELS[item.operation], subject: item.path };
   if (item.type === "command") return { label: "Shell", subject: commandSubject(item.command) };
-  if (item.type === "reasoning") return { label: item.label ?? (item.status === "completed" ? "Thought" : "Thinking"), subject: undefined };
+  if (item.type === "reasoning") return { label: item.label ?? (item.status === "running" || item.status === "pending" ? "Thinking" : "Thought"), subject: undefined };
   if (item.type === "background_task") return { label: backgroundTaskLabel(item), subject: item.description };
   const detail = describeToolDetail(item);
   return { label: detail.label, subject: toolSubject(detail) };
@@ -983,7 +983,7 @@ export function reasoningLabel(item: Extract<ConversationItem, { type: "reasonin
   // Recalled context carries its own label; only the model's own thinking
   // is "Thought".
   if (item.label) return item.label;
-  if (item.status !== "completed") return "Thinking";
+  if (item.status === "running" || item.status === "pending") return "Thinking";
   const worked = item.durationMs === undefined ? "" : formatWorked(item.durationMs);
   return worked ? `Thought for ${worked}` : "Thought";
 }
@@ -1050,7 +1050,7 @@ function patchInPlace(entry: RenderedEntry, item: ConversationItem, completedAss
   if (item.type === "reasoning" && current.type === "reasoning") {
     entry.node.className = `chat-item chat-activity is-${item.status}`;
     const status = entry.node.querySelector(".chat-activity-status");
-    if (status) status.textContent = item.status;
+    if (status) status.textContent = activityStatusText(item.status, undefined);
     const label = entry.node.querySelector("summary > span");
     if (label) label.textContent = reasoningLabel(item);
     const pre = entry.node.querySelector("pre");
@@ -1540,7 +1540,9 @@ export class RevertedMessagesDockRenderer {
       }
       this.target.insertBefore(node, cursor);
     }
-    this.label.textContent = `${messages.length} reverted ${messages.length === 1 ? "message" : "messages"}`;
+    const label = `${messages.length} reverted ${messages.length === 1 ? "message" : "messages"}`;
+    // Rewriting the same words on every render would cost a layout each time.
+    if (this.label.textContent !== label) this.label.textContent = label;
     this.shell.hidden = messages.length === 0;
   }
 
@@ -1876,6 +1878,8 @@ export function backgroundTaskLabel(item: Extract<ConversationItem, { type: "bac
 
 /** "running · 12s" for a tool the agent reports elapsed time for, else the bare status. */
 function activityStatusText(status: ActivityStatus, elapsedMs: number | undefined): string {
+  // The wire says cancelled for every step that did not get to finish.
+  if (status === "cancelled") return "stopped";
   if (status !== "running" || elapsedMs === undefined) return status;
   const worked = formatWorked(elapsedMs);
   return worked ? `running · ${worked}` : status;
@@ -1959,7 +1963,7 @@ function renderPermission(item: Extract<ConversationItem, { type: "permission" }
     ? `<p class="chat-tool-meta chat-request-arguments-lead">Would run with these arguments</p><pre class="chat-request-arguments">${escapeHtml(callArguments)}</pre>`
     : "";
   const resources = callArguments ? [] : item.resources;
-  return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}><summary>Permission: ${escapeHtml(permissionTitle(item))}${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}<ul>${resources.map(resource => `<li><code>${escapeHtml(resource)}</code></li>`).join("")}</ul>${argumentsPreview}${planPreview}${changePreview}${body}</details>`;
+  return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}><summary>Permission: ${escapeHtml(permissionTitle(item))}${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${resources.length ? `<ul class="chat-request-resources">${resources.map(resource => `<li><code>${escapeHtml(resource)}</code></li>`).join("")}</ul>` : ""}${argumentsPreview}${planPreview}${changePreview}${body}</details>`;
 }
 
 /**
@@ -2155,10 +2159,15 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   // Same receding as a permission: a resolved question carries its outcome in
   // the summary and drops the answered form. Its prompts stay in the collapsed
   // body so what was asked remains reachable.
-  const resolvedBody = item.questions.map(question => `<p class="chat-request-asked">${escapeHtml(question.prompt)}</p>`).join("");
+  const answers = item.outcome?.kind === "answered" ? item.outcome.answers : [];
+  const answerText = (index: number) => answers[index]?.length ? answers[index]!.join(", ") : "No answer";
+  const resolvedBody = item.questions.map((question, index) => `<p class="chat-request-asked">${escapeHtml(question.prompt)}${answers.length ? `<span class="chat-request-answer">${escapeHtml(answerText(index))}</span>` : ""}</p>`).join("");
   const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button></div></form>` : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the active request first.</p>` : resolvedBody;
   const state = requestState(item.status, active);
-  const summaryTrace = state === "resolved" ? ` <span class="chat-request-trace">${item.outcome?.kind === "rejected" ? "Rejected" : "Answered"}</span>` : requestBadge(state);
+  // What was chosen, not only that something was; a set of questions names each.
+  const answered = answers.length === 0 ? "Answered"
+    : `Answered: ${item.questions.map((question, index) => stepped ? `${questionStepLabel(question)}: ${answerText(index)}` : answerText(index)).join(" · ")}`;
+  const summaryTrace = state === "resolved" ? ` <span class="chat-request-trace">${item.outcome?.kind === "rejected" ? "Rejected" : escapeHtml(answered)}</span>` : requestBadge(state);
   // A dialog or elicitation says who is asking above the form, offers the
   // link it wants opened as a real link, and keeps the request as received
   // behind a collapsed "Raw request" for a reader auditing what an MCP
@@ -2234,7 +2243,7 @@ export function compactionLabel(item: Extract<ConversationItem, { type: "compact
 const WAKEUP_ICON = `<svg class="chat-wakeup-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.75V8l2.25 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export function statusLabel(status: ConversationStatus): string {
-  return ({ idle: "Ready", sending: "Sending", running: "Working", completed: "Completed", interrupted: "Cancelled", failed: "Failed", background: "Background work running", retrying: "Retrying", compacting: "Compacting context", scheduled: "Wakeup scheduled" })[status];
+  return ({ idle: "Ready", sending: "Sending", running: "Working", completed: "Completed", interrupted: "Stopped", failed: "Failed", background: "Background work running", retrying: "Retrying", compacting: "Compacting context", scheduled: "Wakeup scheduled" })[status];
 }
 
 function counts(additions?: number, deletions?: number): string {

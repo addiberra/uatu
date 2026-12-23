@@ -246,7 +246,7 @@ test("composer stays flush with separate Send and Stop on a stable narrow action
   const idleActions = await page.locator("#chat-send-group").boundingBox();
   await control(request, { action: "status", conversationId: id, status: "running" });
   await expect(page.locator("#chat-stop")).toBeEnabled();
-  await expect(page.locator("#chat-send")).toHaveText("Send");
+  await expect(page.locator("#chat-send")).toHaveText("Queue");
   expect(await page.locator("#chat-send-group").boundingBox()).toEqual(idleActions);
   await page.locator("#chat-input").focus();
   await expect(page.locator("html")).toHaveAttribute("data-chat-editing", "");
@@ -1234,8 +1234,8 @@ test("day separators and wrapped slash-command descriptions fit the touch layout
   // which shares the browser's zone.
   const now = new Date();
   const at = (offset: number, hour: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset, hour, 0).getTime();
-  // Each prompt gets a full-width reply, so there is transcript text beside
-  // the pinned label.
+  // Each prompt gets a full-width reply, so there is transcript text beneath
+  // the pinned strip.
   const withReplies = (prompts: ConversationItem[]): ConversationItem[] => prompts.flatMap(prompt => [prompt, {
     id: `${prompt.id}-reply`, type: "assistant_message" as const, createdAt: prompt.createdAt, markdown: `Reply ${"to the prompt above, at full width ".repeat(3)}`,
   }]);
@@ -1246,8 +1246,8 @@ test("day separators and wrapped slash-command descriptions fit the touch layout
   await boot(page, request, { items });
   const separators = page.locator("#chat-items > .chat-day-separator");
   await expect(separators).toHaveText(["Yesterday", "Today"]);
-  // Yesterday pinned over one of its replies: only the label covers it; the
-  // reply shows and takes taps on either side of the label.
+  // Yesterday pinned over one of its replies: the strip hides what is beneath
+  // it, so no line of text shows beside the label.
   await page.locator('[data-chat-item-id="message:yesterday-3-reply"]').evaluate(element => {
     const timeline = element.closest<HTMLElement>(".chat-timeline")!;
     timeline.scrollTop += element.getBoundingClientRect().top - timeline.getBoundingClientRect().top - 2;
@@ -1257,15 +1257,15 @@ test("day separators and wrapped slash-command descriptions fit the touch layout
     const row = element.getBoundingClientRect();
     const label = element.querySelector("time")!.getBoundingClientRect();
     const y = label.top + label.height / 2;
-    const hit = (x: number) => document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-chat-item-id]")?.dataset.chatItemId ?? null;
+    const covered = (x: number) => !!document.elementFromPoint(x, y)?.closest(".chat-day-separator");
     return {
       withinWidth: row.left >= timeline.left - 1 && row.right <= timeline.right + 1,
       stuck: Math.abs(row.top - timeline.top) <= 1,
-      left: hit(label.left - 16),
-      right: hit(label.right + 16),
+      left: covered(label.left - 16),
+      right: covered(label.right + 16),
     };
   });
-  await expect.poll(pinned).toEqual({ withinWidth: true, stuck: true, left: "message:yesterday-3-reply", right: "message:yesterday-3-reply" });
+  await expect.poll(pinned).toEqual({ withinWidth: true, stuck: true, left: true, right: true });
   await captureScreenshot(page, testInfo, "touch-day-separators");
 
   const hintText = "[path/to/a/long/argument] [--comment] [--effort=low|medium|high] [--base=origin/main]";

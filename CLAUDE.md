@@ -67,7 +67,10 @@ src/
 │                   goes to the running turn at once and never enters the dock;
 │                   turn-liveness holds the agent-neutral facts each
 │                   normalizer writes so image capture knows when a reply's
-│                   text is final and its turn has ended; path-agent-runtime
+│                   text is final and its turn has ended; stopped-turns closes
+│                   an interrupted turn in the transcript (its marker and its
+│                   unfinished steps), from the status and the turns this
+│                   device saw stopped; path-agent-runtime
 │                   is the runtime for an agent found on PATH, discovery plus
 │                   one version probe that answers at its 10 s deadline and
 │                   reaps its process group in the background, which Claude

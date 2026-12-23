@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures";
-import { installClipboardMock, readClipboardMock } from "./chat-helpers";
+import { installClipboardMock, openChatPanel, readClipboardMock } from "./chat-helpers";
 import { chatWorkload } from "../fixtures/chat-performance";
 import { settleScroll } from "./chat-shell-helpers";
 
@@ -263,4 +263,52 @@ for (const agent of ["claude", "opencode"]) test.describe(`${agent} presentation
     await expect(page.locator("#chat-drilldown")).toBeHidden();
   });
 
+});
+
+for (const mode of ["desktop", "touch"] as const) test.describe(`${mode} streaming work`, () => {
+  test.use(mode === "touch" ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } });
+
+  // Counted, not timed: measuring the work dock forces a layout of the page,
+  // so a streamed update must not ask for it when nothing it depends on has
+  // changed.
+  test("streamed text does not measure the work dock again", async ({ page, request }) => {
+    await request.post("/__e2e/reset");
+    const control = (data: Record<string, unknown>) => request.post("/__e2e/chat", { data }).then(r => r.json());
+    const { conversation } = await control({ action: "seed", items: [
+      ...["first", "second"].map((text, index) => ({ id: `user:${text}`, type: "user_message", createdAt: Date.now() - 5_000 + index, text })),
+      { id: "task:work", type: "background_task", taskId: "work", description: "Check focus order", subagentType: "reviewer", status: "running", createdAt: Date.now() - 4_000 },
+      { id: "answer", type: "assistant_message", createdAt: Date.now() - 3_000, markdown: "Streaming" },
+    ] });
+    await control({ action: "status", conversationId: conversation.id, status: "running" });
+    const { token } = await request.get("/__e2e/terminal-token").then(r => r.json());
+    await page.addInitScript(() => { globalThis.__uatuChatPerformance = { counts: {}, durations: {} }; });
+    await page.goto(`/?t=${encodeURIComponent(token)}`);
+    if (mode === "touch") await page.locator("#touch-tab-chat").click();
+    else await openChatPanel(page);
+    await expect(page.locator('[data-chat-item-id="answer"]')).toContainText("Streaming");
+    await expect(page.locator("#chat-compact-workers")).toBeVisible();
+    await expect(page.locator(".chat-prompt-dot")).toHaveCount(2);
+    await page.waitForTimeout(300);
+    const counts = () => page.evaluate(() => {
+      const { counts } = globalThis.__uatuChatPerformance!;
+      return { render: counts["transcript-render"] ?? 0, work: counts["work-geometry"] ?? 0 };
+    });
+
+    const before = await counts();
+    for (let step = 0; step < 24; step += 1) {
+      await control({ action: "delta", conversationId: conversation.id, itemId: "answer", delta: ` word ${step}` });
+      await page.waitForTimeout(55);
+    }
+    await expect(page.locator('[data-chat-item-id="answer"]')).toContainText("word 23");
+    const streamed = await counts();
+    expect(streamed.render - before.render).toBeGreaterThan(10);
+    expect(streamed.work - before.work).toBeLessThanOrEqual(1);
+    // The dot of the prompt being read still follows the growing transcript.
+    await expect(page.locator(".chat-prompt-dot.is-active")).toHaveAttribute("data-prompt-target", "user:second");
+
+    // A change in the dock is measured at once.
+    await control({ action: "item", conversationId: conversation.id, item: { id: "task:more", type: "background_task", taskId: "more", description: "Check contrast", subagentType: "reviewer", status: "running", createdAt: Date.now() } });
+    await expect(page.locator(".chat-worker-row")).toHaveCount(2);
+    expect((await counts()).work).toBeGreaterThan(streamed.work);
+  });
 });

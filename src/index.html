@@ -847,6 +847,9 @@
               <button id="chat-conversation-unseen-count" class="chat-conversation-unseen-count" type="button" hidden>
                 <span class="chat-conversation-unseen-number" aria-hidden="true">0</span>
               </button>
+              <button id="chat-conversation-waiting" class="chat-conversation-waiting" type="button" hidden>
+                <span class="chat-conversation-waiting-number" aria-hidden="true">0</span><span class="chat-conversation-waiting-text" aria-hidden="true">&nbsp;waiting</span>
+              </button>
               <button id="chat-rename-conversation" class="icon-button chat-rename-button" type="button" aria-label="Rename conversation" title="Rename conversation" hidden>
                 <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
                   <path d="M3 11.5V13h1.5l7.8-7.8-1.5-1.5L3 11.5Zm8.9-8.9 1.5 1.5.7-.7a1.05 1.05 0 0 0-1.5-1.5l-.7.7Z" fill="currentColor"/>
@@ -885,7 +888,7 @@
                composer below stay the parent's and stay live. -->
           <div class="chat-transcript-area">
             <button id="chat-work-toggle" class="chat-work-toggle chat-secondary-button" type="button" aria-controls="chat-work-dock" aria-expanded="false" hidden>Show work</button>
-            <div id="chat-timeline" class="chat-timeline" role="log" aria-live="polite" aria-relevant="additions text" tabindex="0">
+            <div id="chat-timeline" class="chat-timeline" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text" tabindex="0">
               <button id="chat-load-older" class="chat-secondary-button chat-load-older" type="button" hidden>Load older messages</button>
               <div id="chat-items"></div>
             </div>
@@ -917,7 +920,7 @@
                    kept current by the same repaint as the composer's task
                    list; it settles into one line when the task does. -->
               <div id="chat-drilldown-task" class="chat-drilldown-task" hidden></div>
-              <div id="chat-drilldown-timeline" class="chat-timeline chat-drilldown-timeline" role="log" aria-live="polite" aria-relevant="additions text" tabindex="0">
+              <div id="chat-drilldown-timeline" class="chat-timeline chat-drilldown-timeline" role="log" aria-label="Subagent messages" aria-live="polite" aria-relevant="additions text" tabindex="0">
                 <!-- A subagent can outrun one page like any conversation; without
                      this its earlier messages are simply absent, with nothing
                      saying so. -->
