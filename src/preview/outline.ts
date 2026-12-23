@@ -113,9 +113,9 @@ function previewPane(): HTMLElement {
   return el;
 }
 
-const sizes = new ResizeObserver(() => {
-  if (open) layoutPanel();
-});
+const sizes = typeof ResizeObserver === "function"
+  ? new ResizeObserver(() => { if (open) layoutPanel(); })
+  : null;
 
 // The Source pane the outline may stand beside: the divider changes its height.
 let observedPane: HTMLElement | null = null;
@@ -123,8 +123,8 @@ let observedPane: HTMLElement | null = null;
 function observeSourcePane(): void {
   const pane = document.querySelector<HTMLElement>("#preview > .preview-pane-source");
   if (pane === observedPane) return;
-  if (observedPane) sizes.unobserve(observedPane);
-  if (pane) sizes.observe(pane);
+  if (observedPane) sizes?.unobserve(observedPane);
+  if (pane) sizes?.observe(pane);
   observedPane = pane;
 }
 
@@ -199,7 +199,7 @@ function ensurePanel(): HTMLElement {
   // the terminal docks (especially right-dock, where main-stack becomes a row),
   // the preview-shell shrinks/moves; re-lay-out while open.
   const shell = previewShellEl();
-  if (shell) sizes.observe(shell);
+  if (shell) sizes?.observe(shell);
 
   return aside;
 }

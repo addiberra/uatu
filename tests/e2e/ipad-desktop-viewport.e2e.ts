@@ -97,7 +97,7 @@ for (const engine of ["chromium", "webkit"] as const) {
       await expect(page.locator(".app-shell")).toHaveCSS("height", "790px");
       await expect(page.locator(".app-shell")).toHaveCSS("padding-bottom", "0px");
       const accessory = await geometry(page);
-      expect(accessory.composerBottomPadding).toBe("12px");
+      expect(accessory.composerBottomPadding).toBe("8px");
       await captureScreenshot(page, testInfo, `${engine}-ipad-desktop-accessory-bar`);
       await viewport(page, { height: 460, offsetTop: 54 });
       await expectChromeFits(page);
