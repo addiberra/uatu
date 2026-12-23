@@ -14393,7 +14393,7 @@ html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-se
 html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 44px; width: 44px; height: 44px; align-items: center; justify-content: center; }
 html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: 44px; min-height: 44px; padding: 3px 18px 3px 6px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
 html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
-html[data-ui-mode="touch"] #chat-configuration-done { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
+html[data-ui-mode="touch"] #chat-configuration-done { flex: 0 0 auto; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
 html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
 html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--chat-support-size, 11px); line-height: max(16px, 1.2em); text-align: left; }
 /* The model gives way first; what then does not fit, the reasoning before the
@@ -14694,10 +14694,15 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
   html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary { position: relative; height: 1rem; min-height: 1rem; }
   html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage > summary::before { content: ""; position: absolute; inset: -4px 0; }
 }
+/* Beside Stop, the model needs the state's room: the state joins the keys. */
+@container chat-composer (max-width: min(23rem, 600px)) {
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-composer-status { order: 3; height: 1rem; }
+}
 /* Narrower still, the model has a row beside Attach alone. */
 @container chat-composer (max-width: min(19rem, 600px)) {
   html[data-ui-mode="desktop"] .chat-composer-actions { justify-content: flex-end; row-gap: 0.375rem; }
   html[data-ui-mode="desktop"] .chat-composer-actions > :is(.chat-composer-status, .chat-send-group) { order: 2; }
+  html[data-ui-mode="desktop"] .chat-composer-actions > .chat-composer-status { height: 1.5rem; }
   html[data-ui-mode="desktop"] .chat-composer-actions > .chat-context-usage { margin-right: auto; }
   html[data-ui-mode="desktop"] .chat-composer-actions > .chat-keyboard-hint { flex: 1 0 100%; }
 }
@@ -14712,7 +14717,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
     box-sizing: border-box; min-height: 2rem; height: 2rem; padding-block: 4px;
   }
   html[data-ui-mode="desktop"] #chat-attach { width: 32px; min-width: 32px; border-radius: 6px; }
-  html[data-ui-mode="desktop"] .chat-send-group { height: 32px; gap: 8px; flex-wrap: nowrap; }
+  html[data-ui-mode="desktop"] .chat-send-group { height: 2rem; gap: 8px; flex-wrap: nowrap; }
   html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop) { min-width: 48px; font-size: 0.8125rem; white-space: nowrap; }
   html[data-ui-mode="desktop"] .chat-composer-status { width: 24px; height: 24px; }
   html[data-ui-mode="desktop"] .chat-worker-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 8px; }

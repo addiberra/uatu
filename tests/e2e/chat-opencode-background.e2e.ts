@@ -898,7 +898,7 @@ for (const engine of ["chromium", "webkit"] as const) for (const mode of ["touch
       await expect(stop).toBeDisabled();
       await expect(page.locator('#chat-compact-workers-items [data-state="working"]')).toHaveCount(0);
       await expect(page.locator('#chat-compact-workers-items [data-state="failed"]')).toHaveCount(1);
-      await expect(stop).toHaveAccessibleName("Stop response");
+      await expect(stop).toHaveAttribute("aria-label", "Stop response");
       await expect(page.locator("#chat-input")).toHaveValue("Foreground draft survives");
       const after = await readSnapshot();
       expect(after.queued.map((entry: { id: string }) => entry.id)).toEqual(before.queued.map((entry: { id: string }) => entry.id));

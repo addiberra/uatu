@@ -159,9 +159,12 @@ test.describe("desktop chat panel layout", () => {
         expect(current.send).toEqual(ready.send);
         expect(current.rail).toEqual(ready.rail);
         if (status !== "sending" && status !== "running") { expect(current.stop.width).toBe(0); continue; }
-        // Stop stands between the state and Send, on their row.
+        // Stop stands beside Send. The state is on their row, or, where the
+        // model needs its room, on the keys' line below.
         expect(middle(current.stop)).toBeCloseTo(middle(current.send), 0);
-        expect(middle(current.status)).toBeCloseTo(middle(current.send), 0);
+        if (current.status.top < current.send.bottom) expect(middle(current.status)).toBeCloseTo(middle(current.send), 0);
+        expect(current.status.bottom).toBeLessThanOrEqual(current.rail.bottom + 0.5);
+        expect(current.trigger.width).toBeGreaterThanOrEqual(120);
         expect(current.send.left - current.stop.right).toBeGreaterThanOrEqual(8);
         expect(current.stop.left).toBeGreaterThan(current.status.right);
       }
