@@ -18,6 +18,10 @@ sibling, selected by the active scheme.
 - **WHEN** the preview header renders under the dark scheme
 - **THEN** its opaque background is the dark surface token, not hardcoded white
 
+#### Scenario: The file tree in the sidebar
+- **WHEN** the Files pane is shown in either scheme
+- **THEN** the tree has the sidebar's own surface colour, not one of its library's
+
 ## REMOVED Requirements
 
 ### Requirement: Themed surfaces read from the token palette

@@ -8,22 +8,22 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **THEN** the bottom bar's last control, about one and a half tab cells wide with a divider before it, shows a branch glyph over `uatu` with `feat/switcher` in smaller muted text below, each cut in the middle when long
 - **AND** it is a button outside the tablist: it never reads as selected, the arrow keys that rove the four tabs skip it, and it is one Tab stop after the tabs
 - **AND** its accessible name reads like `Switch. Working in uatu, feat/switcher. 1 other workspace awaiting your reply.`
-- **AND** it carries the attention badge under the existing badge rules, reading `1 other` or `2 others` and covering neither glyph nor name; its face dims while the session is stopped, and it is present on every tab
+- **AND** it carries the attention badge under the existing badge rules, reading what the others need (`1 waiting`, `2 done` or `1 working`, the most urgent of the three) and covering neither glyph nor name; its face dims while the session is stopped, and it is present on every tab
 
 #### Scenario: A phone in landscape
 - **WHEN** the same page is shown on an 844×390 touch phone
-- **THEN** the button puts the glyph, the workspace name, the branch and the attention count, as a bare number, on one line in the slim bar, and a tap at its centre reaches it
+- **THEN** the button puts the glyph, the workspace name, the branch and the attention badge, in the same words, on one line in the slim bar, and a tap at its centre reaches it
 
 #### Scenario: Desktop's chip
 - **WHEN** the same workspace is shown in desktop mode
 - **THEN** the sidebar header's chip shows the branch glyph with the session's liveness dot, `uatu` and then `feat/switcher` in muted text, with the same accessible name as the touch button
-- **AND** its attention count reads `1 other` or `2 others`, since it never counts this workspace
+- **AND** its attention badge reads as on touch, and never counts this workspace
 - **AND** activating it opens the switcher
 - **AND** the dot shows running only while the page is connected; while it connects or reconnects the dot is neutral, whatever the Hub last reported
 
 #### Scenario: A long workspace name
 - **WHEN** the workspace name is longer than the chip
-- **THEN** the name is cut with an ellipsis, the branch stays visible beside it, and the chip's tooltip carries both in full
+- **THEN** the name is cut with an ellipsis, the branch stays visible beside it (large text gives the branch's place to an attention badge), and the chip's tooltip carries both in full
 
 #### Scenario: A linked worktree
 - **WHEN** the page works in a linked worktree on `feature/alpha` of repository `atlas`
@@ -31,7 +31,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: The collapsed sidebar's rail
 - **WHEN** the same workspace is shown in desktop mode with the sidebar collapsed to its rail
-- **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention count below the glyph, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
+- **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention badge, in the same words, below the glyph, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
 
 #### Scenario: A first Hub read that fails
 - **WHEN** a Hub-served page's first read of the Hub's state gets no answer, or a busy or failing Hub's
@@ -99,7 +99,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **THEN** their rows show states only, never conversation content or titles
 
 ### Requirement: The switcher is one dialog with a status card, search, Checkouts and a footer
-Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a full-height sheet on touch and a panel under the chip on desktop, with the same sections, words and order. From top to bottom it SHALL hold a status card, one search field, **Other workspaces** and a footer with `Hub dashboard` and `Settings`; the list SHALL fold away, heading and all, while it has no row to show and no **+ New worktree** to carry. It MUST NOT offer Sign out.
+Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a sheet from the bottom edge on touch and a panel under the chip on desktop, with the same sections, words and order. From top to bottom it SHALL hold a status card, one search field, **Other workspaces** and a footer with `Hub dashboard` and `Settings`; the list SHALL fold away, heading and all, while it has no row to show and no **+ New worktree** to carry. It MUST NOT offer Sign out.
 
 #### Scenario: The status card
 - **WHEN** the switcher opens on `uatu · feat/switcher`
@@ -124,6 +124,11 @@ Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a 
 - **AND** each repository group is a labelled group, each row is named by both its lines and its state in words plus what Enter does, and no state relies on colour alone
 - **AND** the workspaces listbox owns only its rows (options) and repository groups; each row's More actions button is a control outside it, shown at the row's right end and reached by Tab in row order
 - **AND** every control in the dialog has a tap box at least 44px tall on touch
+
+#### Scenario: A sheet as tall as its content
+- **WHEN** the switcher opens on a touch screen with room to spare
+- **THEN** the sheet stands on the screen's bottom edge, as tall as its sections, and scrolls its list only when it reaches the top inset
+- **AND** a search that shortens the list leaves the sheet's height as it was until the field is cleared
 
 #### Scenario: A narrow desktop window
 - **WHEN** the switcher opens in desktop mode in a window 390px wide, from the chip or from the collapsed sidebar's rail

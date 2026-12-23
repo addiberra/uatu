@@ -138,6 +138,11 @@ The panel SHALL remain resizable within the limits the visible work sets, with i
 - **THEN** one of them is shown whole: the terminal filling the work area, or the work above the terminal's header row
 - **AND** the terminal's own controls and the ways into Preview and Chat change which one, and the stored display mode stays as it was, so a taller window shows both again
 
+#### Scenario: A window too short for the terminal's header row
+- **WHEN** a desktop window has no room for Chat's header, its whole composer, a line of the transcript and the minimized terminal's header row
+- **THEN** the transcript shrinks to that line first, then the header row leaves the window, so Send and Stop are whole and nothing covers them
+- **AND** the Terminal controls in the sidebar and on its rail read as not pressed and bring the terminal back
+
 ### Requirement: Terminal entry point lives in the sidebar
 The control that toggles the terminal panel's visibility SHALL be located in the sidebar's mode-control region, adjacent to (and orthogonal with) the Author/Review mode controls. The control SHALL give the toggle shortcut in its tooltip and, where there is room, as a badge. The terminal SHALL NOT be presented as a third mutually-exclusive mode alongside Author and Review.
 
@@ -168,7 +173,7 @@ Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-
 #### Scenario: The keybar's look and paging
 - **WHEN** the keybar shows in either theme
 - **THEN** it has the terminal's dark colours, its page keys read `pgup` and `pgdn`, and its keys are at least 40px tall, or 32px on a screen at most 500px high
-- **AND** when the keys do not fit, a paging control has a place of its own beside them, never over a key, and moves by whole keys; at the end it leads back to the first keys
+- **AND** when the keys do not fit, a paging control has a place of its own beside them, never over a key and at least 44px wide, and moves by whole keys; at the end it leads back to the first keys
 
 #### Scenario: Sticky Ctrl exposes and consumes its single-shot latch
 - **WHEN** Ctrl is tapped on the keybar
