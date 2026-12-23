@@ -14947,6 +14947,16 @@ html[data-split-roomy="stacked"] .touch-split-glyph-side {
   }
 }
 
+/* Where the panes are. shell/split.ts writes these to each box they place: not
+   inherited, a move of the divider restyles those boxes and nothing in them. */
+@property --split-divider { syntax: "*"; inherits: false; }
+@property --split-primary-right { syntax: "*"; inherits: false; }
+@property --split-primary-top { syntax: "*"; inherits: false; }
+@property --split-primary-bottom { syntax: "*"; inherits: false; }
+@property --split-preview-left { syntax: "*"; inherits: false; }
+@property --split-preview-bottom { syntax: "*"; inherits: false; }
+@property --split-visual-top { syntax: "*"; inherits: false; }
+
 /* Side by side: the active surface ends at the divider. The side inset is
    Preview's to clear now, so the surface pads for none on that side. A status
    cluster in the top right corner is over Preview too, whose pane is never

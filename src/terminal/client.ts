@@ -420,14 +420,20 @@ export async function readTerminalInventory(token: string | null, signal: AbortS
 // takeover — cannot change what the pane shows, remove it, or attach it to
 // a PTY it no longer means to hold.
 /**
+ * While the split's divider is dragged (shell/split.ts) the terminal keeps its
+ * grid too: a fit in each frame rewraps the whole scrollback and tells the
+ * PTY. The `resize` at the drag's end fits it once.
+ *
  * In a stacked split, Preview takes the visible area while its find field is
  * typed in, and the surface under it is hidden with next to no height
  * (shell/split.ts stamps it). A terminal hidden that way keeps its grid: a
  * fit there would tell the PTY it is a few rows tall, and a full-screen
  * program would redraw for that. The pane's own size change refits it on return.
  */
-function heldUnderPreview(): boolean {
-  return typeof document !== "undefined" && document.documentElement?.getAttribute?.("data-split-primary") === "hidden";
+function gridHeld(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.documentElement?.getAttribute?.("data-split-primary") === "hidden"
+    || document.body?.classList?.contains("is-resizing-split") === true;
 }
 
 export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanelHandle {
@@ -954,7 +960,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
     // observer alone would leave the PTY rendering for the old dimensions.
     syncPtySize = () => {
       if (!term || !fit || !openDone) return;
-      if (heldUnderPreview()) return;
+      if (gridHeld()) return;
       try {
         fit.fit();
       } catch {
@@ -1532,7 +1538,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
   }
 
   function fitNow(): void {
-    if (!fit || heldUnderPreview()) return;
+    if (!fit || gridHeld()) return;
     try {
       fit.fit();
     } catch {

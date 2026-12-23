@@ -13,6 +13,10 @@
 //   --split-visual-top                      how far the keyboard has moved the visible area down the page (absent at rest)
 //   data-split-primary="hidden"             stacked, typing in Preview with no room for two panes: Preview has the visible area
 //
+// The properties do not inherit (styles.css registers them): they are written to
+// <html> and to the boxes they place, so moving the divider restyles those and
+// not every element of a long document or diff.
+//
 // It also owns the split control in the tab bar, the divider between the
 // panes, and carrying Preview's reading position when Preview moves between
 // scrolling the page (alone) and scrolling inside its pane (in a split).
@@ -48,6 +52,12 @@ let divider: HTMLElement | null = null;
 /** A divider position being dragged: it wins over the stored ratio until released. */
 let dragPosition: number | null = null;
 let announcing = false;
+/** Set while a drag holds back what every frame of it would tell the page. */
+let announceOwed = false;
+/** On <body> while the divider is dragged: the terminal keeps its grid (terminal/client.ts). */
+const RESIZING_CLASS = "is-resizing-split";
+/** The boxes the stylesheet places by the `--split-*` properties. */
+const PLACED_BOXES = ".sidebar, .chat-surface, .chat-drilldown, .terminal-panel, .preview-shell, .split-divider";
 
 /** The layout as last written. Null before `initSplit`. */
 export function currentSplitLayout(): SplitLayout | null {
@@ -482,7 +492,7 @@ export function updateSplit(): void {
   // top that moved, changes every surface's box with the split off.
   const key = JSON.stringify([attributes, properties, layout.on, activeTab(), layout.divider, currentScreenEdges()]);
   current = layout;
-  if (key === written) {
+  if (key === written && !announceOwed) {
     // Nothing to write, but the window may have a new size all the same: a
     // stack made wider keeps every value. What is written is for this size.
     lastViewport = input.viewport;
@@ -518,9 +528,13 @@ export function updateSplit(): void {
     if (value === null) root.removeAttribute(name);
     else root.setAttribute(name, value);
   }
-  for (const [name, value] of Object.entries(properties)) {
-    if (value === null) root.style.removeProperty(name);
-    else root.style.setProperty(name, value);
+  // A write to <html> restyles the whole page: a drag leaves it to its end.
+  const boxes = [...document.querySelectorAll<HTMLElement>(PLACED_BOXES), ...dragArrangement === null ? [root] : []];
+  for (const box of boxes) {
+    for (const [name, value] of Object.entries(properties)) {
+      if (value === null) box.style.removeProperty(name);
+      else box.style.setProperty(name, value);
+    }
   }
   syncControls(layout, input.viewport);
   if (moves || readingOwed) restoreReading();
@@ -530,9 +544,17 @@ export function updateSplit(): void {
     if (pane === previewScrollRoot() && pane.scrollTop < top) pane.scrollTop = top;
   }
   for (const listener of listeners) listener(layout);
-  // Every surface's box may have changed with no change to the window. The
-  // terminal's fit, the outline's scroll spy and the chat geometry already
-  // follow `resize`, so they hear one. Our own listener is held off meanwhile.
+  announceResize();
+}
+
+/** Every surface's box may have changed with no change to the window. The
+ *  terminal's fit, the outline's scroll spy and the chat geometry already
+ *  follow `resize`, so they hear one. Our own listener is held off meanwhile.
+ *  Each of them lays the page out again, so a drag, whose panes the
+ *  stylesheet sizes by itself, says it once at its end. */
+function announceResize(): void {
+  announceOwed = dragArrangement !== null;
+  if (announceOwed) return;
   announcing = true;
   try {
     window.dispatchEvent(new Event("resize"));
@@ -570,13 +592,21 @@ let dragArrangement: SplitArrangement | null = null;
 
 function wireDivider(element: HTMLElement): () => void {
   let pointer: number | null = null;
+  // One layout per frame, however many moves the pointer reports in it.
+  let frame: number | null = null;
+  const setDragging = (arrangement: SplitArrangement | null) => {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    dragArrangement = arrangement;
+    element.toggleAttribute("data-dragging", arrangement !== null);
+    document.body.classList.toggle(RESIZING_CLASS, arrangement !== null);
+  };
   cancelDividerDrag = () => {
     if (pointer === null) return;
     if (element.hasPointerCapture(pointer)) element.releasePointerCapture(pointer);
     pointer = null;
     dragPosition = null;
-    dragArrangement = null;
-    element.toggleAttribute("data-dragging", false);
+    setDragging(null);
   };
   const onDown = (event: PointerEvent) => {
     const layout = current;
@@ -585,22 +615,23 @@ function wireDivider(element: HTMLElement): () => void {
     // it would take the drag, and its release would be stored as the ratio.
     if (pointer !== null) return;
     pointer = event.pointerId;
-    dragArrangement = layout.arrangement;
     element.setPointerCapture(event.pointerId);
-    element.toggleAttribute("data-dragging", true);
+    setDragging(layout.arrangement);
     event.preventDefault();
   };
   const onMove = (event: PointerEvent) => {
     const layout = current;
     if (pointer !== event.pointerId || !layout || layout.arrangement === "off") return;
     dragPosition = axisPosition(event, layout.arrangement);
-    updateSplit();
+    frame ??= requestAnimationFrame(() => {
+      frame = null;
+      updateSplit();
+    });
   };
   const onUp = (event: PointerEvent) => {
     if (pointer !== event.pointerId) return;
     pointer = null;
-    dragArrangement = null;
-    element.toggleAttribute("data-dragging", false);
+    setDragging(null);
     const layout = current;
     if (dragPosition !== null && layout && layout.arrangement !== "off") commitDivider(axisPosition(event, layout.arrangement));
     dragPosition = null;
@@ -648,7 +679,7 @@ function wireDivider(element: HTMLElement): () => void {
   element.addEventListener("dblclick", onDoubleClick);
   return () => {
     cancelDividerDrag = null;
-    dragArrangement = null;
+    setDragging(null);
     element.removeEventListener("pointerdown", onDown);
     element.removeEventListener("pointermove", onMove);
     element.removeEventListener("pointerup", onUp);
