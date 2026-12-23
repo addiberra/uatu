@@ -1345,12 +1345,8 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`worker cont
     await control(request, { op: "settleWorker", childId: worker.childId, text: "Touch fixture complete" });
     await expect(page.locator("#chat-drilldown-task")).toContainText("finished");
     await captureScreenshot(page, testInfo, `audit-background-${engine}-touch-${theme}-settled`);
-    // The unchanged generic usage probe asks this no-usage-capability fixture
-    // once and receives its documented unsupported response. No other page,
-    // console or chat-network error is accepted.
-    expect(errors.sort()).toEqual([
-      "409 /api/chat/usage",
-      "Failed to load resource: the server responded with a status of 409 (Conflict)",
-    ].sort());
+    // An agent that does not declare plan usage is not asked for it, so no
+    // refusal is accepted here either.
+    expect(errors).toEqual([]);
   });
 });

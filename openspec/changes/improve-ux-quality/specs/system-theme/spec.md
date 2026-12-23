@@ -18,6 +18,15 @@ sibling, selected by the active scheme.
 - **WHEN** the preview header renders under the dark scheme
 - **THEN** its opaque background is the dark surface token, not hardcoded white
 
+### Requirement: Filled primary buttons share one colour
+
+Every filled primary button in Chat, the workspace and the Hub pages SHALL take its background from the `--accent-fill` token, and its text SHALL have a contrast of at least 4.5:1 against it in both schemes, at rest and under the pointer.
+
+#### Scenario: Primary buttons are compared across surfaces
+- **WHEN** Send, a request's Allow once and the terminal's primary button show under one scheme
+- **THEN** their enabled backgrounds are the same colour
+- **AND** white text on it reaches 4.5:1 under the light and the dark scheme
+
 ## REMOVED Requirements
 
 ### Requirement: Themed surfaces read from the token palette

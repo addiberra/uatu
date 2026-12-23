@@ -38,7 +38,7 @@ async function expectDisplay(page: Page, name: keyof typeof DUO): Promise<void> 
   expect(right).toBeCloseTo(cssInsets(display).right, 1);
 }
 
-/** Visible text and controls with a corner of their box under the curve of the glass, by more than a hair. */
+/** Visible text, icons and drawn surfaces (a composer, a sheet) with a part under the curve of the glass, by more than a hair. */
 const underGlass = (page: Page, corners: Corners, rest: number) => page.evaluate(({ corners, rest }) => {
   const [width, height] = [innerWidth, innerHeight];
   const [topLeft, topRight, bottomRight, bottomLeft] = corners.map(radius => radius / rest) as [number, number, number, number];
@@ -48,10 +48,15 @@ const underGlass = (page: Page, corners: Corners, rest: number) => page.evaluate
     { radius: bottomRight, x: width - bottomRight, y: height - bottomRight, sx: 1, sy: 1 },
     { radius: bottomLeft, x: bottomLeft, y: height - bottomLeft, sx: -1, sy: 1 },
   ];
-  const cut = (box: DOMRect) => curves.some(({ radius, x, y, sx, sy }) => {
-    const dx = ((sx < 0 ? box.left : box.right) - x) * sx;
-    const dy = ((sy < 0 ? box.top : box.bottom) - y) * sy;
-    return dx > 0 && dy > 0 && Math.hypot(dx, dy) > radius + 1;
+  const cut = (box: DOMRect, round: readonly number[] = [0, 0, 0, 0]) => curves.some(({ radius, x, y, sx, sy }, corner) => {
+    // The box's own corner on this side, along its curve where it has one.
+    const own = round[corner]!;
+    const [cx, cy] = [(sx < 0 ? box.left : box.right) - sx * own, (sy < 0 ? box.top : box.bottom) - sy * own];
+    return [0, 15, 30, 45, 60, 75, 90].some(degrees => {
+      const angle = degrees * Math.PI / 180;
+      const dx = (cx + sx * own * Math.cos(angle) - x) * sx, dy = (cy + sy * own * Math.sin(angle) - y) * sy;
+      return dx > 0 && dy > 0 && Math.hypot(dx, dy) > radius + 1;
+    });
   });
   const found: string[] = [];
   const shown = (element: Element, box: DOMRect) => {
@@ -77,6 +82,13 @@ const underGlass = (page: Page, corners: Corners, rest: number) => page.evaluate
     const box = svg.getBoundingClientRect();
     if (shown(svg, box) && cut(box)) found.push(`icon in ${svg.parentElement?.id || svg.parentElement?.className}`);
   }
+  // What draws a border of its own near the screen's edge.
+  for (const surface of document.querySelectorAll("#chat-composer, #chat-composer :is(textarea, button), dialog[open]")) {
+    const box = surface.getBoundingClientRect(), style = getComputedStyle(surface);
+    if (!surface.checkVisibility() || box.width < 2 || !(parseFloat(style.borderBottomWidth) || parseFloat(style.borderTopWidth))) continue;
+    const round = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map(value => value.endsWith("%") ? box.height * parseFloat(value) / 100 : parseFloat(value));
+    if (cut(box, round)) found.push(`border of ${surface.id || surface.className}`);
+  }
   return found;
 }, { corners, rest });
 
@@ -96,6 +108,22 @@ for (const name of NAMES) {
       await captureScreenshot(page, testInfo, `duo-${name}-${tab}`);
       expect(await underGlass(page, DUO_GLASS[name].corners, display.rest), tab).toEqual([]);
     }
+  });
+
+  test(`iPhone Duo, ${name}: Chat's composer, its configuration sheet and its field in use keep clear of the glass`, async ({ page, request }, testInfo) => {
+    const display = DUO[name], clear = () => underGlass(page, DUO_GLASS[name].corners, display.rest);
+    await boot(page, request, display);
+    await page.locator("#touch-tab-chat").tap();
+    await expect(page.getByText("A reply that wraps")).toBeVisible();
+    await page.locator("#chat-input").tap();
+    await expect(page.locator("html")).toHaveAttribute("data-chat-input-focused");
+    await page.keyboard.type("A draft");
+    await captureScreenshot(page, testInfo, `duo-${name}-chat-editing`);
+    expect(await clear(), "editing").toEqual([]);
+    await page.locator("#chat-configuration-trigger").tap();
+    await expect(page.locator("#chat-configuration-dialog")).toBeVisible();
+    await captureScreenshot(page, testInfo, `duo-${name}-chat-configuration`);
+    expect(await clear(), "configuration").toEqual([]);
   });
 }
 

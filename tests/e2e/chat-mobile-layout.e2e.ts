@@ -609,11 +609,13 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`mobile layo
     await boot(page, request);
     await page.locator("#chat-input").fill("Hardware keyboard draft");
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
-    expect(await page.locator("#chat-composer").evaluate(element => parseFloat(getComputedStyle(element).paddingBottom))).toBeGreaterThanOrEqual(34);
+    // The whole composer stands above the inset, its border with it.
+    const composer = (await page.locator("#chat-composer").boundingBox())!;
+    expect(composer.y + composer.height).toBeLessThanOrEqual(844 - 34 + 0.5);
     expect((await page.locator("#chat-send").boundingBox())!.y + 44).toBeLessThanOrEqual(844 - 34);
     await captureScreenshot(page, testInfo, `mobile-${engine}-hardware-safe-area`);
     await visualHeight(page, 450);
-    expect(await page.locator("#chat-composer").evaluate(element => parseFloat(getComputedStyle(element).paddingBottom))).toBeLessThan(10);
+    expect(await page.locator("#chat-composer").evaluate(element => { const style = getComputedStyle(element); return parseFloat(style.paddingBottom) + parseFloat(style.marginBottom); })).toBeLessThan(10);
     await containedControls(page, 450);
     await captureScreenshot(page, testInfo, `mobile-${engine}-safe-hardware-to-software`);
   });
@@ -1243,8 +1245,8 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`touch compo
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
     await expect(page.locator("#touch-tab-bar")).toBeHidden();
     const measured = await composerGap(page);
-    expect(Math.abs(measured.gap - (measured.padding + 34)), JSON.stringify(measured)).toBeLessThanOrEqual(1);
-    expect(Math.abs(measured.bottom - 844), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+    expect(Math.abs(measured.gap - measured.padding), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+    expect(Math.abs(measured.bottom - (844 - 34)), JSON.stringify(measured)).toBeLessThanOrEqual(1);
   });
 
   for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) test(`an empty draft shows two lines at ${size.width}x${size.height}`, async ({ page, request }, testInfo) => {
@@ -2026,6 +2028,9 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`touch compo
     await visualHeight(page, 390);
     await page.locator("#touch-tab-chat").tap();
     await expect(page.locator("#chat-surface")).toBeVisible();
+    // A low screen shows one line of it until the field has focus.
+    await expect.poll(async () => (await composerLayout(page)).input.height).toBe(44);
+    await input.tap();
     await expect.poll(async () => {
       const layout = await composerLayout(page);
       return Math.abs(layout.input.height - Math.max(layout.minHeight, Math.round(layout.visualHeight * 0.4)));

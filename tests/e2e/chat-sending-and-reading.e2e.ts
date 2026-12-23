@@ -232,6 +232,54 @@ test("the prompt rail keeps to a short transcript", async ({ page, request }) =>
   expect(hit).toBe("chat-input");
 });
 
+for (const colorScheme of ["light", "dark"] as const) test(`filled buttons share one colour with readable text, at rest and under the pointer: ${colorScheme}`, async ({ page, request }) => {
+  await page.emulateMedia({ colorScheme });
+  await boot(page, request, [...exchange(0), { id: "permission:p", type: "permission", requestId: "p", createdAt: at(1), status: "pending", action: "bash", resources: ["git push"] }]);
+  await page.locator("#chat-input").fill("Ready to send");
+  const paint = (selector: string) => page.locator(selector).first().evaluate(element => {
+    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const luminance = (color: string) => {
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4) as [number, number, number];
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const style = getComputedStyle(element);
+    return { fill: style.backgroundColor, contrast: (luminance(style.color) + 0.05) / (luminance(style.backgroundColor) + 0.05) };
+  });
+  const fills = new Set<string>();
+  for (const selector of ["#chat-send", ".chat-request .chat-primary-button"]) {
+    await expect(page.locator(selector).first()).toBeEnabled();
+    fills.add((await paint(selector)).fill);
+    expect((await paint(selector)).contrast, selector).toBeGreaterThanOrEqual(4.5);
+    await page.locator(selector).first().hover();
+    await page.waitForTimeout(250);
+    expect((await paint(selector)).contrast, `${selector} under the pointer`).toBeGreaterThanOrEqual(4.5);
+  }
+  expect([...fills]).toHaveLength(1);
+});
+
+test("prose ends at about 80 characters in a wide Chat, and a table may be wider", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1024, height: 1366 });
+  const wide = `| ${Array.from({ length: 9 }, (_, index) => `Column ${index} of the table`).join(" | ")} |`;
+  await page.addInitScript(() => localStorage.setItem("uatu:presentation:v1:%2F:uatu:ui-mode", "touch"));
+  await boot(page, request, [exchange(0)[0], { id: "part:w", type: "assistant_message", createdAt: at(1), completedAt: at(1), markdown: `${"An even line of plain words that goes on. ".repeat(12)}\n\n${wide}\n|${"---|".repeat(9)}\n${wide}` }]);
+  const reply = page.locator('[data-chat-item-id="part:w"]');
+  const longest = await reply.locator("p").first().evaluate(element => {
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode()!, range = document.createRange(), lines = new Map<number, number>();
+    for (let index = 0; index < text.textContent!.length; index++) {
+      range.setStart(text, index); range.setEnd(text, index + 1);
+      const top = Math.round(range.getBoundingClientRect().top);
+      lines.set(top, (lines.get(top) ?? 0) + 1);
+    }
+    return Math.max(...lines.values());
+  });
+  expect(longest).toBeGreaterThan(60);
+  expect(longest).toBeLessThanOrEqual(88);
+  const [prose, table] = await Promise.all([reply.locator("p").first(), reply.locator("table").first()].map(async part => (await part.boundingBox())!.width));
+  expect(table!).toBeGreaterThan(prose!);
+});
+
 for (const hybrid of [false, true]) test(`a narrow Chat keeps model, mode and effort readable (${hybrid ? "touch-first" : "mouse"} desktop)`, async ({ browser, baseURL, request }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 800, height: 700 }, hasTouch: hybrid });
   const page = await context.newPage();
@@ -266,15 +314,24 @@ test.describe("touch", () => {
     await expect(page.locator("#chat-composer")).not.toContainText("Context not reported");
   });
 
-  test("file names in a reply are finger sized without reaching into each other", async ({ page, request }) => {
-    await boot(page, request, [exchange(0)[0], { id: "part:a", type: "assistant_message", createdAt: at(1), completedAt: at(1), markdown: "- `guides/setup.md` loads first and then explains the rest of it\n- `README.md` comes next\n- `guides/setup.md` again, `README.md`" }]);
-    const names = page.locator('[data-chat-item-id="part:a"]').getByRole("button");
+  test("file names in a reply are finger sized, and make no line taller", async ({ page, request }) => {
+    const reply = (completedAt?: number) => ({ id: "part:a", type: "assistant_message", createdAt: at(1), completedAt, markdown: "- `guides/setup.md` loads first and then explains the rest of it\n- `README.md` comes next\n- `guides/setup.md` again, `README.md`\n- a plain line" });
+    const conversationId = await boot(page, request, [exchange(0)[0], reply()]);
+    const row = page.locator('[data-chat-item-id="part:a"]');
+    const heights = () => row.locator("li").evaluateAll(all => all.map(element => Math.round(element.getBoundingClientRect().height * 10) / 10));
+    await expect(row.locator("li")).toHaveCount(4);
+    const streaming = await heights();
+    await control(request, { action: "item", conversationId, item: reply(at(1)) });
+    const names = row.getByRole("button");
     await expect(names).toHaveCount(4);
-    const boxes = await names.evaluateAll(all => all.map(element => { const box = element.getBoundingClientRect(); return [box.left, box.top, box.right, box.bottom] as const; }));
-    for (const [index, a] of boxes.entries()) {
-      expect(a[3] - a[1]).toBeGreaterThanOrEqual(28);
-      for (const b of boxes.slice(index + 1)) expect(Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 0.5 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 0.5).toBe(false);
-    }
+    expect(await heights()).toEqual(streaming);
+    // A finger lands on a name from 13px above or below its middle, and each name owns its own letters.
+    const hits = await names.evaluateAll(all => all.map(element => {
+      const box = element.getBoundingClientRect(), x = box.left + box.width / 2, y = box.top + box.height / 2;
+      return [-13, 0, 13].map(dy => element.contains(document.elementFromPoint(x, y + dy)));
+    }));
+    for (const hit of hits) expect(hit[1]).toBe(true);
+    expect(hits[0]).toEqual([true, true, true]);
   });
 
   test("Back from a file opened in Chat returns to the conversation, and Forward to the file", async ({ page, request }) => {

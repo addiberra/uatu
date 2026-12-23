@@ -1,0 +1,101 @@
+// Chat on a low screen (a folded iPhone Duo and a phone on their sides): the
+// composer and the header give their rows to the transcript, and a request
+// keeps its answer row in view. Text sizes on the Duo's glass with it.
+
+import type { APIRequestContext, Page } from "@playwright/test";
+
+import { emulateDuoDevice } from "./duo-device";
+import { captureScreenshot } from "./evidence";
+import { expect, test } from "./fixtures";
+import { DUO } from "./foldable-helpers";
+
+const prompt = { id: "message:u", type: "user_message", createdAt: 1, text: "Plan the release" };
+const reply = { id: "part:a", type: "assistant_message", createdAt: 2, completedAt: 2, markdown: "I will read the notes first." };
+const question = { id: "question:q", type: "question", requestId: "q", createdAt: 3, status: "pending", questions: [
+  { header: "Cadence", prompt: "How often should the release train leave?", multiple: false, allowFreeForm: true, options: ["Weekly", "Every two weeks", "Monthly", "Quarterly", "On demand"].map(label => ({ label, description: `Leave ${label.toLowerCase()}, from the main line` })) },
+] };
+
+async function boot(page: Page, request: APIRequestContext, items: unknown[]): Promise<void> {
+  await request.post("/__e2e/reset");
+  expect((await request.post("/__e2e/chat", { data: { action: "seed", title: "Low", items } })).ok()).toBe(true);
+  const { token } = await request.get("/__e2e/terminal-token").then(response => response.json()) as { token: string };
+  await page.goto(`/?t=${encodeURIComponent(token)}`);
+  await page.locator("#touch-tab-chat").tap();
+  await expect(page.locator("#chat-items .chat-item").first()).toBeVisible();
+}
+
+const box = async (page: Page, selector: string) => (await page.locator(selector).boundingBox())!;
+
+test.use({ hasTouch: true, isMobile: true });
+
+for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.foldedLandscape.viewport, "phone, landscape": { width: 844, height: 390 } })) {
+  test(`${name}: the composer keeps one row until its field has focus, and the header has one row`, async ({ page, request }, testInfo) => {
+    await page.setViewportSize(viewport);
+    if (viewport === DUO.foldedLandscape.viewport) await emulateDuoDevice(page);
+    await boot(page, request, [prompt, reply]);
+    const middle = ({ y, height }: { y: number; height: number }) => y + height / 2;
+    const send = await box(page, "#chat-send");
+    expect(Math.abs(middle(await box(page, "#chat-input")) - middle(send))).toBeLessThan(6);
+    expect(Math.abs(middle(await box(page, "#chat-context")) - middle(await box(page, "#chat-conversation-select")))).toBeLessThan(6);
+    expect((await box(page, "#chat-composer")).height).toBeLessThanOrEqual(64);
+    await captureScreenshot(page, testInfo, `chat-low-${viewport.width}`);
+
+    // Send is pressed where it is: the row holds from press to release, so
+    // the message goes out with one tap.
+    await page.locator("#chat-input").tap();
+    await page.keyboard.type("Then the changelog");
+    await page.locator("#chat-send").tap();
+    await expect(page.locator("#chat-items")).toContainText("Then the changelog");
+    await page.locator("#chat-timeline").tap({ position: { x: 10, y: 10 } });
+    await expect.poll(async () => (await box(page, "#chat-composer")).height).toBeLessThanOrEqual(64);
+
+    // The configuration is one tap away from the resting row.
+    await page.locator("#chat-configuration-trigger").tap();
+    await expect(page.locator("#chat-configuration-dialog")).toBeVisible();
+  });
+
+  test(`${name}: a request's answer row is in view, also after choosing an option`, async ({ page, request }, testInfo) => {
+    await page.setViewportSize(viewport);
+    if (viewport === DUO.foldedLandscape.viewport) await emulateDuoDevice(page);
+    await boot(page, request, [prompt, reply, question]);
+    const actions = page.locator(".chat-request-actions"), card = page.locator(".chat-request");
+    const inView = async () => {
+      const row = (await actions.boundingBox())!, timeline = await box(page, "#chat-timeline"), composer = await box(page, "#chat-composer");
+      return row.y >= timeline.y && row.y + row.height <= composer.y + 1;
+    };
+    await expect.poll(inView).toBe(true);
+    // Read from the card's start: the row stands on the lower edge.
+    await card.evaluate(element => element.scrollIntoView({ block: "start" }));
+    await expect.poll(inView).toBe(true);
+    const option = card.locator(".chat-question-option").nth(1);
+    await option.tap();
+    await expect(option.locator("input")).toBeChecked();
+    await captureScreenshot(page, testInfo, `chat-low-question-${viewport.width}`);
+    await expect.poll(inView).toBe(true);
+    // The chosen option is not behind the row.
+    const chosen = (await option.boundingBox())!;
+    expect(chosen.y + chosen.height).toBeLessThanOrEqual((await actions.boundingBox())!.y + 1);
+    await card.getByRole("button", { name: "Answer" }).tap();
+    await expect(card).not.toHaveAttribute("data-request-state", "needs-answer");
+  });
+}
+
+for (const name of Object.keys(DUO) as (keyof typeof DUO)[]) {
+  test(`iPhone Duo, ${name}: Chat's text is at least 11 points on the glass`, async ({ page, request }) => {
+    await page.setViewportSize(DUO[name].viewport);
+    await emulateDuoDevice(page);
+    await boot(page, request, [prompt, { id: "tool:t", type: "tool", name: "bash", status: "completed", createdAt: 2, input: JSON.stringify({ command: "bun test" }), output: "ok" }, reply, question]);
+    const small = await page.evaluate(rest => {
+      const found = new Set<string>();
+      const texts = document.createTreeWalker(document.querySelector("#chat-surface")!, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const parent = node.parentElement!;
+        if (!node.textContent!.trim() || parent.closest(".sr-only, option") || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+        const size = parseFloat(getComputedStyle(parent).fontSize) * rest;
+        if (size < 10.95) found.add(`${parent.id || parent.className || parent.tagName}: ${size.toFixed(1)}`);
+      }
+      return [...found];
+    }, DUO[name].rest);
+    expect(small).toEqual([]);
+  });
+}

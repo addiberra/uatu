@@ -112,7 +112,8 @@ test("a new conversation's opening line follows a change of model", async ({ pag
   const model = page.locator('.chat-configuration-model[aria-pressed="false"]').last();
   const name = await model.locator(".chat-configuration-model-name").textContent();
   await model.click();
-  await expect(line).toContainText(`Model: ${name}`);
+  await expect(line).toContainText(name!);
+  await expect(line).not.toContainText("chosen by");
 });
 
 test.describe("touch", () => {

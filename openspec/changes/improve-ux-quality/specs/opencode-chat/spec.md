@@ -12,6 +12,7 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 #### Scenario: The strip and the tab announce a waiting conversation
 - **WHEN** a request waits in the workspace, also before Chat has been opened
 - **THEN** the collapsed strip and the touch Chat tab show a badge and include "a conversation needs your answer" in their accessible names
+- **AND** the strip shows in words how many conversations wait, such as "2 waiting", or "Needs answer" while the number is not known
 
 #### Scenario: The chooser marks what other conversations are doing
 - **WHEN** the user opens the conversation chooser
@@ -30,7 +31,8 @@ A turn that ended by a stop SHALL keep a visible "Stopped" marker at its end, an
 #### Scenario: The user stops a running reply
 - **WHEN** a turn ends as interrupted
 - **THEN** a "Stopped" marker follows the turn's last content
-- **AND** its tools, commands and reasoning that had not finished read "stopped"
+- **AND** its tools, commands and reasoning that had not finished read "stopped" to assistive technology and show the stopped mark
+- **AND** the word "Stopped" is shown once
 - **AND** a step whose background worker still runs keeps its own status
 
 #### Scenario: The marker outlives the next turn
@@ -101,7 +103,7 @@ A permission card SHALL show the command or resource in a padded code block, cle
 
 ### Requirement: Chat text stays legible and its small controls reachable
 
-User and agent messages SHALL share one text family. Chat labels SHALL be at least 11px. Prompt-rail dots and step summaries SHALL be at least 24px high, and 44px in touch mode; file names in text SHALL be at least 28px high there. The transcript SHALL have a short accessible name.
+User and agent messages SHALL share one text family. Chat labels SHALL be at least 11px. Prompt-rail dots and step summaries SHALL be at least 24px high, and 44px in touch mode; file names in text SHALL have a target at least 28px high there. The transcript SHALL have a short accessible name.
 
 #### Scenario: The prompt rail has less room than its dots need
 - **WHEN** the transcript is too short for the dots at their full height
@@ -111,10 +113,29 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 #### Scenario: A rail dot is pointed at
 - **WHEN** the pointer rests on a dot or the keyboard focuses it
 - **THEN** a label beside it shows the beginning of the message without its markup
+- **WHEN** Chat opens or the transcript scrolls under a pointer that has not moved since
+- **THEN** no label shows
+
+#### Scenario: A conversation grows its second prompt
+- **WHEN** the rail appears or goes
+- **THEN** the transcript's text keeps its width, because the rail's room is always reserved
 
 #### Scenario: File names stand on neighboring lines
 - **WHEN** a reply in touch mode has file names on lines that follow each other
-- **THEN** each is its own target of at least 28px and none reaches into another
+- **THEN** each has a target of at least 28px, which may reach into the space between the lines, and each name's own letters open that name
+- **AND** a line with a file name is as high as any other line, while the reply streams and when it is finished
+
+#### Scenario: Chat is read on a page that rests below scale 1
+- **WHEN** Chat shows on an iPhone Duo, whose page rests at 0.75
+- **THEN** messages are at least 12 points on the glass and the text that supports them at least 11
+
+#### Scenario: A reply is read in a wide Chat
+- **WHEN** the transcript is wider than about 80 characters
+- **THEN** prose lines end at about 80 characters, and code and tables may use the full width
+
+#### Scenario: Chat's corner lies under the glass
+- **WHEN** Chat's surface reaches a rounded corner of the display
+- **THEN** the header's first row, the message field's border and the configuration sheet's border stay clear of the curve, also while the field has focus
 
 #### Scenario: A narrow panel shows the configuration
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
@@ -129,6 +150,10 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 #### Scenario: A new conversation's model changes before the first message
 - **WHEN** the opening line is shown and the user picks another model or mode
 - **THEN** the line names the new choice
+
+#### Scenario: A new conversation starts
+- **WHEN** a conversation is created
+- **THEN** the opening line says with which agent, and names the model and mode only where they are known
 
 ### Requirement: Each message says who wrote it
 
@@ -583,10 +608,21 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 - **AND** the restored tolerance does not cause idle rounding of native bottom settling
 
 #### Scenario: Sending preserves a paused reader's position
-- **WHEN** the user submits a message while scrolled above the end
+- **WHEN** the user submits a message while scrolled above the end and it does not join the transcript at once, because it waits in the queue
 - **THEN** the same visible content remains anchored and following remains paused
-- **AND** the sent message and subsequent reply do not pull the reader to the end
+- **AND** the waiting message and the reply in progress do not pull the reader to the end
 - **AND** deliberate downward arrival within 48px of the bottom or activating the latest-content affordance resumes following
+
+#### Scenario: The reader sends a message from the end
+- **WHEN** the reader sends a message while following, and the send, the keyboard, a notice or the message field changes the transcript's height
+- **THEN** the view follows the message and the whole reply that streams after it
+- **AND** a position the browser clamps because of that change is not taken for the reader scrolling up
+
+#### Scenario: The transcript is not at its end
+- **WHEN** the transcript is above its end, by scrolling, after a restored position or because content arrived
+- **THEN** "Latest" shows in a strip of its own along the transcript's lower edge, where no text shows behind or beside it
+- **AND** it stands out more while there is content the reader has not seen
+- **AND** it goes at the end, and showing or hiding it moves no content
 
 #### Scenario: Loading older history preserves the viewport
 - **WHEN** the user requests an older history page at the top of the loaded timeline
@@ -818,6 +854,17 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 - **AND** Composer Attach/picker/Send/Stop and existing pending replacement/batch safety SHALL remain reachable.
 - **AND** Safe-area handling, measured desktop geometry, explicit bottom pinning, remote reading anchors and interaction-request answering SHALL be preserved.
 - **AND** Larger text SHALL retain readable warnings and reachable primary controls using scrolling/reduced secondary content rather than shrunken targets.
+
+#### Scenario: A low, wide screen shows Chat
+- **WHEN** Chat is at least 600px wide and at most 640px high without a keyboard, as on a folded iPhone Duo or a phone on its side
+- **THEN** the message field and the composer's controls share one row until the field has focus
+- **AND** the workspace and agent names stand in the conversation chooser's row
+- **AND** pressing a composer control does not move it before it is released
+
+#### Scenario: A request waits on a screen lower than its card
+- **WHEN** the active request's card is taller than the transcript's visible part
+- **THEN** its answer row stays in view on the transcript's lower edge, also after an option is chosen
+- **AND** the chosen option is not behind the row
 
 #### Scenario: Menus fit and dismiss without activating underlying controls
 - **WHEN** a reader opens, navigates or dismisses a menu
