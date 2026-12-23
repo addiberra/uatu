@@ -95,7 +95,11 @@ export function renderMarkdownToHtml(source: string): RenderedMarkdown {
   markMarkdownCodeBlocks(tree, preOffsets);
   const safe = sanitize(tree, markdownSanitizeSchema);
   sanitizeSrcsets(safe);
-  if (safe.type === "root") applyMarkdownCodeAttribute(safe);
+  if (safe.type === "root") {
+    applyMarkdownCodeAttribute(safe);
+    applyAlerts(safe);
+    applyTaskLists(safe);
+  }
   markExternalAnchors(safe);
   return { html: highlightCodeBlocks(toHtml(safe)), metadata };
 }
@@ -235,6 +239,63 @@ function applyMarkdownCodeAttribute(parent: { children: HtmlNode[] }): void {
   }
 }
 
+const ALERT_MARKER = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(\n|$)/i;
+
+// GitHub alerts: a top-level blockquote whose first line is `[!NOTE]` (or TIP,
+// IMPORTANT, WARNING, CAUTION) alone, with content after it, becomes the
+// `.markdown-alert` markup github-markdown-css styles. Runs on the sanitized
+// tree, so the only classes added are these fixed ones and the allowlist stays
+// as it is. A marker with no content stays a plain quote, as on GitHub.
+function applyAlerts(root: { children: HtmlNode[] }): void {
+  for (const node of root.children) {
+    if (node.type !== "element" || node.tagName !== "blockquote") continue;
+    const first = node.children.find(child => child.type === "element");
+    if (first?.type !== "element" || first.tagName !== "p") continue;
+    const text = first.children[0];
+    if (text?.type !== "text") continue;
+    const marker = ALERT_MARKER.exec(text.value);
+    if (!marker) continue;
+    const rest = text.value.slice(marker[0].length);
+    if (marker[2] === "" && first.children.length > 1) continue;
+    if (rest === "" && first.children.length === 1) {
+      if (node.children.filter(child => child.type === "element").length === 1) continue;
+      node.children.splice(node.children.indexOf(first), 1);
+    } else {
+      text.value = rest;
+    }
+    const kind = marker[1]!.toLowerCase();
+    node.tagName = "div";
+    node.properties = { ...node.properties, className: ["markdown-alert", `markdown-alert-${kind}`] };
+    node.children.unshift({
+      type: "element",
+      tagName: "p",
+      properties: { className: ["markdown-alert-title"] },
+      children: [{ type: "text", value: kind[0]!.toUpperCase() + kind.slice(1) }],
+    });
+  }
+}
+
+// GitHub's task-list classes, which the vendored stylesheet uses to draw the
+// checkbox in place of the list marker. Also after sanitizing, as above.
+function applyTaskLists(parent: { children: HtmlNode[]; properties?: { className?: unknown } }): void {
+  let hasTask = false;
+  for (const node of parent.children) {
+    if (node.type !== "element") continue;
+    if (node.tagName === "li") {
+      // A loose list wraps the item's text, checkbox included, in a <p>.
+      const lead = node.children.find(child => child.type === "element" || (child.type === "text" && child.value.trim() !== ""));
+      const box = lead?.type === "element" && lead.tagName === "p" ? lead.children[0] : lead;
+      if (box?.type === "element" && box.tagName === "input" && box.properties.type === "checkbox") {
+        hasTask = true;
+        node.properties.className = ["task-list-item"];
+        box.properties.className = ["task-list-item-checkbox"];
+      }
+    }
+    applyTaskLists(node);
+  }
+  if (hasTask && parent.properties) parent.properties.className = ["contains-task-list"];
+}
+
 function extractMarkdownMetadata(source: string): DocumentMetadata | undefined {
   const match = source.match(FRONTMATTER_PATTERN);
   if (!match) {
@@ -250,20 +311,52 @@ function extractMarkdownMetadata(source: string): DocumentMetadata | undefined {
   return normalizeMetadata(raw, fence === "---" ? "yaml" : "toml");
 }
 
+// A callout marker in an AsciiDoc listing, as Asciidoctor writes it.
+const CALLOUT_PATTERN = /<b class="conum">\(\d+\)<\/b>/g;
+
 export function highlightCodeBlocks(html: string): string {
   return html.replaceAll(CODE_BLOCK_PATTERN, (match, preAttrs: string, language: string | undefined, body: string) => {
     if (language === "mermaid") {
       return match;
     }
 
-    const source = decodeHtmlEntities(body);
+    // Callout markers are markup, not source: they are set aside while the
+    // text is highlighted and put back at the same place in it.
+    const callouts: Callout[] = [];
+    let source = "";
+    let cursor = 0;
+    for (const marker of body.matchAll(CALLOUT_PATTERN)) {
+      source += decodeHtmlEntities(body.slice(cursor, marker.index));
+      callouts.push({ offset: source.length, html: marker[0] });
+      cursor = marker.index + marker[0].length;
+    }
+    source += decodeHtmlEntities(body.slice(cursor));
     const highlighted = highlightSource(source, language);
     const classAttribute = highlighted.language
       ? ` class="hljs language-${escapeAttribute(highlighted.language)}"`
       : ' class="hljs"';
 
-    return `<pre${preAttrs}><code${classAttribute}>${highlighted.value}</code></pre>`;
+    return `<pre${preAttrs}><code${classAttribute}>${insertCallouts(highlighted.value, callouts)}</code></pre>`;
   });
+}
+
+type Callout = { offset: number; html: string };
+
+// Insert each callout at its offset in the text `html` shows. A tag is no
+// text and an entity is one character.
+function insertCallouts(html: string, callouts: Callout[]): string {
+  if (callouts.length === 0) return html;
+  let out = "";
+  let text = 0;
+  let next = 0;
+  for (const [piece] of html.matchAll(/<[^>]*>|&[^;]+;|[^<&]/g)) {
+    if (!piece.startsWith("<")) {
+      while (next < callouts.length && callouts[next]!.offset <= text) out += callouts[next++]!.html;
+      text += 1;
+    }
+    out += piece;
+  }
+  return out + callouts.slice(next).map(callout => callout.html).join("");
 }
 
 export type HighlightResult = { value: string; language: string | undefined };

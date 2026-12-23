@@ -381,3 +381,37 @@ describe("renderCodeAsHtml", () => {
     expect(html).not.toContain("language-javascript");
   });
 });
+
+describe("GitHub alerts and task lists", () => {
+  const html = (source: string) => renderMarkdownToHtml(source).html;
+
+  test.each(["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"])("[!%s] becomes a titled alert", name => {
+    const kind = name.toLowerCase();
+    const rendered = html(`> [!${name}]\n> Read **this**.\n>\n> And this.\n`);
+    expect(rendered).toContain(`<div class="markdown-alert markdown-alert-${kind}"><p class="markdown-alert-title">${name[0]}${kind.slice(1)}</p>`);
+    expect(rendered).toContain("<p>Read <strong>this</strong>.</p>");
+    expect(rendered).toContain("<p>And this.</p>");
+    expect(rendered).not.toContain("[!");
+  });
+
+  test("a quote that is not an alert on GitHub stays a quote", () => {
+    for (const source of ["> [!NOTE] inline text", "> [!NOTE]", "> [!OTHER]\n> text", "> [!NOTE]**bold**", "- > [!NOTE]\n  > nested"]) {
+      const rendered = html(source);
+      expect(rendered).toContain("<blockquote>");
+      expect(rendered).not.toContain("markdown-alert");
+    }
+  });
+
+  test("the alert and task classes come from the renderer only, never from the document", () => {
+    const rendered = html('<div class="markdown-alert">x</div>\n\n<b class="conum">y</b>');
+    expect(rendered).not.toContain("class=");
+  });
+
+  test("task items carry the classes that replace the list marker, plain items do not", () => {
+    const rendered = html("- [x] done\n- plain\n  1. [ ] nested\n\n     loose\n\ntext\n\n* a\n");
+    expect(rendered.match(/class="contains-task-list"/g)).toHaveLength(2);
+    expect(rendered.match(/<li class="task-list-item">/g)).toHaveLength(2);
+    expect(rendered.match(/class="task-list-item-checkbox"/g)).toHaveLength(2);
+    expect(rendered).toMatch(/<ul>\s*<li>a<\/li>/);
+  });
+});

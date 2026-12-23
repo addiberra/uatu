@@ -48,6 +48,14 @@
   font-family: var(--mono-font-family);
 }
 
+/* github-markdown-css reads these and defines them nowhere, so its focus ring
+   on links, among others, was no ring at all. */
+.markdown-body {
+  --borderColor-accent-emphasis: var(--accent);
+  --borderColor-muted: var(--border-medium);
+  --fgColor-danger: var(--danger);
+}
+
 :root {
   /* Follow the system light/dark preference. Every app-owned themed color
      is a `light-dark(<light>, <dark>)` token below, so this declaration —
@@ -5308,7 +5316,7 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
 }
 
 .preview .admonitionblock.caution .icon .title {
-  color: var(--attention);
+  color: light-dark(#9a6700, #d29922);
 }
 
 .preview .admonitionblock.warning {
@@ -5433,6 +5441,13 @@ html[data-ui-mode="touch"] .files-query-control:not(.is-open):has(input:placehol
   text-align: center;
   line-height: 1.25rem;
   vertical-align: baseline;
+}
+
+/* Without Asciidoctor's icon font a marker in a listing is `<b class="conum">`
+   and keeps its "(1)", which is what copying the block gives. */
+.preview b.conum {
+  color: var(--accent);
+  font-style: normal;
 }
 
 .preview .conum[data-value]::after {
