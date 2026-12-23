@@ -140,7 +140,10 @@ test.describe("touch", () => {
       expect(line.height, "one line").toBeLessThan(24);
       expect(line.x + line.width).toBeLessThanOrEqual(composer.x + composer.width);
     }
-    await page.evaluate(() => document.documentElement.setAttribute("data-chat-keyboard", ""));
-    await expect(hint).toBeHidden();
+    // Read at once: the viewport controller, which sees no keyboard, takes the state back.
+    expect(await hint.evaluate(element => {
+      document.documentElement.setAttribute("data-chat-keyboard", "");
+      return getComputedStyle(element).display;
+    })).toBe("none");
   });
 });
