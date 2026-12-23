@@ -8767,8 +8767,8 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   position: relative;
 }
 
-/* Wrap and Copy lie in the block's top right corner. A first line that ends
-   before them shares their row; when the block is too narrow for that, the
+/* Wrap and Copy lie in the block's top right corner. For a mouse, a first line
+   that ends before them shares their row; when the block is too narrow for that, the
    code starts below them, so no character is covered. The renderer states the
    first line's columns from the first streamed line on. A visual's source has
    neither button. */
@@ -8782,7 +8782,6 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 @media (hover: none), (pointer: coarse) {
   .chat-assistant-content pre:has(> code):not(.chat-visual *) {
     --chat-code-copy-size: 2.75rem;
-    min-height: var(--chat-code-copy-size);
   }
 }
 
@@ -8930,12 +8929,14 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   color: var(--accent);
 }
 
-/* The target is taller than its line: the word stays on the first one. */
+/* A finger's target is taller than a line: the two have a row to themselves,
+   and the code starts below it. */
 @media (hover: none), (pointer: coarse) {
   .chat-code-copy {
-    place-items: start center;
     top: 0;
-    padding-top: 0.75rem;
+  }
+  .chat-assistant-content pre:not(.chat-visual *) > code {
+    padding-top: var(--chat-code-copy-size);
   }
 }
 
@@ -8973,7 +8974,7 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   color: var(--danger, #cf4f57);
 }
 
-/* A tap leaves its hover behind, and the taller target reaches over code. */
+/* A tap leaves its hover behind. */
 @media (hover: hover) and (pointer: fine) {
   .chat-code-copy:hover {
     color: var(--text-strong);
