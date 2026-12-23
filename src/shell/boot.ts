@@ -98,12 +98,12 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   if (hasExplicitRoute && !initialCommitPreview) resumeDocumentSelection();
 
   if (initialCommitPreview) {
-    setFollowEnabled(false);
+    setFollowEnabled(false, true);
     setSelectedId(null);
     setPreviewMode({ kind: "commit", ...initialCommitPreview });
   } else if (!hasExplicitRoute && readSelectionCleared()) {
     clearDocumentSelection();
-    setFollowEnabled(false);
+    setFollowEnabled(false, true);
     setPreviewMode({ kind: "empty" });
     recordEmptySelection(true);
   } else if (!hasExplicitRoute) {
@@ -118,11 +118,11 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   } else if (!urlRelativePath) {
     // A fragment-bearing root URL is explicit navigation. Render the session
     // default rather than applying a saved document from another route.
-    setFollowEnabled(false);
+    setFollowEnabled(false, true);
     setSelectedId(payload.defaultDocumentId);
     setPreviewMode({ kind: "document" });
   } else {
-    setFollowEnabled(false);
+    setFollowEnabled(false, true);
     const requestedDoc = findDocumentByRelativePath(urlRelativePath);
     if (requestedDoc && isPreviewableFile(requestedDoc)) {
       // Direct link to a known document, image, or recognized media — force follow off (Rule

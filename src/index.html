@@ -304,14 +304,18 @@
             class="follow-switch"
             type="button"
             aria-pressed="true"
-            title="Follow the latest changed document"
+            aria-label="Follow latest change"
+            title="Follow the latest changed file"
           >
-            <span class="follow-switch-label">Follow</span>
+            <span class="follow-switch-label">Follow latest change</span>
             <span class="follow-switch-track" aria-hidden="true">
               <span class="follow-switch-thumb"></span>
             </span>
           </button>
         </div>
+
+        <!-- Outside the Follow row, which touch folds into a menu. -->
+        <span id="follow-status" class="sr-only" role="status"></span>
 
         <div class="sidebar-tools-row">
         <!-- Project search (sidebar/search-pane.ts): opens and focuses the
@@ -339,7 +343,7 @@
               />
             </svg>
             <span class="terminal-toggle-label">Terminal</span>
-            <kbd class="terminal-toggle-kbd" aria-hidden="true">⌃`</kbd>
+            <kbd class="terminal-toggle-kbd" aria-hidden="true">Ctrl+`</kbd>
           </button>
         </div>
         </div>
@@ -547,8 +551,8 @@
           class="rail-button"
           type="button"
           aria-pressed="false"
-          aria-label="Toggle follow"
-          title="Follow the latest changed document"
+          aria-label="Follow latest change"
+          title="Follow the latest changed file"
         >
           <!-- Eye: matches the Follow chip's "watching" metaphor. -->
           <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -584,7 +588,7 @@
           type="button"
           aria-pressed="false"
           aria-label="Toggle terminal"
-          title="Terminal"
+          title="Toggle terminal (Ctrl+`)"
           hidden
         >
           <!-- Prompt glyph: matches the sidebar Terminal row's affordance. -->

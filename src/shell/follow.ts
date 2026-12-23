@@ -110,13 +110,43 @@ export function getFollowSwitches(): number {
 // Owner mutator for `appState.followEnabled`. The four follow-mode rules in
 // this module flip it; boot / URL routing / navigation call sites use this
 // instead of assigning directly (module-structure appState field ownership).
+// `restore` is for boot, which reads the state a page starts with: nothing the
+// user just did, so it neither resumes a selection nor says Follow paused.
 export function setFollowEnabled(next: boolean, restore = false): void {
   if (!next) pendingCatchUp = null;
+  if (next) endPausedCue();
+  else if (appState.followEnabled && !restore) startPausedCue();
   if (next !== appState.followEnabled) followSwitches++;
-  // Reading a saved Follow preference during boot is not a user enabling it.
   if (next && !restore) resumeDocumentSelection();
   appState.followEnabled = next;
   persistPersonalWorkspaceState({ follow: next });
+}
+
+// Choosing what to show pauses Follow. The chip says so for a moment where its
+// label was, and a status region says it to a screen reader, so the switch
+// does not go off unnoticed.
+const PAUSED_CUE_MS = 5000;
+let pausedCueTimer: ReturnType<typeof setTimeout> | null = null;
+
+function startPausedCue(): void {
+  if (pausedCueTimer !== null) clearTimeout(pausedCueTimer);
+  pausedCueTimer = setTimeout(endPausedCue, PAUSED_CUE_MS);
+  paintPausedCue(true);
+}
+
+function endPausedCue(): void {
+  if (pausedCueTimer === null) return;
+  clearTimeout(pausedCueTimer);
+  pausedCueTimer = null;
+  paintPausedCue(false);
+}
+
+function paintPausedCue(paused: boolean): void {
+  followToggleElement.toggleAttribute("data-paused", paused);
+  const label = followToggleElement.querySelector(".follow-switch-label");
+  if (label) label.textContent = paused ? "Follow paused" : "Follow latest change";
+  const status = document.querySelector("#follow-status");
+  if (status) status.textContent = paused ? "Follow paused" : "";
 }
 
 // Rule B: user clicks the Follow chip. Flip `followEnabled`. When flipping
@@ -128,6 +158,8 @@ export function applyChipClick(): void {
   }
   const wasEnabled = appState.followEnabled;
   setFollowEnabled(!wasEnabled);
+  // The switch itself says it is off when it is what was pressed.
+  endPausedCue();
   syncFollowToggle();
 
   if (!wasEnabled && appState.followEnabled) {
@@ -207,8 +239,8 @@ export function syncFollowToggle(): void {
   followToggleElement.title = pinned
     ? "Single-file session — no other files to follow"
     : pressed
-      ? "Follow the latest changed document"
-      : "Click to follow the latest changed document";
+      ? "On: the preview moves to each file as it changes. Choosing a file pauses it."
+      : "Off: turn on to show the latest changed file and follow new changes";
   if (railFollowToggleElement) {
     railFollowToggleElement.setAttribute("aria-pressed", String(pressed));
     railFollowToggleElement.disabled = pinned;

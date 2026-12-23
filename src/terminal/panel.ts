@@ -15,7 +15,7 @@ import { pasteToActiveTerminal } from "./panel-paste";
 import { refreshFindTarget } from "../find/find-bar";
 import { registerTerminalFind } from "../find/shortcut";
 import { createTerminalEngine, type TerminalSearchTarget } from "../find/terminal-engine";
-import type { Osc52Notice } from "./clipboard";
+import { detectIsMac, type Osc52Notice } from "./clipboard";
 import {
   buildSwitcherRows,
   formatSessionAge,
@@ -121,6 +121,15 @@ function clampTerminalWidth(value: number): number {
 // Terminal tab is active — the UI mode (not viewport width) is the layout
 // gate, so iPads get the same behavior as phones and the desktop escape
 // restores the stored dock/display.
+// index.html names the panel's shortcuts as Linux and Windows write them.
+function showMacShortcuts(): void {
+  const badge = document.querySelector(".terminal-toggle-kbd");
+  if (badge) badge.textContent = "⌃`";
+  for (const button of document.querySelectorAll<HTMLElement>("#terminal-toggle, #rail-terminal-toggle, #terminal-split")) {
+    button.title = button.title.replace("Ctrl+Shift+`", "⌃⇧`").replace("Ctrl+`", "⌃`");
+  }
+}
+
 function touchModeNow(): boolean {
   return uiMode() === "touch";
 }
@@ -291,6 +300,7 @@ export function setupTerminalPanel(
   sidebarRow.removeAttribute("hidden");
   const railTerminalToggle = document.getElementById("rail-terminal-toggle");
   railTerminalToggle?.removeAttribute("hidden");
+  if (detectIsMac()) showMacShortcuts();
 
   const panes = new Map<string, TerminalPaneEntry>();
   let lastPtyId = initialLastPtyId;

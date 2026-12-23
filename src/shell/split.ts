@@ -393,7 +393,12 @@ function syncControls(layout: SplitLayout, viewport: { width: number; height: nu
   if (toggle) {
     toggle.hidden = layout.roomy === null;
     toggle.setAttribute("aria-pressed", String(layout.on));
-    const label = layout.on ? "Hide Preview beside this tab" : "Show Preview beside this tab";
+    // On the Preview tab there is nothing to see change: the choice is about
+    // the other tabs, so the control names them and its label says the state.
+    const onPreview = activeTab() === "preview";
+    const label = `${layout.on ? "Hide" : "Show"} Preview beside ${onPreview ? "the other tabs" : "this tab"}`;
+    const caption = toggle.querySelector(".touch-split-label");
+    if (caption) caption.textContent = onPreview ? `Split ${layout.on ? "on" : "off"}` : "Split";
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   }
@@ -440,7 +445,7 @@ export function updateSplit(): void {
   const { attributes, properties } = describe(layout, input.viewport, input.windowHeight, input.visualTop, input.keyboardTop !== undefined);
   // The screen's edges are in the key: a bar that became a rail, or a surface
   // top that moved, changes every surface's box with the split off.
-  const key = JSON.stringify([attributes, properties, layout.on, layout.divider, currentScreenEdges()]);
+  const key = JSON.stringify([attributes, properties, layout.on, activeTab() === "preview", layout.divider, currentScreenEdges()]);
   current = layout;
   if (key === written) {
     // Nothing to write, but the window may have a new size all the same: a

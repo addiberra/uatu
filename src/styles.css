@@ -1000,6 +1000,13 @@ html.uatu-desktop-host
   animation: uatu-pulse 1.8s ease-in-out infinite;
 }
 
+/* Running is only known while the page is connected: the Hub's last word on
+   it is out of date otherwise, and the connection indicator says why. */
+:root:has(#connection-state:not(.is-live)) .hub-toggle-button .indicator-dot.is-live {
+  background: var(--border-medium);
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .hub-toggle-button .indicator-dot.is-live,
   .switcher .indicator-dot.is-live {
@@ -1971,6 +1978,7 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   position: relative;
   /* 24px to hit, in the space of its one line of text. */
   min-height: 24px;
+  max-width: 100%;
   margin: -5px 0;
   padding: 0;
   border: 0;
@@ -1999,6 +2007,14 @@ html[data-ui-mode="touch"] .connection-state {
 
 .connection-state[hidden] {
   display: none;
+}
+
+/* Cut at a large text size rather than run under the header's buttons. */
+.connection-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .connection-state.is-live {
@@ -3089,18 +3105,30 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
    same padding scaffolding so the controls align as siblings. */
 .sidebar-tools-row {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   padding: 0 0.25rem 0.5rem;
   flex-shrink: 0;
 }
 
+/* A large text size puts them on a line each rather than cutting a label. */
 .sidebar-tools-row > * {
-  flex: 1 1 0;
+  flex: 1 1 7.25rem;
   min-width: 0;
 }
 
+.sidebar-terminal-row {
+  container-type: inline-size;
+}
+
+/* The shortcut goes before the label is cut; the tooltip keeps it. */
+@container (max-width: 10rem) {
+  .sidebar-terminal-row .terminal-toggle-kbd {
+    display: none;
+  }
+}
+
 .sidebar-tools-row .terminal-toggle-button {
-  height: 100%;
   gap: 0.35rem;
   padding-inline: 0.5rem;
   white-space: nowrap;
@@ -3962,6 +3990,11 @@ html[data-ui-mode="desktop"] .preview-header[data-width="tight"] .file-facts-str
   letter-spacing: 0.01em;
 }
 
+.follow-switch[data-paused] .follow-switch-label {
+  color: var(--attention-text);
+  font-weight: 600;
+}
+
 .follow-switch-track {
   position: relative;
   display: inline-block;
@@ -4469,7 +4502,6 @@ html[data-ui-mode="touch"] .tree-empty-action {
   cursor: pointer;
   font: inherit;
   font-size: 0.74rem;
-  white-space: nowrap;
 }
 
 .compare-target-option:hover {
