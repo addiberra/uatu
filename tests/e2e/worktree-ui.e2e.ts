@@ -57,7 +57,7 @@ async function openSwitcherFromFiles(page: Page): Promise<void> {
 async function fork(
   page: Page,
   parentId: string,
-  mode: "New branch / worktree" | "Existing branch" | "Register worktree…",
+  mode: "From a new branch" | "From an existing branch" | "Add existing worktree",
 ): Promise<void> {
   await openSwitcherFromFiles(page);
   await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
@@ -113,44 +113,55 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await page.locator('[data-item-path="NOTES.md"]').click();
 
     // --- New branch / worktree -------------------------------------------
-    await fork(page, parentId, "New branch / worktree");
+    await fork(page, parentId, "From a new branch");
     const dialog = page.getByRole("dialog");
-    await expect(dialog).toContainText(`New branch / worktree · ${parentId}`);
+    await expect(dialog).toContainText(`New worktree in ${parentId}`);
     // The initial base is local main, committed without typing.
     await expect(dialog.locator("[name=selection]")).toHaveValue("local:main");
     // The option list is collapsed once a ref is committed, so it is read by
     // attribute rather than by role here.
     await expect(dialog.locator('[role="option"][data-value="local:main"]')).toHaveAttribute("aria-selected", "true");
-    const create = dialog.getByRole("button", { name: "Create", exact: true });
+    const create = dialog.getByRole("button", { name: "Create worktree", exact: true });
     // An invalid name cannot be submitted.
-    await dialog.getByLabel("Name", { exact: true }).fill("--force");
+    await dialog.getByLabel("New branch name", { exact: true }).fill("--force");
     await expect(create).toBeDisabled();
-    await dialog.getByLabel("Name", { exact: true }).fill("feature/dialog");
+    await dialog.getByLabel("New branch name", { exact: true }).fill("feature/dialog");
     await expect(create).toBeEnabled();
     await captureScreenshot(page, info, `worktree-ui-${label}-create-new`);
     await create.click();
 
     // Closes, confirms, and leaves the source selected and stopped. The
-    // confirmation is at the TOP of the viewport (decision D), in the app's
-    // success colour, above the app header.
+    // confirmation is at the bottom, in the app's success colour, clear of
+    // the header and of the touch tab bar.
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const toast = page.locator("[data-worktree-confirmation]");
     await expect(toast).toContainText("Created feature/dialog");
     await expect(toast).toHaveAttribute("data-tone", "success");
     const toastBox = (await toast.boundingBox())!;
     const viewport = page.viewportSize()!;
-    expect(toastBox.y).toBeLessThan(viewport.height / 3);
+    expect(toastBox.y).toBeGreaterThan(viewport.height / 2);
+    // What it keeps above: the touch tab bar along the bottom, which takes
+    // part of a bottom inset itself, or the usable area's bottom edge (on
+    // desktop, and where a wide side inset makes the bar a rail).
+    const gapBelow = async (bottomInset: number) => {
+      const bar = await page.locator(".touch-tab-bar").boundingBox();
+      const box = (await toast.boundingBox())!;
+      const floor = bar && bar.width > bar.height ? bar.y : viewport.height - bottomInset;
+      return floor - (box.y + box.height);
+    };
+    expect(await gapBelow(0)).toBeGreaterThanOrEqual(16 - 0.5);
     // Centered, within a pixel of the viewport's middle.
     expect(Math.abs((toastBox.x + toastBox.width / 2) - viewport.width / 2)).toBeLessThan(2);
-    // Where the device reports insets, it keeps to the usable area: below
-    // the top one, centred between the side ones and clear of both.
-    const reportInsets = (insets: { top: string; right: string } | null) => page.evaluate(insets => {
+    // Where the device reports insets, it keeps to the usable area: above
+    // the bottom one, centred between the side ones and clear of both.
+    const reportInsets = (insets: { bottom: string; right: string } | null) => page.evaluate(insets => {
       const root = document.documentElement.style;
-      if (insets) { root.setProperty("--device-safe-top", insets.top); root.setProperty("--device-safe-right", insets.right); }
-      else { root.removeProperty("--device-safe-top"); root.removeProperty("--device-safe-right"); }
+      if (insets) { root.setProperty("--device-safe-bottom", insets.bottom); root.setProperty("--device-safe-right", insets.right); }
+      else { root.removeProperty("--device-safe-bottom"); root.removeProperty("--device-safe-right"); }
     }, insets);
-    await reportInsets({ top: "60px", right: "100px" });
-    await expect.poll(async () => Math.round((await toast.boundingBox())!.y)).toBe(Math.round(toastBox.y + 60));
+    await reportInsets({ bottom: "60px", right: "100px" });
+    await expect.poll(async () => (await toast.boundingBox())!.y).toBeLessThan(toastBox.y - 10);
+    expect(await gapBelow(60)).toBeGreaterThanOrEqual(16 - 0.5);
     const inset = (await toast.boundingBox())!;
     expect(Math.abs((inset.x + inset.width / 2) - (viewport.width - 100) / 2)).toBeLessThan(2);
     expect(inset.x).toBeGreaterThanOrEqual(16 - 0.5);
@@ -237,12 +248,12 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
 
     // --- Existing branch --------------------------------------------------
     await git(parent.path, ["branch", "existing/dialog"]);
-    await fork(page, parentId, "Existing branch");
-    await expect(dialog).toContainText(`Existing branch · ${parentId}`);
+    await fork(page, parentId, "From an existing branch");
+    await expect(dialog).toContainText(`New worktree in ${parentId}`);
     await expect(dialog.locator("[name=branch]")).toHaveCount(0);
     // Nothing is committed for the user in existing mode.
     await expect(dialog.locator("[name=selection]")).toHaveValue("");
-    await expect(dialog.getByRole("button", { name: "Create", exact: true })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Create worktree", exact: true })).toBeDisabled();
     // Decision C: the full local+remote list is there, expanded, the moment
     // the view opens — nothing has to be typed to see a branch.
     await expect(dialog.getByRole("option")).not.toHaveCount(0);
@@ -260,8 +271,8 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     const chosen = dialog.getByRole("option", { name: "existing/dialog Local", exact: true });
     if (touch) await chosen.tap(); else await chosen.click();
     await expect(dialog.locator("[name=selection]")).toHaveValue("local:existing/dialog");
-    await expect(dialog.getByRole("button", { name: "Create", exact: true })).toBeEnabled();
-    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Create worktree", exact: true })).toBeEnabled();
+    await dialog.getByRole("button", { name: "Create worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText("Created existing/dialog");
     expect((await rowFor(page, parentId, "existing/dialog")).ownership).toBe("uatu");
@@ -269,7 +280,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // F7's boundary: the very branches Existing refuses to list are still
     // perfectly good BASES in New branch / worktree, whose Create from list
     // is deliberately unfiltered.
-    await fork(page, parentId, "New branch / worktree");
+    await fork(page, parentId, "From a new branch");
     // Read by attribute: New mode commits its initial base, which collapses
     // the list, so a role query would find nothing either way.
     await expect(dialog.locator('[role="option"][data-value="local:main"]')).toHaveCount(1);
@@ -297,12 +308,12 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     expect(await trackingRef()).toBe("");
 
     await page.goto(`${hub.origin}/s/${parentId}/`);
-    await fork(page, parentId, "New branch / worktree");
+    await fork(page, parentId, "From a new branch");
     const dialog = page.getByRole("dialog");
     // Opening never fetches: neither Git nor the dialog has the tracking ref.
     await expect(dialog.locator('[role="option"][data-value="remote:origin/main"]')).toHaveCount(0);
     expect(await trackingRef()).toBe("");
-    await dialog.getByLabel("Name", { exact: true }).fill("feature/fetched");
+    await dialog.getByLabel("New branch name", { exact: true }).fill("feature/fetched");
     const [fetched] = await Promise.all([
       page.waitForResponse(response => new URL(response.url()).pathname === "/api/hub/worktrees/fetch" && response.request().method() === "POST"),
       dialog.getByRole("button", { name: "Fetch remote branches", exact: true }).click(),
@@ -312,7 +323,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // The draft survives the fetch exactly: name and the committed choice.
     await expect(dialog.locator('[role="option"][data-value="remote:origin/main"]')).toHaveCount(1);
     expect(await trackingRef()).toBe(remoteMain);
-    await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue("feature/fetched");
+    await expect(dialog.getByLabel("New branch name", { exact: true })).toHaveValue("feature/fetched");
     await expect(dialog.locator("[name=selection]")).toHaveValue("local:main");
     await captureScreenshot(page, info, `worktree-ui-${label}-fetched`);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -331,7 +342,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
 
     // F7: the occupied branch is not offered at all — searching for it finds
     // nothing, so the dialog can no longer reach the occupancy refusal.
-    await fork(page, parentId, "Existing branch");
+    await fork(page, parentId, "From an existing branch");
     await dialog.getByRole("combobox").fill("agent/outside");
     await expect(dialog.locator('[role="option"][data-value="local:agent/outside"]')).toHaveCount(0);
     await expect(dialog.locator("[data-branch-empty]")).toBeVisible();
@@ -357,14 +368,14 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
 
     // Registration is reached where it belongs: the fork menu's register
     // list, which is the one place an unregistered checkout is acted on.
-    await fork(page, parentId, "Register worktree…");
+    await fork(page, parentId, "Add existing worktree");
     await dialog.locator(".wt-card").filter({ hasText: "agent/outside" })
-      .getByRole("button", { name: "Register workspace", exact: true }).click();
-    await expect(dialog).toContainText("Registration does not move files, transfer cleanup ownership or copy conversations.");
-    await expect(dialog).toContainText("inherited live");
-    await dialog.getByRole("button", { name: "Register workspace", exact: true }).click();
+      .getByRole("button", { name: "Add worktree", exact: true }).click();
+    await expect(dialog).toContainText("its files do not move and no conversations are copied");
+    await expect(dialog).toContainText(`It uses the credentials assigned to ${parentId} in Settings`);
+    await dialog.getByRole("button", { name: "Add worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator("[data-worktree-confirmation]")).toContainText("Registered agent/outside");
+    await expect(page.locator("[data-worktree-confirmation]")).toContainText("Added agent/outside");
     const registered = await rowFor(page, parentId, "agent/outside");
     expect(registered.registered).toBe(true);
     // Registration moved nothing and claimed no cleanup ownership.
@@ -402,9 +413,9 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(`${hub.origin}/s/${parentId}/`);
     const branch = "delete/local-data";
-    await fork(page, parentId, "New branch / worktree");
-    await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill(branch);
-    await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click();
+    await fork(page, parentId, "From a new branch");
+    await page.getByRole("dialog").getByLabel("New branch name", { exact: true }).fill(branch);
+    await page.getByRole("dialog").getByRole("button", { name: "Create worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText(`Created ${branch}`);
     const checkout = await rowFor(page, parentId, branch);
@@ -439,11 +450,11 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await expect(dialog).toContainText("node_modules/ (folder, with everything in it)");
     await expect(dialog).not.toContainText(checkout.path);
     await expect(acknowledgement).not.toBeChecked();
-    await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Delete worktree", exact: true })).toBeVisible();
     await captureScreenshot(page, info, `worktree-ui-${label}-delete-local-data`);
 
     // --- unchecked: nothing is sent, the reason is shown in place -----------
-    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete worktree", exact: true }).click();
     await expect(dialog.getByRole("alert")).toHaveText("Confirm to continue. Nothing changed.");
     await expect(acknowledgement).toBeVisible();
     await captureScreenshot(page, info, `worktree-ui-${label}-delete-local-data-unconfirmed`);
@@ -459,7 +470,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // --- ticked: the listed data is deleted with the worktree ---------------
     await chooseDelete();
     await acknowledgement.check();
-    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText("Worktree deleted. Branch kept.");
     expect(existsSync(checkout.path)).toBe(false);
@@ -476,9 +487,9 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await page.goto(`${hub.origin}/s/${parentId}/`);
 
     for (const branch of ["delete/clean", "delete/dirty", "delete/forget"]) {
-      await fork(page, parentId, "New branch / worktree");
-      await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill(branch);
-      await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click();
+      await fork(page, parentId, "From a new branch");
+      await page.getByRole("dialog").getByLabel("New branch name", { exact: true }).fill(branch);
+      await page.getByRole("dialog").getByRole("button", { name: "Create worktree", exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.locator("[data-worktree-confirmation]")).toContainText(`Created ${branch}`);
     }
@@ -499,7 +510,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await expect(dialog).toContainText("The worktree’s files will be removed. The Git branch will be kept.");
     await expect(dialog).not.toContainText(clean.path);
     await captureScreenshot(page, info, `worktree-ui-${label}-delete-stopped`);
-    await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+    await dialog.getByRole("button", { name: "Delete worktree", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator("[data-worktree-confirmation]")).toContainText("Worktree deleted. Branch kept.");
     expect(existsSync(clean.path)).toBe(false);
@@ -525,7 +536,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // heading keeps the fork control and More.
     await expect(page.getByRole("button", { name: /^Configure / })).toHaveCount(0);
     const heading = page.locator(`.dashboard-group-heading[data-repository="${parentId}"], section[data-repository="${parentId}"] .dashboard-group-heading`).first();
-    const headingFork = heading.locator(`[aria-label="Add worktree to ${parentId}"]`);
+    const headingFork = heading.locator(`[aria-label="New worktree in ${parentId}"]`);
     await expect(headingFork).toBeVisible();
     // F10: the heading's actions end where the rows' own actions end — the
     // fork, then More on the row's trailing edge, like Open/Stop beneath it.
@@ -557,7 +568,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await expect(dialog.getByRole("alert")).toContainText("locked in Git");
     await expect(dialog.getByRole("checkbox")).toHaveCount(0);
     await expect(dialog).not.toContainText("The Git branch will be kept.");
-    await expect(dialog.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Delete worktree", exact: true })).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
     await captureScreenshot(page, info, `worktree-ui-${label}-delete-blocked`);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -602,7 +613,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await expect(standaloneRow).toContainText("Linked worktree");
     await expect(standaloneRow.locator(".chip")).not.toContainText("Main checkout");
     const standaloneSummary = page.locator(`[data-disclosure="${standaloneId}-inactive"] summary`);
-    await expect(standaloneSummary).toContainText("all stopped");
+    await expect(standaloneSummary).toContainText("· stopped");
     await expect(standaloneSummary).not.toContainText("expand");
     await expect(standaloneSummary).not.toContainText("or fork");
     await captureScreenshot(page, info, `worktree-ui-${label}-standalone-linked`);
@@ -838,10 +849,10 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
         else Reflect.deleteProperty(document, "visibilityState");
       }
     });
-    await page.getByRole("button", { name: `Add worktree to ${parentId}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Register worktree…", exact: true }).click();
+    await page.getByRole("button", { name: `New worktree in ${parentId}`, exact: true }).click();
+    await page.getByRole("menuitem", { name: "Add existing worktree", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: "Register worktree", exact: true })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Add existing worktree", exact: true })).toBeVisible();
     await expect.poll(async () => (await live()).states).toEqual([1]);
     await expect.poll(async () => (await live()).messages).toBeGreaterThan(0);
     const before = await live();
@@ -859,7 +870,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await git(parent.path, ["worktree", "add", "-b", "live/dashboard-external", external, "main"]);
     const card = dialog.locator("[data-workspace]", { hasText: "live/dashboard-external" });
     await expect(card).toBeVisible({ timeout: 15_000 });
-    await expect(card.getByRole("button", { name: "Register workspace", exact: true })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Add worktree", exact: true })).toBeVisible();
     await expect(card.locator(".wt-card-path")).toHaveAttribute("title", external);
     expect(await originalDialog!.evaluate(node => node === document.querySelector("dialog[open]"))).toBe(true);
     expect(page.url()).toBe(originalUrl);
@@ -893,15 +904,15 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
 
     // A tree Git lists and Uatu does not: the only state the switcher and the
     // dashboard cannot show, and the whole content of the fork menu's third
-    // item, "Register worktree…".
+    // item, "Add existing worktree".
     const external = path.join(path.dirname(parent.path), `${parentId}-live-agent`);
     await rm(external, { recursive: true, force: true });
     await git(parent.path, ["worktree", "add", "-b", "live/outside", external, "main"]);
     await expect.poll(async () => (await inventoryOf(page, parentId)).checkouts.some(checkout => checkout.branch === "live/outside")).toBe(true);
 
-    await fork(page, parentId, "Register worktree…");
+    await fork(page, parentId, "Add existing worktree");
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: "Register worktree", exact: true })).toHaveCount(1);
+    await expect(dialog.getByRole("heading", { name: "Add existing worktree", exact: true })).toHaveCount(1);
     await expect(dialog).toContainText("live/outside");
     // Decision A: a tree Uatu did not create is labelled for what it is.
     await expect(dialog).toContainText("External worktree");
@@ -909,7 +920,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // Decision B: no general inventory — no Refresh/Create toolbar, no main
     // checkout row, no already-registered child.
     await expect(dialog.getByRole("button", { name: "Refresh inventory" })).toHaveCount(0);
-    await expect(dialog.getByRole("button", { name: "Create worktree" })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "New worktree" })).toHaveCount(0);
     await expect(dialog).not.toContainText("Main checkout");
     const registeredChild = await page.request.post("/api/hub/worktrees/create", {
       data: { sourceWorkspaceId: parentId, mode: "new-branch", branch: "live/registered", baseRef: "main" },
@@ -919,7 +930,7 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // An externally created tree is listed with Register workspace — never
     // opened or registered automatically.
     const externalCard = dialog.locator("[data-workspace]", { hasText: "live/outside" });
-    await expect(externalCard.getByRole("button", { name: "Register workspace", exact: true })).toBeVisible();
+    await expect(externalCard.getByRole("button", { name: "Add worktree", exact: true })).toBeVisible();
     // Card layout: branch first, with the path truncated to a titled, muted
     // monospace line.
     await expect(externalCard.locator(".wt-card-path")).toHaveAttribute("title", external);
@@ -1218,7 +1229,7 @@ test.describe("the switcher's row actions", () => {
       await button.click();
       await actions(page, branch).getByRole("menuitem", { name: "Delete worktree", exact: true }).click();
       await captureScreenshot(page, info, "worktree-ui-switcher-row-delete");
-      await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+      await dialog.getByRole("button", { name: "Delete worktree", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expect(page.locator("[data-worktree-confirmation]")).toContainText("Worktree deleted. Branch kept.");
       await expect(page.locator(`#switcher-checkouts [data-workspace-id="${child.workspaceId}"]`)).toHaveCount(0);

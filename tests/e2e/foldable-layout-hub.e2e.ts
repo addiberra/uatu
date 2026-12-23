@@ -303,17 +303,17 @@ for (const name of ["folded", "unfoldedPortrait"] as const) {
     await openSession(page, hub, display);
     await openWorkspaceSwitcher(page);
     await page.getByRole("button", { name: "New worktree in atlas", exact: true }).click();
-    const menu = page.getByRole("menu", { name: "Create worktree" });
+    const menu = page.getByRole("menu", { name: "New worktree" });
     await expectInside(display, { menu, "first item": menu.getByRole("menuitem").first(), "last item": menu.getByRole("menuitem").last() });
-    await menu.getByRole("menuitem", { name: "New branch / worktree", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: /New branch/ });
+    await menu.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: /New worktree/ });
     // The dialog's content is in a shadow tree, which a probe of the page
     // does not see into: its box and its buttons are measured themselves.
     await expectInside(display, {
       dialog,
-      Name: dialog.getByLabel("Name", { exact: true }),
+      Name: dialog.getByLabel("New branch name", { exact: true }),
       Cancel: dialog.getByRole("button", { name: "Cancel", exact: true }),
-      Create: dialog.getByRole("button", { name: "Create", exact: true }),
+      Create: dialog.getByRole("button", { name: "Create worktree", exact: true }),
     });
     expect(await underInsets(page, display, undefined, { overlay: true })).toEqual([]);
     await captureScreenshot(page, testInfo, `overlay-${name}-worktree-dialog`);
@@ -323,16 +323,16 @@ for (const name of ["folded", "unfoldedPortrait"] as const) {
     const page = await hubContext.newPage();
     await onDisplay(page, display, { documents: true });
     await page.goto(`${hub.origin}/`);
-    await page.getByRole("button", { name: "Add worktree to atlas", exact: true }).click();
-    const menu = page.getByRole("menu", { name: "Create worktree" });
+    await page.getByRole("button", { name: "New worktree in atlas", exact: true }).click();
+    const menu = page.getByRole("menu", { name: "New worktree" });
     await expectInside(display, { menu, "first item": menu.getByRole("menuitem").first(), "last item": menu.getByRole("menuitem").last() });
-    await menu.getByRole("menuitem", { name: "New branch / worktree", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: /New branch/ });
+    await menu.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: /New worktree/ });
     await expectInside(display, {
       dialog,
-      Name: dialog.getByLabel("Name", { exact: true }),
+      Name: dialog.getByLabel("New branch name", { exact: true }),
       Cancel: dialog.getByRole("button", { name: "Cancel", exact: true }),
-      Create: dialog.getByRole("button", { name: "Create", exact: true }),
+      Create: dialog.getByRole("button", { name: "Create worktree", exact: true }),
     });
     await captureScreenshot(page, testInfo, `overlay-${name}-hub-worktree-dialog`);
   });

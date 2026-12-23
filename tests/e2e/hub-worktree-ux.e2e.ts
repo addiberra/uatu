@@ -11,13 +11,13 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const page = await hubContext.newPage();
     await page.setViewportSize(size);
     await page.goto(`${hub.origin}/`);
-    const add = page.getByRole("button", { name: "Add worktree to mapper", exact: true });
-    await expect(add).toContainText("Add worktree");
+    const add = page.getByRole("button", { name: "New worktree in mapper", exact: true });
+    await expect(add).toContainText("New worktree");
     await add.click();
-    await page.getByRole("menuitem", { name: "New branch / worktree", exact: true }).click();
+    await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    const name = dialog.getByLabel("Name", { exact: true });
-    const create = dialog.getByRole("button", { name: "Create", exact: true });
+    const name = dialog.getByLabel("New branch name", { exact: true });
+    const create = dialog.getByRole("button", { name: "Create worktree", exact: true });
     await name.fill(`${size.name}/ux test`);
     await expect(dialog.getByRole("status").filter({ hasText: "cannot contain spaces" }))
       .toHaveText(`Branch names cannot contain spaces. Try ${size.name}/ux-test.`);
@@ -28,6 +28,11 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
 
     const toast = page.locator("[data-worktree-confirmation]");
     await expect(toast).toContainText(`Created ${size.name}/ux-test`);
+    // It covers neither the navigation nor the row it is about.
+    const toastBox = (await toast.boundingBox())!;
+    const nav = (await page.locator(".hub-nav").boundingBox())!;
+    expect(toastBox.y).toBeGreaterThan(nav.y + nav.height);
+    expect(toastBox.y + toastBox.height).toBeLessThanOrEqual(size.height - 16);
     const created = page.locator(".row.is-new", { hasText: `${size.name}/ux-test` });
     await expect(created).toBeVisible();
     await expect(created).toBeInViewport();
@@ -50,8 +55,8 @@ test("a folded repository offers Start beside its summary", async ({ hub, hubCon
   await page.goto(`${hub.origin}/`);
   const folded = page.locator('[data-disclosure="mapper-inactive"]');
   await expect(folded).not.toHaveAttribute("open");
-  await expect(folded.locator(":scope > summary")).toHaveText("mapper · all stopped");
-  const start = page.getByRole("button", { name: "Start mapper", exact: true });
+  await expect(folded.locator(":scope > summary")).toHaveText(/^mapper · (all )?stopped$/);
+  const start = page.getByRole("button", { name: "Start and open mapper", exact: true });
   await expect(start).toBeVisible();
   await captureScreenshot(page, info, "dashboard-folded");
   await start.click();

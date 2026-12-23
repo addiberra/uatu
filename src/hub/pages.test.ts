@@ -17,7 +17,8 @@ test("the steering preference explains its two terms in plain words and saves wi
   const { document } = parseHTML(settingsPage("alice"));
   const pane = document.querySelector("#personal-chat-preferences-pane")!;
   const help = pane.querySelector("#personal-chat-preferences-help")!.textContent!;
-  expect(help).toContain("When you send a message while the agent is still replying,");
+  // Chat's own two words, told apart.
+  expect(help).toContain("Steer sends your message into the reply an agent is still writing, where Queue holds it until that reply ends.");
   expect(help).toContain("subagents and shell commands");
   expect(help).not.toMatch(/native|atomic|standalone/i);
   expect(pane.querySelector("button, details")).toBeNull();
@@ -277,7 +278,7 @@ describe("#504 a top-level row whose folder is missing", () => {
   test("a present ordinary folder keeps its one-step Remove from UatuCode", async () => {
     const { document, refresh, opened, calls } = harness([{ id: "docs", displayName: "Docs" }]);
     await refresh();
-    expect(actionsOf(document, "docs")).toEqual(["Start Docs", "Rename workspace Docs", "Remove Docs from UatuCode"]);
+    expect(actionsOf(document, "docs")).toEqual(["Start and open Docs", "Rename workspace Docs", "Remove Docs from UatuCode"]);
     await (document.querySelector('[aria-label="Remove Docs from UatuCode"]') as any).onclick();
     expect(calls).toEqual(["/api/hub/workspaces/docs/forget"]);
     expect(opened).toEqual([]);
@@ -576,7 +577,7 @@ describe("authenticated Hub pages", () => {
     expect(startFlow.length).toBeGreaterThan(0);
     expect(startFlow).not.toContain("askConfirm");
     expect(html).toContain("prepareWorkspaceResume(w, target)");
-    expect(html).toContain('label: "Start"');
+    expect(html).toContain('label: "Start and open"');
     expect(html).toContain('label: "Rename workspace"');
     expect(html).toContain('label: "Remove from UatuCode"');
     expect(html).not.toContain('label: "Resume"');
@@ -585,7 +586,7 @@ describe("authenticated Hub pages", () => {
     expect(html).toContain("title: workspaceLabel(w)");
     expect(html).toContain('"/display-name", { displayName: next }');
     expect(html).toContain("Unlock credentials for ");
-    expect(html).toContain("Unlock and resume");
+    expect(html).toContain("Unlock and start");
     expect(html).toContain('field.credential.id) + "/unlock"');
     expect(refreshBody).not.toContain("renderCredentialCatalog()");
   });
@@ -603,7 +604,7 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
     expect(html).not.toContain("node.append(warning);");
   });
 
-  test("W9 the parent fork button opens the shared three-item menu (New branch, Existing branch, Register worktree…)", () => {
+  test("W9 the parent fork button opens the shared three-item menu (New branch, Existing branch, Add existing worktree)", () => {
     const html = htmlFor.dashboard();
     // The dashboard's own fork button calls the exact same openWorktreeFork
     // the switcher calls — inlined once as worktreeDialogScript, not
@@ -612,7 +613,7 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
     expect(html).toContain('fork.onclick = () => openWorktreeFork(target, fork); actions.append(fork);');
     // The trailing ellipsis survives bundling as either the literal
     // character or its \u escape, so match just the stable label prefix.
-    expect(html).toMatch(/label: "Register worktree/);
+    expect(html).toMatch(/label: "Add existing worktree/);
     expect(html).not.toMatch(/label: "Repository worktrees/);
   });
 
@@ -674,7 +675,7 @@ describe("worktree dashboard integration (Section 11 UX review)", () => {
   // inlined script cannot drift apart.
   test("both dashboard fork controls draw the one shared fork icon", () => {
     const html = htmlFor.dashboard();
-    expect(html).toContain('fork.innerHTML = worktreeForkIcon + "<span>Add worktree</span>";');
+    expect(html).toContain('fork.innerHTML = worktreeForkIcon + "<span>New worktree</span>";');
     expect(html).toContain("action.innerHTML = worktreeForkIcon;");
     // Exactly one definition of the glyph, inside the inlined module.
     expect(html.split('viewBox="0 0 32 20"').length - 1).toBe(1);
@@ -939,7 +940,7 @@ describe("clone page", () => {
       { path: "/api/hub/folders/rename", body: { path: "/work/group", name: "team", stop: true } },
     ]);
     expect(confirmations[0]).toContain('"alpha", "nested-beta"');
-    expect(confirmations[0]).toContain("terminals will be closed and their agents stopped");
+    expect(confirmations[0]).toContain("agents and terminals will stop");
   });
 
   test("cancelling a needsStop prompt sends no mutation retry", async () => {
@@ -1035,7 +1036,7 @@ describe("add workspace page", () => {
   test("browser rows are lifecycle-aware with display-name detail", () => {
     const html = htmlFor.clone();
     expect(html).toContain('label: "Open"');
-    expect(html).toContain('label: "Start"');
+    expect(html).toContain('label: "Start and open"');
     expect(html).toContain('label: "Add workspace"');
     expect(html).toContain('dir.running ? "running" : "stopped"');
     expect(html).toContain("'workspace \"' + dir.displayName + '\"'");
@@ -1172,8 +1173,8 @@ describe("settings page", () => {
     }
     expect(html).toContain('askConfirm({ title: \'Delete credential "\'');
     expect(html).toContain("{ confirm: true, unassign: assigned }");
-    expect(html).toContain("Disabling this provider CLI token may stop running workspaces that still use it and terminate their shells.");
-    expect(html).toContain("This may stop running workspaces that still use the token and terminate their shells.");
+    expect(html).toContain("Disabling this provider CLI token may stop running workspaces that still use it, with their agents and terminals.");
+    expect(html).toContain("This may stop running workspaces that still use the token, with their agents and terminals.");
     expect(html).toContain('toolPath + "/" + encodeURIComponent(tool.tool) + "/test"');
     expect(html).toContain('const card = el("details", "credential-card")');
     expect(html).toContain("openCredentialIds.has(credential.id)");
@@ -1191,7 +1192,7 @@ describe("settings page", () => {
     expect(html).toContain("removeWorkspaceAssignment(entry, workspace, remove, actionError)");
     expect(html).toContain('{ host: entry.assignment.host }');
     expect(html).toContain("and remove its ");
-    expect(html).toContain("Its shells will be terminated.");
+    expect(html).toContain("Its agents and terminals will stop.");
     // Stop-and-remove is one request: the server runs the unassignment
     // inside the stop lifecycle instead of the page issuing two racy POSTs.
     expect(html).toContain('role: entry.assignment.role, stop: true');

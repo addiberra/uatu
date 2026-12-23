@@ -22,6 +22,9 @@ type Workspace = {
   availability?: "missing" | "replaced";
 };
 
+// A repository with a worktree has a heading and a row per checkout.
+const child: Workspace = { id: "atlas-a", parentId: "atlas", branch: "feature/a", running: false };
+
 function setup() {
   const { document, window } = parseHTML(
     '<html><body><section><h2></h2><div id="sessions"></div></section><section><h2></h2><div id="workspaces"></div></section></body></html>',
@@ -42,7 +45,7 @@ function setup() {
     actions.className = "row-actions";
     if (withFork) {
       const fork = document.createElement("button");
-      fork.setAttribute("aria-label", `Add worktree to ${label}`);
+      fork.setAttribute("aria-label", `New worktree in ${label}`);
       actions.append(fork);
     }
     node.append(title, actions);
@@ -63,8 +66,8 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     const { document, render, row } = setup();
     const main = row("atlas", "Atlas", true);
     document.getElementById("sessions")!.append(main);
-    const workspaces: Workspace[] = [{ id: "atlas", displayName: "Atlas", branch: "main", running: false, createWorktree: true }];
-    render(workspaces, new Map([["atlas", main]]));
+    const workspaces: Workspace[] = [{ id: "atlas", displayName: "Atlas", branch: "main", running: false, createWorktree: true }, child];
+    render(workspaces, new Map([["atlas", main], ["atlas-a", row("atlas-a", "feature/a", false)]]));
     const chip = main.querySelector(".chip")!;
     expect(chip.textContent).toBe("Main checkout");
     const summary = document.querySelector("#workspaces summary")!;
@@ -86,7 +89,7 @@ describe("W10 the 'Main checkout' chip and fork wording are truthful about creat
     expect(chip.textContent).toBe("Linked worktree");
     expect(chip.textContent).not.toBe("Main checkout");
     const summary = document.querySelector("#workspaces summary")!;
-    expect(summary.textContent).toContain("all stopped");
+    expect(summary.textContent).toContain("· stopped");
     expect(summary.textContent).not.toContain("or fork");
   });
 
@@ -141,8 +144,8 @@ describe("Bug 2 a running main checkout's title stays the link it is on main", (
     // doesn't set one itself.
     main.querySelector("a")!.setAttribute("href", "/s/atlas/");
     document.getElementById("sessions")!.append(main);
-    const workspaces: Workspace[] = [{ id: "atlas", displayName: "Atlas", branch: "main", running: true, createWorktree: true }];
-    render(workspaces, new Map([["atlas", main]]));
+    const workspaces: Workspace[] = [{ id: "atlas", displayName: "Atlas", branch: "main", running: true, createWorktree: true }, child];
+    render(workspaces, new Map([["atlas", main], ["atlas-a", row("atlas-a", "feature/a", false)]]));
     const link = main.querySelector<HTMLAnchorElement>(".row-title a");
     expect(link).not.toBeNull();
     expect(link!.getAttribute("href")).toBe("/s/atlas/");
@@ -159,8 +162,8 @@ describe("Bug 2 a running main checkout's title stays the link it is on main", (
     strong.textContent = "Atlas";
     main.querySelector(".row-title")!.replaceChildren(strong);
     document.getElementById("sessions")!.append(main);
-    const workspaces: Workspace[] = [{ id: "atlas", displayName: "Atlas", detached: true, running: false, createWorktree: true }];
-    render(workspaces, new Map([["atlas", main]]));
+    const workspaces: Workspace[] = [{ id: "atlas", displayName: "Atlas", detached: true, running: false, createWorktree: true }, child];
+    render(workspaces, new Map([["atlas", main], ["atlas-a", row("atlas-a", "feature/a", false)]]));
     const title = main.querySelector(".row-title strong");
     expect(title).not.toBeNull();
     expect(title!.textContent).toBe("Detached HEAD");
@@ -214,7 +217,7 @@ describe("rare actions fold into one More menu", () => {
       { id: "atlas", displayName: "Atlas", branch: "main", repositoryId: "r", running: true, createWorktree: true },
       { id: "child", parentId: "atlas", branch: "topic", repositoryId: "r", running: true },
     ], { atlas: ["Open", "Stop", "Rename workspace"], child: ["Open", "Stop", "Delete worktree"] });
-    expect(shown(page.document.querySelector(".dashboard-group-heading")!)).toEqual(["Add worktree to main", "More"]);
+    expect(shown(page.document.querySelector(".dashboard-group-heading")!)).toEqual(["New worktree in main", "More"]);
     expect(shown(page.nodes.get("atlas")!)).toEqual(["Open", "Stop"]);
     expect(shown(page.nodes.get("child")!)).toEqual(["Open", "Stop", "More"]);
     page.press('[aria-label="More actions for Atlas"]');
@@ -230,7 +233,8 @@ describe("rare actions fold into one More menu", () => {
       { id: "other", displayName: "Other", branch: "main", repositoryId: "r", running: true, createWorktree: true },
       { id: "child", parentId: "other", branch: "topic", repositoryId: "r", running: true },
     ], { gone: ["Rename workspace", "Remove from UatuCode", "Retry refresh"], child: ["Open", "Stop"] });
-    expect(shown(page.nodes.get("gone")!)).toEqual(["Remove from UatuCode", "Retry refresh"]);
+    // One checkout is one row, so its menu is on it.
+    expect(shown(page.nodes.get("gone")!)).toEqual(["Remove from UatuCode", "Retry refresh", "More"]);
     expect(shown(page.nodes.get("child")!)).toEqual(["Open", "Stop"]);
   });
 
@@ -242,8 +246,23 @@ describe("rare actions fold into one More menu", () => {
     ], {});
     const link = (id: string) => page.nodes.get(id)!.querySelector("a")!;
     expect([link("atlas"), link("child"), link("docs")].map(node => [node.textContent, node.getAttribute("aria-label")])).toEqual([
-      ["main", "Atlas: main (main checkout)"], ["topic", "Atlas: topic (worktree)"], ["Folder", "Docs: Folder"],
+      ["main", "Atlas: main (main checkout)"], ["topic", "Atlas: topic (worktree)"], ["Docs", "Docs: Folder"],
     ]);
     expect(page.nodes.get("docs")!.querySelector(".chip")).toBeNull();
+  });
+});
+
+describe("a repository with one checkout is one row", () => {
+  test("the row leads with the repository's name, then its branch, and carries the heading's actions", () => {
+    const { document, render, row } = setup();
+    const main = row("atlas", "Atlas", true);
+    render([{ id: "atlas", displayName: "Atlas", branch: "main", running: true, createWorktree: true }], new Map([["atlas", main]]));
+    const group = document.querySelector('[data-repository="atlas"]')!;
+    expect(group.querySelector(".dashboard-group-heading")).toBeNull();
+    expect(group.querySelectorAll(".row")).toHaveLength(1);
+    expect(main.querySelector("h3 > a")!.textContent).toBe("Atlas");
+    expect(main.querySelector(".row-branch")!.textContent).toBe("main");
+    expect(main.querySelector(".chip")).toBeNull();
+    expect(main.querySelector('.row-below [aria-label="New worktree in Atlas"]')).not.toBeNull();
   });
 });

@@ -7,6 +7,12 @@ Every confirmation and text question on the Hub's pages SHALL be a dialog of the
 - **WHEN** a confirmation on a Hub page or in the worktree dialog would end running work or delete files
 - **THEN** its confirming button SHALL be the workspace's filled red one with white text, in light and dark
 
+#### Scenario: Every dialog has one look
+- **WHEN** any dialog of the Hub's pages, the worktree dialog, or the workspace's own confirmation opens, on any screen, light or dark
+- **THEN** it SHALL be centred in the usable area, with the same width, title and text size, field groups, and a footer of right-aligned buttons that ends with the primary one
+- **WHEN** a list opens inside the dialog, or a footer button is tapped while that list is open
+- **THEN** no control SHALL move between the press and the release, and the tap SHALL do what the button says and nothing else
+
 ### Requirement: Hub controls are easy to reach and keep the user's place
 The Hub's pages SHALL use the app's interface font and its one visible focus ring on every control. After an action replaces or removes the control that had focus, focus SHALL move to its nearest successor, never to the page body, and the result SHALL be announced.
 
@@ -218,7 +224,7 @@ Authenticated Hub Settings SHALL offer an account-scoped automatic-backgrounding
 
 #### Scenario: Personal preference controls disclose scope and effects
 - **WHEN** Personal chat preferences is displayed
-- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, say in at most two plain sentences what it does and that it applies to the user's account on this Hub, and save when switched, without a Save button, with a target at least 44px tall
+- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, explain steer and queue in the words Chat uses, say in at most three plain sentences what the switch does and that it applies to the user's account on this Hub, and save when switched, without a Save button, with a target at least 44px tall
 - **AND** the setting SHALL apply only to the initiating account on this Hub across devices/workspaces, persist through restart, and never change another account's value
 - **AND** its text SHALL say that everything a steered turn is waiting on, shell commands included, goes on in the background; the remaining caveats belong in the chat documentation
 
@@ -271,8 +277,9 @@ The hub SHALL serve an authenticated dashboard listing running sessions and stop
 #### Scenario: Dashboard rows identify workspaces and shell state
 - **WHEN** the authenticated dashboard renders its rows
 - **THEN** every row SHALL use the mutable workspace display name as title and source path as secondary text; stable ids MAY appear as advanced URL details but MUST NOT be the primary label
-- **AND** running rows with terminals SHALL say in words how many are open and how many run in the background, with each best-effort foreground-process label from the child's terminal session inventory, and rows without any SHALL say nothing; stopped rows SHALL offer Start
+- **AND** running rows with terminals SHALL say in words how many are open and how many run in the background, with each best-effort foreground-process label from the child's terminal session inventory, and rows without any SHALL say nothing; stopped rows SHALL offer **Start and open**
 - **AND** a row SHALL lead with its name, its agents' state and Open or Start on one line where they fit, with Open and Start the primary action
+- **AND** a path too long for its row SHALL be cut in its parent folders, keeping the last folder's name whole where it fits, with the full path as its tooltip and in More's **Copy path** where the browser can copy
 - **AND** Open SHALL navigate to `/s/<id>/`, and the dashboard SHALL share the hub origin and PWA installation with its linked sessions
 
 #### Scenario: Rows say what their agents do
@@ -294,8 +301,8 @@ The hub SHALL serve an authenticated dashboard listing running sessions and stop
 - **THEN** the browser navigates to that session's stable `/s/<id>/` URL and the SPA loads
 
 #### Scenario: Resume a stopped workspace
-- **WHEN** the user activates Start on a stopped workspace
-- **THEN** the hub starts a session for it via the workspace's backend and the entry becomes running
+- **WHEN** the user activates **Start and open** on a stopped workspace, on the dashboard, in the folder browser or on the stopped-session page
+- **THEN** the hub starts a session for it via the workspace's backend, the entry becomes running and the workspace opens
 
 ### Requirement: Dashboard can stop a running session
 The dashboard SHALL offer a stop action per running session that terminates the session's server after an explicit confirmation in the Hub's own dialog naming the workspace. A stop that races an in-flight session start SHALL await the start and then terminate the child, so no session can come alive after its stop was reported.
@@ -306,7 +313,8 @@ The dashboard SHALL offer a stop action per running session that terminates the 
 
 #### Scenario: The confirmation names only what will end
 - **WHEN** the stop confirmation is shown
-- **THEN** it SHALL say `workspace`, mention terminals only when the workspace has some or they could not be counted, and mention agents only when one is working or awaiting an answer
+- **THEN** it SHALL say in one line that the workspace's agents and terminals will stop and that its files stay as they are
+- **AND** it SHALL name what is under way only when there is some: the agent at work or awaiting an answer, and how many terminals run
 - **AND** Cancel SHALL hold focus, and Cancel or Escape SHALL leave the workspace running
 
 ### Requirement: Worktree-capable dashboard uses selected Active groups layout
@@ -318,12 +326,17 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 - **AND** original row styling/actions, exact branches, provenance, and safety SHALL remain, with no-capability behavior unchanged
 - **AND** a separate main row SHALL expose its actual branch and independent lifecycle
 
+#### Scenario: A repository with one checkout is one row
+- **WHEN** a repository has no linked worktree in UatuCode
+- **THEN** it SHALL be one row without a separate heading or a `Main checkout` label: the repository's name as a heading that opens the checkout, its state and branch, its path, and **New worktree**, More, Open and Stop
+- **AND** once it has a linked worktree it SHALL have its heading and separate rows
+
 #### Scenario: Repository actions align and share the fork glyph
 - **WHEN** a repository heading renders at desktop or narrow width
 - **THEN** fork and More SHALL be grouped at the trailing edge aligned with subordinate rows' Open/Stop edge, with More last, on the name's line where they fit and beneath it otherwise, without horizontal overflow
 
 #### Scenario: Rare actions are in More
-- **WHEN** a repository heading or a linked worktree's row offers Rename workspace, Remove from UatuCode or Delete worktree
+- **WHEN** a repository heading or a linked worktree's row offers Rename workspace, Copy path, Remove from UatuCode or Delete worktree
 - **THEN** they SHALL be in its labelled More menu, operable by keyboard, with focus back on More when the menu or a dialog it opened is dismissed
 - **AND** a missing or replaced checkout SHALL keep Remove from UatuCode and Retry refresh in its row, beside the warning
 
@@ -338,8 +351,8 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 
 #### Scenario: Active and inactive group treatment
 - **WHEN** the worktree-capable dashboard loads
-- **THEN** groups with any running checkout appear first under Active, stopped children are under expandable `N stopped worktrees`, and entirely stopped repositories are under collapsed Inactive groups, each with a visible Start beside its summary while folded
-- **AND** the fork control SHALL carry the visible label `Add worktree`, and a worktree created from the dashboard SHALL be unfolded, highlighted and brought into view
+- **THEN** groups with any running checkout appear first under Active, stopped children are under expandable `N stopped worktrees`, and entirely stopped repositories are under collapsed Inactive groups, each with a visible **Start and open** beside its summary while folded
+- **AND** the fork control SHALL carry the visible label `New worktree`, and a worktree created from the dashboard SHALL be unfolded, highlighted and brought into view
 - **AND** desktop/touch keyboard disclosures and mixed/all-stopped evidence are required
 
 ### Requirement: Worktree dialogs are client-rendered from the published JSON
@@ -354,9 +367,10 @@ One unchanged client dialog module SHALL render every worktree view from publish
 
 #### Scenario: Dialog results stay in their originating flow
 - **WHEN** creation succeeds on any entry path
-- **THEN** its dialog SHALL close, source lists refresh, and a small success-coloured `Created <branch>` confirmation with explicit Open SHALL appear at viewport top without automatic switching, and SHALL leave by itself unless pointed at, focused or reporting an Open
+- **THEN** its dialog SHALL close, source lists refresh, and a small success-coloured `Created <branch>` confirmation with explicit Open SHALL appear at the bottom of the usable area, clear of the Hub's navigation and the touch tab bar, without automatic switching, and SHALL leave by itself unless pointed at, focused or reporting an Open
 - **WHEN** an operation is refused or registration fails after checkout retention
 - **THEN** a short actionable reason SHALL replace normal consequences in the originating flow, with retry only where meaningful and registration retry on that same retained checkout
+
 #### Scenario: An unusable branch name is explained
 - **WHEN** the typed branch name cannot be used
 - **THEN** Create SHALL stay disabled and the dialog SHALL say why beside the field, offering a hyphenated name when spaces are the reason
@@ -413,15 +427,15 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 
 #### Scenario: Fork targets the selected main workspace
 - **WHEN** the reviewer activates **+ New worktree** in the switcher or the fork on either of two main workspace rows on the real dashboard
-- **THEN** a small dropdown offers New branch / worktree, Existing branch and Register worktree…, and creation targets that parent only without a source/path readout in the popup
-- **AND** Register worktree… opens a compact list of only the checkouts Git lists for that repository that Uatu has not registered — each with its branch, ownership label and path, offering Register workspace for an external tree and Retry registration for a retained Uatu-created checkout — with `Every worktree Git lists is registered.` and Cancel when there are none
+- **THEN** a small dropdown named **New worktree** offers From a new branch, From an existing branch and Add existing worktree, and creation targets that parent only without a source/path readout in the popup
+- **AND** Add existing worktree opens a compact list of only the checkouts Git lists for that repository that Uatu has not registered — each with its branch, ownership label and path, offering Add worktree for an external tree and Try adding again for a retained Uatu-created checkout — with `Every worktree Git lists is already in UatuCode.` and Cancel when there are none
 - **AND** neither child has a fork action or independent credential/settings form
 
 #### Scenario: Compact creation has an explicit starting branch
-- **WHEN** New branch / worktree is selected
-- **THEN** the popup contains target title, Name, Create from and Create/Cancel; Create from uses the shared local/remote editable fuzzy combobox plus adjacent Fetch
+- **WHEN** From a new branch is selected
+- **THEN** the popup contains the title `New worktree in <repository>`, New branch name, Create from and Create worktree/Cancel; Create from uses the shared local/remote editable fuzzy combobox plus adjacent Fetch
 - **AND** initial choice prefers local main then sole remote main, otherwise stays empty; current checkout does not control defaults and refetch never reapplies them
-- **WHEN** Existing branch is selected
+- **WHEN** From an existing branch is selected
 - **THEN** an editable fuzzy combobox covers all local/remote branches with badges and qualified names; picking fills the input exactly, edits clear selection and disable Create, reopening permits reviewing all refs, and arrows/Enter/Escape, focus, touch and empty results are supported
 - **AND** the adjacent Fetch remote branches icon explicitly refreshes cached refs, preserving query and a valid choice or invalidating a disappeared choice, with loading and inline errors; opening does not fetch
 - **AND** neither popup contains extra metadata/destination/configuration/ownership readouts; cancellation and no submission do not mutate
@@ -459,18 +473,18 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 
 #### Scenario: Created workspace is opened deliberately
 - **WHEN** creation succeeds without a start request
-- **THEN** the popup closes, the source list/switcher/dashboard refreshes, the source remains selected and a small `Created <branch>` confirmation, rendered at the top of the viewport below the titlebar inset and in the app's success colour, offers Open while leaving the child stopped
+- **THEN** the popup closes, the source list/switcher/dashboard refreshes, the source remains selected and a small `Created <branch>` confirmation, rendered at the bottom of the usable area, above the touch tab bar, and in the app's success colour, offers Open while leaving the child stopped
 - **AND** no Worktree ready, Details or registration popup opens automatically on any SPA, dashboard or review creation path
 - **AND** only explicit Open starts then navigates to its separate stable session URL displaying its own files, preview, terminal and chat
 
 #### Scenario: Partial creation is not described as total failure
 - **WHEN** checkout creation succeeds but registration fails
-- **THEN** a compact actionable error in the originating flow explains that the checkout and branch remain and offers same-checkout Retry registration rather than duplicate Create or a metadata dump
+- **THEN** a compact actionable error in the originating flow explains that the checkout and branch remain and offers same-checkout Try adding again rather than duplicate Create or a metadata dump
 
 #### Scenario: Small screen deletion remains intelligible
 - **WHEN** a touch user reviews deletion
 - **THEN** the compact `Delete worktree?` dialog identifies `<parent display name> / <branch>` with no full path, internal IDs, ownership, status card, duplicate fields or configuration inside
-- **AND** stopped copy is “The worktree’s files will be removed. The Git branch will be kept.” with Cancel and destructive Delete
+- **AND** stopped copy is “The worktree’s files will be removed. The Git branch will be kept.” with Cancel and destructive Delete worktree
 - **AND** running copy is “Its UatuCode terminal and agent sessions will stop, then the worktree’s files will be removed. The Git branch will be kept.” with Cancel and destructive Stop and delete, with no extra checkbox
 - **AND** normal cases fit the phone viewport without dialog overflow or scrolling
 
@@ -501,7 +515,7 @@ Workspace and directory rows SHALL distinguish display-name editing, filesystem 
 #### Scenario: Removal and lifecycle actions communicate distinct effects
 - **WHEN** a row offers removal or lifecycle actions
 - **THEN** Remove from UatuCode SHALL preserve the folder; Remove folder SHALL remain empty-directory-only; Delete worktree SHALL be separate and guarded for verified UatuCode-created linked checkouts
-- **AND** stopped registered directories SHALL offer Start, not Open; running workspaces SHALL offer Open
+- **AND** stopped registered directories SHALL offer Start and open, not Open; running workspaces SHALL offer Open
 
 #### Scenario: Running workspace display name is changed
 - **WHEN** a user renames a running workspace from `API` to `Payments API`
@@ -510,7 +524,7 @@ Workspace and directory rows SHALL distinguish display-name editing, filesystem 
 
 #### Scenario: Stopped registered folder is selected
 - **WHEN** the directory browser lists a registered workspace with no running session
-- **THEN** its primary action is Start
+- **THEN** its primary action is Start and open
 - **AND** activating it uses the normal credential-aware start flow rather than navigating to an unavailable session
 
 #### Scenario: Unsafe folder move is explained

@@ -652,7 +652,7 @@ test("a dashboard row says its agent works or awaits an answer, Stop names it, a
 
   await row("beta").getByRole("button", { name: "Stop beta", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: 'Stop workspace "beta"?' });
-  await expect(dialog).toContainText("An agent is waiting for your answer; it will be stopped.");
+  await expect(dialog).toContainText("Its agents and terminals will stop, including the agent waiting for your answer. Your files stay as they are.");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
 
   const waiting = row("beta").getByRole("link", { name: "Awaiting you: open the waiting conversation in beta", exact: true });
