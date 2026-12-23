@@ -763,7 +763,7 @@ describe("clone page", () => {
     const document = documentFor("clone");
     const select = document.getElementById("clone-credential") as HTMLSelectElement;
     expect(select.options[0]?.value).toBe("");
-    expect(select.options[0]?.textContent).toContain("answer prompts interactively");
+    expect(select.options[0]?.textContent).toContain("None (ask me if needed)");
     expect(document.querySelector('#clone-unlock-passphrase[type="password"]')).not.toBeNull();
     expect((document.getElementById("clone-retained-auth") as HTMLSelectElement).options[0]?.textContent).toBe("None");
     expect(document.querySelector("[data-shared-uid-details]")?.textContent).toBe(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
