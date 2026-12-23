@@ -803,7 +803,8 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     (options.container ?? document.body).append(menu);
     const rect = anchor.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(rect.right - 232, innerWidth - 240))}px`;
-    menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, innerHeight - menu.offsetHeight - 8))}px`;
+    // Clear of the home indicator too: the switcher's sheet opens it low.
+    menu.style.top = `clamp(8px, ${rect.bottom + 4}px, calc(${innerHeight - menu.offsetHeight - 8}px - var(--usable-bottom, 0px)))`;
     options.onOpen?.(menu, setItems, close);
     menu.querySelector("button")!.focus();
     menu.addEventListener("keydown", event => {

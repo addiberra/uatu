@@ -1100,10 +1100,17 @@ html.uatu-desktop-host
   color: var(--finished);
 }
 
-/* In a narrow or large-text sidebar the branch gives way, and the badge keeps
-   a size that leaves the workspace's name some room. */
+/* In a narrow or large-text sidebar the branch gives way, and the badge goes
+   to a line of its own, so the workspace's name keeps its room. */
 @container switcher-chip (max-width: 13rem) {
+  .hub-toggle-button {
+    flex-wrap: wrap;
+  }
+  .hub-toggle-label {
+    flex-basis: 40%;
+  }
   .hub-toggle-button .hub-activity-badge {
+    order: 1;
     font-size: min(0.6875rem, 13px);
   }
   .hub-toggle-label:has(~ .hub-activity-badge:not([hidden])) .hub-toggle-branch {
