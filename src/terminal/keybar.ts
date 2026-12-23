@@ -28,8 +28,10 @@ export type KeybarItem =
   | { kind: "select"; label: string; ariaLabel: string }
   | { kind: "switch"; label: string; ariaLabel: string };
 
-// Ordered by tap frequency: interaction keys first, paging cluster next,
-// process-control tail. The row scrolls horizontally when it overflows.
+// Ordered by tap frequency: interaction keys and the arrows first, so a phone
+// shows them without scrolling, then the clipboard, the paging cluster and the
+// process-control tail. The row scrolls horizontally when it overflows, and an
+// arrow at its edge says so.
 // The switch action leads the row and is styled apart from the key pills —
 // it's navigation between terminals, not a key, and the frequency ordering
 // below only ranks keys against each other.
@@ -39,12 +41,12 @@ export const KEYBAR_ITEMS: readonly KeybarItem[] = [
   { kind: "sequence", label: "tab", sequence: "\t", ariaLabel: "Tab" },
   { kind: "ctrl", label: "ctrl", ariaLabel: "Control modifier" },
   { kind: "sequence", label: "^C", sequence: "\x03", ariaLabel: "Control C" },
-  { kind: "paste", label: "paste", ariaLabel: "Paste from clipboard" },
-  { kind: "select", label: "select", ariaLabel: "Select terminal text" },
   { kind: "sequence", label: "←", sequence: "\x1b[D", ariaLabel: "Arrow left" },
   { kind: "sequence", label: "↓", sequence: "\x1b[B", ariaLabel: "Arrow down" },
   { kind: "sequence", label: "↑", sequence: "\x1b[A", ariaLabel: "Arrow up" },
   { kind: "sequence", label: "→", sequence: "\x1b[C", ariaLabel: "Arrow right" },
+  { kind: "paste", label: "paste", ariaLabel: "Paste from clipboard" },
+  { kind: "select", label: "select", ariaLabel: "Select terminal text" },
   { kind: "sequence", label: "⇞", sequence: "\x1b[5~", ariaLabel: "Page up" },
   { kind: "sequence", label: "⇟", sequence: "\x1b[6~", ariaLabel: "Page down" },
   { kind: "sequence", label: "home", sequence: "\x1b[H", ariaLabel: "Home" },
@@ -199,8 +201,32 @@ export function initTerminalKeybar(deps: KeybarDeps): void {
     }
     deps.container.appendChild(button);
   }
+  initMoreKeysCue(deps.container);
   deps.container.ownerDocument.addEventListener("uatu:terminal-selection-change", syncSelectButton);
   deps.container.ownerDocument.addEventListener("uatu:terminal-switcher-change", syncSwitchButton);
   syncSelectButton();
   syncSwitchButton();
+}
+
+// The arrow at the row's right edge while keys follow out of view. It scrolls
+// to them; a swipe does the same.
+function initMoreKeysCue(container: HTMLElement): void {
+  const more = container.ownerDocument.createElement("button");
+  more.type = "button";
+  more.className = "terminal-keybar-more";
+  more.textContent = "›";
+  more.title = "More keys";
+  more.setAttribute("aria-label", "Show more keys");
+  // Every key is a tab stop of its own, which scrolls the row by itself.
+  more.tabIndex = -1;
+  more.hidden = true;
+  container.appendChild(more);
+  const sync = () => {
+    more.hidden = container.scrollLeft + container.clientWidth >= container.scrollWidth - 8;
+  };
+  // Keep focus in xterm on press so the software keyboard stays open.
+  more.addEventListener("pointerdown", event => event.preventDefault());
+  more.addEventListener("click", () => container.scrollBy({ left: container.clientWidth * 0.75, behavior: "smooth" }));
+  container.addEventListener("scroll", sync, { passive: true });
+  if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(container);
 }
