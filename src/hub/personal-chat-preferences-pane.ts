@@ -19,8 +19,11 @@ export function createPersonalChatPreferencesPane(document: Document, window: Wi
     error.textContent = `Changed on another device. The saved setting is ${conflictSaved ? "ON" : "OFF"}. ${input.checked !== conflictSaved ? "Your unsaved choice is kept; review it and Save to apply." : "Your choice already matches the saved setting."}`;
     error.hidden = false;
   };
+  // Save is offered only while there is something to save.
+  const updateSave = () => { button.disabled = saving || revision === null || !isDirty(); };
   const showSelectionStatus = () => {
     status.textContent = isDirty() ? "Unsaved changes — Save to apply." : "Saved";
+    updateSave();
     showConflictGuidance();
   };
   input.onchange = () => { if (!saving && revision !== null) showSelectionStatus(); };
@@ -52,7 +55,8 @@ export function createPersonalChatPreferencesPane(document: Document, window: Wi
       if (generation !== epoch) return;
       const changed = apply(state, isDirty(), true);
       if (!changed) showPersonalError("");
-      input.disabled = button.disabled = false;
+      input.disabled = false;
+      updateSave();
     } catch {
       if (generation !== epoch) return;
       revision = null;
@@ -91,7 +95,10 @@ export function createPersonalChatPreferencesPane(document: Document, window: Wi
       showPersonalError(failure instanceof Error ? failure.message : "Save not confirmed. Refresh to confirm the current value.");
     } finally {
       saving = false;
-      if (generation === epoch) input.disabled = button.disabled = revision === null;
+      if (generation === epoch) {
+        input.disabled = revision === null;
+        updateSave();
+      }
     }
   };
   const resume = () => { void reload(); };
