@@ -635,7 +635,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
     // row moves to its new place as the same node, so a press on it lands.
     const shownRows = [...container.querySelectorAll(".switcher-row-item")];
     if (!layout.headings) {
-      // One repository: one flat list in status order, no heading.
+      // No heading would say more than its row: one flat list in status order.
       const next = layout.rows.map(({ workspace, repository }) => buildRow(workspace, repository))
         .filter((row): row is HTMLElement => row !== null);
       reconcileCheckoutEntries(container, next, shownRows);
@@ -672,6 +672,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
       // (the whole path in its tooltip); in the group's accessible name, all
       // of it.
       const heading = element.querySelector<HTMLElement>(".switcher-repo-heading")!;
+      heading.hidden = !group.heading;
       const headingText = group.shortDetail === null ? group.name : `${group.name} · ${group.shortDetail}`;
       if (heading.textContent !== headingText) {
         const name = document.createElement("span");
