@@ -35,7 +35,12 @@ export function describeSearchSummary(input: {
   truncated: boolean;
   error: string | null;
   failed?: boolean;
+  /** A remembered query that has not been searched for yet: no verdict to show. */
+  pending?: boolean;
 }): SearchSummary {
+  if (input.pending === true) {
+    return { state: "idle", label: "" };
+  }
   // A request that never completed is not a bad pattern. Saying "Invalid
   // pattern" when the server went away sends the reader to fix a query that
   // was fine.
