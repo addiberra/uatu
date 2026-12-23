@@ -48,9 +48,8 @@ onColorSchemeChange(() => {
 // live observer stays bound to whatever region was effective at mount. Rebuild
 // it, for the diagrams that have not rendered yet.
 //
-// Two events move it, and both must be handled: switching UI mode swaps the
-// scroller outright, and crossing the ≤900px stacked breakpoint by resizing or
-// rotating in desktop mode does the same with no mode change to subscribe to.
+// Two events can move it: switching UI mode swaps the scroller outright, and a
+// resize can do the same with no mode change to subscribe to.
 // This is the same pair `outline.ts` subscribes to, for the same reason and
 // with the same no-op-unless-changed guard inside.
 //

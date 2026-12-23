@@ -453,7 +453,7 @@ test.describe("a rounded corner no inset covers", () => {
     await page.locator("#touch-tab-terminal").click();
     await waitForTerminalReady(page);
     expect(await padding(page, ".terminal-panel", "Top")).toBe(0);
-    await expectAtTop(".terminal-panel-header", ".terminal-panel-title", "#terminal-fullscreen");
+    await expectAtTop(".terminal-panel-header", ".terminal-panel-title", "#terminal-close");
     expect(await underInsets(page, tab), "Terminal").toEqual([]);
 
     await page.locator("#touch-tab-preview").click();

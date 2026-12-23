@@ -140,9 +140,12 @@ test.describe("iPad touch mode", () => {
     await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "desktop");
     await expect(page.locator("#ui-mode-toggle")).toBeVisible();
 
-    // Rotate to portrait (below the 900px stacking breakpoint): the toggle
-    // MUST stay reachable or the device is stranded in desktop mode.
+    // Rotate to portrait (where the sidebar is a drawer): the toggle MUST stay
+    // reachable or the device is stranded in desktop mode. The rail has it,
+    // and so has the open drawer.
     await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(page.locator("#rail-ui-mode-toggle")).toBeVisible();
+    await page.locator("#sidebar-expand").click();
     await expect(page.locator("#ui-mode-toggle")).toBeVisible();
 
     // Collapsing the sidebar takes the header control with it — the rail
@@ -198,8 +201,9 @@ test.describe("iPad touch mode", () => {
     await expect(gitLog).not.toHaveClass(/is-collapsed/);
 
     // Portrait tablet (narrow desktop, <= 900px): dragging an expanded pane's
-    // header visibly moves the boundary instead of being overridden by CSS.
+    // header moves the boundary in the drawer too.
     await page.setViewportSize({ width: 768, height: 1024 });
+    await page.locator("#sidebar-expand").click();
     await afterAnimationFrames(page);
     const portraitFilesBefore = (await files.boundingBox())!.height;
     const portraitGitLogBefore = (await gitLog.boundingBox())!.height;
@@ -304,9 +308,7 @@ test.describe("narrow fine-pointer window", () => {
     await resizeTo(page, 390, 844);
     await expect(offer(page)).toBeVisible();
     await expect(offer(page)).toContainText("Narrow window: switch to touch layout?");
-    // The stacked layout puts the sidebar (about 730px here) first; the page
-    // scrolls the preview's top to the viewport's top (no fixed chrome sits
-    // above it here), and the preview ends above the offer bar.
+    // The preview fills the window from its top to the offer bar.
     await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector(".preview-shell")!.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
     const bar = (await offer(page).boundingBox())!;
     const shell = (await page.locator(".preview-shell").boundingBox())!;

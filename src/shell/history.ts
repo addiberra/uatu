@@ -169,7 +169,7 @@ export function attachPopstateHandler() {
       } else {
         // Whichever element is the actual scrollable viewport — `#preview` is
         // only the inner article, and `.preview-shell` stops scrolling in
-        // touch mode and the ≤900px stacked layout. Scrolling a non-scroller
+        // touch mode. Scrolling a non-scroller
         // is silent, not an error, which is how this class of bug hides.
         previewScrollRoot().scrollTo({ top: 0, behavior: "smooth" });
       }

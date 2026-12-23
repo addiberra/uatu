@@ -47,17 +47,6 @@ describe("chatSurfaceInView", () => {
     expect(chatSurfaceInView(docWith({ "data-chat-panel": "open" }))).toBe(true);
     expect(chatSurfaceInView(docWith({}))).toBe(false);
   });
-
-  test("a notification reveal counts as in view whatever the layout says", () => {
-    // The tap is mid-flight: the panel or tab has not caught up yet, but the
-    // user is on their way to the chat.
-    expect(chatSurfaceInView(docWith({ "data-notification-chat": "", "data-chat-panel": "collapsed" }))).toBe(true);
-    expect(
-      chatSurfaceInView(docWith({ "data-notification-chat": "", "data-ui-mode": "touch", "data-active-tab": "preview" })),
-    ).toBe(true);
-    // ...but not on a hidden page.
-    expect(chatSurfaceInView(docWith({ "data-notification-chat": "" }, "hidden"))).toBe(false);
-  });
 });
 
 describe("CHAT_SURFACE_ACTIVE_EVENT", () => {

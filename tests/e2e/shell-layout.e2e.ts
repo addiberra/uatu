@@ -1,0 +1,325 @@
+// The app shell as a whole: what a window of any width shows when Chat, the
+// sidebar and the terminal ask for room, and what the keyboard can reach and
+// see. Each surface's own behaviour lives in its own file.
+
+import type { APIRequestContext, Locator, Page } from "@playwright/test";
+
+import { openChatPanel } from "./chat-helpers";
+import { expect, test } from "./fixtures";
+import { authorizeTerminal, waitForTerminalReady } from "./terminal-helpers";
+import { treeRow } from "./tree-helpers";
+
+async function boot(page: Page, request: APIRequestContext): Promise<void> {
+  await request.post("/__e2e/reset");
+  await authorizeTerminal(page, request);
+  await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+}
+
+async function box(locator: Locator) {
+  const rect = await locator.boundingBox();
+  if (!rect) throw new Error("no box");
+  return rect;
+}
+
+function stored(page: Page, suffix: string): Promise<string | null> {
+  return page.evaluate(end => {
+    const key = Object.keys(localStorage).find(candidate => candidate.endsWith(end));
+    return key ? localStorage.getItem(key) : null;
+  }, suffix);
+}
+
+const html = (page: Page) => page.locator("html");
+const sidebar = (page: Page) => page.locator(".sidebar");
+
+test.describe("desktop", () => {
+  test.beforeEach(async ({ page, request }) => boot(page, request));
+
+  test("Open Chat always shows Chat: beside a yielding sidebar at 1024, over Preview at 640", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(sidebar(page)).toBeVisible();
+    await page.locator("#chat-expand").click();
+    await expect(page.locator("#chat-timeline")).toBeVisible();
+    await expect(sidebar(page)).toBeHidden();
+    expect((await box(page.locator(".preview-shell"))).width).toBeGreaterThanOrEqual(360);
+    // The sidebar only yields: its stored choice stands, and Chat gives the
+    // room back.
+    expect(await stored(page, "uatu:sidebar-collapsed")).toBeNull();
+    await page.locator("#chat-collapse").click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(page.locator("#chat-expand")).toBeFocused();
+
+    // Asking for the sidebar again is honoured, and so is a wide window.
+    await page.locator("#chat-expand").click();
+    await expect(sidebar(page)).toBeHidden();
+    await page.locator("#sidebar-expand").click();
+    await expect(sidebar(page)).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(sidebar(page)).toBeVisible();
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "open");
+
+    // No room for a split: Chat covers Preview until it is closed or a file
+    // is opened, and the wide window's choice is not touched.
+    await page.locator("#chat-collapse").click();
+    await page.setViewportSize({ width: 640, height: 800 });
+    await page.locator("#chat-expand").click();
+    await expect(html(page)).toHaveAttribute("data-chat-overlay", "");
+    await expect(page.locator("#chat-timeline")).toBeVisible();
+    await expect(page.locator(".preview-shell")).toBeHidden();
+    expect(JSON.parse((await stored(page, "uatu:chat-panel"))!).open).toBe(false);
+    await page.locator("#sidebar-expand").click();
+    await treeRow(page, "guides/").click();
+    await treeRow(page, "guides/setup.md").click();
+    await expect(page.locator(".preview-shell")).toBeVisible();
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "collapsed");
+  });
+
+  test("with the terminal docked right at 1440, the sidebar yields so Preview and Chat stay readable", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator("#terminal-toggle").click();
+    await waitForTerminalReady(page);
+    await page.locator("#terminal-dock-toggle").click();
+    await expect(page.locator("#terminal-panel")).toHaveAttribute("data-dock", "right");
+    await page.locator("#chat-expand").click();
+    await expect(page.locator("#chat-timeline")).toBeVisible();
+    await expect(sidebar(page)).toBeHidden();
+    expect((await box(page.locator(".preview-shell"))).width).toBeGreaterThan(420);
+    await page.locator("#terminal-toggle, #rail-terminal-toggle").filter({ visible: true }).click();
+    await expect(page.locator("#terminal-panel")).toBeHidden();
+    await expect(sidebar(page)).toBeVisible();
+  });
+
+  test("at 800 Preview fills the height, and the sidebar is a drawer that a file, Escape or a press outside closes", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await expect(sidebar(page)).toBeHidden();
+    await expect.poll(async () => (await box(page.locator(".preview-shell"))).height).toBe(900);
+    const preview = await box(page.locator(".preview-shell"));
+    expect(preview.y).toBe(0);
+
+    const expand = page.locator("#sidebar-expand");
+    await expand.click();
+    await expect(sidebar(page)).toBeVisible();
+    await expect(page.locator("#sidebar-collapse")).toBeFocused();
+    // Over the page, which does not move.
+    expect(await box(page.locator(".preview-shell"))).toEqual(preview);
+    await page.keyboard.press("Escape");
+    await expect(sidebar(page)).toBeHidden();
+    await expect(expand).toBeFocused();
+
+    await expand.click();
+    await page.mouse.click(780, 500);
+    await expect(sidebar(page)).toBeHidden();
+
+    await expand.click();
+    await treeRow(page, "guides/").click();
+    await expect(sidebar(page)).toBeVisible();
+    await treeRow(page, "guides/setup.md").click();
+    await expect(sidebar(page)).toBeHidden();
+    await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+
+    // Nothing here is a choice about the wide window.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(sidebar(page)).toBeVisible();
+  });
+
+  test("every divider is a separator with a value, moved by the arrow keys and pressed within 12px", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await openChatPanel(page);
+    await page.locator("#terminal-toggle").click();
+    await waitForTerminalReady(page);
+    await page.locator("#terminal-split").click();
+    await waitForTerminalReady(page, 1);
+    const dividers: [string, string, string, string][] = [
+      ["#sidebar-resizer", "ArrowRight", "vertical", ".sidebar"],
+      ['[data-pane-resizer="change-overview"]', "ArrowDown", "horizontal", '.sidebar-pane[data-pane-id="change-overview"]'],
+      ["#chat-resizer", "ArrowLeft", "vertical", "#chat-surface"],
+      ["#terminal-resizer", "ArrowUp", "horizontal", "#terminal-panel"],
+      [".terminal-pane-resizer", "ArrowRight", "vertical", ".terminal-pane >> nth=0"],
+    ];
+    for (const [selector, grow, orientation, panel] of dividers) {
+      const divider = page.locator(selector);
+      await expect(divider, selector).toHaveRole("separator");
+      await expect(divider, selector).toHaveAttribute("aria-orientation", orientation);
+      const size = async () => {
+        const rect = await box(page.locator(panel));
+        return Math.round(orientation === "vertical" ? rect.width : rect.height);
+      };
+      const before = await size();
+      await divider.focus();
+      await expect(divider, selector).toHaveAttribute("aria-valuenow", String(before));
+      await page.keyboard.press(grow);
+      await expect.poll(size, { message: selector }).toBe(before + 16);
+      await expect(divider, selector).toHaveAttribute("aria-valuenow", String(before + 16));
+      const [min, max] = await divider.evaluate(el => [Number(el.getAttribute("aria-valuemin")), Number(el.getAttribute("aria-valuemax"))]);
+      expect(min, selector).toBeLessThanOrEqual(before);
+      expect(max, selector).toBeGreaterThanOrEqual(before + 16);
+      await page.keyboard.press("Home");
+      await expect.poll(size, { message: selector }).toBeLessThanOrEqual(min! + 1);
+
+      // The width across the line that a press reaches.
+      const reach = await divider.evaluate((el, vertical) => {
+        const rect = el.getBoundingClientRect();
+        // Off centre, clear of the floating controls near a panel's top.
+        const along = vertical ? rect.top + rect.height * 0.7 : rect.left + rect.width * 0.6;
+        let count = 0;
+        for (let offset = -16; offset <= 16; offset += 1) {
+          const across = (vertical ? rect.left : rect.top) + offset + 0.5;
+          if (document.elementFromPoint(vertical ? across : along, vertical ? along : across) === el) count += 1;
+        }
+        return count;
+      }, orientation === "vertical");
+      expect(reach, selector).toBeGreaterThanOrEqual(12);
+    }
+    const width = await stored(page, "uatu:sidebar-width");
+    await page.reload();
+    await expect.poll(async () => Math.round((await box(sidebar(page))).width)).toBe(Number(width));
+  });
+
+  test("skip links are the first Tab stops, shown on focus, and lead to each surface", async ({ page }) => {
+    const links = page.locator(".skip-links");
+    const focusLink = async (name: string) => {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      const link = page.getByRole("button", { name, exact: true });
+      await link.focus();
+      expect((await box(links)).width).toBeGreaterThan(200);
+      await page.keyboard.press("Enter");
+    };
+    await page.reload();
+    expect((await box(links)).width).toBeLessThanOrEqual(3);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Skip to Files", exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Skip to Preview", exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".preview-shell")).toBeFocused();
+    await page.locator("#sidebar-collapse").click();
+    await focusLink("Skip to Files");
+    await expect(page.locator("#files-query")).toBeFocused();
+    await focusLink("Skip to Chat");
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "open");
+    await expect.poll(() => page.evaluate(() => document.querySelector("#chat-surface")!.contains(document.activeElement))).toBe(true);
+    await focusLink("Skip to Terminal");
+    await waitForTerminalReady(page);
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+  });
+
+  test("keyboard focus has one ring, in documents too, and controls use the interface font", async ({ page }) => {
+    await page.goto("/links-demo.md");
+    await openChatPanel(page);
+    await page.locator("#preview a[href]").first().waitFor();
+    const rings = new Set<string>();
+    for (const selector of ["#sidebar-collapse", "#follow-toggle", "#view-source", "#preview a[href]", "#chat-collapse"]) {
+      await page.locator(selector).first().focus();
+      await page.keyboard.press("Shift");
+      rings.add(await page.locator(selector).first().evaluate(el => {
+        const style = getComputedStyle(el);
+        return [style.outlineStyle, style.outlineWidth, style.outlineColor, style.outlineOffset].join(" ");
+      }));
+    }
+    expect([...rings]).toHaveLength(1);
+    expect([...rings][0]).toMatch(/^solid 2px .* 2px$/);
+    const fonts = await page.evaluate(() => {
+      const face = getComputedStyle(document.body).fontFamily;
+      return [...document.querySelectorAll("button, input, select, textarea")]
+        .filter(el => {
+          const family = getComputedStyle(el).fontFamily;
+          return family !== face && !/mono/i.test(family) && !el.closest(".markdown-body");
+        })
+        .map(el => `${el.tagName}#${el.id}.${el.className}: ${getComputedStyle(el).fontFamily}`);
+    });
+    expect(fonts).toEqual([]);
+  });
+
+  test("Ctrl+` brings a minimized terminal back with the cursor in it; one pane has one close button", async ({ page }) => {
+    await page.keyboard.press("Control+`");
+    await waitForTerminalReady(page);
+    const paneClose = page.locator(".terminal-pane-close");
+    await expect(paneClose).toBeHidden();
+    for (const control of await page.locator(".terminal-panel-controls button").filter({ visible: true }).all()) {
+      const size = await box(control);
+      expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(24);
+    }
+    await page.locator("#terminal-minimize").click();
+    await expect(page.locator("#terminal-panel")).toHaveAttribute("data-display", "minimized");
+    await page.keyboard.press("Control+`");
+    await expect(page.locator("#terminal-panel")).toHaveAttribute("data-display", "normal");
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+    await page.keyboard.press("Control+`");
+    await expect(page.locator("#terminal-panel")).toBeHidden();
+
+    await page.keyboard.press("Control+`");
+    await waitForTerminalReady(page);
+    await page.locator("#terminal-split").click();
+    await waitForTerminalReady(page, 1);
+    await expect(page.locator('.terminal-pane[data-active] .terminal-pane-close')).toBeVisible();
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.beforeEach(async ({ page, request }) => boot(page, request));
+
+  test("the tab bar is back as soon as typing ends, and away while it goes on", async ({ page }) => {
+    const bar = page.locator("#touch-tab-bar");
+    await page.locator("#touch-tab-chat").tap();
+    await page.getByRole("button", { name: "New conversation", exact: true }).tap();
+    const input = page.locator("#chat-input");
+    await expect(input).toBeEnabled();
+    await input.tap();
+    await expect(bar).toBeHidden();
+    await input.fill("Say hello");
+    await page.locator("#chat-send").tap();
+    await expect(bar).toBeVisible();
+    // The composer still has the focus; typing on takes the bar away again.
+    await expect(input).toBeFocused();
+    await page.keyboard.type("more");
+    await expect(bar).toBeHidden();
+    await page.locator("#chat-configuration-trigger").tap();
+    await expect(page.locator("#chat-configuration-dialog")).toBeVisible();
+    await page.locator("#chat-configuration-done").tap();
+    await expect(page.locator("#chat-configuration-dialog")).toBeHidden();
+    await expect(bar).toBeVisible();
+  });
+
+  test("tab labels are at least 11px and fit at 320", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const labels = await page.locator(".touch-tab-label").filter({ visible: true }).evaluateAll(nodes => nodes.map(node => {
+      const label = node.getBoundingClientRect();
+      const tab = node.closest("button")!.getBoundingClientRect();
+      return { size: parseFloat(getComputedStyle(node).fontSize), inside: label.left >= tab.left && label.right <= tab.right };
+    }));
+    expect(labels.length).toBeGreaterThanOrEqual(4);
+    for (const label of labels) {
+      expect(label.size).toBeGreaterThanOrEqual(11);
+      expect(label.inside).toBe(true);
+    }
+  });
+
+  test("a document's address shows Preview; a reload and the workspace's root keep the last tab", async ({ page, context }) => {
+    await page.locator("#touch-tab-chat").tap();
+    await page.reload();
+    await expect(html(page)).toHaveAttribute("data-active-tab", "chat");
+    const linked = await context.newPage();
+    await linked.goto("/guides/setup.md");
+    await expect(html(linked)).toHaveAttribute("data-active-tab", "preview");
+    await expect(linked.locator("#preview-path")).toHaveText("guides/setup.md");
+    await linked.reload();
+    await expect(html(linked)).toHaveAttribute("data-active-tab", "preview");
+    await linked.locator("#touch-tab-files").tap();
+    await linked.reload();
+    await expect(html(linked)).toHaveAttribute("data-active-tab", "files");
+    await linked.goto("/");
+    await expect(html(linked)).toHaveAttribute("data-active-tab", "files");
+  });
+
+  test("the terminal's header has 44px controls and no way out of a fullscreen it cannot leave", async ({ page }) => {
+    await page.locator("#touch-tab-terminal").tap();
+    await waitForTerminalReady(page);
+    await expect(page.locator("#terminal-fullscreen")).toBeHidden();
+    const controls = await page.locator(".terminal-panel-controls button").filter({ visible: true }).all();
+    expect(controls).toHaveLength(3);
+    for (const control of controls) {
+      const size = await box(control);
+      expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+});

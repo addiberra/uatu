@@ -11,7 +11,8 @@ import { initPreviewMediaZoom } from "./preview/media-zoom";
 import { initViewModeControls, scheduleDiffPrewarmWhenIdle } from "./preview/view-mode";
 import { initOutline } from "./preview/outline";
 import { attachAutoStackObserver } from "./preview/layout";
-import { initSidebarCollapse, initSidebarWidth } from "./sidebar/shell";
+import { initSidebarWidth } from "./sidebar/shell";
+import { initSidebarCollapse } from "./shell/sidebar-visibility";
 import { initSidebarPanes } from "./sidebar/panes";
 import { initPreviewTextSize } from "./preview/text-size";
 import { initGitLogClickHandler, initGitLogControls } from "./sidebar/git-log";
@@ -32,6 +33,7 @@ import { initNarrowLayoutOffer } from "./shell/narrow-layout-offer";
 import { initDesktopViewport } from "./shell/desktop-viewport";
 import { keepTextControlsZoomFree } from "./shared/zoom-free-text";
 import { initTabBar } from "./shell/tab-bar";
+import { initSkipLinks } from "./shell/skip-links";
 import { initScreenEdges } from "./shell/screen-edges-stamp";
 import { initSplit } from "./shell/split";
 import { initScrollClamp } from "./shell/scroll-clamp";
@@ -109,6 +111,7 @@ initDesktopViewport();
 keepTextControlsZoomFree(document, window);
 initScreenEdges();
 initTabBar();
+initSkipLinks();
 initSplit();
 initScrollClamp();
 initNarrowLayoutOffer();
@@ -116,6 +119,9 @@ initMediaDock();
 // A cached page can return with its JS heap intact. End the audition before
 // page departure so pageshow/foreground recovery cannot restore playback.
 window.addEventListener("pagehide", () => mediaPlayer.close());
+// The sidebar before Chat, which divides the room the sidebar leaves.
+initSidebarCollapse();
+initSidebarWidth();
 initChatPanel();
 
 initActiveSurfaceTracking();
@@ -123,7 +129,6 @@ initFindBar();
 initSearchPane();
 registerProjectSearch(openSearchPane);
 initFindShortcuts();
-initSidebarCollapse();
 initSidebarPanes();
 initPreviewTextSize();
 // The switcher first: the Hub's part registers with it once the Hub answers.
@@ -132,7 +137,6 @@ initSwitcher();
 // terminal's shortcuts do not act on the surfaces behind it.
 holdShortcutsWhile(switcherOpen);
 initHubNav();
-initSidebarWidth();
 initGitLogControls();
 initGitLogClickHandler();
 startCommitAgeTicker();

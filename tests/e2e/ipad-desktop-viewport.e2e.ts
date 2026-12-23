@@ -125,10 +125,11 @@ for (const engine of ["chromium", "webkit"] as const) {
       await page.locator("#chat-input").blur();
       await page.setViewportSize({ width: 834, height: 1194 });
       await viewport(page, { width: 834, height: 1194 });
-      await expect(page.locator(".app-shell")).toHaveCSS("position", "static");
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeGreaterThan(0);
+      await expect(page.locator(".app-shell")).toHaveCSS("position", "fixed");
+      // The same fixed shell in portrait: Preview scrolls, the page does not.
       await page.locator(".preview").evaluate(element => { element.scrollIntoView({ block: "end" }); });
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await expect.poll(() => page.locator(".preview-shell").evaluate(shell => shell.scrollTop)).toBeGreaterThan(0);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       await page.locator("#rail-ui-mode-toggle").click();
       await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "touch");
       expect(await page.locator("html").evaluate(element => element.style.getPropertyValue("--desktop-visual-height"))).toBe("");

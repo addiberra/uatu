@@ -115,6 +115,15 @@
          wordmark shows the name, but touch mode hides the sidebar outside
          the Files tab, and a heading must not come and go with it. -->
     <h1 class="sr-only">UatuCode</h1>
+    <!-- Keyboard shortcuts past the chrome (shell/skip-links.ts): out of
+         sight until one has focus. Buttons, because each may have to bring its
+         surface on screen first. -->
+    <nav class="skip-links" aria-label="Skip links">
+      <button type="button" data-skip-to="files">Skip to Files</button>
+      <button type="button" data-skip-to="preview">Skip to Preview</button>
+      <button type="button" data-skip-to="chat">Skip to Chat</button>
+      <button type="button" data-skip-to="terminal" hidden>Skip to Terminal</button>
+    </nav>
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-header">

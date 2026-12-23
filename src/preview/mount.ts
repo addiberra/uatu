@@ -549,8 +549,8 @@ async function executeLoadDocument(documentId: string, trigger: DocumentLoadTrig
     // Reset synchronously *before* fetch + innerHTML swap so the new content
     // paints at the top in a single layout pass. Doing it after the swap can
     // briefly flash the new content at the previous doc's scroll offset.
-    // Whichever element scrolls — the shell on desktop, the page in touch mode
-    // and the stacked layout, where scrolling the shell does nothing and the
+    // Whichever element scrolls — the shell on desktop, the page in touch mode,
+    // where scrolling the shell does nothing and the
     // reader lands mid-document.
     previewScrollRoot().scrollTo({ top: 0 });
   }

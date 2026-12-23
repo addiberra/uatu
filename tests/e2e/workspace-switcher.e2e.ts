@@ -830,6 +830,8 @@ test.describe("narrow desktop window", () => {
     const page = await hubContext.newPage();
     await openAtlas(hub, page);
     await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "desktop");
+    // At this width the sidebar, and the chip in it, is a drawer.
+    await page.locator("#sidebar-expand").click();
     await openSwitcher(page);
     await expectInsideViewport(page);
     await captureScreenshot(page, testInfo, "switcher-narrow-desktop-chip");

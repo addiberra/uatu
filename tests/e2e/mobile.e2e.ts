@@ -607,11 +607,12 @@ test.describe("touch terminal tab", () => {
     }, { timeout: 5000 }).toBe(true);
   });
 
-  test("leaving fullscreen routes to the Preview tab, never a minimized strip", async ({ page }) => {
+  test("leaving the terminal with Escape routes to the Preview tab, never a minimized strip", async ({ page }) => {
     await page.locator("#touch-tab-terminal").click();
     await expect(page.locator(".terminal-pane-host .xterm").first()).toBeVisible({ timeout: 5000 });
 
-    await page.locator("#terminal-fullscreen").click();
+    // The tab bar is the way out; a hardware keyboard has Escape too.
+    await page.keyboard.press("Escape");
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
     // No strip: the panel is simply not rendered on the Preview tab.
     await expect(page.locator("#terminal-panel")).not.toBeVisible();

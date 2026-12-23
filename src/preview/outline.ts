@@ -192,8 +192,8 @@ function previewShellEl(): HTMLElement | null {
 //
 // Width comes from the preview shell — the region the panel docks into, which
 // is what shrinks when the terminal docks right or the sidebar widens. Height
-// must come from the SCROLLPORT instead: in touch mode and the ≤900px stacked
-// layout the shell is `height: auto` with the page scrolling, so its rect
+// must come from the SCROLLPORT instead: in touch mode
+// the shell is `height: auto` with the page scrolling, so its rect
 // height is the length of the whole document rather than the room on screen.
 // Asking the shell for both is exactly the mistake that sized the panel at
 // 57,220px.
@@ -278,8 +278,8 @@ function findBarBottomInPane(): number {
 // Position and size the panel against the preview's SCROLLPORT — the box the
 // reader can actually see — in viewport coordinates, for both presentations.
 //
-// Emphatically NOT against the shell's bounding box. In touch mode and the
-// ≤900px stacked layout the shell is `height: auto` with the page scrolling, so
+// Emphatically NOT against the shell's bounding box. In touch mode
+// the shell is `height: auto` with the page scrolling, so
 // its rect describes the entire document: measuring it gave the rail a height
 // of 12,395px on iPad and 57,220px on iPhone, scrolled it out of reach with the
 // page, and let its empty lower reaches cover the very toggle that would close
@@ -413,8 +413,8 @@ function attachResizeHandle(panelEl: HTMLElement, handle: HTMLElement): void {
 // Scroll the outline's OWN list so the active entry is visible.
 //
 // Written against the list's `scrollTop` rather than `scrollIntoView`, which
-// scrolls every scrollable ancestor as well — including the page in touch mode
-// and the stacked layout. That would move the reader away from the position
+// scrolls every scrollable ancestor as well — including the page in touch mode.
+// That would move the reader away from the position
 // they opened the outline to inspect, which is the opposite of the point.
 function revealActiveEntry(): void {
   const list = listElement;
@@ -811,8 +811,8 @@ function flashActionIcon(button: HTMLButtonElement, modifier: string): void {
 export function initOutline(): void {
   // The effective scroll container can change with no document remount and no
   // scroll event on the container we are currently listening to: switching UI
-  // mode swaps it outright, and crossing the ≤900px stacked breakpoint by
-  // resizing or rotating does the same in desktop mode. Left unhandled, the
+  // mode swaps it outright, and a resize
+  // can do the same. Left unhandled, the
   // spy stays bound to an element that will never fire again and the active
   // heading freezes.
   // The same events also change the width the presentation is resolved from —
