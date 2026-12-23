@@ -60,6 +60,8 @@ const SHARED_STYLE = `
     --surface-raised: light-dark(#ffffff, #161b22);
     --surface-subtle: light-dark(#f6f8fa, #161b22);
     --surface-muted: light-dark(#f3f5f7, #161b22);
+    /* A switch that is off, as in src/styles.css. */
+    --control-edge: light-dark(#818b98, #6e7681);
     --success: light-dark(#2da44e, #3fb950);
     /* Matches src/styles.css: the worktree confirmation is rendered by the
        same inlined module on both surfaces, so both define its tint. */
@@ -393,10 +395,10 @@ const SHARED_STYLE = `
   #personal-chat-preferences-form p { margin: 0; }
   #personal-chat-preferences-form .personal-chat-switch { display: flex; gap: 0.65rem; align-items: center; min-height: 44px; color: var(--text-strong); font-size: 0.85rem; cursor: pointer; }
   #personal-chat-preferences-form .personal-chat-switch input { appearance: none; -webkit-appearance: none; flex: 0 0 44px; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; position: relative; cursor: pointer; }
-  .personal-chat-switch input::before { content: ""; position: absolute; inset: 10px 0; border: 1px solid var(--text-subtle); border-radius: 14px; background: var(--surface-muted); }
-  .personal-chat-switch input::after { content: ""; position: absolute; width: 18px; height: 18px; top: 13px; left: 3px; border-radius: 50%; background: var(--text-strong); }
-  .personal-chat-switch input:checked::before { background: var(--accent); border-color: var(--accent); }
-  .personal-chat-switch input:checked::after { left: 23px; background: white; }
+  .personal-chat-switch input::before { content: ""; position: absolute; inset: 10px 0; border-radius: 14px; background: var(--control-edge); }
+  .personal-chat-switch input::after { content: ""; position: absolute; width: 18px; height: 18px; top: 13px; left: 3px; border-radius: 50%; background: #ffffff; }
+  .personal-chat-switch input:checked::before { background: var(--accent); }
+  .personal-chat-switch input:checked::after { left: 23px; }
   .personal-chat-switch input:disabled { opacity: 0.5; cursor: default; }
   /* The confirmation sits beside the switch, so it moves nothing. */
   .personal-chat-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.75rem; }
