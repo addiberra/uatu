@@ -1369,7 +1369,7 @@ test.describe("unfolded iPhone Duo in portrait", () => {
     await expect.poll(async () => (await box(page, ".uatu-outline")).top - (await box(page, ".preview-header")).bottom).toBeCloseTo(8, 0);
 
     // Opened with the document scrolled, the bar hangs from the status
-    // cluster's lower edge, which is above the header's, and the rail is under
+    // cluster's lower edge, however short the header, and the rail is under
     // the bar. Back at the document's top the bar is under the header again,
     // and the rail follows it down.
     const pane = page.locator(".preview-shell");
@@ -1378,7 +1378,7 @@ test.describe("unfolded iPhone Duo in portrait", () => {
     await page.keyboard.press("ControlOrMeta+f");
     await expect(page.locator("#preview-find-slot #find-query")).toBeFocused();
     const cluster = cssInsets(display).top;
-    await expect.poll(async () => (await box(page, ".find-bar-inner")).top).toBeLessThan((await box(page, ".preview-header")).bottom);
+    await expect.poll(async () => (await box(page, ".find-bar-inner")).top).toBeLessThan(cluster + 10);
     expect((await box(page, ".find-bar-inner")).top).toBeGreaterThanOrEqual(cluster - 0.5);
     await expect.poll(async () => (await box(page, ".uatu-outline")).top - (await box(page, ".find-bar-inner")).bottom).toBeGreaterThanOrEqual(-0.5);
     expect(await uncovered()).toEqual([]);

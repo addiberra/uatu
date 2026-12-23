@@ -7,7 +7,8 @@
 // happen lazily inside the sync functions so importing this module doesn't
 // require the full page skeleton.
 
-import { escapeHtml } from "../shared/html";
+import { ageNow, onAgeTick } from "../shared/age-clock";
+import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import { formatAbsoluteDate, formatRelativeTime } from "../shared/relative-time";
 import type { FileFacts } from "../shared/types";
 
@@ -57,6 +58,10 @@ function joinSegments(segments: string[]): string {
   return segments.filter(Boolean).join(`<span class="file-facts-sep">·</span>`);
 }
 
+function modifiedText(mtime: string, nowMs: number): string {
+  return `modified ${formatRelativeTime(mtime, nowMs)}`;
+}
+
 // The freshness segment: last-commit date when clean, "modified <rel> ·
 // uncommitted" when the working tree differs from HEAD (or the file was
 // never committed). Wrapped in a stable class so the update signal can
@@ -66,10 +71,9 @@ function freshnessSegment(facts: FileFacts, nowMs: number): string {
   if (git && !git.dirty && git.authoredAt) {
     return segment(formatAbsoluteDate(git.authoredAt), "file-facts-freshness");
   }
-  const relative = formatRelativeTime(facts.mtime, nowMs);
   const marker = git ? ` <span class="file-facts-uncommitted">uncommitted</span>` : "";
   return segment(
-    `modified ${relative}${marker}`,
+    `<time class="file-facts-age" datetime="${escapeHtmlAttribute(facts.mtime)}">${modifiedText(facts.mtime, nowMs)}</time>${marker}`,
     "file-facts-freshness",
   );
 }
@@ -143,7 +147,7 @@ export function syncFileFactsStrip(state: FactsStripState): void {
   if (!strip) {
     return;
   }
-  const html = renderFileFactsStripHtml(state, Date.now());
+  const html = renderFileFactsStripHtml(state, ageNow());
   if (!html) {
     strip.hidden = true;
     strip.innerHTML = "";
@@ -156,6 +160,15 @@ export function syncFileFactsStrip(state: FactsStripState): void {
   // A view flip can move the signal's home mid-burst (strip pulse ↔ header
   // chip); re-derive the presentation from the new strip visibility.
   refreshSignalPresentation();
+}
+
+// Rewritten in place, not rendered again: a Git status that is waiting to show
+// would start its wait over.
+export function startFileFactsAges(): void {
+  onAgeTick(() => {
+    const age = stripElement()?.querySelector<HTMLTimeElement>(".file-facts-age");
+    if (age) age.textContent = modifiedText(age.dateTime, ageNow());
+  });
 }
 
 export function hideFileFactsStrip(): void {

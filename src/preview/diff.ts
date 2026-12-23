@@ -24,7 +24,7 @@ import { mountLayoutToolbar, sideBySideFits, syncLayoutChooser } from "./layout"
 import { documentDiffCache, documentViewCache, type RenderedDocument } from "./mount";
 import { refreshOutline } from "./outline";
 import { setReloadNotice } from "./presented-render";
-import { extensionToLanguage, showDocumentInsteadOfDiff, syncViewToggle } from "./view-mode";
+import { extensionToLanguage, openInsteadOfEmptyDiff, showDocumentInsteadOfDiff, syncViewToggle } from "./view-mode";
 import { getSelectionGeneration, setPreviewMode } from "../shell/selection";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -149,6 +149,7 @@ export async function applyDiffForActiveDocument(documentId: string): Promise<vo
       }
       payload = fetched;
     }
+    if (isCurrent() && await openInsteadOfEmptyDiff(documentId, payload)) return;
     await renderDiffIntoPreview(documentId, payload, isCurrent);
   } finally {
     // Generation-gated: only the newest invocation may settle, so a

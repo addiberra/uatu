@@ -1,3 +1,4 @@
+import { ageNow } from "../shared/age-clock";
 import type { DocumentMeta, RootGroup } from "../shared/types";
 import type { DocumentPatch } from "../shared/document-updates";
 
@@ -11,7 +12,7 @@ export function compareRecent(a: DocumentMeta, b: DocumentMeta): number {
     || compareText(a.rootId, b.rootId) || compareText(a.id, b.id);
 }
 
-export function relativeWriteAge(mtimeMs: number, now = Date.now()): string {
+export function relativeWriteAge(mtimeMs: number, now = ageNow()): string {
   const seconds = Math.max(0, Math.floor((now - mtimeMs) / 1000));
   if (seconds < 60) return "now";
   if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;

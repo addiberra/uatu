@@ -397,18 +397,18 @@ test("Diff view keeps the view chooser visible when switching documents", async 
   await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("#view-control")).toBeVisible();
 
-  // Switch to a different markdown file. The chooser must stay visible and
-  // continue to highlight Diff.
+  // Switch to a different markdown file. Without Git there is no diff to
+  // carry Diff to, so it opens Rendered, and the chooser stays visible.
   await openTreeFile(page, "diagram.md");
   await expect(page.locator("#preview-path")).toHaveText("diagram.md");
   await expect(page.locator("#view-control")).toBeVisible();
   await expect(page.locator("#view-rendered")).toBeVisible();
   await expect(page.locator("#view-source")).toBeVisible();
   await expect(page.locator("#view-diff")).toBeVisible();
-  await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
 
   // Switch to a source file — chooser stays visible with two segments
-  // (Source + Diff), Diff still active.
+  // (Source + Diff), Source active.
   await fs.writeFile(workspacePath("nav-source.ts"), "export const x = 1;\n", "utf8");
   await expect(treeRow(page, "nav-source.ts")).toBeVisible();
   await openTreeFile(page, "nav-source.ts");
@@ -416,7 +416,7 @@ test("Diff view keeps the view chooser visible when switching documents", async 
   await expect(page.locator("#view-rendered")).toBeHidden();
   await expect(page.locator("#view-source")).toBeVisible();
   await expect(page.locator("#view-diff")).toBeVisible();
-  await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
+  await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
 });
 
 test("Diff segment appears alongside Source / Rendered for Markdown and AsciiDoc", async ({ page }) => {
@@ -582,7 +582,7 @@ test("the header names the file's type and counts once while Diff is open", asyn
   await expect(page.locator("[data-additions-count]")).toHaveCount(0);
 });
 
-test("an unchanged file opens its document in one click and keeps the Diff preference", async ({ page, request }) => {
+test("Diff goes with the reader to changed files only", async ({ page, request }) => {
   await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
   await page.reload();
   await openTreeFile(page, "README.md");
@@ -590,13 +590,16 @@ test("an unchanged file opens its document in one click and keeps the Diff prefe
   await expect(page.locator("[data-line]").first()).toBeVisible();
 
   await openTreeFile(page, "links-demo.md");
-  const show = page.locator(".uatu-diff-show-document");
-  await expect(show).toBeVisible();
-  await show.click();
   await expect(page.locator("#preview h1")).toHaveText("Markdown Cross-Document Links");
   await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
 
-  // The next file, and a reload, are back in Diff.
+  // Asked for on this file, Diff says that there are no changes.
+  await page.locator("#view-diff").click();
+  await page.locator(".uatu-diff-show-document").click();
+  await expect(page.locator("#preview h1")).toHaveText("Markdown Cross-Document Links");
+  await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
+
+  // The next changed file, and a reload of it, are back in Diff.
   await openTreeFile(page, "README.md");
   await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
   await expect(page.locator("[data-line]").first()).toBeVisible();

@@ -74,6 +74,55 @@ If stored layout is **side-by-side** but available preview-body width is below t
 - **WHEN** the layout preference is stacked or single
 - **THEN** the auto-stack fallback has no effect regardless of preview body width
 
+### Requirement: View-mode preference is global and persisted
+
+The view choice SHALL be global, persisted, and apply to the current and every later document. It SHALL hold the documents' view (Rendered by default, or Source) and whether Diff is read. Source chosen on a text/source file SHALL NOT change the documents' view. Diff SHALL carry over to files with changes only: another file SHALL open in its documents' view, or Source for text/source files. Stored values SHALL be `"rendered"`, `"source"` or `"diff"`; others MUST count as missing.
+
+#### Scenario: Stored view mode is outside the supported enum
+- **WHEN** the stored view preference is not `"rendered"`, `"source"`, or `"diff"`
+- **THEN** it MUST be treated as missing and fall back to Rendered
+
+#### Scenario: First visit defaults to Rendered
+- **WHEN** the user opens UatuCode for the first time with no stored preference
+- **AND** opens a Markdown document
+- **THEN** the document is shown in Rendered view
+- **AND** the view chooser indicates Rendered is active
+
+#### Scenario: View-mode persists across reload
+- **WHEN** the user switches a document's view to Source
+- **AND** reloads the page
+- **THEN** the active document is shown in Source view
+- **AND** the chooser indicates Source is active
+
+#### Scenario: Diff preference persists across reload
+- **WHEN** the user switches the view of a changed file to Diff
+- **AND** reloads the page
+- **THEN** the active document is shown in Diff view
+- **AND** the chooser indicates Diff is active
+
+#### Scenario: View-mode applies across documents
+- **WHEN** the user switches the view to Source while document A is open
+- **AND** then opens document B (Markdown or AsciiDoc) via the Files pane
+- **THEN** document B is shown in Source view
+
+#### Scenario: Source on a code file
+- **WHEN** the reader leaves Diff for Source on a `.ts` file and opens a Markdown document
+- **THEN** the document opens in the view last chosen on a document, Rendered by default
+
+#### Scenario: Diff meets a file without changes
+- **WHEN** Diff is chosen and the reader opens a file without changes or without Git history
+- **THEN** a document opens in Rendered or Source as last chosen on a document, and a text/source file in Source
+- **WHEN** the reader then opens a changed file
+- **THEN** it opens in Diff
+
+#### Scenario: A file written a moment ago
+- **WHEN** Diff is chosen and the reader opens a file that the change list does not know about yet
+- **THEN** the file's own diff decides whether it opens in Diff
+
+#### Scenario: A search result shown in Source
+- **WHEN** a project search result opens in Source because Rendered cannot show the match
+- **THEN** the stored choice is unchanged and the next document opens in it
+
 ## ADDED Requirements
 
 ### Requirement: Preview choosers follow the keyboard conventions of radio groups
@@ -110,7 +159,7 @@ The preview header SHALL expose a per-document segmented radio chooser using the
 #### Scenario: A split view keeps every single view reachable
 - **WHEN** side-by-side or stacked layout is active
 - **THEN** the chooser SHALL remain visible so that Diff, Source or Rendered can replace both panes
-- **AND** Source and Rendered SHALL both be marked as shown, neither as the checked choice, and each SHALL explain that choosing it shows that view alone
+- **AND** Source and Rendered SHALL both be marked as shown, in the colours of a selected segment, neither as the checked choice, and each SHALL explain that choosing it shows that view alone
 
 #### Scenario: Chooser appears with three segments for Markdown documents
 - **WHEN** the active preview is a Markdown document

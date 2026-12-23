@@ -373,6 +373,13 @@ describe("renderCodeAsHtml", () => {
     expect(html).toMatch(/&(lt;|#x3[Cc];)/);
   });
 
+  test("highlights AsciiDoc source, and leaves one with a very long line plain", () => {
+    const html = renderCodeAsHtml("= Title\n\nSome *bold* text.\n", "asciidoc");
+    expect(html).toContain('<span class="hljs-section">= Title</span>');
+    expect(html).toContain('<span class="hljs-strong">*bold*</span>');
+    expect(renderCodeAsHtml(`= Title\n\n${"*a ".repeat(1000)}\n`, "asciidoc")).not.toContain("hljs-section");
+  });
+
   test("bypasses syntax highlighting above the size threshold", () => {
     const big = "a".repeat(SYNTAX_HIGHLIGHT_BYTES_LIMIT + 1);
     const html = renderCodeAsHtml(big, "javascript");

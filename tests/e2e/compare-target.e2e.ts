@@ -1,5 +1,7 @@
 import { expect, test } from "./fixtures";
+import { promises as fs } from "node:fs";
 
+import { workspacePath } from "./config";
 import { openTreeFile, revealTreeRow, treeRow } from "./tree-helpers";
 import { standardBeforeEach } from "./fixtures";
 
@@ -85,6 +87,9 @@ test("reloading with last-commit + Diff view persisted shows the last-commit dif
   await request.post("/__e2e/reset", { data: { git: true } });
   await page.goto("/");
 
+  // One committed change against the base and one uncommitted line, so the file
+  // has a diff against either target.
+  await fs.appendFile(workspacePath("feature.md"), "\nUncommitted line.\n", "utf8");
   await revealTreeRow(page, "feature.md");
   await openTreeFile(page, "feature.md");
   await expect(page.locator("#preview-path")).toHaveText("feature.md");
@@ -92,8 +97,10 @@ test("reloading with last-commit + Diff view persisted shows the last-commit dif
   await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
 
   // Persist last-commit (and the Diff view) for the reload.
+  const strip = page.locator("#file-facts-strip");
+  await expect(strip).toContainText("vs main");
   await page.locator('#change-overview button[data-compare-target="last-commit"]').click();
-  await expect(page.locator(".uatu-diff-host")).toContainText("No changes against HEAD");
+  await expect(strip).toContainText("vs HEAD");
 
   // Reload: the server session resets to the default `base`, so boot must flip
   // the target back to last-commit BEFORE fetching the persisted Diff view —
@@ -105,5 +112,6 @@ test("reloading with last-commit + Diff view persisted shows the last-commit dif
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#preview-path")).toHaveText("feature.md");
   await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator(".uatu-diff-host")).toContainText("No changes against HEAD");
+  await expect(strip).toContainText("vs HEAD");
+  await expect(page.locator(".uatu-diff-host [data-line]").filter({ hasText: "Uncommitted line." })).toBeVisible();
 });
