@@ -5,7 +5,6 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect, openEventSources, openWorkspaceSwitcher } from "./hub-fixtures";
 import { captureScreenshot, saveEvidence } from "./evidence";
-import { clickFollowChip } from "./fixtures";
 
 const exec = promisify(execFile);
 test.use({ hubWorktrees: true, hubWorkspaces: ["atlas-desktop", "atlas-touch"] });
@@ -88,7 +87,7 @@ for (const touch of [false, true]) test.describe(touch ? "real worktrees touch" 
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(`${hub.origin}/s/${parentId}/`);
     await surface(page, "Files");
-    await clickFollowChip(page);
+    await page.locator("#follow-toggle").click();
     await page.locator('[data-item-path="NOTES.md"]').click();
     const sourceConversation = await seed(page, parentId, "source conversation only");
     const sourceTerminal = await terminal(page, hub.workspaces[0]!.path, "source-cwd");
@@ -113,7 +112,7 @@ for (const touch of [false, true]) test.describe(touch ? "real worktrees touch" 
     await page.getByRole("button", { name: "Open", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/s/${child.workspaceId}/`));
     await surface(page, "Files");
-    await clickFollowChip(page);
+    await page.locator("#follow-toggle").click();
     await page.locator('[data-item-path="CHILD.md"]').click();
     await surface(page, "Preview");
     await expect(page.locator("#preview")).toContainText("child-checkout-marker");

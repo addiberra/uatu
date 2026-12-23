@@ -232,7 +232,7 @@ test.describe("desktop", () => {
     await expect(checkoutRows(page)).toHaveCount(4);
     // The listbox owns only options and their repository groups; each row's
     // More actions button is a control outside it, still in the dialog.
-    expect(await expectListboxOwnsOnlyOptions(page.getByRole("listbox", { name: "Checkouts" }))).toContain("group");
+    expect(await expectListboxOwnsOnlyOptions(page.getByRole("listbox", { name: "Other workspaces" }))).toContain("group");
     await expect(menu(page).getByRole("button", { name: /^More actions for / })).toHaveCount(3);
     const expected = ["switcher-checkout-beacon", "switcher-checkout-feat-search", "switcher-checkout-feature-alpha", "switcher-checkout-fix-pane-heights"];
     for (const id of expected) {
@@ -974,11 +974,8 @@ test.describe("touch", () => {
     try {
       await page.locator("#touch-tab-files").tap();
       await expect(page.locator('[data-pane-toggle="files"]')).toHaveAttribute("aria-expanded", "true");
-      await page.locator("#sidebar-menu-toggle").tap();
       await expect(page.locator("#follow-toggle")).toBeVisible();
-      await captureScreenshot(page, testInfo, "switcher-touch-files-follow-menu");
-      await page.keyboard.press("Escape");
-      await expect(page.locator("#follow-toggle")).toBeHidden();
+      await captureScreenshot(page, testInfo, "switcher-touch-files-follow");
 
       await openTreeFile(page, "README.md");
       await expect(page.locator("#preview-path")).toHaveText("README.md");

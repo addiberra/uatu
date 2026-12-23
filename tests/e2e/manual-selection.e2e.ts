@@ -278,9 +278,8 @@ for (const touch of [false, true]) {
         const selected = state.roots.flatMap(r => r.docs).find(d => d.relativePath === path)!;
         const missing = structuredClone(state);
         missing.roots.forEach(r => { r.docs = r.docs.filter(d => d.id !== selected.id); });
-        // Keep focus on another control and the Files tab throughout background
-        // work (touch mode: the sidebar menu button; the chip is inside its menu).
-        const other = page.locator(touch ? "#sidebar-menu-toggle" : "#follow-toggle");
+        // Keep focus on another control and the Files tab throughout background work.
+        const other = page.locator("#follow-toggle");
         await files(page, touch);
         await other.focus();
         const unrelated = structuredClone(state);

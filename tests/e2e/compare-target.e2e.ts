@@ -32,7 +32,7 @@ test("compare-target toggle switches the compare lens and persists across reload
   await expect(lastButton).toHaveAttribute("aria-pressed", "false");
 
   const anchor = page.locator("#change-overview .compare-anchor").first();
-  await expect(anchor).toContainText("vs main");
+  await expect(anchor).toHaveText("compared with main");
 
   // Base lens: the committed branch file carries a change annotation.
   await revealTreeRow(page, "feature.md");
@@ -43,7 +43,7 @@ test("compare-target toggle switches the compare lens and persists across reload
   await expect(lastButton).toHaveAttribute("aria-pressed", "true");
   await expect(baseButton).toHaveAttribute("aria-pressed", "false");
   // Anchor follows the resolved ref precisely.
-  await expect(anchor).toContainText("vs HEAD");
+  await expect(anchor).toHaveText("compared with HEAD");
   // Change data recomputes: only the README worktree edit remains vs HEAD, so
   // the committed branch file loses its annotation.
   await expect(treeRow(page, "feature.md")).not.toHaveAttribute("data-item-git-status", "added");
@@ -53,7 +53,7 @@ test("compare-target toggle switches the compare lens and persists across reload
   await expect(
     page.locator('#change-overview button[data-compare-target="last-commit"]'),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("#change-overview .compare-anchor").first()).toContainText("vs HEAD");
+  await expect(page.locator("#change-overview .compare-anchor").first()).toHaveText("compared with HEAD");
 });
 
 test("Diff view follows the compare target coherently with the overview", async ({ page, request }) => {

@@ -191,17 +191,15 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
 
     // Back through the switcher, then through browser history. The face
     // names this checkout's branch, the status card its repository and
-    // branch. Both repositories have one row left, named as they are, so the
-    // list needs no headings.
+    // branch. Whether the list has headings depends on the checkouts
+    // the Hub's other tests left; workspace-switcher-groups covers it.
     await openSwitcherFromFiles(page);
     const touchMode = (await page.locator("html").getAttribute("data-ui-mode")) === "touch";
     if (touchMode) await expect(page.locator("#switcher-button .touch-switcher-branch")).toHaveText("feature/dialog");
     else await expect(page.locator("#hub-current .hub-toggle-branch")).toHaveText("feature/dialog");
     await expect(page.locator("#switcher-status")).toContainText(parentId);
     await expect(page.locator("#switcher-status")).toContainText("feature/dialog");
-    await expect(page.locator("#switcher-checkouts")).not.toHaveClass(/\bis-grouped\b/);
-    await expect(page.locator("#switcher-checkouts .switcher-repo-heading")).toHaveCount(0);
-    // + New in the Checkouts heading is this repository's.
+    // + New worktree in the list's heading is this repository's.
     const forkControl = page.locator("#switcher-new-slot").getByRole("button", { name: `New worktree in ${parentId}`, exact: true });
     await expect(forkControl).toBeVisible();
     await expect(forkControl).toHaveText(/New/);
@@ -1549,7 +1547,7 @@ test.describe("the switcher's row actions", () => {
       await expect(button).toBeVisible();
       // The button is no part of the listbox, which owns only its options,
       // yet it sits over its own row's right end.
-      await expectListboxOwnsOnlyOptions(switcher(page).getByRole("listbox", { name: "Checkouts" }));
+      await expectListboxOwnsOnlyOptions(switcher(page).getByRole("listbox", { name: "Other workspaces" }));
       const rowBox = (await page.locator(`#switcher-checkouts .switcher-row-item:has(> a[data-workspace-id="${worktreeId}"])`).boundingBox())!;
       const buttonBox = (await button.boundingBox())!;
       expect(buttonBox.y).toBeGreaterThanOrEqual(rowBox.y);

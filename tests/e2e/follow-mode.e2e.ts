@@ -36,10 +36,8 @@ test("follow mode switches to the latest changed markdown file", async ({ page }
   const marker = `Changed by Playwright ${Date.now()}`;
   const relativePath = "guides/setup.md";
 
-  // Desktop keeps Follow in its own row under the header; the touch-only
-  // sidebar menu button is not shown.
+  // Desktop keeps Follow in its own row under the header.
   await expect(page.locator("#sidebar-mode-row #follow-toggle")).toBeVisible();
-  await expect(page.locator("#sidebar-menu-toggle")).toBeHidden();
 
   await page.locator("#follow-toggle").click();
   await expect(page.locator("#follow-toggle")).toHaveAttribute("aria-pressed", "true");

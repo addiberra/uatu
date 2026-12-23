@@ -3,6 +3,8 @@
 // Changed filter's empty state, Change Overview's height and target sizes.
 
 import { expect, test, type APIRequestContext, type Locator, type Page } from "./fixtures";
+import { promises as fs } from "node:fs";
+import { workspacePath } from "./config";
 import { revealTreeRow, treeRow } from "./tree-helpers";
 
 test.afterEach(async ({ request }) => { await request.post("/__e2e/reset"); });
@@ -116,6 +118,93 @@ test("Change Overview shows all of its content at its own height", async ({ page
   await boot(page, request, { git: true });
   await expect(page.locator("#change-overview .compare-anchor")).toBeVisible();
   await expect.poll(() => page.locator("#change-overview").evaluate(body => body.scrollHeight - body.clientHeight)).toBeLessThanOrEqual(0);
+});
+
+test("no line of Change Overview is cut with Search results and Git Log open beside it", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, request, { git: true });
+  const overview = page.locator("#change-overview");
+  const cut = () => overview.evaluate(body => body.scrollHeight - body.clientHeight);
+  await page.locator("#panels-toggle").click();
+  await page.locator('#panels-menu label:has-text("Git Log") input').check();
+  await page.keyboard.press("Escape");
+  await expect.poll(cut).toBeLessThanOrEqual(1);
+  await page.locator("#sidebar-search").click();
+  await page.locator("#search-query").fill("setup");
+  await expect(page.locator(".search-hit").first()).toBeVisible();
+  await expect.poll(cut).toBeLessThanOrEqual(1);
+});
+
+test("a hidden pane can be brought back at once, and the Panes button says what it is", async ({ page, request }) => {
+  await boot(page, request);
+  await expect(page.locator("#panels-toggle")).toHaveText("Panes");
+  const files = page.locator('[data-pane-id="files"]');
+  const hide = page.locator('[data-pane-hide="files"]');
+  await hide.focus();
+  await page.keyboard.press("Enter");
+  await expect(files).toBeHidden();
+  const undo = page.locator("#pane-undo").getByRole("button", { name: /^Undo/ });
+  await expect(undo).toBeFocused();
+  await expect(page.locator("#pane-undo")).toContainText("Files");
+  await page.keyboard.press("Enter");
+  await expect(files).toBeVisible();
+  await expect(hide).toBeFocused();
+  await expect(page.locator("#pane-undo")).toBeHidden();
+});
+
+for (const from of ["tree", "field", "recent"] as const) {
+  test(`Escape in the ${from} clears the query, the count and the list together`, async ({ page, request }) => {
+    await boot(page, request);
+    const count = page.locator("#document-count");
+    const all = (await count.textContent())!;
+    if (from === "recent") await page.locator("#files-pane-filter-recent").click();
+    const query = page.locator("#files-query");
+    await query.fill("setup");
+    await expect(count).toHaveText("1");
+    if (from !== "field") {
+      await query.press("ArrowDown");
+      await expect(query).not.toBeFocused();
+    }
+    await page.keyboard.press("Escape");
+    await expect(query).toHaveValue("");
+    await expect(count).toHaveText(all);
+    if (from === "recent") await expect.poll(() => page.locator("#recent-files button").count()).toBeGreaterThan(1);
+    else await expect(treeRow(page, "README.md")).toBeVisible();
+  });
+}
+
+test("the latest-write mark belongs to the newest of all files, never to the newest one a filter lists", async ({ page, request }) => {
+  await boot(page, request);
+  // The harness dates README a few seconds ahead; this is newer still.
+  const newest = new Date(Date.now() + 60_000);
+  await fs.writeFile(workspacePath("guides", "setup.md"), "# Setup\n\nNewest.\n");
+  await fs.utimes(workspacePath("guides", "setup.md"), newest, newest);
+  const mark = page.locator('#tree [title^="Latest write."]');
+  await page.locator("#files-query").fill("setup");
+  await expect(mark).toHaveCount(1);
+  await expect(mark).toHaveAttribute("title", "Latest write. Written less than a minute ago");
+  await page.locator("#files-query").fill("README");
+  await expect(treeRow(page, "README.md")).toBeVisible();
+  await expect(mark).toHaveCount(0);
+});
+
+test("opening a result keeps the results' scroll position and marks the opened one", async ({ page, request }) => {
+  const extras = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`probe-${index}.md`, `# Probe ${index}\n\nneedle here\n\nneedle there\n`]));
+  await boot(page, request, { extras });
+  await page.locator("#sidebar-search").click();
+  await page.locator("#search-query").fill("needle");
+  await expect(page.locator(".search-hit")).toHaveCount(24);
+  const hit = page.locator(".search-hit").nth(20);
+  await hit.scrollIntoViewIfNeeded();
+  const top = () => page.locator("#search-results").evaluate(list => list.scrollTop);
+  const before = await top();
+  expect(before).toBeGreaterThan(0);
+  await hit.click();
+  await expect(page.locator("#preview-path")).toHaveText(/^probe-/);
+  await expect(hit).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('.search-hit[aria-selected="true"]')).toHaveCount(1);
+  await page.waitForTimeout(300);
+  expect(await top()).toBe(before);
 });
 
 test("sidebar controls have at least 24px hit areas and no text under 11px", async ({ page, request }) => {

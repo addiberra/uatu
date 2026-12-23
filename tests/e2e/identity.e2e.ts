@@ -28,8 +28,11 @@ test("dynamic favicon exists exactly once with the project initial and hue", asy
   expect(svg).toContain("hsl(");
 });
 
-test("change overview names the repository with a hue badge and root-path tooltip", async ({ page }) => {
+test("change overview names the repository with a hue badge and root-path tooltip", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { git: true } });
+  await page.goto("/");
   const marker = page.locator("#change-overview .project-marker").first();
+  await page.locator("#change-overview summary").first().click();
   await expect(marker).toBeVisible();
 
   // The badge text is the repository label (the enclosing git repo's name,

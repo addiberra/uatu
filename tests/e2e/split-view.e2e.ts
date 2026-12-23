@@ -214,6 +214,23 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect.poll(() => reading(page)).toBe(section);
   });
 
+  test("with no other tab used yet, Split on the Preview tab opens Chat beside it, and off again leaves Chat", async ({ page, request }) => {
+    await boot(page, request, DUO.unfoldedPortrait);
+    await page.locator("#touch-tab-preview").click();
+    const control = page.locator("#split-toggle");
+    await expect(control).toHaveAccessibleName("Split: Preview beside Chat");
+    await expect(control).toHaveAttribute("aria-pressed", "false");
+    await control.click();
+    await expect(page.locator("html")).toHaveAttribute("data-active-tab", "chat");
+    await expect(page.locator("#chat-surface")).toBeVisible();
+    await expect(page.locator(".preview-shell")).toBeVisible();
+    await expect(control).toHaveAttribute("aria-pressed", "true");
+    await expect(control).toHaveText("Split");
+    await control.click();
+    await expect(control).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator(".preview-shell")).toBeHidden();
+  });
+
   test("the split control gives the terminal the whole width and back, on the same session, and the choice survives a reload", async ({ page, request }) => {
     await boot(page, request, display);
     await page.locator("#touch-tab-terminal").click();
@@ -222,13 +239,18 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect(page.locator(".terminal-pane-host").first()).toContainText("split-42");
     const control = page.locator("#split-toggle");
     await expect(control).toHaveAttribute("aria-pressed", "true");
-    // Beside a tab the split shows itself; on the Preview tab only the label can.
+    // Pressed means two panes are on screen; the Preview tab stands alone.
     await expect(control).toHaveText("Split");
+    await expect(control).toHaveAccessibleName("Split: Preview beside Terminal");
     await page.locator("#touch-tab-preview").click();
-    await expect(control).toHaveText("Split on");
-    await expect(control).toHaveAccessibleName("Hide Preview beside the other tabs");
-    await page.locator("#touch-tab-terminal").click();
     await expect(control).toHaveText("Split");
+    await expect(control).toHaveAttribute("aria-pressed", "false");
+    await expect(control).toHaveAccessibleName("Split: Preview beside Terminal");
+    // A tap there shows the last other tab beside Preview at once.
+    await control.click();
+    await expect(page.locator("html")).toHaveAttribute("data-active-tab", "terminal");
+    await expect(page.locator(".preview-shell")).toBeVisible();
+    await expect(control).toHaveAttribute("aria-pressed", "true");
     const half = (await box(page, ".terminal-panel .xterm-screen")).width;
 
     await control.click();

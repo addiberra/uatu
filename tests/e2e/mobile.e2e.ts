@@ -66,7 +66,7 @@ async function touchBeforeEach(
   // sidebar surface); see standardBeforeEach for why this is conditional.
   await page.locator("#touch-tab-files").click();
   await expect(treeRow(page, "README.md")).toBeVisible();
-  // The chip is in the sidebar menu in touch mode (clickFollowChip opens it).
+
   await normalizeFollowOff(page);
   await page.locator("#touch-tab-preview").click();
   await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
@@ -370,79 +370,31 @@ test.describe("touch tab navigation", () => {
     expect(fits).toBe(true);
   });
 
-  test("Follow lives in the sidebar menu, with a dot while it is on", async ({ page }) => {
+  test("Follow is one tap away beside Search in files", async ({ page }) => {
     await page.locator("#touch-tab-files").click();
-    const menu = page.locator("#sidebar-menu-toggle");
     const chip = page.locator("#follow-toggle");
-    await expect(menu).toBeVisible();
-    await expect(chip).toBeHidden();
-    await expect(page.locator(".sidebar-mode-row")).toBeHidden();
-    await expect(menu).toHaveAttribute("aria-label", "Sidebar menu, Follow off");
-    await expect(menu.locator(".sidebar-menu-indicator")).toBeHidden();
-
-    await menu.tap();
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
     await expect(chip).toBeVisible();
+    await expect(chip).toHaveAccessibleName("Follow latest change");
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    const [follow, search] = await Promise.all([chip.boundingBox(), page.locator("#sidebar-search").boundingBox()]);
+    expect(follow!.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(follow!.y + follow!.height / 2 - search!.y - search!.height / 2)).toBeLessThanOrEqual(2);
     await chip.tap();
     await expect(chip).toHaveAttribute("aria-pressed", "true");
-    // The menu stays open so the switch is seen; the button carries the state.
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
-    await expect(menu).toHaveAttribute("aria-label", "Sidebar menu, Follow on");
-    await expect(menu.locator(".sidebar-menu-indicator")).toBeVisible();
-
-    // A tap elsewhere closes it; Escape closes it and returns focus.
-    await page.locator(".brand-logo").tap();
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
-    await expect(chip).toBeHidden();
-    await menu.focus();
-    await page.keyboard.press("Enter");
-    await expect(chip).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
-    await expect(menu).toBeFocused();
-
-    // Tab leaves the open menu without closing it; Escape still closes it
-    // and returns focus to its button.
-    await page.keyboard.press("Enter");
-    await expect(chip).toBeFocused();
-    const focusOutsideMenu = () => page.evaluate(() => {
-      const active = document.activeElement;
-      return active !== null && active !== document.body
-        && !active.closest(".sidebar-mode-row") && active.id !== "sidebar-menu-toggle";
-    });
-    for (let presses = 0; presses < 8 && !(await focusOutsideMenu()); presses += 1) await page.keyboard.press("Tab");
-    expect(await focusOutsideMenu()).toBe(true);
-    await expect(menu).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("Escape");
-    await expect(menu).toHaveAttribute("aria-expanded", "false");
-    await expect(menu).toBeFocused();
   });
 
-  // The menu is placed from its button's measured bottom edge, so a notched
-  // phone's top safe-area inset, which pushes the button down, never leaves
-  // the menu over the button.
-  test("the sidebar menu opens below its button under a top safe-area inset", async ({ page }) => {
-    await page.route("**/*", async route => {
-      if (!["stylesheet", "script", "document"].includes(route.request().resourceType())) return route.fallback();
-      const response = await route.fetch();
-      if (!/css|javascript|html/.test(response.headers()["content-type"] ?? "")) return route.fulfill({ response });
-      const body = (await response.text()).replace(/env\(\s*safe-area-inset-(top|right|bottom|left)\s*(,[^()]*(\([^()]*\))?[^()]*)?\)/g, (_match, edge: string) => edge === "top" ? "47px" : edge === "bottom" ? "34px" : "0px");
-      await route.fulfill({ response, body });
-    });
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "touch");
+  test("a long file name gives way to its age on a 320px phone, and the app's name is whole", async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await request.post("/__e2e/reset", { data: { extras: { "a-very-long-name-for-an-asciidoc-cheatsheet.adoc": "= Long\n" } } });
+    await page.goto("/");
     await page.locator("#touch-tab-files").click();
-    const menu = page.locator("#sidebar-menu-toggle");
-    await expect(menu).toBeVisible();
-    const button = (await menu.boundingBox())!;
-    // The inset reached the page: the header sits below it.
-    expect(button.y).toBeGreaterThanOrEqual(47);
-
-    await menu.tap();
-    const row = page.locator("#sidebar-mode-row");
-    await expect(row).toBeVisible();
-    const open = (await row.boundingBox())!;
-    expect(open.y).toBeGreaterThanOrEqual(button.y + button.height);
+    const row = treeRow(page, "a-very-long-name-for-an-asciidoc-cheatsheet.adoc");
+    const age = row.locator('[title*="ritten"]').first();
+    await expect(age).toBeVisible();
+    expect(await age.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
+    const [ageBox, rowBox] = await Promise.all([age.boundingBox(), row.boundingBox()]);
+    expect(ageBox!.x + ageBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width);
+    expect(await page.locator(".brand-wordmark").first().evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
   });
 
   // A coarse-pointer device in desktop mode (an iPad) keeps the header

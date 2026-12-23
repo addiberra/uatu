@@ -23,13 +23,22 @@ test("Change Overview and Git Log render git-backed change context", async ({ pa
   await page.goto("/");
 
   const overview = page.locator("#change-overview");
-  await expect(overview).toContainText("feature/review-load");
-  await expect(overview).toContainText("dirty");
-  // The resolved base evidence line and the precise compare anchor.
-  await expect(overview).toContainText("fallback base");
-  await expect(overview.locator(".compare-anchor").first()).toHaveText("vs main");
+  // One line says how much changed and against what (the precise anchor);
+  // the rest is behind it.
+  await expect(overview.locator("summary")).toContainText(/^\s*\d+ changed files\s+compared with main\s*$/);
+  const facts = overview.locator(".repo-facts");
+  await expect(facts).toBeHidden();
+  const folded = (await page.locator('[data-pane-id="change-overview"]').boundingBox())!.height;
+  await overview.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(facts).toBeVisible();
+  await expect(facts).toContainText("feature/review-load");
+  await expect(facts).toContainText(/Uncommitted changes\s*yes/);
+  await expect(facts).toContainText("main (no remote default found)");
+  // The pane takes the height of what it shows, so nothing is cut.
+  await expect.poll(async () => (await page.locator('[data-pane-id="change-overview"]').boundingBox())!.height).toBeGreaterThan(folded + 40);
+  await expect.poll(() => overview.evaluate(box => box.scrollHeight - box.clientHeight)).toBeLessThanOrEqual(1);
   // No raw mechanical statistics in the sidebar.
-  await expect(overview).not.toContainText("Changed files");
   await expect(overview).not.toContainText("Touched lines");
   await expect(overview).not.toContainText("Diff hunks");
   await expect(overview).not.toContainText("Directory spread");
@@ -92,6 +101,7 @@ test("Change Overview renders an untracked categorical indicator when untracked 
   });
   await page.goto("/");
 
+  await page.locator("#change-overview summary").click();
   const indicator = page.locator("#change-overview [data-untracked-indicator]");
   await expect(indicator).toBeVisible();
   await expect(indicator).toContainText("untracked");
@@ -110,6 +120,7 @@ test("Change Overview omits the untracked indicator when no untracked files are 
 
   // The pane has rendered before we can assert absence: wait for the repo
   // facts to mount so we know `renderChangeOverview` has fired.
+  await page.locator("#change-overview summary").click();
   await expect(page.locator("#change-overview .repo-facts")).toBeVisible();
   await expect(page.locator("#change-overview [data-untracked-indicator]")).toHaveCount(0);
 });

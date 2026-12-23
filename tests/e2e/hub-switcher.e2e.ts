@@ -106,7 +106,7 @@ async function expectStaged(page: Page): Promise<void> {
   await expect(chip.badge).toBeVisible();
   await expect(chip.badge).toHaveClass(/is-awaiting/);
   await expect(chip.badge).toHaveText("1");
-  await expect(chip.toggle).toHaveAttribute(chip.words, /1 workspace awaiting your reply/);
+  await expect(chip.toggle).toHaveAttribute(chip.words, /1 other workspace awaiting your reply/);
 }
 
 // The badge must not resize the chip: a pill taller than the label's line
@@ -125,7 +125,7 @@ async function closeMenu(page: Page): Promise<void> {
 // A menu row's state word and its tone class — the two are asserted
 // together so a state can never be named in one and coloured as another.
 function menuState(page: Page, id: string) {
-  return page.locator(`#hub-menu .hub-menu-item[href="/s/${id}/"] .hub-menu-state`);
+  return page.locator(`#hub-menu .hub-menu-item[href^="/s/${id}/"] .hub-menu-state`);
 }
 
 async function expectMenuState(page: Page, id: string, text: string, tone: string): Promise<void> {
@@ -147,7 +147,7 @@ async function openSwitcherAndExpectStates(page: Page): Promise<void> {
   await expect(menu.locator("#switcher-status")).toContainText("alpha");
   // The current workspace is the status card, not a row; the rest are
   // ordered by who needs you: awaiting, working, then stopped.
-  const item = (id: string) => menu.locator(`.hub-menu-item[href="/s/${id}/"]`);
+  const item = (id: string) => menu.locator(`.hub-menu-item[href^="/s/${id}/"]`);
   await expect(item("alpha")).toHaveCount(0);
   await expect(menu.locator(".hub-menu-item[data-workspace-id]")).toHaveCount(3);
   expect(await menu.locator(".hub-menu-item[data-workspace-id]").evaluateAll(rows => rows.map(row => row.getAttribute("data-workspace-id")))).toEqual(["beta", "gamma", "delta"]);
@@ -168,7 +168,7 @@ async function expectAnswered(page: Page, staged: Staged): Promise<void> {
   // Awaiting cleared; gamma still works, so the badge is the working dot.
   await expect(chip.badge).toHaveClass(/is-working/);
   await expect(chip.badge).toHaveText("");
-  await expect(chip.toggle).toHaveAttribute(chip.words, /Agents working in 1 workspace/);
+  await expect(chip.toggle).toHaveAttribute(chip.words, /Agents working in 1 other workspace/);
 }
 
 // gamma's turn ends while the user is looking at alpha. The work is done
@@ -187,8 +187,8 @@ async function expectFinishedBadge(page: Page): Promise<void> {
   await expect(chip.badge).toHaveClass(/is-finished/);
   await expect(chip.badge).toHaveText("1");
   // Never colour alone: the face's own name (and the chip's tooltip) say it too.
-  await expect(chip.toggle).toHaveAttribute(chip.words, /Work finished in 1 workspace/);
-  await expect(chip.toggle).toHaveAttribute("aria-label", /Work finished in 1 workspace/);
+  await expect(chip.toggle).toHaveAttribute(chip.words, /Work finished in 1 other workspace/);
+  await expect(chip.toggle).toHaveAttribute("aria-label", /Work finished in 1 other workspace/);
 }
 
 test.describe("desktop", () => {
@@ -224,6 +224,21 @@ test.describe("desktop", () => {
     expect(Math.abs((await chipHeight(page)) - badgedHeight)).toBeLessThan(0.5);
   });
 
+  test("the count says it is about other workspaces, and a row that awaits you opens its waiting chat", async ({ hub, hubContext }) => {
+    await stageActivity(hub, hubContext);
+    const page = await openSessionTab(hubContext, hub.workspaces[0]!);
+    await expectStaged(page);
+    const scope = await page.locator("#hub-activity-badge").evaluate(badge => getComputedStyle(badge, "::after").content);
+    expect(scope).toContain("other");
+    await page.locator("#hub-toggle").click();
+    const menu = page.locator("#hub-menu");
+    await expect(menu.getByRole("heading", { name: "Other workspaces" })).toBeVisible();
+    await menu.locator('.hub-menu-item[data-workspace-id="beta"]').click();
+    await expect(page).toHaveURL(/\/s\/beta\//);
+    await expect(page.locator("#chat-surface").getByRole("button", { name: "Allow once" })).toBeVisible();
+    await expect(page).not.toHaveURL(/awaiting=1/);
+  });
+
   test("with the sidebar collapsed, the rail's glyph carries the same badge and says it in words", async ({ hub, hubContext }) => {
     const staged = await stageActivity(hub, hubContext);
     const page = await openSessionTab(hubContext, hub.workspaces[0]!);
@@ -235,17 +250,20 @@ test.describe("desktop", () => {
     await expect(badge).toBeVisible();
     await expect(badge).toHaveClass(/is-awaiting/);
     await expect(badge).toHaveText("1");
-    await expect(rail).toHaveAccessibleName(/1 workspace awaiting your reply/);
-    // On the glyph's corner, inside the rail button.
+    await expect(rail).toHaveAccessibleName(/1 other workspace awaiting your reply/);
+    // Inside the rail button, below the glyph and clear of it.
     const railBox = (await rail.boundingBox())!;
     const badgeBox = (await badge.boundingBox())!;
-    expect(badgeBox.x + badgeBox.width / 2).toBeGreaterThan(railBox.x);
-    expect(badgeBox.x + badgeBox.width / 2).toBeLessThan(railBox.x + railBox.width);
+    const glyphBox = (await rail.locator(".switcher-glyph").boundingBox())!;
+    expect(badgeBox.x).toBeGreaterThanOrEqual(railBox.x);
+    expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(railBox.x + railBox.width);
+    expect(badgeBox.y).toBeGreaterThanOrEqual(glyphBox.y + glyphBox.height);
+    expect(badgeBox.y + badgeBox.height).toBeLessThanOrEqual(railBox.y + railBox.height);
     // It follows the facts: answered, the count gives way to the working dot.
     await answerQuestion(staged);
     await expect(badge).toHaveClass(/is-working/);
     await expect(badge).toHaveText("");
-    await expect(rail).toHaveAccessibleName(/Agents working in 1 workspace/);
+    await expect(rail).toHaveAccessibleName(/Agents working in 1 other workspace/);
   });
 
   test("the chip's dot does not claim a running session while the page is disconnected", async ({ hub, hubContext }) => {
@@ -279,7 +297,7 @@ test.describe("desktop", () => {
     const badge = page.locator("#hub-activity-badge");
     await expect(badge).toHaveClass(/is-working/);
     await expect(badge).toHaveText("");
-    await expect(page.locator("#hub-toggle")).toHaveAttribute("title", /Agents working in 1 workspace/);
+    await expect(page.locator("#hub-toggle")).toHaveAttribute("title", /Agents working in 1 other workspace/);
     await openWorkspaceSwitcher(page);
     await expectMenuState(page, "gamma", "Working", "working");
     await shot(page, testInfo, "after-switcher-desktop-menu-background-closeup", await switcherClip(page));
@@ -303,7 +321,7 @@ test.describe("desktop", () => {
     const badge = page.locator("#hub-activity-badge");
     await expect(badge).toHaveClass(/is-awaiting/);
     await expect(badge).toHaveText("1");
-    await expect(page.locator("#hub-toggle")).toHaveAttribute("title", /1 workspace awaiting your reply/);
+    await expect(page.locator("#hub-toggle")).toHaveAttribute("title", /1 other workspace awaiting your reply/);
     await openWorkspaceSwitcher(page);
     await expectMenuState(page, "beta", "Awaiting you", "awaiting");
     await expectMenuState(page, "gamma", "Finished", "finished");

@@ -50,11 +50,12 @@ test("writing files never moves the header, the document or the sidebar's panes"
   });
   await page.goto("/README.md");
   await expect(page.locator("#file-facts-strip")).toContainText("Uatu Test");
-  await expect(page.locator("#change-overview")).toContainText("Branch");
-  // One edit first: an uncommitted file adds its own row to the overview.
+  await expect(page.locator("#change-overview")).toContainText("changed file");
+  await page.locator("#change-overview summary").click();
+  // One edit first: an uncommitted file changes the overview.
   await fs.writeFile(workspacePath("README.md"), "# Edit 0\n\nText.\n");
   await expect(page.locator("#preview h1")).toHaveText("Edit 0");
-  await expect(page.locator("#change-overview")).toContainText("dirty");
+  await expect(page.locator("#change-overview")).toContainText(/Uncommitted changes\s*yes/);
   await expect(page.locator(".file-facts-git-status")).toHaveCount(0);
 
   await page.evaluate(() => {
