@@ -126,6 +126,12 @@ export class ChatApiClient {
     return value.conversationId;
   }
 
+  /** Every conversation in which a request waits on the user. */
+  async awaitingConversations(signal?: AbortSignal): Promise<string[]> {
+    const value = await this.get(appUrl("/api/chat/awaiting"), value => value as { conversationIds?: unknown }, signal);
+    return Array.isArray(value.conversationIds) ? value.conversationIds.filter((id): id is string => typeof id === "string") : [];
+  }
+
   async conversations(signal?: AbortSignal): Promise<ConversationSummary[]> {
     const value = await this.get(appUrl("/api/chat/conversations"), value => value as { conversations?: unknown }, signal);
     if (!Array.isArray(value.conversations)) throw new ChatTransportError("Chat returned an invalid conversation list");

@@ -730,12 +730,13 @@ function buildChatRoutes(deps: BuildRoutesDeps, p: (path: string) => string) {
     // shortest time: what a page opened from an in-app "needs your answer"
     // notice selects (`?awaiting=1`). Workspace-local on purpose — the hub's
     // activity summary says only that something awaits, never which
-    // conversation — and bounded to the id: no question, title, or count.
+    // conversation — and bounded to ids: no question or title. The full list
+    // is what the conversation chooser marks.
     [p("/api/chat/awaiting")]: {
       GET: (request: Request) => authenticated(request) ?? run(async () => {
         const pending = deps.chatService.notificationFeed?.snapshot() ?? [];
         const newest = pending.reduce<(typeof pending)[number] | null>((best, item) => !best || item.createdAt >= best.createdAt ? item : best, null);
-        return { conversationId: newest?.conversationId ?? null };
+        return { conversationId: newest?.conversationId ?? null, conversationIds: [...new Set(pending.map(item => item.conversationId))] };
       }),
     },
     [p("/api/chat/status")]: {
