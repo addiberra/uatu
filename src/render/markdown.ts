@@ -281,6 +281,13 @@ function applyAlerts(root: { children: HtmlNode[] }): void {
   }
 }
 
+// A list item's text without the lists nested in it.
+function itemText(node: HtmlNode): string {
+  if (node.type === "text") return node.value;
+  if (node.type !== "element") return "";
+  return node.children.map(child => child.type === "element" && (child.tagName === "ul" || child.tagName === "ol") ? "" : itemText(child)).join("");
+}
+
 // GitHub's task-list classes, which the vendored stylesheet uses to draw the
 // checkbox in place of the list marker. Also after sanitizing, as above.
 function applyTaskLists(parent: { children: HtmlNode[]; properties?: { className?: unknown } }): void {
@@ -295,6 +302,8 @@ function applyTaskLists(parent: { children: HtmlNode[]; properties?: { className
         hasTask = true;
         node.properties.className = ["task-list-item"];
         box.properties.className = ["task-list-item-checkbox"];
+        // The box has no label element: it is named by the item's own text.
+        box.properties.ariaLabel = itemText(node).replace(/\s+/g, " ").trim() || "Task";
       }
     }
     applyTaskLists(node);
