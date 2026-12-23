@@ -296,9 +296,14 @@ function holds(ancestor: Element, node: Node): boolean {
   return false;
 }
 
-/** Note the first block of the document below the reading line, and how far below. */
+/**
+ * Note the first block of the document below the reading line, and how far
+ * below. Not while the window has a size the layout has not been written for,
+ * as between a fold and its resize event: the pane's box is not the document's
+ * then, and the last note stands.
+ */
 function captureReading(): void {
-  if (uiMode() !== "touch") return;
+  if (uiMode() !== "touch" || !viewportAsWritten()) return;
   const preview = previewElement();
   if (!preview) return;
   const root = previewScrollRoot();
@@ -394,10 +399,9 @@ function onPreviewScroll(event: Event): void {
   if (target !== root && !(target === document && root === (document.scrollingElement ?? document.documentElement))) return;
   // A scroll with momentum reports for a second or more and never rests in
   // that time. Noted only at rest, a fold in the middle of one put the
-  // reader back where the scroll began. Not while the window has a size the
-  // layout has not been written for: the pane's box is not the document's then.
+  // reader back where the scroll began.
   const now = performance.now();
-  if (now - readingNotedAt >= READING_NOTE_INTERVAL_MS && viewportAsWritten()) {
+  if (now - readingNotedAt >= READING_NOTE_INTERVAL_MS) {
     readingNotedAt = now;
     captureReading();
   }
@@ -529,7 +533,7 @@ export function updateSplit(): void {
   if (moves && readingTimer !== null) {
     clearTimeout(readingTimer);
     readingTimer = null;
-    if (sameViewport(input.viewport)) captureReading();
+    captureReading();
   }
   lastViewport = input.viewport;
   written = key;
