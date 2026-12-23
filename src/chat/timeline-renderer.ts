@@ -2203,7 +2203,33 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   return `<details class="chat-item chat-request" data-chat-item-id="${escapeHtmlAttribute(item.id)}"${requestAttributes(state)}${timestampAttribute(item.createdAt)}${open || pending ? " open" : ""}${item.source ? ` data-question-source="${escapeHtmlAttribute(item.source)}"` : ""}><summary>${heading}${summaryTrace}</summary>${requestOrigin(origin, allowSubagents)}${intro}${link}${body}${raw}</details>`;
 }
 
+/** A path written as inline code. Read only once a reply is complete: its
+ *  code is rebuilt with every streamed token. */
+function decorateCodeFileLinks(container: HTMLElement): void {
+  if (container.matches('[data-complete="false"]')) return;
+  for (const code of container.querySelectorAll<HTMLElement>(".markdown-body code")) {
+    if (code.childElementCount > 0 || code.closest("a, button, pre, .chat-visual")) continue;
+    const candidate = code.textContent ?? "";
+    if (candidate.length > 512 || !/^[^\s]*[./][^\s]*$/.test(candidate) || !resolveWorkspaceFileReference(candidate, appState.roots)) continue;
+    code.replaceChildren(fileReferenceButton(candidate));
+  }
+}
+
+function fileReferenceButton(reference: string): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "chat-inline-file-ref";
+  button.dataset.fileRef = reference;
+  // Label with the workspace-relative path (the reference keeps the
+  // absolute form so navigation still resolves), matching fileButton.
+  // An absolute path as link text overruns a phone-width line on its own.
+  button.textContent = workspaceRelative(reference);
+  button.title = `Open ${reference} in Preview`;
+  return button;
+}
+
 export function decorateFileLinks(container: HTMLElement): void {
+  decorateCodeFileLinks(container);
   for (const anchor of container.querySelectorAll<HTMLAnchorElement>("a[href]")) {
     let candidate: string;
     try { candidate = decodeURIComponent(anchor.getAttribute("href") ?? "").replace(/^\.\//, ""); }
@@ -2221,7 +2247,8 @@ export function decorateFileLinks(container: HTMLElement): void {
   const textNodes: Text[] = [];
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
-    if (!node.parentElement?.closest("a, button, code, pre, textarea")) textNodes.push(node);
+    // A summary is one target already: it opens the row that holds the link.
+    if (!node.parentElement?.closest("a, button, code, pre, summary, textarea")) textNodes.push(node);
   }
   const pattern = /(?:\/|\.\/)?[A-Za-z0-9_@.-]+(?:\/[A-Za-z0-9_@.-]+)+(?::\d+)?/g;
   for (const node of textNodes) {
@@ -2232,16 +2259,7 @@ export function decorateFileLinks(container: HTMLElement): void {
     let offset = 0;
     for (const match of matches) {
       fragment.append(text.slice(offset, match.index));
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "chat-inline-file-ref";
-      button.dataset.fileRef = match[0];
-      // Label with the workspace-relative path (the reference keeps the
-      // absolute form so navigation still resolves), matching fileButton.
-      // An absolute path as link text overruns a phone-width line on its own.
-      button.textContent = workspaceRelative(match[0]);
-      button.title = match[0];
-      fragment.append(button);
+      fragment.append(fileReferenceButton(match[0]));
       offset = match.index! + match[0].length;
     }
     fragment.append(text.slice(offset));

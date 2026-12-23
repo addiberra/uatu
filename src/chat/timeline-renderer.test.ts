@@ -12,7 +12,7 @@ beforeAll(() => {
 // ordering tests around drafts look past it.
 const withoutDays = (host: Element) => Array.from(host.children).filter(child => !child.classList.contains("chat-day-separator"));
 
-const { QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, materializeChatActivity, awaitingFirstResponse, formatElapsed, permissionCallArguments, subagentEntries, subagentLabel, workingLabel } = await import("./timeline-renderer");
+const { QueueDockRenderer, RevertedMessagesDockRenderer, TimelineRenderer, decorateFileLinks, materializeChatActivity, awaitingFirstResponse, formatElapsed, permissionCallArguments, subagentEntries, subagentLabel, workingLabel } = await import("./timeline-renderer");
 // The track's one-line summary reads the same entries, so what the entries
 // say about a running run is checked where the entries are built.
 const { subagentTrackSummary } = await import("./receipt-view");

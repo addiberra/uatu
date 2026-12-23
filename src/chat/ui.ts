@@ -4,6 +4,7 @@ import { escapeHtml } from "../shared/html";
 import { screenViewport } from "../shared/visual-viewport";
 import { createLoadingSignal } from "../preview/loading-signal";
 import { appState } from "../shell/state";
+import { INDEX_READY_EVENT } from "../shell/index-status";
 import { presentationLocalStorage } from "../shell/presentation-storage";
 import { onUiModeChange } from "../shell/ui-mode";
 import { registerBackInterceptor } from "../shell/history";
@@ -6303,6 +6304,11 @@ export function initChat(api = new ChatApiClient()): void {
     childScroll?.request();
   };
   document.addEventListener("uatu:before-surface-change", captureSurfaceAnchors);
+  // Messages drawn before the file index was complete could not tell which
+  // paths name a workspace file.
+  document.addEventListener(INDEX_READY_EVENT, () => {
+    for (const container of [items, drilldownItems]) if (container) decorateFileLinks(container);
+  });
   const handleChatSurfaceState = () => {
     const active = chatSurfaceActive();
     const becameActive = active && !chatWasActive;
