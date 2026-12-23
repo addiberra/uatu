@@ -146,6 +146,9 @@ let layout: ChatLayout = { chat: preference.open ? "split" : "collapsed", sideba
 let requested = false;
 // The sidebar was asked for after Chat: it does not yield to it again.
 let sidebarRequested = false;
+// The sidebar took the split's place when it was asked for. Page state: the
+// split comes back once the sidebar has served.
+let sidebarDisplacedChat = false;
 
 export function isChatPanelOpen(): boolean {
   return layout.chat !== "collapsed";
@@ -227,6 +230,7 @@ export function setChatPanelOpen(open: boolean): void {
   const stored = preference;
   const narrow = layout.chat === "overlay";
   requested = false;
+  sidebarDisplacedChat = false;
   if (open) sidebarRequested = false;
   if (!(narrow && !open)) preference = { ...preference, open };
   let next = resolveLayout();
@@ -247,8 +251,16 @@ export function expandChatPanel(): void {
 }
 
 /** Something in Preview is about to be shown to the user, so Chat stops
- *  covering it. The split leaves both in view and is not touched. */
+ *  covering it. The split leaves both in view and is not touched, and one that
+ *  the sidebar displaced returns: the sidebar was opened to pick this. */
 export function uncoverPreview(): void {
+  if (sidebarDisplacedChat) {
+    sidebarDisplacedChat = false;
+    sidebarRequested = false;
+    if (document.querySelector(".sidebar")?.contains(document.activeElement)) focusPreview();
+    setLayout(resolveLayout());
+    return;
+  }
   if (layout.chat !== "overlay") return;
   const focusInside = document.getElementById("chat-surface")?.contains(document.activeElement);
   setChatPanelOpen(false);
@@ -346,7 +358,9 @@ export function initChatPanel(): void {
   onSidebarExpanded(() => {
     sidebarRequested = true;
     requested = false;
+    const split = layout.chat === "split";
     evaluate();
+    sidebarDisplacedChat = split && layout.chat === "collapsed";
   });
 
   // Mode-switch normalization, touch→desktop half: arriving in desktop with

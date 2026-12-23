@@ -485,6 +485,7 @@ export function persistPaneState(): void {
 export function syncPaneDom() {
   const growPaneId = paneIdToGrow();
   const touch = touchAccordion();
+  document.getElementById("sidebar-search")?.toggleAttribute("data-pane-shown", appState.panes.search.visible);
   for (const pane of ALL_PANE_DEFS) {
     const element = document.querySelector<HTMLElement>(`[data-pane-id="${pane.id}"]`);
     if (!element) {
