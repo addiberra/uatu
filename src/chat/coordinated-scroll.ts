@@ -176,6 +176,12 @@ export class CoordinatedScrollOwner {
     this.request();
   }
 
+  /** Focus on a control in the transcript: a native reveal may be on its way to it. */
+  private controlFocused(): boolean {
+    const active = this.scroller.ownerDocument.activeElement;
+    return active !== null && active !== this.scroller && this.scroller.contains(active);
+  }
+
   /** Finish a render in its existing rAF, using that callback's timestamp.
    * All callers in the same browser frame share a single correction budget.
    */
@@ -678,7 +684,7 @@ export class CoordinatedScrollOwner {
       this.upwardPending = false;
       this.options.anchor.pause(this.options.measure(!this.pendingPosition, false));
       this.readerChose();
-    } else if ((geometry.clientHeight !== previous.clientHeight || (this.surroundingsChanged && movement === "up"))
+    } else if ((geometry.clientHeight !== previous.clientHeight || (this.surroundingsChanged && movement === "up" && !this.controlFocused()))
       && this.options.anchor.isPinned()) {
       // Native caret positioning can move a pinned transcript upward when
       // composer/dock chrome resizes its viewport. That is layout, not reader

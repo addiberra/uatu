@@ -13192,7 +13192,8 @@ html[data-ui-mode="touch"] .chat-surface :is(
   .chat-queued-paused, .chat-queued-action, .chat-question-needs, .chat-question-hint, .chat-latest,
   .chat-request-badge, .chat-configuration-models-section > label, .chat-configuration-footer label,
   .chat-configuration-result-status, .chat-configuration-provider h3, .chat-configuration-custom-model > h3,
-  .chat-configuration-model-identity, .chat-configuration-model-selected, .chat-configuration-note
+  .chat-configuration-model-identity, .chat-configuration-model-selected, .chat-configuration-note,
+  .chat-activity-subject, .chat-question-option small
 ) {
   font-size: max(0.75rem, var(--chat-support-size));
 }
@@ -13201,7 +13202,6 @@ html[data-ui-mode="touch"] .chat-surface .chat-configuration-model-name {
 }
 html[data-ui-mode="touch"] .chat-surface .chat-header .eyebrow {
   font-size: max(0.6875rem, var(--chat-support-size));
-  line-height: 1.2;
 }
 html[data-ui-mode="touch"] .chat-surface :is(.chat-activity summary, .chat-request summary, .chat-request button) {
   font-size: max(0.875rem, var(--chat-support-size));

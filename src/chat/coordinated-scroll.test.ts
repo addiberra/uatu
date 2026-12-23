@@ -108,6 +108,17 @@ describe("coordinated scrolling", () => {
     expect(f.anchor.isPinned()).toBe(false);
   });
 
+  test("a reveal of a focused transcript control during a layout change is not a clamp", () => {
+    const f = fixture();
+    f.grow(900); f.owner.request(); f.flush(1);
+    f.owner.layoutChanged();
+    const control = f.document.createElement("button");
+    f.element.append(control as unknown as Node);
+    Object.defineProperty(f.document, "activeElement", { configurable: true, value: control });
+    f.move(300); f.event("scroll");
+    expect(f.anchor.isPinned()).toBe(false);
+  });
+
   test("upward input during a layout change is the reader's", () => {
     const f = fixture();
     f.grow(900); f.owner.request(); f.flush(1);
