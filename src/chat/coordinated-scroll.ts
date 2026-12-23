@@ -85,6 +85,10 @@ export class CoordinatedScrollOwner {
   private lastCorrectionFrame = -Infinity;
   private positioned = false;
   private instantNext = false;
+  // The scrollport at the last placement. A box resized around a following
+  // reader (Split, a panel, the composer) shows the end at once; easing is
+  // for content that arrives.
+  private placedBox: { width: number; height: number } | null = null;
   // A no-write frame or a scroll echo must not release the chosen row before
   // an overlapping passive render changes geometry.
   private explicitAnchorPending: { checkedAt?: number } | null = null;
@@ -215,6 +219,9 @@ export class CoordinatedScrollOwner {
     this.frame = null;
     const geometry = this.measure();
     const following = this.options.anchor.isPinned();
+    const box = { width: this.scroller.clientWidth, height: geometry.clientHeight };
+    const resized = this.placedBox !== null && (box.width !== this.placedBox.width || box.height !== this.placedBox.height);
+    this.placedBox = box;
     // WebKit exposes native rubber-banding beyond the bottom through scrollTop.
     // A follow correction there clamps the compositor's excursion and kills its
     // settling motion. Explicit placement and control reveals still take over.
@@ -240,7 +247,7 @@ export class CoordinatedScrollOwner {
     const exactPlacement = !this.positioned || this.instantNext || this.motion !== null;
     let top = destination;
     if (this.positioned && !this.instantNext && !this.revealTarget && !this.heldTarget
-      && following && this.options.followMotion?.() === "smooth"
+      && following && !resized && this.options.followMotion?.() === "smooth"
       && Math.abs(destination - geometry.scrollTop) > 0.5) {
       if (this.motion?.target !== destination && Math.abs(destination - geometry.scrollTop) > 0.5) {
         // Spend the elapsed frame on the newest target instead of restarting
