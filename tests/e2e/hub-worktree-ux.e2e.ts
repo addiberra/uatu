@@ -1,6 +1,6 @@
 // Worktrees from the dashboard: the labelled control, why a name is refused,
 // where the new row appears, and Start on a folded repository.
-import { test, expect } from "./hub-fixtures";
+import { chooseNewWorktree, test, expect } from "./hub-fixtures";
 import { captureScreenshot } from "./evidence";
 
 test.use({ hubWorktrees: true, hubCredentials: true, hubWorkspaces: ["mapper"] });
@@ -11,9 +11,7 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const page = await hubContext.newPage();
     await page.setViewportSize(size);
     await page.goto(`${hub.origin}/`);
-    const add = page.getByRole("button", { name: "New worktree in mapper", exact: true });
-    await expect(add).toContainText("New worktree");
-    await add.click();
+    await chooseNewWorktree(page, "mapper");
     await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
     const name = dialog.getByLabel("New branch name", { exact: true });

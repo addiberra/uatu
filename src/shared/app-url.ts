@@ -58,8 +58,10 @@ export function hubWorkspaceUrl(workspaceId: string): string {
 // Added to a workspace's page URL: open Chat on whichever conversation waits
 // for the user there (read by chat/notification-navigation.ts). The Hub's
 // activity says only that a workspace waits, never which conversation, so the
-// in-app notice and the dashboard's "Awaiting you" let the workspace pick.
+// in-app notice and the dashboard's "Needs your answer" let the workspace pick.
 export const AWAITING_CHAT_SEARCH = "?awaiting=1";
+// The same for the conversation whose agent runs: the dashboard's "Working".
+export const WORKING_CHAT_SEARCH = "?working=1";
 
 // Extracts the workspace id from a hub-shaped base path ("/s/uatu/" →
 // "uatu"). Null for the default "/" and for prefixes that are not

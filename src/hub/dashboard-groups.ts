@@ -11,8 +11,11 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
   type Folded = HTMLButtonElement & { standIn?: HTMLElement };
   const labelOf = (button: HTMLElement) => button.getAttribute("aria-label") || button.textContent || "";
   const isRename = (button: HTMLElement) => labelOf(button).startsWith("Rename workspace");
-  const isRare = (button: HTMLElement) => isRename(button) || /^(Remove |Delete worktree|Copy path)/.test(labelOf(button));
-  const fold = (buttons: Folded[], name: string) => {
+  const isRare = (button: HTMLElement) => isRename(button) || /^(Remove |Delete worktree|Copy path|Assign credentials)/.test(labelOf(button));
+  // `tucks` stay in the row, where they have their own place while it is wide;
+  // a narrow row hides them (the stylesheet's rule), and the menu, which asks
+  // as it opens, leads with them.
+  const fold = (buttons: Folded[], name: string, tucks: Folded[] = []) => {
     const more = make("button", "More") as HTMLButtonElement;
     more.type = "button";
     more.dataset.control = "more";
@@ -20,14 +23,19 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
     more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-expanded", "false");
     for (const button of buttons) { button.remove(); button.standIn = more; }
+    for (const button of tucks) button.classList.add("tucks");
     more.onclick = () => openMenu?.({
       label: `Actions for ${name}`,
-      items: buttons.map(button => ({
+      items: [...tucks.filter(button => getComputedStyle(button).display === "none").map(button => ({
+        label: button.classList.contains("danger") ? `${button.textContent} workspace` : button.textContent!,
+        danger: button.classList.contains("danger"),
+        choose: () => { more.focus({ preventScroll: true }); button.standIn = more; button.click(); delete button.standIn; },
+      })), ...buttons.map(button => ({
         label: button.textContent!,
         danger: button.classList.contains("danger"),
         // Focused first, so a dialog the action opens hands focus back here.
         choose: () => { more.focus({ preventScroll: true }); button.click(); },
-      })),
+      }))],
     }, more);
     return more;
   };
@@ -73,11 +81,13 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
       // A missing or replaced checkout keeps its removal in the row, beside
       // the warning that offers it.
       const rare = buttons.filter(button => parent.availability ? isRename(button) : isRare(button));
-      if (rare.length) actions.append(fold(rare, name));
       // One checkout is one row: the repository's name leads it, and the
-      // heading's actions sit on its second line. A second checkout brings the
-      // heading back, over a row for each.
+      // heading's actions join its own. A second checkout brings the heading
+      // back, over a row for each.
       const single = children.length === 0;
+      const stop = buttons.find(button => labelOf(button).startsWith("Stop "));
+      const tucks = single && !parent.availability ? [fork, stop].filter(button => button !== undefined) : [];
+      if (rare.length) actions.append(fold(rare, name, tucks));
       if (!single) { heading.append(actions); group.append(heading); }
       // W10: "Main checkout" is a truthful claim about repository ownership
       // — the Hub only sets createWorktree when this row's .git is a real
@@ -135,7 +145,8 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
         const link = row.querySelector<HTMLElement>(".row-title a");
         nameLink(link, `${name}: ${link?.textContent} (worktree)`);
         const own = child.availability ? [] : [...row.querySelectorAll<HTMLButtonElement>(".row-actions button")].filter(isRare);
-        if (own.length) row.querySelector(".row-actions")!.append(fold(own, link?.textContent || row.querySelector(".row-title")?.textContent || child.id));
+        const stopChild = [...row.querySelectorAll<HTMLButtonElement>(".row-actions button")].filter(button => labelOf(button).startsWith("Stop "));
+        if (own.length) row.querySelector(".row-actions")!.append(fold(own, link?.textContent || row.querySelector(".row-title")?.textContent || child.id, stopChild));
         (hidden && !child.running ? hidden : group).append(row);
       }
       if (hidden) group.append(hidden);
@@ -171,4 +182,4 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
 // all, in either color scheme. --surface-muted is defined in pages.ts's
 // SHARED_STYLE for both schemes and reads distinctly from .row:hover's
 // --surface-subtle.
-export const dashboardGroupsStyle = `.dashboard-repository{container-type:inline-size;border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:flex-start;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 6px 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0;font-size:1.02rem}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}.dashboard-group-heading{flex-wrap:wrap}.row-title>h3{margin:0;min-width:0;font:inherit}.row-branch{min-width:0;color:var(--text-strong);font-size:.78rem;overflow-wrap:anywhere}.row-below{flex:1 0 100%;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.1rem .75rem}.row-below>.row-actions{grid-area:1/2}.row-below>.row-main{grid-area:1/1;padding-left:1.3rem}@media(max-width:600px){.dashboard-group-heading{column-gap:.5rem}.dashboard-group-heading .row-actions{gap:.5rem}.dashboard-repository .row-actions button{padding-inline:.6rem}.dashboard-group-heading .add-worktree svg{display:none}}@container(max-width:32.5rem){.single-checkout{gap:.4rem .5rem}.single-checkout button{padding-inline:.6rem}.single-checkout>.row-title{order:-1;flex:1 1 max(5rem,100% - 9.5rem);max-width:none}.single-checkout>.indicator-dot{order:-1}.single-checkout>.row-title a,.single-checkout>.row-title strong{display:inline-flex;align-items:center;line-height:1.3}.single-checkout .row-actions{margin-left:auto}.single-checkout>.row-actions{gap:.75rem}.single-checkout>.row-state{order:1;margin-left:1.05rem}.single-checkout .row-below,.single-checkout .row-below>.row-main{display:contents}.single-checkout .row-below>.row-actions{order:2}.single-checkout .row-main>*{order:3;flex:1 0 100%;padding-left:1.05rem}.single-checkout .row-main>.row-detail:last-child{margin-block:-.5rem}.single-checkout .add-worktree svg{display:none}}`;
+export const dashboardGroupsStyle = `.dashboard-repository{container-type:inline-size;border-bottom:1px solid var(--border-soft)}.dashboard-repository:last-child,.dashboard-inactive:last-child .dashboard-repository{border-bottom:0}.dashboard-inactive{display:flex;align-items:center;border-bottom:1px solid var(--border-soft)}.dashboard-inactive:last-child{border-bottom:0}.dashboard-inactive>details{flex:1;min-width:0}.dashboard-inactive>button{margin:6px 1rem 6px 0}.dashboard-inactive>details[open]+button{display:none}.dashboard-group-heading{background:var(--surface-muted)}.dashboard-group-heading h3{margin:0;font-size:1.02rem}.dashboard-group-heading .row-title{flex:1 1 auto;min-width:0}.dashboard-group-heading .row-actions{margin-inline-start:auto}.dashboard-repository summary,.dashboard-inactive>details>summary{padding:12px 1rem;cursor:pointer;min-height:44px;box-sizing:border-box}.dashboard-repository summary:focus-visible,.dashboard-inactive>details>summary:focus-visible{outline-offset:-2px}.dashboard-group-heading{flex-wrap:wrap}.row-title>h3{margin:0;min-width:0;font:inherit}.row-branch{min-width:0;color:var(--text-strong);font-size:.78rem;overflow-wrap:anywhere}@media(max-width:600px){.dashboard-group-heading{column-gap:.5rem}.dashboard-group-heading .row-actions{gap:.5rem}.dashboard-repository .row-actions button{padding-inline:.6rem}.dashboard-group-heading .add-worktree svg{display:none}}@container(min-width:44rem){.dashboard-repository .add-worktree,.dashboard-repository [data-control=more]{border-color:transparent;background:transparent;color:var(--text-subtle)}.dashboard-repository .add-worktree:hover,.dashboard-repository [data-control=more]:hover{background:var(--surface-muted);color:var(--text-strong)}.workspace-row .row-main{flex-flow:row wrap;align-items:center;gap:.1rem 1rem}.workspace-row .row-main>p{flex:1 0 100%}.workspace-row .row-place,.workspace-row .row-path{flex:0 1 auto;max-width:100%}.single-checkout{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:.1rem .75rem}.single-checkout>*{grid-row:1}.single-checkout>.indicator-dot{grid-column:1}.single-checkout>.row-title{grid-column:2;max-width:none}.single-checkout>.row-state{grid-column:3}.single-checkout>.row-actions{grid-column:4}.single-checkout .row-below{display:contents}.single-checkout .row-below>.row-actions{grid-area:1/5}.single-checkout .row-below>.row-main{grid-area:2/2/auto/-1}}@container(max-width:43.99rem){.dashboard-repository button.tucks{display:none}.workspace-row{justify-content:flex-start;gap:.1rem .75rem;padding-left:2.05rem}.workspace-row>.indicator-dot{order:-1}.workspace-row>.indicator-dot:not(#_){margin-inline:-1.05rem -.25rem}.workspace-row>.indicator-dot.is-working:not(#_){margin-inline:calc(-1.05rem - 1px) calc(-.25rem - 1px)}.workspace-row>.row-title{order:-1;flex:1 1 max(5rem,100% - 11.5rem);max-width:none}.workspace-row>.row-title a,.workspace-row>.row-title strong{display:inline-flex;align-items:center;line-height:1.3}.workspace-row .row-below,.workspace-row .row-main{display:contents}.workspace-row>.row-state{order:1}.workspace-row .row-place{order:1;flex:1 1 9rem}.workspace-row .row-path{flex-basis:5rem}.workspace-row .row-main>:not(.row-place){order:2;flex:1 0 100%}.workspace-row .row-main>.row-detail:last-child:has(a){margin-block:-.5rem}}`;

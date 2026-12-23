@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { chooseMore, test, expect } from "./hub-fixtures";
+import { chooseMore, chooseNewWorktree, test, expect } from "./hub-fixtures";
 import { captureScreenshot, saveEvidence } from "./evidence";
 
 test.use({ hubWorktrees: true, hubWorkspaces: ["nav-bounds"] });
@@ -42,7 +42,7 @@ for (const width of [320, 390, 1440]) test.describe(`Hub navigation at ${width}p
     }
 
     await page.goto(hub.origin);
-    await page.getByRole("button", { name: "New worktree in nav-bounds", exact: true }).click();
+    await chooseNewWorktree(page, "nav-bounds");
     await page.getByRole("menuitem", { name: "From a new branch", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByLabel("New branch name", { exact: true })).toBeVisible();
