@@ -538,12 +538,13 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     const heading = page.locator(`.dashboard-group-heading[data-repository="${parentId}"], section[data-repository="${parentId}"] .dashboard-group-heading`).first();
     const headingFork = heading.locator(`[aria-label="New worktree in ${parentId}"]`);
     await expect(headingFork).toBeVisible();
-    // F10: the heading's actions end where the rows' own actions end — the
-    // fork, then More on the row's trailing edge, like Open/Stop beneath it.
-    await expect(heading.locator("button").last()).toHaveAttribute("aria-label", `More actions for ${parentId}`);
-    const moreBox = (await heading.locator("button").last().boundingBox())!;
-    const rowActionBox = (await row(parentId).locator(".row-actions button").last().boundingBox())!;
-    expect(Math.abs((moreBox.x + moreBox.width) - (rowActionBox.x + rowActionBox.width))).toBeLessThan(2);
+    // F10: the fork is the heading's only action. On a phone it ends where the
+    // rows' own actions end; in a wide row it has its own column, before More.
+    await expect(heading.locator("button")).toHaveCount(1);
+    const forkBox = (await headingFork.boundingBox())!;
+    const moreBox = (await row(parentId).getByRole("button", { name: `More actions for ${parentId}`, exact: true }).boundingBox())!;
+    if (moreBox.x > forkBox.x + forkBox.width) expect(moreBox.x - (forkBox.x + forkBox.width)).toBeLessThan(16);
+    else expect(Math.abs((moreBox.x + moreBox.width) - (forkBox.x + forkBox.width))).toBeLessThan(2);
     // F11: both surfaces draw the one sideways fork glyph.
     expect(await headingFork.locator("svg").getAttribute("viewBox")).toBe("0 0 32 20");
     // Nothing about the heading overflows a narrow viewport.
@@ -597,8 +598,8 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
 
     // --- W10: a linked worktree registered on its own through Add
     // workspace (its .git is a FILE, so the Hub never sets createWorktree)
-    // must never be chipped this repository's main checkout, and its own
-    // collapsed group summary must not promise a fork it does not have. ---
+    // must never be chipped this repository's main checkout, and its row
+    // must not offer a fork it does not have. ---
     const standaloneExternal = path.join(path.dirname(parent.path), `${parentId}-standalone`);
     await rm(standaloneExternal, { recursive: true, force: true });
     await git(parent.path, ["worktree", "add", "-b", `${parentId}/standalone`, standaloneExternal, "main"]);
@@ -612,10 +613,8 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     const standaloneRow = page.locator(`[data-workspace="${standaloneId}"]`);
     await expect(standaloneRow).toContainText("Linked worktree");
     await expect(standaloneRow.locator(".chip")).not.toContainText("Main checkout");
-    const standaloneSummary = page.locator(`[data-disclosure="${standaloneId}-inactive"] summary`);
-    await expect(standaloneSummary).toContainText("· stopped");
-    await expect(standaloneSummary).not.toContainText("expand");
-    await expect(standaloneSummary).not.toContainText("or fork");
+    await expect(standaloneRow).toBeVisible();
+    await expect(standaloneRow.getByRole("button", { name: /^New worktree/ })).toHaveCount(0);
     await captureScreenshot(page, info, `worktree-ui-${label}-standalone-linked`);
 
     expect(errors).toEqual([]);
@@ -658,16 +657,14 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     const [one, two] = children as [typeof children[number], typeof children[number]];
     const dialog = page.getByRole("dialog");
     const row = (id: string) => page.locator(`[data-workspace="${id}"]`);
-    // This repository's own folded groups, opened directly: the shared
+    // This repository's folded worktrees, opened directly: the shared
     // helper races the dashboard's re-renders. The open state is kept
     // across re-renders once set.
     const expand = async () => {
-      await expect.poll(async () => page.locator(`[data-disclosure="${repositoryId}-inactive"]`).count()).toBe(1);
+      await expect(row(repositoryId)).toBeVisible();
       await page.evaluate(id => {
-        for (const key of [`${id}-inactive`, `${id}-stopped`]) {
-          const disclosure = document.querySelector<HTMLDetailsElement>(`[data-disclosure="${key}"]`);
-          if (disclosure) disclosure.open = true;
-        }
+        const disclosure = document.querySelector<HTMLDetailsElement>(`[data-disclosure="${id}-stopped"]`);
+        if (disclosure) disclosure.open = true;
       }, repositoryId);
     };
 

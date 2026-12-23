@@ -42,8 +42,8 @@ export type HubStateAnnouncement = { requestedAt: number; state: unknown };
 export const hubReturnBar = `<div class="hub-return-slot" data-hub-return hidden><a class="hub-return" href="/"><span class="hub-return-arrow" aria-hidden="true">←</span><span class="hub-return-text">Back to <span data-hub-return-label></span></span><span class="hub-return-state" data-hub-return-stopped hidden>Stopped</span></a></div>`;
 
 // One bar pinned to the top of the viewport (below a titlebar inset), above
-// the brand header: a compact centred pill on desktop, a full-width 44px row
-// on touch-sized screens. It stays in view however the page was scrolled,
+// the brand header: a compact centred pill on desktop, a full-width row, a
+// finger tall, on touch-sized screens. It stays in view however the page was scrolled,
 // including by an anchor (Settings' #personal-chat-preferences-pane), and
 // scroll-padding keeps anchor targets clear of it. Below the started-session
 // overlay (z-index 10) and the dialogs.
@@ -66,9 +66,12 @@ export const hubReturnStyle = `
   .hub-return-arrow { flex-shrink: 0; }
   .hub-return-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hub-return-state { flex-shrink: 0; padding: 0 0.4rem; border-radius: 999px; border: 1px solid var(--border-medium); color: var(--text-subtle); font-size: 0.7rem; font-weight: 600; }
+  @media (any-pointer: coarse), (max-width: 600px) {
+    :root { --hub-return-height: calc(var(--touch-target) + 0.7rem); }
+    .hub-return { min-height: var(--touch-target); }
+  }
   @media (max-width: 600px) {
-    :root { --hub-return-height: calc(44px + 0.7rem); }
-    .hub-return { width: 100%; max-width: 100%; min-height: 44px; padding: 0 0.85rem; border-radius: 0.5rem; background: var(--accent-soft); font-size: 0.9rem; }
+    .hub-return { width: 100%; max-width: 100%; padding: 0 0.85rem; border-radius: 0.5rem; background: var(--accent-soft); font-size: 0.9rem; }
   }
 `;
 

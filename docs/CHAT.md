@@ -15,7 +15,10 @@ The workspace switcher's footer links to **Settings**, which holds
 The **Keep workers running when I steer** switch is ON until you change it. It
 belongs to your account on that Hub, across devices and workspaces: not to other
 users, machine agent logins, workspace defaults or standalone chat. A saved OFF
-survives a Hub restart.
+survives a Hub restart. It has an effect with OpenCode 2, the one agent that
+both steers and can move running work to the background. Antigravity offers
+**Steer** too, but the switch changes nothing there; Claude Code and OpenCode 1
+offer **Queue** only.
 
 Switching it saves at once: the page shows **Saving…**, then **Saved** when the
 Hub has stored it. If another device changed the setting first, the switch shows

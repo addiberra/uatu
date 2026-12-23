@@ -47,16 +47,16 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
   });
 }
 
-test("a folded repository offers Start beside its summary", async ({ hub, hubContext }, info) => {
+test("a stopped repository is a row like any other, with Start and open", async ({ hub, hubContext }, info) => {
   const page = await hubContext.newPage();
   expect((await page.request.post(`${hub.origin}/api/hub/sessions/mapper/stop`)).ok()).toBe(true);
   await page.goto(`${hub.origin}/`);
-  const folded = page.locator('[data-disclosure="mapper-inactive"]');
-  await expect(folded).not.toHaveAttribute("open");
-  await expect(folded.locator(":scope > summary")).toHaveText(/^mapper · (all )?stopped$/);
+  const row = page.locator('#workspaces .workspace-row[data-workspace="mapper"]');
+  await expect(row.locator(".indicator-dot")).not.toHaveClass(/is-live/);
+  await expect(row.getByRole("button", { name: "More actions for mapper", exact: true })).toBeVisible();
   const start = page.getByRole("button", { name: "Start and open mapper", exact: true });
   await expect(start).toBeVisible();
-  await captureScreenshot(page, info, "dashboard-folded");
+  await captureScreenshot(page, info, "dashboard-stopped");
   await start.click();
   await expect(page).toHaveURL(/\/s\/mapper\/$/);
 });
