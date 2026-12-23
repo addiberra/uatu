@@ -296,23 +296,17 @@ export function writeDiffStylePreference(
 
 // Soft word-wrap preference for the preview. A single global on/off applied
 // to whichever view supports wrapping (Source and Diff); meaningless in
-// Rendered view. Persisted to localStorage, default off. Stored as the
-// literal strings "on"/"off" so a stray value never reads as truthy.
+// Rendered view. Persisted to localStorage as the literal strings "on"/"off",
+// so a stray value never reads as truthy. Null until the reader chooses: then
+// the text and the preview's width decide (view-mode.ts, wrapsNow).
 export const PREVIEW_WRAP_STORAGE_KEY = "uatu:preview-wrap";
 
-export const DEFAULT_PREVIEW_WRAP = false;
-
-export function readPreviewWrapPreference(storage: ModeStorage | null | undefined): boolean {
-  if (!storage) {
-    return DEFAULT_PREVIEW_WRAP;
-  }
+export function readPreviewWrapPreference(storage: ModeStorage | null | undefined): boolean | null {
   try {
-    const raw = storage.getItem(PREVIEW_WRAP_STORAGE_KEY);
-    if (raw === "on") return true;
-    if (raw === "off") return false;
-    return DEFAULT_PREVIEW_WRAP;
+    const raw = storage?.getItem(PREVIEW_WRAP_STORAGE_KEY);
+    return raw === "on" ? true : raw === "off" ? false : null;
   } catch {
-    return DEFAULT_PREVIEW_WRAP;
+    return null;
   }
 }
 
@@ -341,6 +335,49 @@ export const DEFAULT_VIEW_LAYOUT: ViewLayout = "single";
 
 export function isViewLayout(value: unknown): value is ViewLayout {
   return value === "single" || value === "split-h" || value === "split-v";
+}
+
+// The arrangement Both last had, kept while one view is shown alone.
+export type SplitLayout = Exclude<ViewLayout, "single">;
+
+export const SPLIT_LAYOUT_STORAGE_KEY = "uatu:split-layout";
+
+export const DEFAULT_SPLIT_LAYOUT: SplitLayout = "split-h";
+
+export function readSplitLayoutPreference(storage: ModeStorage | null | undefined): SplitLayout {
+  try {
+    const raw = storage?.getItem(SPLIT_LAYOUT_STORAGE_KEY);
+    return raw === "split-h" || raw === "split-v" ? raw : DEFAULT_SPLIT_LAYOUT;
+  } catch {
+    return DEFAULT_SPLIT_LAYOUT;
+  }
+}
+
+export function writeSplitLayoutPreference(storage: ModeStorage | null | undefined, layout: SplitLayout): void {
+  try {
+    storage?.setItem(SPLIT_LAYOUT_STORAGE_KEY, layout);
+  } catch {
+    // best-effort persistence
+  }
+}
+
+// Whether the panes of Both scroll together. Default on.
+export const LINK_SCROLL_STORAGE_KEY = "uatu:link-scroll";
+
+export function readLinkScrollPreference(storage: ModeStorage | null | undefined): boolean {
+  try {
+    return storage?.getItem(LINK_SCROLL_STORAGE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+}
+
+export function writeLinkScrollPreference(storage: ModeStorage | null | undefined, on: boolean): void {
+  try {
+    storage?.setItem(LINK_SCROLL_STORAGE_KEY, on ? "on" : "off");
+  } catch {
+    // best-effort persistence
+  }
 }
 
 export function readViewLayoutPreference(storage: ModeStorage | null | undefined): ViewLayout {

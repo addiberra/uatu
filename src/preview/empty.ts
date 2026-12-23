@@ -56,7 +56,7 @@ export function renderEmptyPreview(title: string, body: string) {
 // because the reader has not chosen, or the list is still being read.
 export function renderNoDocumentPreview(): void {
   if (appState.discovery.status !== "ready") {
-    renderEmptyPreview("No document selected", "Waiting for the file list");
+    renderEmptyPreview("Loading…", "Reading the file list");
     return;
   }
   if (appState.roots.some(root => root.docs.length > 0)) {

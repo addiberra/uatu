@@ -4135,31 +4135,9 @@ dialog[data-worktree-dialog]::backdrop {
   flex-shrink: 0;
 }
 
-/* Beside the heading the toolbar is as wide as its fullest set of controls,
-   so the view chooser stays put while the controls after it come and go. */
-.preview-header:not([data-width]) .preview-toolbar:has(#view-control:not([hidden])) {
-  min-width: 20rem;
-}
-
-.preview-header:not([data-width]) .preview-toolbar:has(#view-rendered[hidden]) {
-  min-width: 15.1rem;
-}
-
-/* With the text size, and the larger buttons a finger gets. */
-@media (pointer: coarse) {
-  .preview-header:not([data-width]) .preview-toolbar:has(#view-control:not([hidden])) {
-    min-width: 27rem;
-  }
-
-  .preview-header:not([data-width]) .preview-toolbar:has(#view-rendered[hidden]) {
-    min-width: 22.3rem;
-  }
-}
-
-.preview-header:not([data-width]) #preview-action-bar {
-  margin-left: auto;
-}
-
+/* Beside the title the toolbar ends at the header's edge, and what comes and
+   goes with the view (the changes, Wrap) is at its start: the
+   chooser and the document's actions stay where they are. */
 /* When everything inside is `hidden` (e.g., Review mode viewing a source
    file: the view toggle is hidden because there's no rendered alternative,
    and the follow chip is hidden because Review suppresses follow), drop the
@@ -4188,8 +4166,47 @@ dialog[data-worktree-dialog]::backdrop {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* In a row of its own it fills that row: the chooser at its start, the
+   document's actions at its end, what belongs to the view between them. */
 .preview-header[data-width] .preview-toolbar {
   flex-wrap: wrap;
+}
+
+.preview-header[data-width] #view-control {
+  order: -2;
+}
+
+.preview-header[data-width] #preview-action-bar {
+  margin-left: auto;
+}
+
+/* Too little for all three: what belongs to the view goes below the rest. */
+.preview-header[data-toolbar="rows"] .preview-toolbar:has(#view-both:not([hidden])):has(#diff-navigation:not([hidden])) #preview-action-bar,
+.preview-header[data-toolbar="rows"][data-width="tight"] .preview-toolbar:has(#view-both:not([hidden])):has(#wrap-control:not([hidden])) #preview-action-bar {
+  order: -1;
+}
+
+.preview-header[data-toolbar="rows"] .preview-toolbar:has(#view-both:not([hidden])):has(#diff-navigation:not([hidden]))::after,
+.preview-header[data-toolbar="rows"][data-width="tight"] .preview-toolbar:has(#view-both:not([hidden])):has(#wrap-control:not([hidden]))::after {
+  content: "";
+  order: -1;
+  flex-basis: 100%;
+  margin-top: -0.5rem;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-toolbar] .preview-toolbar {
+  column-gap: 0.25rem;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-toolbar] .view-segment {
+  padding-inline: 0.15rem;
+}
+
+/* There Wrap takes the room of the actions the view can do without: Source has
+   a Copy button of its own. */
+.preview-header[data-toolbar] #outline-toggle:disabled,
+.preview-header[data-toolbar] .preview-toolbar:has(#wrap-control:not([hidden])) #copy-source-action {
+  display: none;
 }
 
 .preview-shell[data-pane] :is(.file-facts-sha, .file-facts-sep:has(+ .file-facts-sha)) {
@@ -4982,7 +4999,7 @@ html[data-ui-mode="touch"] .overview-details > summary {
   --prose-measure: calc(42 * 16px * var(--preview-text-scale, 1));
 }
 
-.preview :is(p:not(:has(img, video, .media-zoom-frame)), li, dt, dd, blockquote, .markdown-alert, .toc, .sidebarblock, .exampleblock, .admonitionblock > table) {
+.preview :is(p:not(:has(img, video, .media-zoom-frame)), li, dt, dd, blockquote, .markdown-alert, .toc, .sidebarblock, .exampleblock, .admonitionblock) {
   max-width: var(--prose-measure);
 }
 
@@ -5084,6 +5101,13 @@ html[data-ui-mode="touch"] .overview-details > summary {
   user-select: none;
   outline-offset: 2px;
   /* Three layers to suppress the native disclosure triangle across browsers. */
+}
+
+@media (pointer: coarse) {
+  .metadata-card-summary {
+    min-height: 44px;
+    padding-block: 0.8rem;
+  }
 }
 
 .metadata-card-summary::-webkit-details-marker {
@@ -5408,7 +5432,8 @@ html[data-ui-mode="touch"] .overview-details > summary {
   .preview .code-copy::after {
     content: "";
     position: absolute;
-    top: 50%;
+    /* The block clips what is above it, 20px from the button's middle. */
+    top: calc(50% + 2px);
     left: 50%;
     width: max(100%, 44px);
     height: 44px;
@@ -5535,6 +5560,22 @@ html[data-ui-mode="touch"] .overview-details > summary {
 .media-zoom-clip > .media-zoom-activator,
 .media-zoom-frame .media-zoom-stage {
   vertical-align: baseline;
+}
+
+/* Mermaid adds its tooltip's box to the body, in the flow, where it made the
+   page a few pixels taller than the screen. */
+.mermaidTooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* The diagram a search result is in (find/reveal.ts). */
+.mermaid.is-search-match {
+  outline: 3px solid var(--find-current-bg, #ffd33d);
+  outline-offset: 4px;
+  border-radius: 4px;
 }
 
 /* The clip a zoom is cut to. At fit it has no box of its own, so the
@@ -5756,6 +5797,22 @@ html[data-ui-mode="touch"] .overview-details > summary {
     visibility: visible;
     opacity: 1;
     transition-delay: 0s;
+  }
+}
+
+/* A finger has no hover to find out what a diagram offers: the way to its
+   fullscreen viewer always shows, on a flat one too, which a narrow page
+   shrinks the most. It is on the frame's edge, clear of the drawing, and the
+   zoom steps keep out of it (below). */
+@media (hover: none) {
+  .preview .media-zoom-frame:not(.is-zoomed):has(> .media-zoom-clip > .mermaid-trigger) > .media-zoom-toolbar {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s;
+  }
+
+  .preview .media-zoom-frame:not(.is-zoomed, :has(:focus-visible)) .media-zoom-button[data-zoom-action="fit"] {
+    display: none;
   }
 }
 
@@ -6153,97 +6210,60 @@ html[data-ui-mode="touch"] .overview-details > summary {
    genuinely benefit from styling beyond what github-markdown-css provides:
    admonition blocks, callout markers, and listing block titles. */
 
+/* As github-markdown-css draws a Markdown alert, in its own colours: a bar, the
+   title, the text below, no box. */
 .preview .admonitionblock {
-  margin: 1rem 0;
-  border-left: 4px solid var(--border-medium);
-  background: var(--surface-muted);
-  border-radius: 0 0.4rem 0.4rem 0;
-  overflow: hidden;
+  --admonition-color: light-dark(#0969da, #4493f8);
+  --admonition-bar: light-dark(#0969da, #1f6feb);
+  margin: 0 0 1rem;
+  padding: 0.5rem 1rem;
+  border-left: 0.25em solid var(--admonition-bar);
 }
 
-/* github-markdown-css forces every <table> to `display: block; width:
-   max-content` so wide tables don't blow out the layout. That behavior is
-   useful for content tables but wrong for the icon+content table Asciidoctor
-   wraps every admonition in — under display: block, the row shrink-wraps to
-   its content and the admonition's tinted background shows through on the
-   right. Restoring `display: table` lets the row span the full container. */
-.preview .admonitionblock > table {
-  display: table;
-  width: 100%;
-  border-collapse: collapse;
+/* Asciidoctor lays the icon and the text out as a table; github-markdown-css
+   styles it as one of data. It is neither here. */
+.preview .admonitionblock > table,
+.preview .admonitionblock > table > tbody,
+.preview .admonitionblock > table > tbody > tr,
+.preview .admonitionblock > table > tbody > tr > td {
+  display: block;
+  width: auto;
   margin: 0;
-  table-layout: fixed;
-}
-
-.preview .admonitionblock > table > tbody > tr > td,
-.preview .admonitionblock > table > tr > td {
-  padding: 0.7rem 0.95rem;
+  padding: 0;
   border: 0;
-  vertical-align: top;
-  background: transparent;
-  word-wrap: break-word;
-}
-
-.preview .admonitionblock td.icon {
-  width: 6rem;
-  white-space: nowrap;
+  background: none;
 }
 
 .preview .admonitionblock td.icon .title {
-  font-weight: 600;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-subtle);
-  margin: 0;
+  margin-bottom: 1rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--admonition-color);
 }
 
-.preview .admonitionblock td.content > p {
-  margin: 0;
-}
-
-.preview .admonitionblock td.content > p + p {
-  margin-top: 0.5rem;
-}
-
-.preview .admonitionblock.note {
-  border-left-color: var(--accent);
-}
-
-.preview .admonitionblock.note .icon .title {
-  color: var(--accent);
+.preview .admonitionblock td.content > :last-child,
+.preview .admonitionblock td.content > :last-child > :last-child {
+  margin-bottom: 0;
 }
 
 .preview .admonitionblock.tip {
-  border-left-color: var(--success-strong);
-}
-
-.preview .admonitionblock.tip .icon .title {
-  color: var(--success-strong);
+  --admonition-color: light-dark(#1a7f37, #3fb950);
+  --admonition-bar: light-dark(#1a7f37, #238636);
 }
 
 .preview .admonitionblock.important {
-  border-left-color: light-dark(#8250df, #a371f7);
-}
-
-.preview .admonitionblock.important .icon .title {
-  color: light-dark(#8250df, #a371f7);
-}
-
-.preview .admonitionblock.caution {
-  border-left-color: var(--attention);
-}
-
-.preview .admonitionblock.caution .icon .title {
-  color: light-dark(#9a6700, #d29922);
+  --admonition-color: light-dark(#8250df, #ab7df8);
+  --admonition-bar: light-dark(#8250df, #8957e5);
 }
 
 .preview .admonitionblock.warning {
-  border-left-color: var(--danger);
+  --admonition-color: light-dark(#9a6700, #d29922);
+  --admonition-bar: light-dark(#9a6700, #9e6a03);
 }
 
-.preview .admonitionblock.warning .icon .title {
-  color: var(--danger);
+.preview .admonitionblock.caution {
+  --admonition-color: light-dark(#d1242f, #f85149);
+  --admonition-bar: light-dark(#cf222e, #da3633);
 }
 
 /* Listing block titles — Asciidoctor wraps them in <div class="title"> right
@@ -6451,14 +6471,12 @@ html[data-ui-mode="touch"] .overview-details > summary {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.view-segment:hover:not(.is-active, .is-shown) {
+.view-segment:hover:not(.is-active) {
   color: var(--text-strong);
   background: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.06));
 }
 
-/* In a split both views are on screen, and both are marked. */
 .view-segment.is-active,
-.view-segment.is-shown,
 .wrap-control .view-segment[aria-pressed="true"] {
   background: var(--segment-selected-bg);
   color: var(--segment-selected-fg);
@@ -6568,7 +6586,12 @@ html[data-ui-mode="touch"] .overview-details > summary {
   display: none !important;
 }
 
-.action-icon:hover {
+.action-icon:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.action-icon:hover:not(:disabled) {
   color: var(--text-strong);
   background: var(--surface-raised);
   border-color: var(--border-medium);
@@ -6593,12 +6616,13 @@ html[data-ui-mode="touch"] .overview-details > summary {
   border-color: var(--danger);
 }
 
-/* Outline panel — a non-modal, full-height rail docked on the right of the
+/* Outline panel — a non-modal rail docked on the right of the
    preview area. The document reflows beside it (see the gutter rule below) so
    it never covers text, and it never traps focus. Closed by default via the
-   `hidden` attribute; the toggle flips it. Position, height and width are set
+   `hidden` attribute; the toggle flips it. Position, greatest height and width are set
    from JS (width persisted in localStorage); the values here are fallbacks. */
 .uatu-outline {
+  box-sizing: border-box;
   /* Fixed, not absolute. The panel is pinned to the VIEWPORT because in touch
      mode its old containing block (`.main-stack`)
      is as tall as the document, so an absolutely-positioned panel scrolled away
@@ -6947,6 +6971,14 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   inset: -3px;
 }
 
+/* For a finger, as wide as the divider between Preview and its neighbour. More
+   would keep it from the lines and links on either side. */
+@media (pointer: coarse) {
+  .preview-split-resizer::before {
+    inset: -12px;
+  }
+}
+
 /* Stale-client notice — the client-freshness handshake's terminal state:
    this bundle mismatches the server and one automatic reload didn't fix it.
    Fixed to the viewport bottom so it survives any pane layout, and never
@@ -7005,8 +7037,8 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
 
 /* In-body content toolbars share the *exact* visual treatment as the
    header `.view-control` so all segmented controls in the app — Rendered
-   / Source / Diff in the header, Unified / Split in the diff body, and
-   Single / Side by side / Stacked above the markdown body — read as the
+   / Both / Source / Diff in the header, Unified / Split in the diff body, and
+   Side by side / Stacked above the markdown body — read as the
    same primitive. The container and segment rules below are intentionally
    value-for-value identical to .view-control / .view-segment; only the
    layout-specific margin sits the body toolbars below the header. */
@@ -7020,19 +7052,8 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   border: 1px solid var(--border-soft);
 }
 
-/* What the two split choices put side by side, said between them and Single. */
-.uatu-layout-toolbar-caption {
-  align-self: center;
-  margin-left: 0.4rem;
-  padding: 0 0.25rem 0 0.65rem;
-  border-left: 1px solid var(--border-medium);
-  color: var(--text-subtle);
-  font-size: 0.74rem;
-  white-space: nowrap;
-}
-
 .uatu-diff-toolbar[hidden],
-.uatu-layout-toolbar-segment[hidden] {
+.uatu-layout-toolbar[hidden] {
   display: none;
 }
 
@@ -7067,42 +7088,90 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   cursor: default;
 }
 
-/* Touch mode: a 44px target on every preview control, drawn as an overlay so
-   the header stays short. The overlay reaches half the gap to a neighbour on
-   each side, so no two overlap. */
+/* Touch mode: every preview control is a 44px box. What is drawn of it is
+   shorter, on a layer inside, and the rest reaches over the padding around it,
+   so the header stays short and no two overlap. */
 html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon) {
   position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
   justify-content: center;
-  min-width: 40px;
-  min-height: 32px;
+  min-width: 44px;
+  min-height: 44px;
+  margin-block: -6px;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
 }
 
-html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon)::after {
+html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment) {
+  padding-inline: 0.35rem;
+  font-size: 0.8rem;
+}
+
+html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon)::before {
   content: "";
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100%, 44px);
-  height: 44px;
-  transform: translate(-50%, -50%);
+  inset: 6px 0;
+  z-index: -1;
+  border-radius: 0.3rem;
+}
+
+html[data-ui-mode="touch"] :is(.view-segment.is-active, .wrap-control .view-segment[aria-pressed="true"], .uatu-diff-toolbar-segment.is-active, .uatu-layout-toolbar-segment.is-active)::before {
+  background: var(--segment-selected-bg);
+  box-shadow: var(--segment-selected-shadow);
+}
+
+html[data-ui-mode="touch"] .preview-toolbar .action-icon::before {
+  inset: 5px 1px;
+  border: 1px solid var(--border-soft);
+  border-radius: 0.4rem;
+  background: var(--surface-muted);
+}
+
+html[data-ui-mode="touch"] .preview-toolbar .action-icon:is([aria-pressed="true"], [aria-expanded="true"])::before {
+  border-color: var(--accent);
+  background: var(--segment-selected-bg);
+}
+
+html[data-ui-mode="touch"] .preview-toolbar .action-icon:is(.is-copied, .is-failed)::before {
+  border-color: currentColor;
+}
+
+html[data-ui-mode="touch"] .preview-toolbar .preview-action-bar {
+  gap: 0;
+}
+
+/* Around what is drawn, not over the neighbours' text. */
+html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon):focus-visible {
+  outline: none;
+}
+
+html[data-ui-mode="touch"] :is(.view-segment, .uatu-diff-toolbar-segment, .uatu-layout-toolbar-segment, .preview-toolbar .action-icon):focus-visible::before {
+  outline: var(--focus-ring);
 }
 
 /* Position rules. Diff toolbar sits flush with the diff body inside its
-   host; layout toolbar lives as a sibling above #preview in .preview-shell
+   host; Both's bar is a sibling above #preview in .preview-shell
    so the split layout's flex flow inside #preview stays untouched. */
 .uatu-diff-toolbar {
   margin: 0.5rem 0.75rem 0;
 }
-.preview-shell > .uatu-layout-toolbar {
-  align-self: flex-start;
-  /* Top offset sets it apart from the pinned preview header;
-     bottom margin stays tight so the toolbar visually attaches to the
-     preview card it controls. */
-  margin: 0.75rem 0 0;
-  /* Enlarged text: the choices take a second row, whole. */
+.both-bar {
+  display: flex;
   flex-wrap: wrap;
-  max-width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  /* Top offset sets it apart from the pinned preview header;
+     bottom margin stays tight so it visually attaches to the panes it
+     controls. */
+  margin: 0.75rem 0 0;
   white-space: nowrap;
+}
+
+.both-bar[hidden],
+.both-bar:not(:has(> :not([hidden]))) {
+  display: none;
 }
 
 /* A diff is rows edge to edge, with its own gutter: the card needs no page
@@ -7338,8 +7407,31 @@ html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions 
     display: inline-flex;
     width: auto;
     padding: 0 0.4rem;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
   }
+}
+
+.preview-shell:has(> .preview.empty) .text-size-control {
+  display: none;
+}
+
+/* The steps hang under their button, over the document. */
+.text-size-control {
+  position: relative;
+}
+
+.text-size-steps:not([hidden]) {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.35rem;
+  padding: 0.65rem 0.4rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.5rem;
+  background: var(--surface-raised);
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
 }
 
 /* Sticky Ctrl latch: armed state must be visible at a glance. */

@@ -7,7 +7,7 @@ import { coarsePointer, uiMode } from "./ui-mode";
 
 // Pane widths. Up to the first the preview is laid out as on a phone, without
 // a card; up to the second with less room around and inside the card.
-const NARROW_PANE = 640;
+export const NARROW_PANE = 640;
 const MEDIUM_PANE = 900;
 
 // Content widths of the header, in rem: its text and controls grow with the
@@ -17,8 +17,13 @@ const MEDIUM_PANE = 900;
 const NARROW_WIDTH = 33;
 const NARROW_WIDTH_COARSE = 41;
 const TIGHT_WIDTH = 22;
+// A finger's toolbar with everything a document can bring to it. Narrower it
+// is short, and gives up what the view can do without; and where not even that
+// leaves room for a diff's controls (or, tight, for Wrap) they take a second row.
+const FULL_TOOLBAR_COARSE = 33;
+const ONE_ROW_TOOLBAR_COARSE = 26.5;
 
-function stamp(element: HTMLElement, name: "pane" | "width", value: string | null): void {
+function stamp(element: HTMLElement, name: "pane" | "width" | "toolbar", value: string | null): void {
   if (value === null) delete element.dataset[name];
   else if (element.dataset[name] !== value) element.dataset[name] = value;
 }
@@ -36,8 +41,10 @@ export function syncPreviewHeaderWidth(): void {
   const style = getComputedStyle(header);
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const width = (header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) / rem;
-  const narrow = coarsePointer() || uiMode() === "touch" ? NARROW_WIDTH_COARSE : NARROW_WIDTH;
+  const finger = coarsePointer() || uiMode() === "touch";
+  const narrow = finger ? NARROW_WIDTH_COARSE : NARROW_WIDTH;
   stamp(header, "width", width >= narrow ? null : width >= TIGHT_WIDTH ? "narrow" : "tight");
+  stamp(header, "toolbar", !finger || width >= FULL_TOOLBAR_COARSE ? null : width >= ONE_ROW_TOOLBAR_COARSE ? "short" : "rows");
   // How much of a stacked header may scroll away under its title: the rows
   // between the title and the toolbar (styles.css, .preview-heading). On the
   // root, whose scroll padding clears the header.
