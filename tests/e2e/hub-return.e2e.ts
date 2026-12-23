@@ -13,7 +13,7 @@ import type { Locator, Page, Route } from "@playwright/test";
 const execFileAsync = promisify(execFile);
 
 import { captureScreenshot } from "./evidence";
-import { expect, forgetHubWorkspace, openWorkspaceSwitcher, registerHubFolder, signIn, test, type HubE2EInfo } from "./hub-fixtures";
+import { chooseMore, expect, forgetHubWorkspace, openWorkspaceSwitcher, registerHubFolder, signIn, test, type HubE2EInfo } from "./hub-fixtures";
 import { centreMiss, expectTouchTarget, focusedElement, tapCentre } from "./touch-target-helpers";
 import { openTreeFile } from "./tree-helpers";
 
@@ -387,9 +387,9 @@ test.describe("desktop", () => {
       await expect(back(page)).toHaveAccessibleName(`Back to ${name} (stopped)`);
       // A stopped repository's group is folded; its removal is confirmed.
       await page.getByText(`${name} · all stopped`).click();
-      await page.getByRole("button", { name: `Remove ${name} from Uatu`, exact: true }).click();
+      await chooseMore(page.locator(`[data-repository="${id}"]`), "Remove from UatuCode");
       const dialog = page.getByRole("dialog");
-      await dialog.getByRole("button", { name: "Remove from Uatu", exact: true }).click();
+      await dialog.getByRole("button", { name: "Remove from UatuCode", exact: true }).click();
       await expect(back(page)).toHaveCount(0);
       for (const control of await controls(page).all()) await expect(control).toBeHidden();
       expect(await sameDocument()).toBe(true);

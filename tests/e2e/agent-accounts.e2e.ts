@@ -64,7 +64,8 @@ test.describe("Settings → Agent accounts", () => {
     await expect(page.locator(".agent-accounts-scope")).toContainText("They apply to every workspace and every user of this Hub");
     await expect(card(page, "opencode")).not.toHaveAttribute("open", "");
     await expect(card(page, "opencode").locator(".agent-account-summary")).toHaveText("1 provider logged in");
-    await expect(card(page, "claude").locator(".agent-account-summary")).toHaveText("Not logged in");
+    await expect(card(page, "claude").locator(".agent-account-summary")).toHaveText("Log in to use Claude Code");
+    await expect(card(page, "claude").locator(":scope > summary .chip")).toHaveText("Not logged in");
     await captureScreenshot(page, testInfo, "agent-accounts-collapsed-desktop");
 
     await openSettings(page, "claude");
@@ -235,7 +236,7 @@ test.describe("Settings → Agent accounts", () => {
     await expect(berget.locator(":scope > summary .chip")).toHaveText("Saved login");
     await berget.getByRole("button", { name: "Log out" }).click();
     await dialog.getByRole("button", { name: "Log out" }).click();
-    await expect(card(page, "opencode").locator(".agent-account-summary")).toHaveText("No provider logged in");
+    await expect(card(page, "opencode").locator(".agent-account-summary")).toHaveText("Log in to a provider to use its models");
 
     await accountsControl(hub, { action: "claudeSource", source: "env-api-key" });
     // The Hub re-reads an agent at most every two seconds; a reload after
