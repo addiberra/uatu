@@ -724,7 +724,7 @@ the in-workspace switcher (its **+ New worktree** and each workspace row's More
 actions, `shell/switcher-checkouts.ts`) and the hub dashboard (`hub/pages.ts`), which
 decide a row's Delete worktree, Remove from UatuCode and Retry refresh by its one
 rule, `worktreeRowActions` — and `shell/worktree-live.ts` refreshes an open
-register list (the fork menu's `Register worktree…`, the checkouts Git lists
+register list (the fork menu's `Add existing worktree`, the checkouts Git lists
 that Uatu has not registered) from the live stream's cursor-free `worktrees`
 topic without touching the page's own document or conversation selection. Design rationale (safety
 model, provenance, parent credential inheritance) is in
