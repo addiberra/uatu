@@ -103,8 +103,8 @@ function scrollPaddingTopOf(scrollRoot: HTMLElement): number {
   return cachedScrollPaddingTop;
 }
 
-function mainStackElement(): HTMLElement {
-  const el = document.querySelector<HTMLElement>(".main-stack");
+function previewPane(): HTMLElement {
+  const el = previewShellEl();
   if (!el) {
     throw new Error("uatu UI failed to initialize (preview/outline)");
   }
@@ -115,8 +115,8 @@ function ensurePanel(): HTMLElement {
   if (panel) {
     return panel;
   }
-  const root = mainStackElement();
   const aside = document.createElement("aside");
+  aside.id = "document-outline";
   aside.className = "uatu-outline";
   aside.setAttribute("aria-label", "Document outline");
   aside.hidden = true;
@@ -168,14 +168,16 @@ function ensurePanel(): HTMLElement {
   list.setAttribute("aria-label", "Document headings");
 
   aside.append(resizer, head, filter, list);
-  root.appendChild(aside);
+  // Right after the Preview it belongs to, so Tab and a screen reader meet it
+  // there and not behind Chat.
+  previewPane().after(aside);
+  outlineToggleButton.setAttribute("aria-controls", aside.id);
 
   panel = aside;
   listElement = list;
   filterInput = filter;
 
-  // The panel is anchored to .main-stack (a non-scrolling parent, so it stays
-  // pinned as the preview scrolls), but it must align with the *preview-shell*
+  // The panel is fixed, so it stays pinned as the preview scrolls, but it must align with the *preview-shell*
   // sub-region — not the whole main area, which also contains the terminal. When
   // the terminal docks (especially right-dock, where main-stack becomes a row),
   // the preview-shell shrinks/moves; re-lay-out while open.

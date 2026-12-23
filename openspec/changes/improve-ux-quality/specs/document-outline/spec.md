@@ -11,6 +11,17 @@ The block at the top of the visible document SHALL stay where it is when the out
 - **WHEN** the reader opens the outline part-way down a document
 - **THEN** the text they were reading stays in place
 
+### Requirement: The outline follows the Preview in reading order
+The outline panel SHALL come directly after the Preview in the document's order, before Chat and the terminal, and its toggle SHALL name it as the element it controls. Closing it while it holds the focus SHALL return the focus to the toggle.
+
+#### Scenario: Tab leaves the outline
+- **WHEN** the focus is on the outline's last entry and the reader presses Tab
+- **THEN** the focus moves to what follows the Preview, such as Chat
+
+#### Scenario: Escape
+- **WHEN** the focus is in the outline and the reader presses Escape
+- **THEN** the outline closes and its toggle has the focus
+
 ## MODIFIED Requirements
 
 ### Requirement: Outline supports filtering headings
