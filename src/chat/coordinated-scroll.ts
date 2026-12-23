@@ -79,6 +79,8 @@ export class CoordinatedScrollOwner {
   // Native scrolls still capture fresh positions; new coordinator work renews intent.
   private touchPaused = false;
   private upwardPending = false;
+  // The surface around the scroller changed since the last correction.
+  private surroundingsChanged = false;
   // Only the native reveal belonging to this focus transition, until its next
   // frame. A focused control is not a standing request to pause following.
   private focusNavigation: { target: HTMLElement; top: number } | null = null;
@@ -160,6 +162,20 @@ export class CoordinatedScrollOwner {
     });
   }
 
+  /**
+   * The surface around the scroller is being laid out again: the tab bar or
+   * the composer changed state, a panel opened. Such a change can pass through
+   * a taller scrollport and back within one task, which clamps a following
+   * reader short of the end and leaves no difference in extent to show for it.
+   * Until the correction asked for here has run, an upward scroll without
+   * reader input is that clamp.
+   */
+  layoutChanged(): void {
+    if (!this.active()) return;
+    this.surroundingsChanged = true;
+    this.request();
+  }
+
   /** Finish a render in its existing rAF, using that callback's timestamp.
    * All callers in the same browser frame share a single correction budget.
    */
@@ -186,7 +202,14 @@ export class CoordinatedScrollOwner {
       }
     }
     if (this.pendingPosition) return;
-    if (this.lastCorrectionFrame === timestamp) { this.request(); return; }
+    if (this.lastCorrectionFrame === timestamp) {
+      // Nothing but layout moves the scroller between this frame's own write
+      // and here: a render that shrinks before it grows leaves it clamped
+      // short, and the scroll event that reports it is not the reader's.
+      this.previous = this.options.measure(false);
+      this.request();
+      return;
+    }
     if (this.explicitAnchorPending && !options?.rendered && this.options.pendingRender?.() === "frame") {
       this.request(); // Fallback if the queued paint is retired before it runs.
       return;
@@ -217,6 +240,7 @@ export class CoordinatedScrollOwner {
     if (this.heldTarget && !this.scroller.contains(this.heldTarget)) this.release();
     if (this.frame !== null) this.cancelFrame(this.frame);
     this.frame = null;
+    this.surroundingsChanged = false;
     const geometry = this.measure();
     const following = this.options.anchor.isPinned();
     const box = { width: this.scroller.clientWidth, height: geometry.clientHeight };
@@ -654,7 +678,8 @@ export class CoordinatedScrollOwner {
       this.upwardPending = false;
       this.options.anchor.pause(this.options.measure(!this.pendingPosition, false));
       this.readerChose();
-    } else if (geometry.clientHeight !== previous.clientHeight && this.options.anchor.isPinned()) {
+    } else if ((geometry.clientHeight !== previous.clientHeight || (this.surroundingsChanged && movement === "up"))
+      && this.options.anchor.isPinned()) {
       // Native caret positioning can move a pinned transcript upward when
       // composer/dock chrome resizes its viewport. That is layout, not reader
       // intent. Explicit upward input was handled above; intrinsic content

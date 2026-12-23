@@ -5926,6 +5926,13 @@ export function initChat(api = new ChatApiClient()): void {
   // Only the day being read keeps its pinned label; see pinned-day.ts.
   watchPinnedDayLabels(timeline, items);
   if (drilldownItems && drilldownTimeline) watchPinnedDayLabels(drilldownTimeline, drilldownItems);
+  // The states the page and Chat's own chrome are laid out by. Content is not
+  // among them: a reply that grows says nothing about the surface around it.
+  if (typeof MutationObserver === "function") {
+    const surroundings = new MutationObserver(() => { parentScroll.layoutChanged(); childScroll?.layoutChanged(); });
+    for (const element of [document.documentElement, surface]) surroundings.observe(element, { attributes: true });
+    surroundings.observe(form, { attributes: true, subtree: true });
+  }
   viewport.start();
   // The draft is saved on every hide, persisted or not: a frozen page can be
   // discarded later without ever running code again. Nothing else happens
