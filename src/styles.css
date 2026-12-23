@@ -168,6 +168,8 @@
   --success-strong: light-dark(#1a7f37, #3fb950);
   --danger: light-dark(#cf222e, #f85149);
   --attention: light-dark(#bf8700, #d29922);
+  /* The same amber as text: --attention alone is too light on white. */
+  --attention-text: light-dark(#7d4e00, #d29922);
   /* A workspace whose work finished and has not been viewed (the switcher's
      finished entry and pill). Its own hue, GitHub's pink pair, so it reads
      apart from blue working and amber awaiting at a glance; both values
@@ -2936,7 +2938,7 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
 .terminal-transcript-return-hint {
   grid-column: 1 / -1;
   color: var(--text-subtle);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 400;
 }
 
@@ -3122,7 +3124,7 @@ html:not([data-ui-mode="touch"]) .app-shell:has(.terminal-panel[data-dock="right
   padding: 0.05rem 0.35rem;
   border-radius: 3px;
   background: light-dark(rgba(15, 23, 42, 0.06), rgba(230, 237, 243, 0.08));
-  color: var(--text-subtle);
+  color: var(--text-strong);
   border: 1px solid var(--border-soft);
   letter-spacing: 0;
 }
@@ -4201,7 +4203,7 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
 
 .pane-select-label {
   color: var(--text-subtle);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
 }
 
 .pane-select {
@@ -4490,7 +4492,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 .git-log-count {
   margin: 0.15rem 0 0;
   color: var(--text-subtle);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
 }
 
 .commit-log li {
@@ -4536,7 +4538,7 @@ html[data-ui-mode="touch"] .tree-empty-action {
 .commit-log small {
   grid-column: 2;
   color: var(--text-subtle);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6767,7 +6769,7 @@ html[data-ui-mode="touch"] .uatu-diff-show-document {
     display: inline-flex;
     width: auto;
     padding: 0 0.4rem;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     letter-spacing: 0.02em;
   }
 
@@ -6862,7 +6864,7 @@ html[data-ui-mode="touch"] .chat-resizer {
   color: var(--text-subtle);
   cursor: pointer;
   writing-mode: vertical-rl;
-  font-size: 0.72em;
+  font-size: max(0.72em, 11px);
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -6884,7 +6886,7 @@ html[data-ui-mode="touch"] .chat-resizer {
 
 /* A question waiting is not a count: the whole strip says so. */
 .chat-expand-strip[data-chat-waiting] {
-  color: var(--attention);
+  color: var(--attention-text);
   background: var(--notice-warn-bg);
   font-weight: 700;
 }
@@ -7039,6 +7041,7 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 }
 
 .chat-header {
+  container: chat-header / inline-size;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -7053,6 +7056,22 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
 .chat-header .chat-identity {
   flex: 1 1 100%;
   min-width: 0;
+}
+
+.chat-new-conversation-icon {
+  display: none;
+}
+
+/* The picker names the conversation, so the actions beside it give up their
+   words before it gives up its name. */
+@container chat-header (max-width: 36rem) {
+  .chat-new-conversation-icon { display: block; }
+  .chat-new-conversation-label { display: none; }
+  #chat-new-conversation { display: grid; place-items: center; }
+}
+
+@container chat-header (max-width: 22rem) {
+  .chat-conversation-waiting-text { display: none; }
 }
 
 .chat-header .eyebrow {
@@ -7111,10 +7130,6 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   margin-top: 0.75rem;
 }
 
-.chat-new-conversation-icon {
-  display: none;
-}
-
 .chat-conversation-unseen-count,
 .chat-conversation-waiting {
   flex: 0 0 auto;
@@ -7125,7 +7140,7 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   padding: 0 0.4rem;
   border: 1px solid var(--notice-warn-border);
   border-radius: 999px;
-  color: var(--attention);
+  color: var(--attention-text);
   background: var(--notice-warn-bg);
   cursor: pointer;
   font: inherit;
@@ -8979,7 +8994,7 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .chat-composer {
   border-radius: 0.7rem;
   background: var(--surface-raised);
   box-shadow: var(--shadow, 0 8px 24px rgb(0 0 0 / 18%));
-  font-size: 0.75em;
+  font-size: max(0.75em, 11px);
 }
 
 .chat-context-breakdown {
@@ -12804,7 +12819,7 @@ html[data-ui-mode="touch"] .chat-prompt-rail-label {
 }
 
 .attention-notice-detail {
-  color: var(--attention);
+  color: var(--attention-text);
   font-weight: 500;
 }
 
@@ -12814,7 +12829,7 @@ html[data-ui-mode="touch"] .chat-prompt-rail-label {
   border: 1px solid var(--notice-warn-border);
   border-radius: 999px;
   background: var(--notice-warn-bg);
-  color: var(--attention);
+  color: var(--attention-text);
   font-weight: 700;
   text-decoration: none;
 }
@@ -13659,7 +13674,7 @@ html[data-split-roomy="stacked"] .touch-split-glyph-side {
 
 /* Its label is set as a tab's label is, and hides with them on a short screen. */
 .touch-split-label {
-  font-size: 0.62rem;
+  font-size: max(0.62rem, 11px);
   font-weight: 500;
   letter-spacing: 0.01em;
 }
