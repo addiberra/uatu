@@ -3,16 +3,39 @@
 ### Requirement: Hub pages ask in their own dialogs
 Every confirmation and text question on the Hub's pages SHALL be a dialog of the Hub's own, never the browser's confirm or prompt. Cancel and Escape SHALL change nothing, and a destructive question SHALL start with Cancel focused.
 
-#### Scenario: Starting without credentials keeps its warning
-- **WHEN** the user starts a workspace with no assigned credentials
-- **THEN** a dialog SHALL say that Git authentication and commit signing may not work, and start only when confirmed
+#### Scenario: Destructive confirmations look alike
+- **WHEN** a confirmation on a Hub page or in the worktree dialog would end running work or delete files
+- **THEN** its confirming button SHALL be the workspace's filled red one with white text, in light and dark
+
+### Requirement: Hub controls are easy to reach and keep the user's place
+The Hub's pages SHALL use the app's interface font and its one visible focus ring on every control. After an action replaces or removes the control that had focus, focus SHALL move to its nearest successor, never to the page body, and the result SHALL be announced.
+
+#### Scenario: Stop, start and remove by keyboard
+- **WHEN** the user stops a workspace, or a start fails
+- **THEN** focus SHALL be on that workspace's Start, including the one beside a folded repository, and a status message SHALL name the workspace and its new state
+- **WHEN** a removed workspace's row is gone
+- **THEN** focus SHALL be on the heading of the list it was in
+
+#### Scenario: Targets are large enough
+- **WHEN** a Hub page is used with a mouse
+- **THEN** no link, button, disclosure or labelled checkbox SHALL offer less than 24px in either direction
+- **WHEN** it is used by touch or at 600px or narrower
+- **THEN** buttons, fields, disclosures and links SHALL be at least 44px tall, with at least 12px between a row's Open and Stop
 
 ### Requirement: Settings and Add workspace name their controls
 Settings and Add workspace SHALL give every text field a visible label, group Add workspace's open, create and clone tasks under headings, keep the same navigation links as the other Hub pages, and offer only controls that can act.
 
 #### Scenario: Controls that cannot act are disabled
-- **WHEN** personal chat preferences are unchanged, or workspace defaults cannot be read
-- **THEN** Save SHALL be disabled for the preferences, and the defaults controls SHALL be disabled with the reason and a Retry
+- **WHEN** workspace defaults cannot be read
+- **THEN** their controls SHALL be disabled with the reason and a Retry
+- **WHEN** that Retry fails too
+- **THEN** the message SHALL say that it is still unavailable and what to do next
+
+#### Scenario: Add workspace asks for each thing once
+- **WHEN** Add workspace is shown
+- **THEN** opening an existing folder, creating a workspace and cloning a repository SHALL be three sections, the last two naming the browsed folder they will use
+- **AND** the credential notice SHALL be in the clone section, and Rename folder and Remove folder SHALL look secondary to a row's main action
+- **AND** the create dialog SHALL NOT ask again for a folder name already typed, unless that name is refused
 
 #### Scenario: Fields and chips are legible and named
 - **WHEN** either page renders in light or dark
@@ -31,6 +54,212 @@ After a refused sign-in the form SHALL keep the submitted user name, leave the p
 
 ## MODIFIED Requirements
 
+### Requirement: Settings manages Hub credentials and tool readiness
+The authenticated `/settings` page SHALL manage credential identity, readiness, assignments, secret-safe actions, and tool configuration. Workspace start and credential changes SHALL preserve contextual feedback, explicit confirmation, and credential readiness boundaries.
+
+#### Scenario: Credentials are browsed and expanded
+- **WHEN** an authenticated user opens the Credentials area on `/settings`
+- **THEN** it SHALL list credential type, declared purpose, public identifier, lock/readiness state, workspace assignments, and required-tool status
+- **AND** cards SHALL be collapsed by default, retain expansion across catalog refreshes, and summarize name, type, enabled state, useful lock state, aggregate readiness, and deduplicated assigned workspace names and count without interactive summary controls
+- **WHEN** a card is expanded
+- **THEN** it SHALL provide generate, import, unlock, lock, disable, test, and delete actions as applicable to its type, mask every submitted secret, and never redisplay stored private keys or tokens
+
+#### Scenario: Workspace assignments and tools are configured
+- **WHEN** `/settings` displays assignment management
+- **THEN** it SHALL be workspace-oriented and collapsed by default, with assigned workspaces listing authentication and signing credentials, role icons, and removal controls
+- **AND** one stable-layout form SHALL let any registered workspace receive separate authentication and signing credentials together, state default-replacement behavior, and keep the authentication-host control visible but disabled until authentication is selected
+- **WHEN** tooling is missing or incompatible
+- **THEN** it SHALL show an actionable explanation, detected path, optional absolute-path override, and Test action
+
+#### Scenario: Shared navigation and UID advice remain consistent
+- **WHEN** `/settings` or `/clone` is shown
+- **THEN** the shared-UID advisory SHALL appear, use one per-user browser dismissal key across both pages, and SHALL NOT require repeated confirmation during assignment
+
+#### Scenario: Shared navigation and dashboard contents are rendered
+- **WHEN** a Hub page displays shared navigation
+- **THEN** it SHALL link Dashboard, Clone, Settings, and sign out
+- **WHEN** the dashboard is displayed
+- **THEN** it SHALL contain sessions and workspaces only, apart from shared chrome
+
+#### Scenario: Credential changes require stopping affected activity
+- **WHEN** an assignment is removed from a running workspace
+- **THEN** the warning SHALL say stopping terminates its shells
+- **WHEN** a provider CLI token is disabled or its deletion is confirmed
+- **THEN** the warning SHALL say running workspaces still using it may stop, without claiming current assignment rows identify which sessions projected it
+- **WHEN** either an assignment-removal or token-change stop confirmation is accepted
+- **THEN** confirmation SHALL stop required workspaces before changing the assignment or token catalog
+- **WHEN** either confirmation is cancelled or a required stop fails
+- **THEN** the catalog SHALL remain unchanged
+
+#### Scenario: Credential failures and SSH import stay local and secret-safe
+- **WHEN** a create/import form, card action, assignment area, or tool override row fails
+- **THEN** its own controls SHALL have a contextual alert; the page-level alert SHALL be reserved for load failures
+- **WHEN** SSH keys are imported
+- **THEN** file upload SHALL be preferred, paste SHALL remain secondary, exactly one source SHALL be required, files larger than 1 MiB SHALL be rejected before reading, and file and secret inputs SHALL clear after each attempt
+
+#### Scenario: Workspace credential summaries govern start confirmation and unlock
+- **WHEN** running or stopped workspace rows are displayed
+- **THEN** they SHALL show neutral assigned authentication and signing credential names deduplicated by role, or `No credentials assigned` if both roles are empty
+- **AND** that text SHALL come with a link to the workspace's assignment in Settings, except on a linked worktree, which inherits its parent's credentials
+- **WHEN** a stopped workspace with no assignments is started or resumed
+- **THEN** it SHALL start at once, without a question, wherever the start was requested
+- **WHEN** any assignment exists
+- **THEN** the dashboard MUST NOT treat assignment presence as readiness
+- **AND** Resume SHALL request required passphrases in a contextual dialog and continue the same start after every unlock succeeds; disabled or otherwise unavailable credentials remain startup errors
+
+#### Scenario: User tests a configured signing tool
+- **WHEN** an authenticated user opens Credentials, configures a signing-tool path, and activates Test
+- **THEN** settings reports binary, agent, and signing readiness separately with sanitized diagnostics
+
+#### Scenario: Stored token is never redisplayed
+- **WHEN** a user returns to a saved HTTPS/provider credential
+- **THEN** settings shows its host, capabilities, state, and assignments
+- **AND** no API response or form value contains the saved token
+
+#### Scenario: SSH import validates its source locally
+- **WHEN** a user submits both an uploaded key and pasted key, neither source, or an uploaded file larger than 1 MiB
+- **THEN** settings reports the error next to the SSH import controls without reading an oversized file or using the page-level error
+
+#### Scenario: User resumes a workspace without credential assignments
+- **WHEN** a stopped workspace has no authentication or signing assignments and the user opens its page
+- **THEN** the page says that none are assigned and that Git authentication and signing may not work, with a link to assign them
+- **AND** starting it, there or from the dashboard, uses the normal start operation without asking first
+
+#### Scenario: Assigned credential is not treated as missing
+- **WHEN** a stopped workspace has any credential assignment whose credential is locked, disabled, or unavailable
+- **THEN** the dashboard does not say `No credentials assigned`
+- **AND** a locked credential opens a masked unlock dialog that resumes the workspace after successful unlock
+- **AND** backend startup validation reports a disabled or otherwise unavailable credential
+
+### Requirement: Clone page adds folders through a server-side directory browser
+The authenticated `/clone` page SHALL register workspaces through server-side directory browsing or explicit cloning, with separate checkout and workspace naming, compatible credentials, and opt-in startup. Non-Git registration SHALL require Git initialization confirmation.
+
+#### Scenario: Directory browsing exposes registration-aware choices
+- **WHEN** an authenticated user opens `/clone`
+- **THEN** the page SHALL offer registration by browsing the hub host's filesystem, and the hub SHALL expose a directory-listing API
+- **AND** that API SHALL start at the available configured default workspace parent, otherwise the daemon user's home, and return parent and child directories with name, Git status, registration identity, and running state
+- **AND** it SHALL list directories only, hiding dot-directories
+- **AND** a folder path field SHALL take the browser straight to a typed folder without registering it, and one full-width row SHALL lead to the parent folder
+- **WHEN** a typed folder cannot be read
+- **THEN** the reason SHALL be shown, and the typed path and the listing SHALL stay as they were
+- **WHEN** a listed folder is chosen
+- **THEN** an unregistered repository SHALL open Add workspace, a registered stopped workspace SHALL offer Start, and a running one SHALL offer Open
+- **AND** adding a non-Git folder SHALL require explicit Git initialization confirmation before registration
+
+#### Scenario: Clone options preserve explicit credential and startup intent
+- **WHEN** the user prepares `git clone <url>`
+- **THEN** the page SHALL offer a browsed destination, optional visible single-segment checkout folder defaulted from the remote, independently editable workspace display name defaulted from that folder, optional compatible clone authentication, optional retained workspace authentication/signing assignments, and Start after clone defaulting off
+- **AND** clone MUST NOT inherit an ambient external SSH agent, fall back automatically to unselected stored credentials, persist interactive credentials, or pass `--force` to the server
+- **AND** the local-backend warning SHALL explain same-UID processes can bypass normal tool configuration
+
+#### Scenario: Browsing to and adding a folder
+- **WHEN** the user selects a Git repository folder and completes Add workspace
+- **THEN** the Hub registers it stopped with a stable id, display name, and chosen assignments
+
+#### Scenario: Registered folders are marked while browsing
+- **WHEN** the directory browser lists a registered workspace
+- **THEN** it offers Start when stopped and Open when running rather than offering Add
+
+#### Scenario: Non-git folder is initialized and served
+- **WHEN** the user selects a non-Git folder, confirms initialization, and completes Add workspace
+- **THEN** the Hub runs `git init`, records the workspace configuration, and leaves it stopped unless Add and start was explicitly selected
+
+#### Scenario: Declined initialization leaves no trace
+- **WHEN** the user adds a non-git folder and declines initialization
+- **THEN** no session starts and the folder is not added to the registry
+
+#### Scenario: Clone into a browsed destination
+- **WHEN** the user submits a repository URL, chooses checkout and workspace names, selects compatible credentials, and leaves Start after clone off
+- **THEN** the Hub clones into the selected child folder and registers the result stopped with those assignments
+
+#### Scenario: Clone with a custom checkout folder
+- **WHEN** the user submits a valid custom checkout folder name
+- **THEN** the Hub clones into that folder independently of the workspace display name
+- **AND** path-like names and dot segments are rejected before a clone job starts
+
+#### Scenario: Already-loaded SSH key is used without prompting
+- **WHEN** the clone URL uses SSH and the selected clone credential is unlocked and usable
+- **THEN** the clone uses the Hub-managed agent and completes without asking for the key passphrase again
+
+#### Scenario: Failed clone or init is reported
+- **WHEN** `git clone` or `git init` exits non-zero
+- **THEN** the clone page shows the Git error output and no workspace is registered
+
+### Requirement: Dashboard creates a new stopped workspace
+The dashboard SHALL create new stopped Git workspaces with explicit display/folder names, parent directory, and optional credentials. Create and start SHALL be an explicit alternative. Failures SHALL be actionable without starting sessions or silently adopting existing folders.
+
+#### Scenario: Create workspace initializes and registers only a new destination
+- **WHEN** the dashboard presents its Create workspace flow
+- **THEN** it SHALL offer a display name, visible single-segment folder name, absolute parent defaulted from Hub Settings, and optional authentication/signing credentials
+- **AND** success SHALL create the child folder, initialize an empty Git repository, register the chosen display name and assignments, and leave it stopped unless Create and start was chosen, which SHALL start and open it
+- **AND** existing destinations, invalid names, unavailable parents, Git initialization failures, and configuration persistence failures SHALL yield actionable errors without session start or silent adoption
+
+#### Scenario: New workspace is created under the default parent
+- **WHEN** a user accepts the configured default parent, enters workspace and folder names, selects credentials, and confirms creation
+- **THEN** the Hub creates and initializes the child repository
+- **AND** it appears as a stopped workspace with the selected display name and assignments
+
+#### Scenario: Workspace and folder names differ
+- **WHEN** a user enters display name `Payments API` and folder name `payments-service`
+- **THEN** the workspace is shown as `Payments API`
+- **AND** its source path ends in `payments-service`
+
+#### Scenario: Destination already exists
+- **WHEN** the requested child folder already names any filesystem entry
+- **THEN** creation fails without registering, starting, replacing, or modifying that entry
+
+### Requirement: Hub accounts have personal synchronized chat preferences
+Authenticated Hub Settings SHALL offer an account-scoped automatic-backgrounding preference, default ON when absent, saved as soon as it is switched. Policy SHALL be authoritative across devices and workspaces, preserve accepted-action snapshots, and reject stale conflicting saves.
+
+#### Scenario: Personal preference controls disclose scope and effects
+- **WHEN** Personal chat preferences is displayed
+- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, say in at most two plain sentences what it does and that it applies to the user's account on this Hub, and save when switched, without a Save button, with a target at least 44px tall
+- **AND** the setting SHALL apply only to the initiating account on this Hub across devices/workspaces, persist through restart, and never change another account's value
+- **AND** its text SHALL say that everything a steered turn is waiting on, shell commands included, goes on in the background; the remaining caveats belong in the chat documentation
+
+#### Scenario: Switching saves and says so
+- **WHEN** the user switches the preference
+- **THEN** it SHALL show that it is saving, then a short confirmation once the Hub has stored it
+- **WHEN** the save cannot be confirmed
+- **THEN** the switch SHALL show the value the Hub holds, with what happened and what to do; no refresh SHALL replay the save
+- **WHEN** another device changed the setting first
+- **THEN** the switch SHALL show that device's value and say that this change was not saved
+
+#### Scenario: Refresh and concurrent saves retain authoritative policy snapshots
+- **WHEN** Settings is entered, returns to visibility/focus, or reconnects
+- **THEN** it SHALL load the current value and show saved confirmation only after persistence succeeds
+- **WHEN** an eligible action occurs
+- **THEN** policy SHALL resolve from authoritative Hub state, not a device's cached display
+- **WHEN** a setting change completes
+- **THEN** it affects subsequent actions and SHALL NOT retroactively add or cancel follow-ups for an action already accepted under a prior policy snapshot
+- **WHEN** a stale concurrent update is submitted
+- **THEN** it SHALL report a conflict with current own-account state rather than silently overwrite a newer save
+
+#### Scenario: New and existing accounts have the requested default
+- **WHEN** an account with no personal chat preference opens Settings, including after upgrading an existing Hub
+- **THEN** automatic backgrounding on accepted steers is ON for that account
+- **AND** no operator configuration or other user's preference is rewritten
+
+#### Scenario: Saved OFF is shared by the account's devices
+- **WHEN** one device saves OFF and another device for the same account re-enters or refreshes Settings, even in another workspace after a Hub restart
+- **THEN** it reads OFF
+- **AND** subsequent steer actions from either device use OFF even if an earlier page had displayed ON
+
+#### Scenario: Other accounts remain independent in a shared workspace
+- **WHEN** A saves ON and B saves OFF while both use the same workspace
+- **THEN** A's qualifying actions use ON and B's actions use OFF
+- **AND** shared worker effects do not change either account's setting or cause one device to display the other's preference
+
+#### Scenario: Concurrent settings updates do not overwrite silently
+- **WHEN** two devices save changes based on the same saved revision and one has already committed
+- **THEN** the stale save reports a conflict and the account's current value
+- **AND** the first committed value remains until another explicitly resolved update succeeds
+
+#### Scenario: Settings navigation is available from the workspace
+- **WHEN** an authenticated user opens the workspace Hub menu with touch, pointer or keyboard
+- **THEN** a labelled Settings link reaches the personal chat preference without adding permanent chat toolbar controls
+- **AND** menu refresh and dismissal retain existing focus and outside-tap safety
+
 ### Requirement: Dashboard lists sessions and workspaces with live status
 The hub SHALL serve an authenticated dashboard listing running sessions and stopped registered workspaces, with live shell status and explicit Open or Start actions under the hub origin.
 
@@ -38,7 +267,7 @@ The hub SHALL serve an authenticated dashboard listing running sessions and stop
 - **WHEN** the authenticated dashboard renders its rows
 - **THEN** every row SHALL use the mutable workspace display name as title and source path as secondary text; stable ids MAY appear as advanced URL details but MUST NOT be the primary label
 - **AND** running rows SHALL show shell count, attached/detached state and best-effort foreground-process label from the child's terminal session inventory; stopped rows SHALL offer Start
-- **AND** Open and Start SHALL be each row's primary action and renaming a quiet one
+- **AND** Open and Start SHALL be each row's primary action, with renaming a secondary action styled like the row's others
 - **AND** a running row whose agent awaits an answer SHALL read `Awaiting you`
 - **AND** Open SHALL navigate to `/s/<id>/`, and the dashboard SHALL share the hub origin and PWA installation with its linked sessions
 
@@ -153,7 +382,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **WHEN** the dashboard or switcher exposes worktree actions
 - **THEN** the switcher SHALL have switching, one **+ New** for the current repository's main checkout, and each row's More actions (Delete worktree, Remove from Uatu, Retry refresh, as that row allows), without Details or other repositories' forks (those stay on the dashboard)
 - **AND** the dashboard SHALL retain original rows/actions, explicit parent/repository hierarchy, exact branch child names and parent forks, with all group rows on one left edge and no child indentation/tree lines
-- **AND** generic Details SHALL be absent; live-inherited parent credentials/shared policy SHALL be managed through Hub Settings' own navigation, without heading/child Configure controls
+- **AND** generic Details SHALL be absent; live-inherited parent credentials/shared policy SHALL be managed on the Hub's Settings page, without heading/child Configure controls; only a main or ordinary row with no credentials MAY link to its assignment there
 - **AND** Open/Start/Stop and Remove from Uatu (unregister) remain distinct from guarded owned-only Delete worktree, using existing secondary affordances when available
 
 #### Scenario: Worktree recovery and opening preserve context on real surfaces
