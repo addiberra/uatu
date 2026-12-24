@@ -170,7 +170,7 @@ default):
 uatu hub
 ```
 
-Sign in and choose **Add Folder** to pick any folder on the machine, or clone
+Sign in and choose **Add workspace** to pick any folder on the machine, or clone
 a repository into one. Each folder becomes a workspace with a stable URL.
 
 ```text
