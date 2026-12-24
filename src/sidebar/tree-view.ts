@@ -275,6 +275,15 @@ export class TreeView {
     this.tree.scrollToPath(path, { offset: "nearest" });
   }
 
+  // A file opened from outside the tree (Follow, a link, a search result)
+  // shows its row, unless the pointer or the keyboard is in the tree: rows
+  // must not move under someone who is about to use one.
+  private showOpenedRow(): void {
+    if (this.container.contains(document.activeElement) || this.container.matches(":hover")) return;
+    this.keepSelectionInView = true;
+    requestAnimationFrame(() => this.showSelectedRow());
+  }
+
   // Replace the visible tree with the given roots. Safe to call repeatedly;
   // the underlying `FileTree` instance is created lazily on the first call.
   update(
@@ -333,6 +342,7 @@ export class TreeView {
 
     const initialSelectedPath =
       selectedDocumentId !== null ? this.pathForDocumentId(selectedDocumentId) : null;
+    const openedElsewhere = this.tree !== null && initialSelectedPath !== null && initialSelectedPath !== this.currentSelectedPath;
     this.currentSelectedPath = initialSelectedPath;
     if (selectedDocumentId !== this.requestedDocumentId) this.lastRepresentedSelection = null;
     this.requestedDocumentId = selectedDocumentId;
@@ -552,6 +562,7 @@ export class TreeView {
     if (this.followOverridePath !== null) {
       requestAnimationFrame(() => this.applyFollowOverrideAttribute());
     }
+    if (openedElsewhere) this.showOpenedRow();
   }
 
   // Push the latest changed-files list into the library's git-status API.
@@ -572,6 +583,7 @@ export class TreeView {
       && (!this.filter || this.filter.allowedByRoot.get(doc.rootId)?.has(doc.relativePath) || doc.id === selectedId);
     const removedStatusPaths: string[] = [];
     const updatedStatuses: GitStatusEntry[] = [];
+    let openedElsewhere = false;
     this.withProgrammaticUpdate(this.currentSelectedPath, () => {
       for (const ref of patch.removals) {
         const path = this.pathsByRoot.get(ref.rootId)?.get(ref.id);
@@ -657,6 +669,7 @@ export class TreeView {
       this.restoreFolders();
       if (removedStatusPaths.length || updatedStatuses.length) tree.applyGitStatusPatch({ remove: removedStatusPaths, set: updatedStatuses });
       this.requestedDocumentId = selectedId;
+      const previousPath = this.currentSelectedPath;
       this.currentSelectedPath = selectedId ? this.pathForDocumentId(selectedId) : null;
       this.followOverridePath = this.filter && this.currentSelectedPath
         && !this.filter.allowedByRoot.get(this.documentsByPath.get(this.currentSelectedPath)?.rootId ?? "")?.has(this.documentsByPath.get(this.currentSelectedPath)?.relativePath ?? "")
@@ -664,11 +677,13 @@ export class TreeView {
       this.syncFollowOverrideObserver();
       this.applyFollowOverrideAttribute();
       this.syncDocumentSelection(selectedId, this.currentSelectedPath, previousId !== selectedId);
+      openedElsewhere = previousId !== selectedId && this.currentSelectedPath !== null && this.currentSelectedPath !== previousPath;
     });
     // A later explicit full update recomputes its fingerprint; ordinary live
     // patches do not sort/join the complete path list to maintain a hash.
     if (operations.length) this.lastPathsKey = "";
     this.refreshRecency();
+    if (openedElsewhere) this.showOpenedRow();
     return true;
   }
 

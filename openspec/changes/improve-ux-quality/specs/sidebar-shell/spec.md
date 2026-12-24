@@ -56,6 +56,10 @@ Hiding a pane with its own control SHALL show a notice in the sidebar for about 
 - **WHEN** the user hides Files and activates `Undo`
 - **THEN** Files is shown again and its hide control has focus
 
+#### Scenario: The notice covers no folded pane
+- **WHEN** a pane is hidden and folded panes' headers stand at the foot of the sidebar
+- **THEN** the notice shows above them, over the last open pane, and every header can be pressed
+
 #### Scenario: Hiding with the keyboard
 - **WHEN** the user hides a pane from the keyboard
 - **THEN** focus moves to `Undo`, not to the page body
@@ -455,9 +459,19 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 - **WHEN** Search is open in the desktop stack with no query
 - **THEN** it takes its header and input only, and has no divider of its own
 - **WHEN** a query shows results
-- **THEN** Search and Files keep usable heights and the other panes, except Change Overview, give way, until the user resizes them
+- **THEN** Search and Files keep usable heights and the other panes, except Change Overview, give way, until the user resizes them or asks for Files
 - **AND** Search's results have a comfortable height, about seven rows, also in a short window, where the sidebar scrolls
 - **AND** Search takes the height Files has no rows for, which depends on Files' rows alone, so it does not change with the results
+
+#### Scenario: Files asked for by name
+- **WHEN** the user activates Files in the rail, `Skip to Files`, or Change Overview's count while other panes are open
+- **THEN** Files gets the height, and the panes beside it go down to their header, their controls and a few lines, Change Overview to its content
+- **AND** heights the user set stay stored, and apply again once the user searches again, opens or asks for another pane, or reloads
+- **AND** a divider dragged meanwhile keeps the layout as it then is
+
+#### Scenario: A divider covers no row
+- **WHEN** a pane's rows reach its divider
+- **THEN** the divider's whole press area lies below them, so a press on the last row in view opens it
 
 #### Scenario: The last pane shown
 - **WHEN** no expanded pane follows a pane

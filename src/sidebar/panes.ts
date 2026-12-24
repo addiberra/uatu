@@ -71,17 +71,32 @@ function readTouchExpandedPane(): PaneId | null {
 }
 
 let touchExpandedPane: PaneId | null = readTouchExpandedPane();
+// The pane the expanded one replaced: hiding that one opens it again.
+let touchPreviousPane: PaneId | null = null;
 
 function touchAccordion(): boolean {
   return uiMode() === "touch";
 }
 
 // The accordion's expanded pane as shown: the stored one, or, while that one
-// is hidden (its × in touch mode, or a desktop layout that hid it), the first
-// pane still shown, so hiding a pane never leaves only folded headers.
+// is hidden (its × in touch mode, or a desktop layout that hid it), the pane
+// open before it, else Files, else the first pane still shown, so hiding a
+// pane never leaves only folded headers.
 function touchExpandedShown(): PaneId | null {
   if (touchExpandedPane === null || appState.panes[touchExpandedPane].visible) return touchExpandedPane;
-  return ALL_PANE_DEFS.find(pane => appState.panes[pane.id].visible)?.id ?? null;
+  return [touchPreviousPane, DEFAULT_TOUCH_EXPANDED_PANE, ...ALL_PANE_DEFS.map(pane => pane.id)]
+    .find(id => id !== null && appState.panes[id].visible) ?? null;
+}
+
+// Desktop: Files, once the user asks for it by name, gets the room, and the
+// panes beside it their least, until another pane is asked for or a size is
+// set. The sizes the user set before stay stored.
+let filesRequested = false;
+
+export function releaseFilesRequest(): void {
+  if (!filesRequested) return;
+  filesRequested = false;
+  schedulePaneHeightNormalization();
 }
 
 // A Search pane without results takes only its field and has no height to
@@ -107,6 +122,7 @@ export function paneCollapsed(id: PaneId): boolean {
 function setPaneExpanded(id: PaneId, expanded: boolean): void {
   if (touchAccordion()) {
     const shown = touchExpandedShown();
+    if (expanded && shown !== id) touchPreviousPane = shown;
     touchExpandedPane = expanded ? id : shown === id ? null : shown;
     try {
       presentationLocalStorage()?.setItem(TOUCH_EXPANDED_PANE_KEY, touchExpandedPane ?? "none");
@@ -116,22 +132,38 @@ function setPaneExpanded(id: PaneId, expanded: boolean): void {
     return;
   }
   appState.panes[id].collapsed = !expanded;
+  if (expanded) filesRequested = false;
   persistPaneState();
+}
+
+// In touch mode the pane that takes over is stored, so a reload shows it too.
+function setPaneVisible(id: PaneId, visible: boolean): void {
+  appState.panes[id].visible = visible;
+  if (visible) {
+    setPaneExpanded(id, true);
+  } else if (touchAccordion() && touchExpandedPane === id) {
+    const next = touchExpandedShown();
+    if (next) setPaneExpanded(next, true);
+  }
 }
 
 // Shows a pane and expands it (the Search shortcut, the Usage pin, the panels
 // menu), leaving every other pane's stored state alone on desktop.
 export function revealPane(id: PaneId): void {
-  const pane = appState.panes[id];
-  if (pane.visible && !paneCollapsed(id)) return;
-  pane.visible = true;
-  setPaneExpanded(id, true);
+  if (appState.panes[id].visible && !paneCollapsed(id)) {
+    filesRequested = id === "files";
+    schedulePaneHeightNormalization();
+    return;
+  }
+  setPaneVisible(id, true);
+  filesRequested = id === "files";
   persistPaneState();
   renderSidebar();
 }
 
 // Hiding a pane says so for a while at the foot of the sidebar and offers it
-// back there; later the Panes menu does. Over the panes, so nothing moves.
+// back there; later the Panes menu does. Over the panes, so nothing moves, and
+// clear of the folded headers at the foot, which it would otherwise cover.
 const PANE_UNDO_MS = 8000;
 let undoPane: PaneId | null = null;
 let undoTimer: ReturnType<typeof setTimeout> | null = null;
@@ -148,6 +180,15 @@ function dismissPaneUndo(): void {
   notice.querySelector("button")!.hidden = true;
 }
 
+function placePaneUndo(): void {
+  const notice = undoElement();
+  const stack = document.querySelector<HTMLElement>(".pane-stack");
+  if (!notice || !stack || undoPane === null) return;
+  const open = Array.from(stack.querySelectorAll<HTMLElement>("[data-pane-id]:not([hidden], .is-collapsed)")).at(-1);
+  const below = open ? stack.parentElement!.getBoundingClientRect().bottom - open.getBoundingClientRect().bottom : 0;
+  notice.style.setProperty("--pane-undo-lift", `${Math.max(0, Math.round(below))}px`);
+}
+
 function offerPaneUndo(id: PaneId, fromKeyboard: boolean): void {
   dismissPaneUndo();
   const notice = undoElement();
@@ -157,6 +198,7 @@ function offerPaneUndo(id: PaneId, fromKeyboard: boolean): void {
   notice.querySelector("[role=status]")!.textContent = `${ALL_PANE_DEFS.find(pane => pane.id === id)!.label} is hidden.`;
   const undo = notice.querySelector("button")!;
   undo.hidden = false;
+  placePaneUndo();
   // The pressed button went with its pane; the offer stays while it has focus.
   if (fromKeyboard) undo.focus();
   undoTimer = setTimeout(function expire() {
@@ -171,6 +213,8 @@ function initPaneUndo(): void {
     dismissPaneUndo();
     if (!id) return;
     revealPane(id);
+    // As it was, not asked for anew.
+    releaseFilesRequest();
     document.querySelector<HTMLElement>(`[data-pane-hide="${id}"]`)?.focus({ preventScroll: true });
   });
 }
@@ -221,10 +265,7 @@ export function initSidebarPanes() {
     if (!isPaneId(paneId)) {
       return;
     }
-    appState.panes[paneId].visible = target.checked;
-    if (target.checked) {
-      setPaneExpanded(paneId, true);
-    }
+    setPaneVisible(paneId, target.checked);
     dismissPaneUndo();
     persistPaneState();
     renderSidebar();
@@ -237,7 +278,7 @@ export function initSidebarPanes() {
       if (!paneId || !isPaneId(paneId)) {
         return;
       }
-      appState.panes[paneId].visible = false;
+      setPaneVisible(paneId, false);
       persistPaneState();
       renderSidebar();
       offerPaneUndo(paneId, event.detail === 0);
@@ -589,6 +630,7 @@ export function schedulePaneHeightNormalization() {
   paneNormalizationFrame = window.requestAnimationFrame(() => {
     paneNormalizationFrame = 0;
     normalizePaneHeightsToStack();
+    placePaneUndo();
   });
 }
 
@@ -599,7 +641,8 @@ type StackFit = {
   panes: { id: PaneId; element: HTMLElement; request: PaneHeightRequest }[];
   available: number;
   growId: PaneId;
-  // The user has sized no pane, so the one in use has its comfortable minimum.
+  // The user has sized no pane, or just asked for Files, so the one in use has
+  // its comfortable minimum.
   comfortable: boolean;
   // The stack's height with every pane at its minimum. A sidebar with less
   // room scrolls (styles.css, --pane-stack-least).
@@ -654,11 +697,18 @@ function measureStackFit(): StackFit | null {
     request: paneRequest(pane.id, pane.element, pane.state.height, growId, available),
   }));
   const searching = panes.some(pane => pane.id === "search") && !paneCompact("search");
-  const front = panes.find(pane => pane.id === (searching ? "search" : "files"));
+  const filesAsked = filesRequested && growId === "files";
+  const front = panes.find(pane => pane.id === (searching && !filesAsked ? "search" : "files"));
   const comfortable = front !== undefined && growId === "files"
-    && visibleExpanded.every(pane => !pane.state.height || paneCompact(pane.id));
+    && (filesAsked || visibleExpanded.every(pane => !pane.state.height || paneCompact(pane.id)));
   if (front && comfortable) {
-    if (searching) {
+    if (filesAsked) {
+      for (const pane of panes) {
+        if (pane === front || paneCompact(pane.id)) continue;
+        if (pane.id !== "change-overview") pane.request.minimum = Math.min(pane.request.minimum, paneChromeHeight(pane.element) + YIELDING_PANE_CONTENT_PX);
+        pane.request.requested = pane.request.minimum;
+      }
+    } else if (searching) {
       for (const pane of panes) {
         if (pane.id === "search" || pane.id === "files" || pane.id === "change-overview") continue;
         pane.request.minimum = Math.min(pane.request.minimum, paneChromeHeight(pane.element) + YIELDING_PANE_CONTENT_PX);
@@ -676,8 +726,9 @@ function measureStackFit(): StackFit | null {
     front.request.minimum = comfortableMinimum(paneChromeHeight(front.element), front.request.minimum, others, available);
   }
   const files = panes.find(pane => pane.id === "files");
-  if (searching && comfortable && front && files) {
-    front.request.requested = heightLeftOver(front.request, panes.map(pane => pane.request), available, filesContentHeight(files.element));
+  const search = panes.find(pane => pane.id === "search");
+  if (searching && comfortable && search && files) {
+    search.request.requested = heightLeftOver(search.request, panes.map(pane => pane.request), available, filesContentHeight(files.element));
   }
   return { panes, available, growId, comfortable, least };
 }
@@ -774,6 +825,7 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
       grown.dataset.paneFitted = "true";
       partner.dataset.paneFitted = "true";
       const fitted = new Map([[grownId, next.grown], [partnerId, next.partner]]);
+      filesRequested = false;
       for (const [id, height] of others) appState.panes[id].height = height;
       const requests = fit && !fit.comfortable
         ? requestsForFittedHeights(fit.panes.map(pane => pane.request), fit.available, fitted)
@@ -791,9 +843,6 @@ function startBoundaryDrag(grown: HTMLElement, partner: HTMLElement): { move: (d
   };
 }
 
-// How far a pane's divider lies over the body above it (styles.css).
-const RESIZER_OVERLAP_PX = 4;
-
 // The height at which a pane shows all of its body without scrolling: its
 // header and resizer plus the body's own content. Folded to nothing first, so
 // the body's scroll height is its content however tall the pane is now.
@@ -804,7 +853,7 @@ function paneContentHeight(pane: HTMLElement): number {
   const scrollTop = body.scrollTop;
   pane.style.flex = "0 0 0px";
   const height = (selector: string) => pane.querySelector<HTMLElement>(`:scope > ${selector}`)?.getBoundingClientRect().height ?? 0;
-  const chrome = height(".pane-header") + Math.max(0, height(".pane-resizer") - RESIZER_OVERLAP_PX);
+  const chrome = height(".pane-header") + height(".pane-resizer");
   const content = body.scrollHeight;
   pane.style.flex = flex;
   body.scrollTop = scrollTop;

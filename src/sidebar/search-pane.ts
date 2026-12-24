@@ -27,7 +27,7 @@ import { setSidebarCollapsed } from "../shell/sidebar-visibility";
 import { revealFilesSurface } from "../shell/tab-bar";
 import { attachOverflowCue, syncOverflowCue } from "../shared/overflow-cue";
 import { detectIsMac } from "../terminal/clipboard";
-import { paneCollapsed, revealPane, schedulePaneHeightNormalization, syncPaneDom } from "./panes";
+import { paneCollapsed, releaseFilesRequest, revealPane, schedulePaneHeightNormalization, syncPaneDom } from "./panes";
 import { openSearchResult } from "./search-open";
 import { clearExternalMatch } from "../find/reveal";
 import { presentationSessionStorage } from "../shell/presentation-storage";
@@ -694,7 +694,11 @@ export function initSearchPane(): void {
     }
     opener.addEventListener("click", () => openSearchPane());
   }
-  queryInput.addEventListener("input", scheduleSearch);
+  queryInput.addEventListener("input", () => {
+    // Searching again: the results get their room back.
+    releaseFilesRequest();
+    scheduleSearch();
+  });
   const clearSearch = () => {
     inFlight?.abort();
     if (debounceHandle !== null) window.clearTimeout(debounceHandle);

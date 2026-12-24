@@ -5,7 +5,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "./fixtures";
 import { promises as fs } from "node:fs";
 import { workspacePath } from "./config";
-import { revealTreeRow, treeRow } from "./tree-helpers";
+import { revealTreeRow, treeRow, waitForTreeIdle } from "./tree-helpers";
 
 test.afterEach(async ({ request }) => { await request.post("/__e2e/reset"); });
 
@@ -605,4 +605,80 @@ test.describe("touch", () => {
     await row.tap();
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
   });
+});
+
+const paneHeight = async (page: Page, id: string) => (await page.locator(`[data-pane-id="${id}"]`).boundingBox())!.height;
+const storedHeight = (page: Page, id: string) => page.evaluate(pane => {
+  const key = Object.keys(localStorage).find(name => name.endsWith("uatu:sidebar-panes"));
+  return key ? JSON.parse(localStorage.getItem(key)!)[pane].height : null;
+}, id);
+
+test("Files asked for in the rail gets the room, and a height the user set for Search comes back", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const extras = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`probe-${index}.md`, `# Probe ${index}\n\nneedle\n`]));
+  await boot(page, request, { extras });
+  await page.locator("#sidebar-search").click();
+  await page.locator("#search-query").fill("needle");
+  await expect(page.locator(".search-hit").first()).toBeVisible();
+  const divider = (await page.locator('[data-pane-resizer="search"]').boundingBox())!;
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(divider.x + divider.width / 2, divider.y + 26, { steps: 4 });
+  await page.mouse.up();
+  const stored = await storedHeight(page, "search");
+  expect(stored).toBeGreaterThan(0);
+  const [search, files] = [await paneHeight(page, "search"), await paneHeight(page, "files")];
+
+  await page.locator("#sidebar-collapse").click();
+  await page.locator("#rail-files").click();
+  await expect.poll(() => paneHeight(page, "files")).toBeGreaterThan(files + 60);
+  await expect(page.locator(".search-hit").first()).toBeVisible();
+  expect(await storedHeight(page, "search")).toBe(stored);
+
+  await page.locator("#search-query").click();
+  await page.keyboard.type("x");
+  await page.keyboard.press("Backspace");
+  await expect.poll(async () => Math.abs(await paneHeight(page, "search") - search)).toBeLessThanOrEqual(1);
+});
+
+test("a press on the last row above a pane's divider opens the row", async ({ page, request }) => {
+  const extras = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`probe-${String(index).padStart(2, "0")}.md`, `# Probe ${index}\n`]));
+  await boot(page, request, { extras });
+  await page.locator("#panels-toggle").click();
+  await page.locator("#panels-menu").getByRole("checkbox", { name: "Git Log" }).check();
+  await page.keyboard.press("Escape");
+  const divider = page.locator('[data-pane-resizer="files"]');
+  // Away from the open file, which is in view at the foot of the list.
+  await page.locator("#tree").hover();
+  await page.mouse.wheel(0, -4000);
+  await expect.poll(() => page.locator("#tree").evaluate(host => host.shadowRoot!.querySelector('[data-item-path="README.md"]') === null)).toBe(true);
+  await waitForTreeIdle(page);
+  const [line, tree] = [(await divider.boundingBox())!, (await page.locator("#tree").boundingBox())!];
+  expect(line.height).toBeGreaterThanOrEqual(12);
+  expect(line.y).toBeGreaterThanOrEqual(tree.y + tree.height - 0.5);
+  await page.mouse.click(tree.x + 80, tree.y + tree.height - 2);
+  await expect(page.locator("#preview-path")).toHaveText(/probe-\d\d\.md/);
+});
+
+test("Follow brings the row of the file it opens into view, unless the pointer is in the tree", async ({ page, request }) => {
+  const extras = Object.fromEntries(Array.from({ length: 80 }, (_, index) => [`probe-${String(index).padStart(2, "0")}.md`, `# Probe ${index}\n`]));
+  await boot(page, request, { extras });
+  const inView = (path: string) => page.evaluate(name => {
+    const host = document.querySelector("#tree")!;
+    const row = host.shadowRoot!.querySelector(`[data-item-path="${name}"]`)?.getBoundingClientRect();
+    const box = host.getBoundingClientRect();
+    return row !== undefined && row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+  }, path);
+  await page.locator("#follow-toggle").click();
+  await expect(page.locator("#follow-toggle")).toHaveAttribute("aria-pressed", "true");
+  for (const name of ["probe-75.md", "probe-03.md"]) {
+    await fs.writeFile(workspacePath(name), `# Written ${name}\n`);
+    await expect(page.locator("#preview-path")).toHaveText(name);
+    await expect.poll(() => inView(name)).toBe(true);
+  }
+  await page.locator("#tree").hover();
+  await fs.writeFile(workspacePath("probe-70.md"), "# Written again\n");
+  await expect(page.locator("#preview-path")).toHaveText("probe-70.md");
+  await page.waitForTimeout(300);
+  expect(await inView("probe-70.md")).toBe(false);
 });
