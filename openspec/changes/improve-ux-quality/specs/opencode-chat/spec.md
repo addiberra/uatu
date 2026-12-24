@@ -123,6 +123,18 @@ A permission card SHALL show the command or resource in a padded code block, cle
 - **THEN** the message appears beside that question's options and is associated with them
 - **AND** focus moves to the first control that answers it, and the message goes once an answer is given
 
+#### Scenario: A question waits behind another request
+- **WHEN** a question waits its turn
+- **THEN** its card says so once, in its badge, and shows the question and its choices as text without controls
+
+#### Scenario: Choices lie below the answer row
+- **WHEN** a question's card is taller than the room above its answer row and choices are hidden behind the row
+- **THEN** the choices fade into the row under a downward arrow, which goes once the last one is in view
+
+#### Scenario: The user types an own answer
+- **WHEN** "Type your own answer" is chosen
+- **THEN** its field has the padding and at least the height of Chat's other text fields
+
 #### Scenario: A question was answered
 - **WHEN** a question has been answered and its agent reports the answer
 - **THEN** the finished card's summary shows it without being opened
@@ -183,7 +195,7 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
 - **THEN** the configuration, Stop and Send stay on one row, and what does not fit beside them, the context usage first, moves below it
 - **WHEN** the configuration control is still too narrow for all three
-- **THEN** the reasoning level is left out first and the mode stays visible
+- **THEN** the model's name is shortened first, then the reasoning level is reduced to its symbol, and only then left out; the mode stays visible
 
 #### Scenario: The configuration control reads as a chooser
 - **WHEN** the composer shows the configuration control
@@ -294,6 +306,14 @@ In a desktop panel up to 36rem wide the conversation chooser SHALL take the head
 #### Scenario: Something waits on a phone
 - **WHEN** another conversation waits while Chat is open at 390px
 - **THEN** "1 waiting" stands on the workspace's line with a target at least 36 points high that ends above the chooser
+
+#### Scenario: The names above it have little room
+- **WHEN** the workspace and agent names do not fit the header's first row
+- **THEN** the workspace's name is shortened first and the agent's only after it
+
+#### Scenario: A rename is cancelled with Escape
+- **WHEN** Escape is pressed in the rename form
+- **THEN** the form closes without renaming, and focus returns to Rename
 
 ### Requirement: The keyboard passes the transcript in either direction
 
@@ -789,6 +809,15 @@ Desktop SHALL present a persistent Preview/Chat split with a draggable, fraction
   affordance
 - **THEN** Chat expands to the fraction it had before collapsing
 
+#### Scenario: The divider is dragged beside long content
+- **WHEN** the divider is dragged with a long diff in Preview or a long conversation in Chat
+- **THEN** Chat takes at most one new width per frame, without restyling content that does not change size
+- **AND** the split position is stored when the divider is released
+
+#### Scenario: A collapsed Chat shows the strip alone
+- **WHEN** Chat is collapsed by its control, by a reload or by a window that became too small, at any height
+- **THEN** the strip fills the panel, nothing else of Chat shows beside it, and a press anywhere on it opens Chat
+
 #### Scenario: Narrow viewport yields to Preview
 - **WHEN** the viewport shrinks below the width needed for both surfaces with
   the sidebar out of the way, and later grows past it again
@@ -1258,7 +1287,8 @@ Users SHALL be able to submit content, queue follow-ups, edit or remove pending 
 - **AND** A delivered message SHALL leave the dock and begin its own turn at the end of the timeline.
 - **AND** The user SHALL be able to remove any message that is still pending; a removed message is never delivered.
 - **AND** Removal of a message that has already been delivered SHALL be refused without altering the conversation.
-- **AND** The user SHALL be able to edit a pending message: the message leaves the dock under the same rules as removal, and the invoking client's composer receives its text and attachments.
+- **AND** The user SHALL be able to edit a pending message where it stands: it keeps its place in the list, and the invoking client's composer receives its text and attachments with Save and Cancel edit.
+- **AND** A message under edit SHALL NOT be delivered, sent now or steered, and no message behind it SHALL be delivered before it.
 - **AND** A draft already in the composer SHALL NOT be mixed with the edited message; it is set aside as below.
 
 #### Scenario: The reader cancels work, later resumes a dormant queue, or encounters transport uncertainty
@@ -1266,7 +1296,7 @@ Users SHALL be able to submit content, queue follow-ups, edit or remove pending 
 - **THEN** The user SHALL be able to cancel an active turn without deleting its completed history.
 - **AND** Cancellation SHALL NOT deliver pending messages.
 - **AND** They remain pending, removable, and visible, and are presented as paused.
-- **AND** Where the pending list is closed, its header SHALL say "Paused" and that the user's next message sends them first.
+- **AND** The pending list's header, open or closed, SHALL say once for the whole queue "Paused" and that the user's next message sends them first, in this order; for a steering agent, that they resume when the user sends a message.
 - **AND** The queue stays dormant until the user next submits a prompt, which joins the end of the queue and resumes delivery from its head.
 - **AND** The other ways out of the dormant state are switching an entry to steer and Send now.
 - **AND** Transport failure SHALL preserve the draft until acceptance is known; uncertain Hub steer actions follow the unconfirmed, no-automatic-replay contract below.
@@ -1339,19 +1369,41 @@ Users SHALL be able to submit content, queue follow-ups, edit or remove pending 
 
 #### Scenario: A queued message can be edited
 - **WHEN** the user edits a message that is still held
-- **THEN** it disappears from the dock on every client and is never delivered
-- **AND** the invoking client's composer receives its text and attachments
+- **THEN** it stays at its place in the dock on every client, marked "Being edited", and says when later messages wait for it
+- **AND** the invoking client's composer receives its text and attachments, Send reads "Save", and "Cancel edit" stands above the field
+
+#### Scenario: An edit is saved or cancelled
+- **WHEN** the user saves the edit
+- **THEN** the new text and attachments stand at the same place under the configuration of the original submission, and delivery goes on from there
+- **AND** an empty message cannot be saved, and a slash command keeps to the rules for commands
+- **WHEN** the user cancels the edit
+- **THEN** the message is as it was before
+
+#### Scenario: The reply ends while a message is edited
+- **WHEN** the running turn ends while a pending message is under edit
+- **THEN** the messages before it are delivered in order, and it and the messages behind it wait
+- **AND** once the edit is saved or cancelled, delivery goes on unless a cancellation paused the queue
+
+#### Scenario: An edit outlives the page
+- **WHEN** the page reloads or its connection is lost while a message is under edit
+- **THEN** the message stays held and the same browser goes on with the edit and the text typed so far
+
+#### Scenario: A message is edited from two screens
+- **WHEN** another client shows a message that is under edit
+- **THEN** it says so there, and Edit takes the edit over with the message's stored text
+- **AND** the first client is told that its edit ended and keeps its text as a draft, and a late Save from it is refused without changing the message
 
 #### Scenario: A message is edited while a draft is being written
 - **WHEN** the composer holds text or images and the user edits a pending message
-- **THEN** the composer holds the pending message alone, and a notice says that the other draft is kept and offers to switch to it
-- **AND** switching trades the two whole, as often as the user likes
-- **AND** the kept draft returns to the composer once the edited message is submitted, and its text survives a reload
-- **AND** a refused submission leaves both as they were
+- **THEN** the composer holds the pending message alone, and a notice says that the other draft is kept
+- **AND** the kept draft returns to the composer once the edit is saved or cancelled, and its text survives a reload
+- **AND** a refused Save leaves both as they were
 
 #### Scenario: A third text would need a place
 - **WHEN** a draft is kept, the composer is not empty, and the user edits another pending message
 - **THEN** the message stays pending and Chat says that the current text has to be sent or cleared first
+- **WHEN** a message is under edit and the user edits another
+- **THEN** the other stays as it is and Chat says that the open edit has to be saved or cancelled first
 
 #### Scenario: Removing an already-delivered message is refused
 - **WHEN** a removal arrives for a message the workspace has already delivered to the agent
@@ -1367,7 +1419,7 @@ Users SHALL be able to submit content, queue follow-ups, edit or remove pending 
 - **WHEN** the user cancels a running turn while messages are pending
 - **THEN** the pending messages remain visible and removable, presented as paused
 - **AND** none of them is delivered as a consequence of the cancellation
-- **AND** each says that the user's next message resumes delivery, and for an agent without steering that it goes before that message
+- **AND** the list's header says once that the user's next message resumes delivery, and for an agent without steering that they go before that message
 
 #### Scenario: A new submission resumes a dormant queue
 - **WHEN** the user submits a prompt while the conversation is idle and messages are held from before a cancellation
@@ -1396,6 +1448,279 @@ Users SHALL be able to submit content, queue follow-ups, edit or remove pending 
 - **AND** the controls for declared capabilities are unaffected
 - **AND** the control SHALL NOT be shown inert, empty or with an error in place of being absent
 - **AND** reactive interaction controls, which appear only in response to an agent-raised request, are governed by "Users can resolve agent interaction requests in context" instead
+
+### Requirement: OpenCode 2.x conversations can steer the running turn
+
+OpenCode 2.x SHALL declare steering and support fixed steer/queue actions, safe withdrawal and uncertainty handling, paused-batch resume, and agent-owned pending reconciliation. The dock SHALL retain ordered user entries and accessible, bounded, responsive pending controls without changing unsupported-agent semantics.
+
+#### Scenario: An agent declares whether it can deliver, withdraw, or switch input at a running turn's safe step boundary
+- **WHEN** an agent declares whether it can deliver, withdraw, or switch input at a running turn's safe step boundary
+- **THEN** An agent that can deliver a message into its running turn at the next safe step boundary, and can withdraw or switch a message before then, SHALL declare the `steering` capability.
+- **AND** The OpenCode 2.x agent SHALL declare it.
+- **AND** The OpenCode 1.x agent and the Claude Code agent SHALL NOT declare it.
+
+#### Scenario: A steering conversation is running or has pending input and the user chooses Send, keyboard delivery, or hold-to-queue
+- **WHEN** a steering conversation is running or has pending input and the user chooses Send, keyboard delivery, or hold-to-queue
+- **THEN** While a conversation whose agent declares `steering` is running or has pending messages, the composer SHALL offer two deliveries through fixed actions.
+- **AND** Tap Send and desktop Enter SHALL steer.
+- **AND** Touch Enter SHALL insert a newline, idle or busy, including while a command candidate is shown; Ctrl/Command+Enter SHALL explicitly steer. ⌥Enter (Option/Alt+Enter) SHALL queue where the choice is offered.
+- **AND** Steer SHALL be the fixed keyboard default, not a per-device setting; legacy saved delivery choices SHALL be ignored without deleting browser settings.
+- **AND** There SHALL be no delivery-default Settings path, Send dropdown, replacement selector or added layout height.
+- **AND** The existing Send hold SHALL arm for 500ms, count down for two seconds and queue once at 2500ms; release during the armed countdown SHALL cancel.
+- **AND** Commands and attachment-bearing drafts SHALL retain mandatory queue semantics, and idle submission SHALL retain immediate delivery.
+- **AND** Explicit HTTP delivery and dock delivery actions, capability gates and unsupported agents' queued follow-ups SHALL remain unchanged.
+
+#### Scenario: A steer is admitted, remains pending with the agent, or is delivered into the timeline
+- **WHEN** a steer is admitted, remains pending with the agent, or is delivered into the timeline
+- **THEN** A steer SHALL be handed to the agent at once and kept pending by the agent until the agent delivers it.
+- **AND** Steers SHALL be delivered before any held message.
+- **AND** The expanded dock SHALL list the user's pending steers, from any client of the conversation, labelled "Steer", and SHALL NOT list the agent's own internal inbox entries.
+- **AND** A steer SHALL NOT appear in the timeline until the agent reports it delivered, at which point it SHALL appear as an ordinary user message.
+- **AND** Outside compact keyboard/short-landscape mode, pending steers SHALL carry the dock note that they run with the conversation's model and mode as they stand when they are delivered.
+
+#### Scenario: The user switches, edits, or removes a pending steer or queued entry
+- **WHEN** the user switches, edits, or removes a pending steer or queued entry
+- **THEN** For each pending entry, the user SHALL be able to:
+  - switch a queued message to steer, which hands it to the agent as a steer at once; on a dormant queue or an idle conversation this is how a held message is sent now;
+  - switch a steer back to queue, which withdraws it from the agent and holds it in the workspace's queue in its submission order;
+  - edit a steer, which withdraws it from the agent and holds it at its place while it is edited;
+  - remove a steer, which withdraws it from the agent.
+
+#### Scenario: Withdrawal races native delivery and the agent confirms or refuses cancellation
+- **WHEN** a steer withdrawal is requested and the agent confirms or refuses it, including a race with native delivery
+- **THEN** Withdrawing a steer SHALL complete only when the agent confirms the withdrawal.
+- **AND** If the agent delivers the steer first, the withdrawal SHALL fail, the message SHALL stay delivered, and the user SHALL be told it was already delivered.
+- **AND** A message SHALL never be delivered twice.
+
+#### Scenario: Native withdrawal is unconfirmed or the client retries withdrawal-specific uncertainty
+- **WHEN** native withdrawal is unconfirmed or the client retries withdrawal-specific uncertainty
+- **THEN** An unconfirmed withdrawal SHALL keep the pending entry and private draft visible.
+- **AND** Absence from a passive inbox/history snapshot SHALL NOT by itself confirm cancellation.
+- **AND** A client with withdrawal-specific uncertainty SHALL offer **Retry withdrawal**, which explicitly repeats only native cancellation of the same inbox ID.
+- **AND** It SHALL NOT edit, convert, resubmit the original input, automatically retry any mutation, or allow concurrent actions on that entry.
+- **AND** Admission/resume uncertainty SHALL NOT grant withdrawal retry.
+- **AND** Resume uncertainty SHALL remain read-only; settled unknown admission MAY offer only the token-fenced local discard defined below.
+
+#### Scenario: A skill, slash command, or /reload is pending in the queue
+- **WHEN** a skill, slash command, or /reload is pending in the queue
+- **THEN** Skills, slash commands, and `/reload` in the queue SHALL NOT offer the switch to steer.
+
+#### Scenario: Turn cancellation pauses pending steers and the reader resumes the paused batch or submits a new steer
+- **WHEN** turn cancellation pauses pending steers and the reader resumes the paused batch or submits a new steer
+- **THEN** Cancelling the turn SHALL leave pending steers with the agent and SHALL present them as paused.
+- **AND** A steer is paused when it was pending before the conversation last became idle.
+- **AND** The dock SHALL offer one action labelled `Send N paused steers now`, which resumes the agent so that it delivers every pending steer.
+- **AND** Submitting a new steer SHALL also resume delivery of paused steers.
+
+#### Scenario: Worker and pending cards share constrained desktop or touch dock space
+- **WHEN** worker and pending cards share constrained desktop or touch dock space
+- **THEN** The pending card SHALL have an always-visible count header outside its own contained content scrollport.
+- **AND** Worker and pending cards SHALL share only a height budget, never an aggregate scroller, as specified by Desktop work shares measured panel space.
+- **AND** With both cards collapsed, desktop normally uses 40% of measured panel height capped at 25rem; touch normally uses 35% of visual height, 25% at tablet widths from 48rem, or 24% during hardware editing.
+- **AND** With either expanded, the measured expanded-card policy in Desktop work shares measured panel space SHALL supersede these caps and the earlier 40% phone/35% tablet transcript reserves.
+- **AND** The pending list SHALL show a bottom fade only while content remains below.
+- **AND** Entries SHALL retain distinct Steer/Queue badges, Paused chips and existing timing labels.
+- **AND** Pending actions SHALL be at least 36 points high and 12px apart in touch mode and SHALL retain the compact 32px desktop targets with 8px gaps, visible focus outlines and contextual accessible names.
+- **AND** Successful mutations SHALL not add confirmation notices; refusals and unknown receipts SHALL retain operation-scoped feedback without duplicate red errors.
+
+#### Scenario: Pending messages coexist with software-keyboard mode, short touch landscape, or growing dock content
+- **WHEN** pending messages coexist with software-keyboard mode, short touch landscape, or growing dock content
+- **THEN** software-keyboard mode or short touch landscape SHALL collapse the work dock to a pending-count summary rather than hide it when pending messages exist
+- **AND** Any paused-steer batch Send action SHALL retain a 44px target, and the count-only replacement warning SHALL remain readable while typing or editing a pending entry.
+- **AND** Entry details and the routine model-at-delivery note MAY be hidden in this compact state; the replacement warning SHALL NOT be hidden.
+- **AND** Dock growth SHALL reserve its final bounded layout height before a visual reveal, respect reduced motion, and preserve a remote-update reading anchor and deliberate bottom pinning.
+- **AND** Sending a prompt SHALL preserve the current reading position and follow intent: paused readers remain paused, while readers already following continue to follow latest content.
+
+#### Scenario: The workspace attaches to a conversation or reconnects to the owning agent
+- **WHEN** the workspace attaches to a conversation or reconnects to the owning agent
+- **THEN** the workspace SHALL reconcile the pending steers with the agent's own list, so the dock shows steers raised while the stream was interrupted or by another client
+
+#### Scenario: Hidden delivery does not erase an uncertain withdrawal
+- **WHEN** a withdrawal is unconfirmed and a later inbox read is empty while V2 history hides reverted messages
+- **THEN** the original pending entry and attachments remain inspectable, and no removal is published based on that absence
+
+#### Scenario: An explicit withdrawal retry does not resend input
+- **WHEN** the user activates Retry withdrawal
+- **THEN** only cancellation of the original inbox ID is requested again, with no prompt or new message ID
+- **AND** confirmed cancellation removes the entry, confirmed delivery removes it with an already-delivered warning, and an inconclusive result keeps it visible
+
+#### Scenario: Short desktop budgets use the panel rather than the window
+- **WHEN** six long pending messages occupy a 1280px-wide desktop window at 600px or 480px height, or the panel is shorter than its window
+- **THEN** the queue is bounded by the measured panel height and Send and Stop remain inside that panel and hit-testable
+
+#### Scenario: Keyboard retains pending safety information
+- **WHEN** a replacement is staged with paused steers, or a pending message is edited into the focused touch composer
+- **THEN** compact pending counts remain visible while typing
+- **AND** any paused-steer batch Send action and replacement warning remain available above the composer
+
+#### Scenario: Dock growth preserves reading intent with either motion preference
+- **WHEN** remote work grows the dock while the user reads an earlier message, then the user deliberately returns to latest and submits a prompt
+- **THEN** the earlier reading anchor survives the remote update and the submitted exchange remains bottom-pinned through dock growth
+- **AND** reduced motion omits the reveal animation without changing these positioning rules
+
+#### Scenario: Steering is offered only where declared
+- **WHEN** a running conversation's agent declares `steering`
+- **THEN** the composer offers steer and queue delivery
+- **AND** on a conversation whose agent does not declare it, no steer choice appears and busy submissions queue
+
+#### Scenario: Desktop Enter always steers ordinary text
+- **WHEN** the desktop user presses Enter with an ordinary-text draft while a steering agent works, including with a legacy saved Queue default
+- **THEN** the message is handed to the agent as a steer
+- **AND** the dock lists it labelled "Steer", ahead of any queued messages
+
+#### Scenario: Option+Enter explicitly queues
+- **WHEN** the user presses ⌥Enter while the steering delivery choice is offered, including with a legacy saved Queue default
+- **THEN** the message is held in the workspace's queue labelled "Queue"
+
+#### Scenario: Legacy delivery defaults are ignored after reload
+- **WHEN** a browser with a saved Queue default opens or reloads a steering conversation
+- **THEN** desktop Enter or touch Ctrl/Command+Enter steers ordinary text and Alt/Option+Enter queues where offered
+- **AND** hints describe these fixed shortcuts without changing saved browser settings or adding a configuration control
+
+#### Scenario: Touch Enter is always a newline
+- **WHEN** a touch user presses unmodified Enter while idle, busy, or viewing a command candidate
+- **THEN** a newline is inserted without a prompt mutation
+- **AND** Send or Ctrl/Command+Enter remains the explicit submission path
+
+#### Scenario: The delivery menu is available on touch
+- **WHEN** the user opens the separate delivery selector while the agent works
+- **THEN** both Steer and Queue are offered by name
+- **AND** the action rail keeps its layout
+
+#### Scenario: Selecting delivery is not submission
+- **WHEN** the user chooses Queue or Steer with an existing draft
+- **THEN** the selector shows the choice, the draft remains, and focus returns to the composer
+- **AND** no prompt or cancellation request is made until the corresponding explicit action is activated
+
+#### Scenario: A steer joins the turn at the next step
+- **WHEN** a steer is pending and the agent reaches its next step boundary
+- **THEN** the agent delivers the steer into the running turn
+- **AND** it leaves the dock and appears in the timeline as a user message
+
+#### Scenario: A steer shown pending is not yet in the timeline
+- **WHEN** a steer has been handed to the agent but not delivered
+- **THEN** it appears only in the dock
+- **AND** the timeline contains no user message for it
+
+#### Scenario: Duplicate or image-only entries remain distinguishable
+- **WHEN** pending entries have duplicate text or only attachments
+- **THEN** their action names include distinct human-readable pending-message numbers
+- **AND** a pending entry retains its number across reordering, delivery switches and sibling removal during the current client view
+
+#### Scenario: Repeated successful mutations each announce once
+- **WHEN** the user successfully removes, moves or sends two pending messages in succession
+- **THEN** each success produces one polite live update even if the words are identical
+- **AND** later routine paints do not replay the retained note
+
+#### Scenario: Pending steers note the model they run with
+- **WHEN** at least one steer is pending outside compact keyboard/short-landscape mode
+- **THEN** the dock says that steers run with the conversation's model and mode at delivery
+
+#### Scenario: A queued message is switched to steer
+- **WHEN** the user switches a held message to steer while the agent works
+- **THEN** the message leaves the workspace's queue and is handed to the agent as a steer with its attachments
+- **AND** every client shows it labelled "Steer"
+
+#### Scenario: A steer is switched back to queue
+- **WHEN** the user switches a pending steer to queue and the agent confirms the withdrawal
+- **THEN** the message is held in the workspace's queue in its submission order, labelled "Queue"
+- **AND** the agent does not deliver it mid-turn
+
+#### Scenario: A steer delivered before it could be withdrawn
+- **WHEN** the user switches, edits, or removes a pending steer and the agent delivers it before confirming the withdrawal
+- **THEN** the user is told the message was already delivered
+- **AND** it appears once in the timeline and is not held, returned to the composer, or delivered again
+
+#### Scenario: A steer is edited
+- **WHEN** the user edits a pending steer and the agent confirms the withdrawal
+- **THEN** it stays in the dock on every client, held by the workspace and marked "Being edited", and the invoking client's composer receives its text and attachments
+- **WHEN** the edit is saved or cancelled while the turn runs
+- **THEN** the message is handed to the agent as a steer again
+- **WHEN** the edit ends after the turn did or while the queue is paused
+- **THEN** the message stays queued at its place
+
+#### Scenario: Commands cannot be steered
+- **WHEN** a skill, slash command, or `/reload` is held in the queue
+- **THEN** its entry offers no switch to steer
+- **AND** submitting one with the steer delivery holds it in the queue
+
+#### Scenario: Cancel pauses pending steers
+- **WHEN** the user cancels the running turn while steers are pending
+- **THEN** the agent is not resumed and no steer is delivered
+- **AND** the steers remain in the dock presented as paused
+
+#### Scenario: Send now wakes paused steers together
+- **WHEN** steers are paused and the user chooses the dock's Send N paused steers now action
+- **THEN** the agent resumes and delivers every paused steer
+- **AND** the control said beforehand that all paused steers go together
+
+#### Scenario: A new steer resumes paused steers
+- **WHEN** steers are paused and the user submits a new steer
+- **THEN** the paused steers and the new one are delivered
+
+#### Scenario: Pending steers survive a reload
+- **WHEN** a client reloads while steers are pending
+- **THEN** the dock lists the same pending steers, with the same paused states
+
+#### Scenario: Steers raised while disconnected are recovered
+- **WHEN** a steer was handed to the agent while the workspace's stream was interrupted
+- **THEN** after reconnecting, the dock lists it as pending
+
+#### Scenario: Internal inbox entries are not shown
+- **WHEN** the agent holds a pending entry that is not a user message, such as a synthetic note, a compaction, or a move
+- **THEN** the dock does not list it
+
+### Requirement: A paused or idle queued message can be sent now
+
+Where send-now is declared, held messages SHALL be deliverable ahead of the queue under agent-specific steering rules. Sending with paused steers SHALL name and confirm the batch effect while preserving the remaining held queue.
+
+#### Scenario: An OpenCode 2.x, Claude Code, or OpenCode 1.x agent reports send-now support
+- **WHEN** an OpenCode 2.x, Claude Code, or OpenCode 1.x agent reports send-now support
+- **THEN** An agent that can deliver a held message ahead of the rest of the queue SHALL declare the `send-now` capability.
+- **AND** The OpenCode 2.x and Claude Code agents SHALL declare it.
+- **AND** The OpenCode 1.x agent SHALL NOT declare it.
+- **AND** A held message SHALL offer Send now only when its agent declares `send-now`.
+
+#### Scenario: Send now targets held input on a steering agent while running, dormant, or idle
+- **WHEN** Send now targets held input on a steering agent while running, dormant, or idle
+- **THEN** On an agent that declares `steering`, Send now SHALL hand the held message to the agent as a steer.
+- **AND** This is the same operation as switching it to steer, and it is available while the turn runs, while the queue is dormant, and while the conversation is idle.
+
+#### Scenario: Send now names what it sends
+- **WHEN** a held message offers Send now while other messages are held too
+- **THEN** its action reads "Send only this", because the others stay held
+- **WHEN** it is the only held message
+- **THEN** its action reads "Send now"
+
+#### Scenario: A queued Send now would also deliver paused steers and the reader confirms or cancels
+- **WHEN** a queued Send now would also deliver paused steers and the reader confirms or cancels
+- **THEN** the queued Send now control SHALL explicitly name that it also sends paused steers and SHALL confirm that batch effect before submission
+- **AND** Cancelling the confirmation SHALL leave all pending messages unchanged.
+- **AND** The remaining held queue SHALL stay dormant.
+
+#### Scenario: Send now targets an agent that supports send-now without steering
+- **WHEN** Send now targets an agent that supports send-now without steering
+- **THEN** On an agent that declares `send-now` but not `steering`, Send now SHALL be offered only while the held queue is dormant or the conversation is idle, never while a turn runs.
+- **AND** Send now SHALL deliver that message immediately, ahead of the other held messages, under the configuration fixed at its submission.
+- **AND** The other held messages SHALL remain held in submission order.
+
+#### Scenario: Claude Code sends a dormant queued message now
+- **WHEN** a Claude Code conversation's queue is dormant after a cancellation and the user chooses Send now on a held message
+- **THEN** that message is delivered and starts its turn
+- **AND** the other held messages remain held in submission order
+
+#### Scenario: Send now is unavailable while a Claude Code turn runs
+- **WHEN** a Claude Code conversation is running
+- **THEN** held messages offer no Send now
+
+#### Scenario: OpenCode 2.x Send now steers
+- **WHEN** an OpenCode 2.x conversation has held messages and the user chooses Send now on one
+- **THEN** the message is handed to the agent as a steer
+
+#### Scenario: OpenCode 1.x offers no Send now
+- **WHEN** the conversation's agent is OpenCode 1.x, which does not declare `send-now`
+- **THEN** held messages offer no Send now
+- **AND** a direct send-now request is refused without changing the queue
 
 ### Requirement: Chat configuration uses one adaptive searchable picker
 
