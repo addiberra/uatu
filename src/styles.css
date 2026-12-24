@@ -2010,6 +2010,14 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   font-weight: 700;
 }
 
+/* Where the badge is a number alone, agents at work have an open ring, like
+   the rows' spinner; a waiting workspace's is closed and filled. */
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working {
+  border-width: 1.5px;
+  border-color: currentColor;
+  border-top-color: transparent;
+}
+
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
   top: 3px;
@@ -2333,7 +2341,7 @@ html[data-ui-mode="touch"] .sidebar-search-button svg { width: 14px; height: 14p
   position: absolute;
   z-index: 6;
   right: calc(var(--usable-right, 0px) + 1rem);
-  bottom: 0.75rem;
+  bottom: calc(0.75rem + var(--pane-undo-lift, 0px));
   left: calc(var(--usable-left, 0px) + 1rem);
   display: flex;
   align-items: center;
@@ -3239,8 +3247,6 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   background: rgba(0, 0, 0, 0.18);
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: rgba(230, 237, 243, 0.7);
   flex: 0 0 auto;
   container: terminal-header / inline-size;
@@ -3256,8 +3262,6 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
-  letter-spacing: 0;
-  text-transform: none;
 }
 
 .terminal-leave-hint kbd {
@@ -3265,9 +3269,18 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   color: var(--terminal-fg, #e6edf3);
 }
 
-@container terminal-header (min-width: 28rem) {
+@container terminal-header (min-width: 20rem) {
   html:not([data-ui-mode="touch"]) .terminal-panel:has(.terminal-panes :focus) .terminal-leave-hint {
     display: block;
+  }
+}
+
+/* A right dock has room for the key alone; its tooltip and the terminal's
+   description still say what it does. */
+@container terminal-header (max-width: 27.99rem) {
+  .terminal-leave-hint > span {
+    position: absolute;
+    clip-path: inset(50%);
   }
 }
 
@@ -3549,9 +3562,16 @@ html:not([data-ui-mode="touch"]) .main-stack:has(> .terminal-panel[data-dock="ri
   transition: opacity 0.12s ease, background-color 0.12s ease;
 }
 
-/* A lone pane is closed by the panel's own ×, right above it. */
-.terminal-pane:only-child .terminal-pane-close {
+/* A lone pane is closed by the panel's own ×, right above it. Touch mode
+   shows one pane at a time, and its switcher ends each. */
+.terminal-pane:only-child .terminal-pane-close,
+html[data-ui-mode="touch"] .terminal-pane-close {
   display: none;
+}
+
+/* A split pane's text ends before its ×. */
+html:not([data-ui-mode="touch"]) .terminal-pane:not(:only-child) .terminal-pane-host .xterm {
+  padding-right: calc(0.35rem + 28px);
 }
 
 .terminal-pane:hover .terminal-pane-close,
@@ -5227,9 +5247,9 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   display: none;
 }
 
+/* Below the pane's rows, not over the last one. */
 .pane-resizer {
   height: calc(0.5rem + 4px);
-  margin-top: -4px;
   flex: 0 0 auto;
   cursor: row-resize;
   background: linear-gradient(transparent 4px, var(--border-soft) 4px 5px, var(--surface) 5px);
@@ -12526,7 +12546,8 @@ html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label::before
 html[data-ui-mode="touch"] .brand { flex: 100 1 6rem; gap: 0.35rem; min-height: var(--touch-target); }
 html[data-ui-mode="touch"] .brand-logo { width: calc(28px * var(--touch-scale)); height: calc(28px * var(--touch-scale)); }
 html[data-ui-mode="touch"] .brand-text { flex: 1 1 auto; flex-flow: row wrap; align-items: center; gap: 0 0.6rem; }
-html[data-ui-mode="touch"] .connection-state { overflow: hidden; }
+/* Its label cuts itself; a clip here would cut the dot's pulse. */
+html[data-ui-mode="touch"] .connection-state { min-width: 0; }
 html[data-ui-mode="touch"] .connection-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-ui-mode="touch"] :is(.brand-wordmark, .build-badge) { display: none; }
 html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }

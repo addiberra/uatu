@@ -162,7 +162,7 @@
       <button type="button" data-skip-to="workspaces" hidden>Switch workspace</button>
     </nav>
     <div class="app-shell">
-      <aside class="sidebar">
+      <aside id="sidebar" class="sidebar">
         <!-- One block for everything above the panes: rows on desktop, one
              slim row that wraps where it must in touch mode. -->
         <div class="sidebar-top">
@@ -717,7 +717,7 @@
            Space / PageUp / PageDown scroll the document and the find bar has
            somewhere to hand focus back to. It is never focused automatically —
            only by user action or by dismissing find. -->
-      <main class="preview-shell" tabindex="-1">
+      <main id="preview-surface" class="preview-shell" tabindex="-1">
         <header class="preview-header">
           <div class="preview-heading">
             <h2 id="preview-title">Loading…</h2>
@@ -1429,7 +1429,7 @@
             <span class="terminal-panel-title">Terminal</span>
             <!-- Tab and Escape go to the shell, so the header says how the
                  keyboard leaves it (terminal/panel.ts writes the Mac's key). -->
-            <span id="terminal-leave-hint" class="terminal-leave-hint"><kbd>Ctrl+Shift+↑</kbd> <span>leaves the terminal</span></span>
+            <span id="terminal-leave-hint" class="terminal-leave-hint" title="Ctrl+Shift+↑ leaves the terminal"><kbd>Ctrl+Shift+↑</kbd> <span>leaves the terminal</span></span>
             <div class="terminal-panel-controls" role="group" aria-label="Terminal controls">
               <button
                 id="terminal-split"
@@ -1567,6 +1567,7 @@
         type="button"
         role="tab"
         data-tab="files"
+        aria-controls="sidebar"
         aria-selected="false"
       >
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
@@ -1586,6 +1587,7 @@
         type="button"
         role="tab"
         data-tab="preview"
+        aria-controls="preview-surface"
         aria-selected="false"
       >
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
@@ -1607,6 +1609,7 @@
         type="button"
         role="tab"
         data-tab="chat"
+        aria-controls="chat-surface"
         aria-selected="false"
       >
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">
@@ -1621,6 +1624,7 @@
         type="button"
         role="tab"
         data-tab="terminal"
+        aria-controls="terminal-panel"
         aria-selected="false"
       >
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true">

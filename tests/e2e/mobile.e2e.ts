@@ -393,6 +393,50 @@ test.describe("touch tab navigation", () => {
     await expect(search).toBeVisible();
   });
 
+  test("hiding Search opens Files again, and Undo covers no folded pane", async ({ page }) => {
+    await page.locator("#touch-tab-files").click();
+    for (const pane of ["Git Log", "Usage"]) {
+      await page.locator("#panels-toggle").tap();
+      await page.locator("#panels-menu").getByRole("checkbox", { name: pane }).check();
+      await page.keyboard.press("Escape");
+    }
+    const toggle = (id: string) => page.locator(`[data-pane-toggle="${id}"]`);
+    await toggle("files").tap();
+    await page.locator("#sidebar-search").tap();
+    await expect(toggle("search")).toHaveAttribute("aria-expanded", "true");
+    await page.locator('[data-pane-hide="search"]').tap();
+    await expect(toggle("files")).toHaveAttribute("aria-expanded", "true");
+    expect(await readStoredValue(page, "uatu:touch-expanded-pane")).toBe("files");
+    await expect(page.locator("#pane-undo")).toContainText("Search is hidden.");
+    // A real tap: it fails where the notice takes it.
+    await toggle("git-log").tap();
+    await expect(toggle("git-log")).toHaveAttribute("aria-expanded", "true");
+    await page.locator("#pane-undo").getByRole("button", { name: "Undo" }).tap();
+    await expect(toggle("search")).toHaveAttribute("aria-expanded", "true");
+    await page.locator('[data-pane-hide="search"]').tap();
+    await expect(toggle("git-log")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("the tabs are one Tab stop and name the surfaces they show; the live dot has room to pulse", async ({ page }) => {
+    const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+    await tab("Files").tap();
+    await expect(page.getByRole("tabpanel", { name: "Files" })).toBeVisible();
+    await expect(page.getByRole("tabpanel")).toHaveCount(1);
+    await tab("Files").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tab("Preview")).toBeFocused();
+    await expect(page.getByRole("tabpanel", { name: "Preview" })).toBeVisible();
+    await expect(page.locator('#touch-tab-bar [role="tab"][tabindex="0"]')).toHaveCount(1);
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).not.toBe("tab");
+
+    await tab("Files").tap();
+    expect(await page.locator("#connection-state").evaluate(element => getComputedStyle(element).overflowX)).toBe("visible");
+    await page.locator("#ui-mode-toggle").tap();
+    await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "desktop");
+    await expect(page.locator('[role="tabpanel"]')).toHaveCount(0);
+  });
+
   test("Follow is one tap away beside Search in files", async ({ page }) => {
     await page.locator("#touch-tab-files").click();
     const chip = page.locator("#follow-toggle");
