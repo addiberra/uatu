@@ -119,13 +119,30 @@ export function leaveView(documentId: string, next: Shown, nextLayout = ""): Lef
   if (!onScreen(preview)) return null;
   const view = shownView();
   if (view === next && view !== "both") return null;
+  if (view === "both" && next === "both" && splitLayout() === nextLayout) {
+    const [source, rendered] = [pane("source"), pane("rendered")];
+    if (!source || !rendered) return null;
+    const tops = { source: source.scrollTop, rendered: rendered.scrollTop };
+    return { documentId, view, layout: nextLayout, source: () => null, rendered: () => null, leading: "rendered", tops, lines: null };
+  }
+  return measure(documentId, kind, view);
+}
+
+/** The reader's place in the document on screen, or null where there is none to measure. */
+export function readerPlace(): LeftView | null {
+  const kind = shown ? findDocumentById(shown.documentId)?.kind : null;
+  if (!shown || !kind || !shown.body || shown.body.parentNode !== preview || !onScreen(preview)) return null;
+  return measure(shown.documentId, kind, shownView());
+}
+
+const splitLayout = (): string => preview.classList.contains("is-split-v") ? "split-v" : "split-h";
+
+function measure(documentId: string, kind: DocumentMeta["kind"], view: Shown): LeftView | null {
   const left = { documentId, view, layout: "", tops: null, lines: null };
   const [sourcePane, renderedPane] = [pane("source"), pane("rendered")];
   if (view === "both") {
     if (!sourcePane || !renderedPane) return null;
-    const layout = preview.classList.contains("is-split-v") ? "split-v" : "split-h";
     const tops = { source: sourcePane.scrollTop, rendered: renderedPane.scrollTop };
-    if (next === "both" && layout === nextLayout) return { ...left, layout, source: () => null, rendered: () => null, leading: "rendered", tops };
     // Where there is room for one pane only, the other is hidden and has no
     // place of its own.
     const source = onScreen(sourcePane) ? numberedPlace(sourcePane, sourcePane, sourceStopsOf(sourcePane)) : null;
@@ -133,7 +150,7 @@ export function leaveView(documentId: string, next: Shown, nextLayout = ""): Lef
     if (!rendered) return null;
     return {
       ...left,
-      layout,
+      layout: splitLayout(),
       source: source ?? rendered,
       rendered,
       leading: leadingPane() === sourcePane ? "source" : "rendered",
@@ -163,20 +180,36 @@ export function arriveInView(documentId: string, left: LeftView | null): void {
       return;
     }
   }
+  withLines(documentId, view, left.lines, lines => putReader(left, view, kind, lines));
+}
+
+/** Put the reader at the line `find` names in the document's source, in the view on screen. Null leaves them where they are. */
+export function placeReader(documentId: string, find: (lines: readonly string[]) => Line): void {
+  const kind = findDocumentById(documentId)?.kind;
+  if (shown?.documentId !== documentId || !kind) return;
+  const view = shownView();
+  withLines(documentId, view, null, lines => {
+    const line = find(lines);
+    const place = (): Line => line;
+    if (line !== null) putReader({ documentId, view, layout: "", source: place, rendered: place, leading: "rendered", tops: null, lines }, view, kind, lines);
+  });
+}
+
+/** Hands `then` the document's source: at once where the page has it, else when the server answers and the reader has not moved. */
+function withLines(documentId: string, view: Shown, known: readonly string[] | null, then: (lines: readonly string[]) => void): void {
   const diff = documentDiffCache.get(documentId);
-  const lines = left.lines
+  const lines = known
     ?? (view === "source" || view === "both" ? textLines(preview) : null)
     ?? (diff?.kind === "text" && diff.newContents !== undefined ? diff.newContents.split("\n") : null);
   if (lines) {
-    putReader(left, view, kind, lines);
+    then(lines);
     return;
   }
-  // Only the server has the source. The reader may have moved on by then.
   const scroller = previewScrollRoot();
   const { scrollTop } = scroller;
-  const { body } = shown;
+  const body = shown?.body;
   void documentSource(documentId).then(source => {
-    if (source !== null && shown?.body === body && scroller.scrollTop === scrollTop) putReader(left, view, kind, source.split("\n"));
+    if (source !== null && shown?.body === body && scroller.scrollTop === scrollTop) then(source.split("\n"));
   });
 }
 

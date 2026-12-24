@@ -4,6 +4,9 @@
 
 import type { APIRequestContext, Page } from "@playwright/test";
 
+import { promises as fs } from "node:fs";
+
+import { workspacePath } from "./config";
 import { expect, standardBeforeEach, test } from "./fixtures";
 import { PHONE, onDisplay } from "./foldable-helpers";
 import { chooseLayout } from "./view-helpers";
@@ -150,16 +153,61 @@ test.describe("desktop", () => {
       }
       expect(visited).toContain("wrap-toggle");
     }
-    const place = await shellTop(page);
+    // The bar's strip above the document is scrolled past: the text stays put.
+    const text = () => page.locator("#preview").evaluate(preview => preview.getBoundingClientRect().top);
+    const before = await text();
     await page.locator("#wrap-toggle").focus();
-    await scrollShell(page, place);
     await page.keyboard.press("ControlOrMeta+f");
     await expect(page.locator("#find-query")).toBeFocused();
-    expect(await shellTop(page)).toBe(place);
+    expect(Math.abs(await text() - before)).toBeLessThanOrEqual(1);
+    const place = await shellTop(page);
     for (let step = 0; step < 4; step++) {
       await page.keyboard.press("Tab");
       expect(await shellTop(page)).toBe(place);
     }
+  });
+
+  test("a new page in the same tab opens the document where it was left, but not past a fragment or in another file", async ({ page, request }) => {
+    await open(page, request);
+    const text = "Paragraph 3 of section 5";
+    const put = async (pane = "#preview") => {
+      await expect(page.locator("#preview")).toContainText(text);
+      await expect.poll(async () => Math.abs(await below(page, text, pane) - 20)).toBeLessThan(40);
+    };
+    await scrollShell(page, await shellTop(page) + await below(page, text) - 20);
+    await page.evaluate(() => new Promise(done => setTimeout(done, 600)));
+    // As by the switcher or the Hub: another page, then this one at another width.
+    const away = async (then: string) => {
+      await page.goto("about:blank");
+      await page.goto(then);
+      await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+    };
+    await page.setViewportSize({ width: 1100, height: 700 });
+    await away("/long.md");
+    await put();
+    // Left in one view, read in another the next time.
+    await choose(page, "source");
+    await put();
+    await page.reload();
+    await put();
+    // Lines written above it meanwhile.
+    await page.goto("about:blank");
+    await fs.writeFile(workspacePath("long.md"), LONG.replace("## Section 0", "Added.\n\nAdded too.\n\n## Section 0"));
+    await page.goto("/long.md");
+    await expect(page.locator("#preview")).toContainText("Added too.");
+    await put();
+    // No path and no text are stored.
+    const stored = await page.evaluate(() => Object.entries(sessionStorage).filter(([key]) => key.includes("reading-place")).map(([, value]) => value).join());
+    expect(stored).not.toBe("");
+    expect(stored).not.toMatch(/long|Paragraph/);
+
+    await choose(page, "rendered");
+    await away("/long.md#section-1");
+    await expect.poll(async () => Math.abs(await below(page, "Section 1"))).toBeLessThan(40);
+    await scrollShell(page, 900);
+    await page.evaluate(() => new Promise(done => setTimeout(done, 600)));
+    await away("/README.md");
+    expect(await shellTop(page)).toBe(0);
   });
 
   test("the arrow keys change the view without losing the place", async ({ page, request }) => {

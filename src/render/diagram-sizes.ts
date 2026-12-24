@@ -2,25 +2,14 @@
 // a slot of the drawing's own size does not grow when the drawing arrives.
 // Keyed by a hash of the source, so no document text is stored.
 
+import { textHash } from "../shared/text-hash";
+
 const STORAGE_KEY = "uatu:diagram-sizes";
 const MAX_SIZES = 300;
 
 export type DiagramSize = readonly [width: number, height: number];
 
 let sizes: Map<string, DiagramSize> | null = null;
-
-/** cyrb53: two diagrams sharing one of these only means a slot of the wrong height. */
-function keyOf(source: string): string {
-  let [h1, h2] = [0xdeadbeef, 0x41c6ce57];
-  for (let index = 0; index < source.length; index += 1) {
-    const code = source.charCodeAt(index);
-    h1 = Math.imul(h1 ^ code, 2654435761);
-    h2 = Math.imul(h2 ^ code, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
 
 const isSize = (value: unknown): value is DiagramSize =>
   Array.isArray(value) && value.length === 2 && value.every(side => typeof side === "number" && side > 0 && Number.isFinite(side));
@@ -38,7 +27,7 @@ function known(): Map<string, DiagramSize> {
 }
 
 export function knownDiagramSize(source: string): DiagramSize | null {
-  return known().get(keyOf(source)) ?? null;
+  return known().get(textHash(source)) ?? null;
 }
 
 /** `svg` as Mermaid's sizing left it: its intended width, and a viewBox of its shape. */
@@ -47,7 +36,7 @@ export function rememberDiagramSize(source: string, svg: SVGElement): void {
   const width = Number(svg.getAttribute("width")) || boxWidth;
   if (!width || !boxWidth || !boxHeight) return;
   const size = [Math.round(width * 100) / 100, Math.round((width * boxHeight / boxWidth) * 100) / 100] as const;
-  const key = keyOf(source);
+  const key = textHash(source);
   const previous = known().get(key);
   if (!isSize(size) || (previous?.[0] === size[0] && previous[1] === size[1])) return;
   known().delete(key);
