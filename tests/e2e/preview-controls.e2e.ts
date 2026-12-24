@@ -703,6 +703,28 @@ test.describe("touch", () => {
     await expect(steps).toBeHidden();
   });
 
+  test("a wrapped diff has nothing to scroll to in a narrow pane, its end-of-file note included", async ({ page, request }) => {
+    await onDisplay(page, PHONE);
+    await open(page, request, "long.md", { git: true, dirty: { "long.md": `# Long\n\n${"x".repeat(200)}` } });
+    await page.locator("#view-diff").tap();
+    await expect(page.locator("diffs-container [data-no-newline]")).toHaveCount(1);
+    if (await page.locator("#wrap-toggle").getAttribute("aria-pressed") !== "true") await page.locator("#wrap-toggle").tap();
+    await expect(page.locator("#wrap-toggle")).toHaveAttribute("aria-pressed", "true");
+    const code = page.locator("diffs-container [data-code]");
+    await expect(code.locator("[data-no-newline]")).toHaveCount(1);
+    for (const width of [390, 320, 290]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect.poll(() => code.evaluate(element => element.scrollWidth - element.clientWidth), `${width}px`).toBeLessThanOrEqual(1);
+      await expect(code).not.toHaveAttribute("data-overflow-end", /.*/);
+      // Nor do the header's buttons lie over one another.
+      const over = await page.locator(".preview-header").evaluate(header => {
+        const boxes = [...header.querySelectorAll<HTMLElement>("button")].filter(button => button.checkVisibility()).map(button => ({ id: button.id, box: button.getBoundingClientRect() }));
+        return boxes.flatMap((a, index) => boxes.slice(index + 1).filter(b => a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1).map(b => `${a.id} ${b.id}`));
+      });
+      expect(over, `${width}px`).toEqual([]);
+    }
+  });
+
   test("a table that nearly fits a phone fits", async ({ page, request }) => {
     await onDisplay(page, PHONE);
     const table = "# Table\n\n| Service | Owner | Port | Purpose |\n| --- | --- | ---: | --- |\n| gateway | Platform | 4810 | Routes and authenticates requests |\n| notifier | Growth | 4830 | Sends email and push messages |\n";

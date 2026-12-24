@@ -4592,8 +4592,10 @@ html[data-ui-mode="touch"] .preview-header[data-width="tight"] .view-options {
   gap: 0.35rem 0.15rem;
 }
 
+/* The count is told with each step (#diff-change-status); beside the actions
+   there is no room for it, and the buttons would lie over them. */
 html[data-ui-mode="touch"] .preview-header[data-width="tight"] .diff-change-count {
-  min-width: 3.6rem;
+  display: none;
 }
 
 html[data-ui-mode="touch"] .preview-header[data-width="tight"] .preview-toolbar {

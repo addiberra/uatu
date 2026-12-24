@@ -50,6 +50,12 @@ export const DIFF_ROWS_CSS = `
   content: attr(data-old-number);
   grid-area: 1 / 1;
 }
+/* Wrapped, nothing asks for more than the column: Pierre wraps the file's lines,
+   and its own note at the end of a file ("No newline at end of file") must too. */
+[data-overflow=wrap] :is([data-line], [data-no-newline], [data-no-newline] *) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 /* A line that goes on: the app's cue for it (--overflow-fade in styles.css). The
    gutter draws it, being as tall as the rows and staying put as they scroll.
    The scroller is a size container, so 100cqw is what is in view of it. */
