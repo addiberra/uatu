@@ -1070,7 +1070,7 @@
                 <span class="chat-conversation-waiting-number" aria-hidden="true">0</span><span class="chat-conversation-waiting-text" aria-hidden="true">&nbsp;waiting</span>
               </button>
               <button id="chat-rename-conversation" class="icon-button chat-rename-button" type="button" aria-label="Rename conversation" title="Rename conversation" hidden>
-                <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                <svg viewBox="2 1 13 13" width="16" height="16" aria-hidden="true">
                   <path d="M3 11.5V13h1.5l7.8-7.8-1.5-1.5L3 11.5Zm8.9-8.9 1.5 1.5.7-.7a1.05 1.05 0 0 0-1.5-1.5l-.7.7Z" fill="currentColor"/>
                 </svg>
               </button>
@@ -1106,6 +1106,7 @@
                the pinned tracks, the outstanding-request pill, and the
                composer below stay the parent's and stay live. -->
           <div class="chat-transcript-area">
+            <button class="chat-skip" type="button" data-chat-skip="message">Skip to the message field</button>
             <button id="chat-work-toggle" class="chat-work-toggle chat-secondary-button" type="button" aria-controls="chat-work-dock" aria-expanded="false" hidden>Show work</button>
             <div id="chat-timeline" class="chat-timeline" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text" tabindex="0">
               <button id="chat-load-older" class="chat-secondary-button chat-load-older" type="button" hidden>Load older messages</button>
@@ -1173,7 +1174,7 @@
             <button id="chat-requests-jump" class="chat-requests-jump" type="button" hidden></button>
             <button id="chat-aside-ready" class="chat-aside-ready" type="button" aria-haspopup="dialog" aria-controls="chat-aside-dialog" aria-live="polite" hidden>Side answer ready</button>
           </div>
-          <nav id="chat-prompt-rail" class="chat-prompt-rail" aria-label="Jump to a prompt" hidden></nav>
+          <div id="chat-prompt-rail" class="chat-prompt-rail" role="toolbar" aria-orientation="vertical" aria-label="Jump to a prompt" hidden></div>
           <div id="chat-work-dock" class="chat-work-dock" role="region" aria-label="Work and pending messages">
           <button id="chat-work-close" class="chat-work-close chat-secondary-button" type="button" hidden>Close work</button>
           <details id="chat-compact-workers" class="chat-compact-workers" hidden>
@@ -1220,6 +1221,7 @@
             <button id="chat-kept-draft-swap" class="chat-secondary-button" type="button">Switch to it</button>
           </div>
           <form id="chat-composer" class="chat-composer" hidden>
+            <button class="chat-skip" type="button" data-chat-skip="conversation">Back to the conversation selector</button>
             <label class="sr-only" id="chat-input-label" for="chat-input">Send a message</label>
             <div id="chat-command-menu" class="chat-command-menu" role="listbox" aria-label="Slash commands" hidden></div>
             <!-- Images staged for the next message: removable thumbnails,

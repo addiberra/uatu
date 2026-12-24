@@ -25,6 +25,17 @@ While it is open, the terminal's find bar SHALL take a strip above the terminal'
 - **WHEN** the reader opens find in a terminal whose output starts at the panel's top
 - **THEN** the first line is in view below the bar
 
+### Requirement: Chat's find bar takes its own strip
+While it is open, Chat's find bar SHALL take a strip between Chat's header and the transcript and cover neither. Each step SHALL bring its match into view clear of the day's header and of the way to the latest message.
+
+#### Scenario: A match in the first message
+- **WHEN** the reader opens find in Chat and steps to a match in the conversation's first message
+- **THEN** the whole match is in view below the bar
+
+#### Scenario: A match at the transcript's end
+- **WHEN** the reader steps to a match while the transcript offers "Latest"
+- **THEN** the match is above that button's strip
+
 ### Requirement: The find bar names what it searches
 
 The find bar SHALL show the name of the surface it searches for as long as it is open, also when the field holds a query and its placeholder is gone.

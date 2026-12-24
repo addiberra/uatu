@@ -23,7 +23,7 @@ import { ChatViewportController } from "./viewport";
 import { revealCaret, revealsAfterRefit } from "./caret";
 import { notificationAwaiting, notificationConversation, notificationWorking } from "./notification-navigation";
 import { setActiveTab } from "../shell/tab-bar";
-import { expandChatPanel } from "./surface";
+import { expandChatPanel, stampChatTight } from "./surface";
 import { CHAT_SURFACE_ACTIVE_EVENT, chatSurfaceInView } from "./surface-visibility";
 import { newRequestId } from "./ids";
 import { activeInteractionRequests } from "./interaction-order";
@@ -1060,7 +1060,24 @@ export function initChat(api = new ChatApiClient()): void {
     afterMutation: () => childScroll?.request(),
     inspected: () => save(),
   };
+  // A short panel (chat/viewport.ts) folds the work rows the reader did not
+  // open and keeps the composer to one row. Show work asks for all of them.
+  const workFolds = () => document.documentElement.hasAttribute("data-chat-tight") && !document.documentElement.hasAttribute("data-chat-work-expanded");
   let endTyping = () => {};
+  // In a short panel the actions stand beside the field. A draft that needs
+  // more than one line there gets a row of its own, and keeps it until it is
+  // empty: the row never comes and goes while typing.
+  const fitDraft = (widthChanged = false) => {
+    const tight = document.documentElement.hasAttribute("data-chat-tight");
+    if (!input.value || !tight) form.removeAttribute("data-draft-wraps");
+    autosize(input, widthChanged);
+    if (!input.value || !tight || form.hasAttribute("data-draft-wraps")) return;
+    const css = getComputedStyle(input);
+    const oneLine = parseFloat(css.lineHeight) + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+    if (!(parseFloat(input.style.height) > oneLine * 1.4)) return;
+    form.setAttribute("data-draft-wraps", "");
+    autosize(input, true);
+  };
   const viewport = new ChatViewportController(surface, form, () => {
     parentScroll.request();
     childScroll?.request();
@@ -1073,7 +1090,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (focused) revealInOwningTimeline(focused);
   // The touch input's cap and line floor follow the visible band; a draft
   // sized under the old ones re-fits without an input event.
-  }, change => autosize(input, change.widthChanged), () => endTyping());
+  }, change => fitDraft(change.widthChanged), () => endTyping());
 
   const flushSave = () => {
     if (saveTimer !== null) {
@@ -1262,7 +1279,7 @@ export function initChat(api = new ChatApiClient()): void {
     compactWorkersList.hidden = workers.length === 0;
     const open = compactWorkerState.paint(projection?.conversationId ?? null,
       workers.filter(worker => worker.state === "working" || worker.state === "unknown").length,
-      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", compactWorkersList.open);
+      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", compactWorkersList.open, workFolds());
     if (compactWorkersList.open !== open) compactWorkersList.open = open;
     compactWorkersList.querySelector("summary")?.setAttribute("aria-expanded", String(compactWorkersList.open));
     compactView?.paint(projection?.conversationId ?? null, workers, stoppingTasks, declares("background-tasks"));
@@ -1905,7 +1922,33 @@ export function initChat(api = new ChatApiClient()): void {
     const top = surface.getBoundingClientRect().top;
     promptRail.style.setProperty("--chat-rail-ceiling", `${Math.round(area.top - top)}px`);
     promptRail.style.setProperty("--chat-rail-floor", `${Math.round(area.bottom - top)}px`);
+    // Two dots and the way to more need this much.
+    promptRail.toggleAttribute("data-no-room", area.height < 96);
+    showActiveDot();
   };
+  // A rail too long for the transcript scrolls; the current dot stays in view,
+  // except under the hand of someone moving along the rail.
+  // A pointer that only rests where the rail appeared does not hold it.
+  let railHeld = false;
+  const syncRailCue = () => {
+    if (!promptRail) return;
+    promptRail.toggleAttribute("data-more-above", promptRail.scrollTop > 1);
+    promptRail.toggleAttribute("data-more-below", promptRail.scrollTop + promptRail.clientHeight < promptRail.scrollHeight - 1);
+  };
+  const showDot = (dot: HTMLElement) => {
+    if (!promptRail) return;
+    const spare = (promptRail.clientHeight - dot.offsetHeight) / 2;
+    promptRail.scrollTop = dot.offsetTop - spare;
+  };
+  const showActiveDot = () => {
+    if (!promptRail || promptRail.hidden) return;
+    const active = promptRail.querySelector<HTMLElement>(".is-active");
+    if (active && !scrubbedDot && !railHeld && !promptRail.contains(document.activeElement) && promptRail.scrollHeight > promptRail.clientHeight) showDot(active);
+    syncRailCue();
+  };
+  promptRail?.addEventListener("scroll", syncRailCue, { passive: true });
+  promptRail?.addEventListener("pointerleave", () => { railHeld = false; showActiveDot(); });
+  promptRail?.addEventListener("focusout", () => queueMicrotask(showActiveDot));
   if (railArea && typeof ResizeObserver === "function") new ResizeObserver(syncPromptRailRoom).observe(railArea);
 
   /**
@@ -1970,9 +2013,38 @@ export function initChat(api = new ChatApiClient()): void {
         if (node && node.getBoundingClientRect().top - bounds.top <= 60) activeId = dot.dataset.promptTarget!;
       }
     }
+    const before = promptRail.querySelector(".is-active");
     for (const dot of dots) dot.classList.toggle("is-active", dot.dataset.promptTarget === activeId);
+    if (!promptRail.contains(document.activeElement)) setRailStop(promptRail.querySelector<HTMLElement>(".is-active") ?? dots.at(-1));
+    if (promptRail.querySelector(".is-active") !== before) showActiveDot();
     finish();
   };
+
+  // One Tab stop for the whole rail, on the prompt being read; the arrow keys
+  // move along it.
+  const setRailStop = (stop: HTMLElement | undefined) => {
+    for (const dot of promptRail?.querySelectorAll<HTMLElement>("[data-prompt-target]") ?? []) dot.tabIndex = dot === stop ? 0 : -1;
+  };
+  promptRail?.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const dots = [...promptRail.querySelectorAll<HTMLElement>("[data-prompt-target]")];
+    const at = dots.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: dots.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const next = dots[Math.max(0, Math.min(dots.length - 1, to))]!;
+    setRailStop(next);
+    showDot(next);
+    next.focus({ preventScroll: true });
+  });
+
+  // Past the transcript and all that is in it, in both directions.
+  surface.addEventListener("click", event => {
+    const to = (event.target as Element).closest<HTMLElement>("[data-chat-skip]")?.dataset.chatSkip;
+    if (to === "message") input.focus();
+    if (to === "conversation") select.focus();
+  });
 
   // The rail scrubs like an iOS scroll index: press anywhere on it to see
   // which prompt a dot is, slide to preview others (the timeline follows
@@ -1990,7 +2062,7 @@ export function initChat(api = new ChatApiClient()): void {
     for (const dot of promptRail?.querySelectorAll<HTMLElement>("[data-prompt-target]") ?? []) {
       const rect = dot.getBoundingClientRect();
       const centre = (rect.top + rect.bottom) / 2;
-      // A rail far too long for the transcript cuts its oldest dots off at the top.
+      // A rail too long for the transcript has dots scrolled out of it.
       if (rail && (centre < rail.top || centre > rail.bottom)) continue;
       const distance = Math.abs(centre - clientY);
       if (distance < bestDistance) {
@@ -2061,7 +2133,7 @@ export function initChat(api = new ChatApiClient()): void {
     pointerMoved = pointerAt !== null && (pointerAt.x !== event.clientX || pointerAt.y !== event.clientY);
     pointerAt = { x: event.clientX, y: event.clientY };
   }, { capture: true, passive: true });
-  promptRail?.addEventListener("pointermove", event => { if (event.pointerType === "mouse" && pointerMoved) nameDotOf(event); });
+  promptRail?.addEventListener("pointermove", event => { if (event.pointerType !== "mouse" || !pointerMoved) return; railHeld = true; nameDotOf(event); });
   timeline.addEventListener("scroll", () => { if (!(promptRail?.contains(document.activeElement) && document.activeElement!.matches(":focus-visible"))) unnameDot(); }, { passive: true });
   promptRail?.addEventListener("pointerleave", unnameDot);
   promptRail?.addEventListener("focusin", event => { if ((event.target as Element).matches(":focus-visible")) nameDotOf(event); });
@@ -2093,6 +2165,10 @@ export function initChat(api = new ChatApiClient()): void {
     scrubY = event.clientY;
     scrubFrame ??= requestAnimationFrame(() => {
       scrubFrame = null;
+      // Past the end of a rail that scrolls, on to the next dot.
+      const rail = promptRail.getBoundingClientRect();
+      const beyond = scrubY < rail.top ? -1 : scrubY > rail.bottom ? 1 : 0;
+      if (beyond && scrubbedDot) promptRail.scrollTop += beyond * scrubbedDot.offsetHeight;
       const dot = railDotAt(scrubY);
       if (dot && dot !== scrubbedDot) {
         scrubbedDot = dot;
@@ -2170,7 +2246,7 @@ export function initChat(api = new ChatApiClient()): void {
     }
     const pendingConversation = projection?.conversationId ?? null;
     const pendingOpen = compactPendingState.paint(pendingConversation, projection?.queued.length ?? 0,
-      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop");
+      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", undefined, workFolds());
     const restorePending = pendingOpen && (pendingConversation !== pendingPaintedConversation || !pendingPaintedOpen);
     queueDock.render(queueDockElement, projection?.queued ?? [], {
       conversationId: pendingConversation,
@@ -2383,7 +2459,7 @@ export function initChat(api = new ChatApiClient()): void {
     read: id => activeConversationId() === id ? input.value : presentation.drafts[id] ?? "",
     write: (id, text) => {
       presentation.drafts[id] = text;
-      if (activeConversationId() === id && input.value !== text) { input.value = text; slashQueryActive = false; autosize(input); }
+      if (activeConversationId() === id && input.value !== text) { input.value = text; slashQueryActive = false; fitDraft(); }
       save();
     },
     readKept: id => presentation.keptDrafts[id] ?? "",
@@ -2778,14 +2854,34 @@ export function initChat(api = new ChatApiClient()): void {
   // action row instead (and a standing in the composer summary).
   const usageHome = composerChips ? { parent: composerChips.parentElement, next: composerChips.nextSibling } : null;
   const identityLine = document.querySelector<HTMLElement>(".chat-header .chat-identity");
+  // What waits stands on that line too, so that the picker's row is the
+  // title's, and in a short desktop panel so does context use.
+  const unseenButton = document.querySelector<HTMLElement>("#chat-conversation-unseen-count");
+  const waitingButton = document.querySelector<HTMLElement>("#chat-conversation-waiting");
+  const place = (element: HTMLElement | null, away: boolean) => {
+    if (!element || !identityLine) return;
+    const home = homes.get(element) ?? { parent: element.parentElement!, next: element.nextElementSibling };
+    homes.set(element, home);
+    if (away ? element.parentElement === identityLine : element.parentElement === home.parent) return;
+    if (away) identityLine.append(element);
+    else home.parent.insertBefore(element, home.next?.parentElement === home.parent ? home.next : null);
+  };
+  const homes = new Map<HTMLElement, { parent: HTMLElement; next: Element | null }>();
   const placeUsageIndicator = () => {
     if (!composerChips || !usageHome?.parent || !identityLine) return;
     const root = document.documentElement;
-    const header = root.dataset.uiMode === "touch" && !root.hasAttribute("data-chat-short");
+    const touch = root.dataset.uiMode === "touch";
+    const header = touch && !root.hasAttribute("data-chat-short");
+    place(contextUsage, !touch && root.hasAttribute("data-chat-tight"));
+    for (const badge of [unseenButton, waitingButton]) place(badge, header && !root.hasAttribute("data-chat-low"));
     if (header && composerChips.parentElement !== identityLine) identityLine.append(composerChips);
     else if (!header && composerChips.parentElement !== usageHome.parent) usageHome.parent.insertBefore(composerChips, usageHome.next?.parentNode === usageHome.parent ? usageHome.next : null);
   };
-  new MutationObserver(placeUsageIndicator).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-mode", "data-chat-short"] });
+  new MutationObserver(records => {
+    placeUsageIndicator();
+    if (records.some(record => record.attributeName === "data-chat-tight")) fitDraft();
+    if (records.some(record => record.attributeName === "data-chat-tight" || record.attributeName === "data-chat-work-expanded")) scheduleRender();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-mode", "data-chat-short", "data-chat-low", "data-chat-tight", "data-chat-work-expanded"] });
   placeUsageIndicator();
   // The accessible name follows the layout the reader sees.
   const applyPlanUsageLabel = () => {
@@ -3117,6 +3213,7 @@ export function initChat(api = new ChatApiClient()): void {
       || staged.variant && staged.variant !== effective?.variant
     ));
     const scope = nextTurn ? "Next turn" : "";
+    configurationTrigger.toggleAttribute("data-auto-model", configurationLabels.summary === AUTO_MODEL_LABEL);
     setText(configurationSummary, [configurationLabels.summary, scope].filter(Boolean).join(" · "));
     const inline = document.querySelector<HTMLElement>("#chat-inline-configuration");
     if (inline) {
@@ -3690,7 +3787,8 @@ export function initChat(api = new ChatApiClient()): void {
     syncContextIndicator();
     input.value = presentation.drafts[id] ?? "";
     slashQueryActive = false;
-    autosize(input);
+    form.removeAttribute("data-draft-wraps");
+    fitDraft();
     renderAttachments();
     announce("");
     syncControls();
@@ -4170,7 +4268,7 @@ export function initChat(api = new ChatApiClient()): void {
     if ((event.target as Element).closest("[data-pending-toggle]")) {
       const pane = queueDockElement.querySelector<HTMLElement>(".chat-queue-content");
       const open = compactPendingState.paint(projection?.conversationId ?? null, projection?.queued.length ?? 0,
-        document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop");
+        document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", undefined, workFolds());
       if (projection && open && pane?.clientHeight) {
         boundedSet(pendingScrollPositions, projection.conversationId, pane.scrollTop, 200);
       }
@@ -4207,7 +4305,7 @@ export function initChat(api = new ChatApiClient()): void {
    * per update for an answer that could not differ.
    */
   function measureWorkAfterRender() {
-    const inputs = `${document.documentElement.dataset.uiMode}\u0001${timeline?.querySelector(".chat-message-revert") !== null}`;
+    const inputs = `${document.documentElement.dataset.uiMode}\u0001${document.documentElement.hasAttribute("data-chat-tight")}\u0001${timeline?.querySelector(".chat-message-revert") !== null}`;
     workContentChanged ||= workContent?.takeRecords().some(isWorkChange) ?? true;
     if (!workContentChanged && inputs === measuredWork) return;
     syncQueueOverflow();
@@ -5378,7 +5476,7 @@ export function initChat(api = new ChatApiClient()): void {
   };
 
   input.addEventListener("input", () => {
-    autosize(input);
+    fitDraft();
     const id = activeConversationId();
     if (id) composer.edit(input.value);
     syncControls();
@@ -5432,8 +5530,8 @@ export function initChat(api = new ChatApiClient()): void {
   };
   // The composer keeps focus after a send and gets it back from the chat
   // configuration, so the next message can be typed at once. That is not
-  // typing: until a key or a tap in the field says so, the touch tab bar is
-  // back. A software keyboard that is still up counts as typing.
+  // typing, until a key or a tap in the field says so. A software keyboard
+  // that is still up counts as typing.
   let typingEndedIn: Element | null = null;
   const syncEditingFocus = () => {
     const active = document.activeElement;
@@ -5441,6 +5539,7 @@ export function initChat(api = new ChatApiClient()): void {
     const editing = surface.contains(active) && isTextEditingControl(active);
     const typing = editing && (!typingEndedIn || document.documentElement.hasAttribute("data-chat-keyboard"));
     document.documentElement.toggleAttribute("data-chat-editing", typing);
+    const wasTyping = document.documentElement.hasAttribute("data-chat-input-focused");
     document.documentElement.toggleAttribute("data-chat-input-focused", typing && active === input);
     const answering = editing && Boolean((active as Element).closest?.(".chat-request, [data-question-form]"));
     document.documentElement.toggleAttribute("data-chat-answering", answering);
@@ -5455,6 +5554,8 @@ export function initChat(api = new ChatApiClient()): void {
       if (next) holdInOwningTimeline(next);
     }
     viewport.apply();
+    // At rest a low screen shows one line of the draft, which gets its lines back.
+    if (!wasTyping && typing && active === input && document.documentElement.hasAttribute("data-chat-composer-row")) fitDraft();
   };
   reconcileAnswerAfterPaint = () => {
     if (heldAnswerField && !surface.contains(heldAnswerField)) syncEditingFocus();
@@ -5464,8 +5565,8 @@ export function initChat(api = new ChatApiClient()): void {
     typingEndedIn = input;
     syncEditingFocus();
   };
-  // The tap counts once it is over: hiding the tab bar on the press would move
-  // the field from under the finger, and the tap would land beside it.
+  // The tap counts once it is over: a field that grew on the press would move
+  // from under the finger, and the tap would land beside it.
   for (const resumed of ["input", "click"]) input.addEventListener(resumed, () => {
     if (!typingEndedIn) return;
     typingEndedIn = null;
@@ -5838,10 +5939,9 @@ export function initChat(api = new ChatApiClient()): void {
     }
     const css = getComputedStyle(surface);
     const fixed = measureSurfaceChromeHeight(surface, dock, (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0));
-    const compactDesktop = document.documentElement.dataset.uiMode === "desktop" && window.matchMedia("(pointer: fine) and (hover: hover)").matches;
     const available = Math.max(0, surface.clientHeight - fixed);
     const actionReading = document.documentElement.dataset.uiMode === "desktop" && !overlay ? transcriptActionReading() : 0;
-    const { reading, capacity: inlineCapacity } = expandedWorkBudget(available, minimumWork, compactDesktop ? "desktop" : "comfortable", actionReading);
+    const { reading, capacity: inlineCapacity } = expandedWorkBudget(available, minimumWork, document.documentElement.dataset.uiMode === "desktop" ? "desktop" : "comfortable", actionReading);
     const capacity = overlay && form
       ? Math.max(0, form.getBoundingClientRect().top - surface.getBoundingClientRect().top)
       : inlineCapacity;
@@ -5875,6 +5975,9 @@ export function initChat(api = new ChatApiClient()): void {
       toggle.hidden = close.hidden = true;
       return;
     }
+    // A panel that just became short or tall is about to fold or open its
+    // cards: the render that follows measures it, not this pass.
+    if (stampChatTight(surface)) return;
     if (!dock.hasAttribute("data-work-content-expanded") && !root.hasAttribute("data-chat-work-expanded")) dock.style.removeProperty("--chat-work-hard-available");
     dock.style.removeProperty("--chat-work-available");
     const hasWork = [...dock.children].some(child => child !== close && !(child as HTMLElement).hidden && getComputedStyle(child).display !== "none");

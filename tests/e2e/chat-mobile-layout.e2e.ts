@@ -676,12 +676,16 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`mobile layo
       await expect(page.locator("[data-pending-toggle]")).toHaveAttribute("aria-expanded", "true");
       await page.locator("[data-pending-toggle]").click();
       await page.locator("#chat-input").fill("Keep the draft and warning");
+      // A short panel folds its chrome first: both cards keep their headers in place.
       await page.setViewportSize({ width: 1280, height: 480 });
       const toggle = page.locator("#chat-work-toggle");
+      await expect(page.locator("#chat-compact-workers > summary")).toBeInViewport({ ratio: 1 });
+      await expect(toggle).toBeHidden();
+      await page.setViewportSize({ width: 1280, height: 400 });
       await expect(toggle).toBeVisible();
       expect((await toggle.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       expect(await page.locator("#chat-timeline").evaluate(node => node.clientHeight)).toBeGreaterThanOrEqual(168);
-      expect((await page.locator("#chat-composer").boundingBox())!.y + (await page.locator("#chat-composer").boundingBox())!.height).toBeLessThanOrEqual(480);
+      expect((await page.locator("#chat-composer").boundingBox())!.y + (await page.locator("#chat-composer").boundingBox())!.height).toBeLessThanOrEqual(400);
       await expect(page.locator("#chat-action-feedback")).toContainText("automatic backgrounding still unconfirmed");
       await expect(page.locator("#chat-action-feedback")).toContainText("One pending steer");
       await toggle.focus();
@@ -746,6 +750,12 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`mobile layo
           expect(box.y + box.height).toBeLessThanOrEqual(height);
           expect(await control.evaluate(node => { const rect = node.getBoundingClientRect(); const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2); return hit === node || node.contains(hit); })).toBe(true);
         }
+        // A short panel shows them as their one-line headers until asked.
+        if (height === 480) {
+          await expect(page.locator("#chat-compact-workers")).not.toHaveAttribute("open");
+          await openChatWorkers(page);
+          await page.locator("#chat-input").focus();
+        }
         // Expanded desktop balances remaining space (200–420px), yielding
         // only to measured work minima, not a share of the whole viewport.
         await expect.poll(() => page.locator("#chat-surface").evaluate(n => {
@@ -780,8 +790,8 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`mobile layo
         await page.locator("#chat-input").focus();
       }
       await page.locator("#chat-work-dock").evaluate(node => { node.scrollTop = 0; });
-      await page.setViewportSize({ width: 1280, height: 420 });
-      // At 420px the yielded reading remainder cannot contain an action and
+      await page.setViewportSize({ width: 1280, height: 340 });
+      // At 340px the yielded reading remainder cannot contain an action and
       // its scroll insets. Work must use its explicit sheet, leaving Revert
       // in the parent's real reading band after that sheet has been closed.
       await expect(page.locator("#chat-work-toggle")).toBeVisible();
@@ -1247,16 +1257,18 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`touch compo
     expect(measured.gap, JSON.stringify(measured)).toBeLessThanOrEqual(measured.paddingBottom + 1);
     if (variant !== "keyboard closed") expect(Math.abs(measured.bottom - band), JSON.stringify(measured)).toBeLessThanOrEqual(1);
   });
-  test("hardware-keyboard editing adds the bottom safe-area inset exactly once", async ({ page, request }) => {
+  test("hardware-keyboard editing keeps the tab bar, the composer on its edge", async ({ page, request }) => {
     await safeAreas(page, { top: 47, bottom: 34, left: 0, right: 0 });
     await bootComposer(page, request);
     await page.locator("#chat-input").focus();
     await expect(page.locator("html")).toHaveAttribute("data-chat-editing", "");
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
-    await expect(page.locator("#touch-tab-bar")).toBeHidden();
+    await expect(page.locator("#touch-tab-bar")).toBeVisible();
     const measured = await composerGap(page);
     expect(Math.abs(measured.gap - measured.padding), JSON.stringify(measured)).toBeLessThanOrEqual(1);
-    expect(Math.abs(measured.bottom - (844 - 34)), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+    const bar = (await page.locator("#touch-tab-bar").boundingBox())!;
+    expect(Math.abs(measured.bottom - bar.y), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+    expect(bar.y + bar.height).toBeCloseTo(844, 0);
   });
 
   for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) test(`an empty draft shows two lines at ${size.width}x${size.height}`, async ({ page, request }, testInfo) => {

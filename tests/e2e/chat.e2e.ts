@@ -24,18 +24,21 @@ async function control(request: APIRequestContext, body: Record<string, unknown>
 test.describe("desktop OpenCode chat", () => {
   test.beforeEach(async ({ page, request }) => bootChat(page, request));
 
-  test("keeps workspace identity above full-width conversation controls", async ({ page }) => {
+  test("keeps workspace identity above a full-width conversation title", async ({ page }) => {
     const rows = await page.locator(".chat-header").evaluate(header => {
+      const css = getComputedStyle(header), own = header.getBoundingClientRect();
+      const left = own.left + parseFloat(css.paddingLeft), right = own.right - parseFloat(css.paddingRight);
       const identity = header.querySelector(".chat-identity")!.getBoundingClientRect();
-      const controls = header.querySelector(".chat-conversation-controls")!.getBoundingClientRect();
-      const childrenContained = [...header.querySelector(".chat-conversation-controls")!.children].filter(child => getComputedStyle(child).display !== "none").every(child => {
-        const bounds = child.getBoundingClientRect();
-        return bounds.left >= controls.left - 1 && bounds.right <= controls.right + 1;
-      });
-      return { identityTop: identity.top, identityBottom: identity.bottom, controlsTop: controls.top, identityWidth: identity.width, controlsWidth: controls.width, childrenContained };
+      const title = header.querySelector(".chat-conversation-picker")!.getBoundingClientRect();
+      const boxes = [...header.querySelectorAll(".chat-identity, .chat-conversation-controls > *")].map(child => child.getBoundingClientRect()).filter(box => box.width > 0);
+      return {
+        identityBottom: identity.bottom, titleTop: title.top, titleWidth: title.width, contentWidth: right - left,
+        // The buttons' own padding may reach past the content edge, never past the header.
+        childrenContained: boxes.every(box => box.left >= own.left && box.right <= own.right + 0.5),
+      };
     });
-    expect(rows.controlsTop).toBeGreaterThanOrEqual(rows.identityBottom);
-    expect(Math.abs(rows.identityWidth - rows.controlsWidth)).toBeLessThan(2);
+    expect(rows.titleTop).toBeGreaterThanOrEqual(rows.identityBottom);
+    expect(Math.abs(rows.titleWidth - rows.contentWidth)).toBeLessThan(2);
     expect(rows.childrenContained).toBe(true);
   });
 

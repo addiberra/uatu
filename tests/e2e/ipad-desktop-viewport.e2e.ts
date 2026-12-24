@@ -234,8 +234,8 @@ for (const engine of ["chromium", "webkit"] as const) {
       await expect(page.locator(".terminal-pane-host .xterm-screen").first()).toBeVisible();
       await page.locator("#chat-input").fill(Array.from({ length: 8 }, (_, index) => `Draft line ${index}`).join("\n"));
       await page.locator("#chat-input").blur();
-      await viewport(page, { height: 280, offsetTop: 40 });
-      await expect(page.locator(".app-shell")).toHaveCSS("height", "280px");
+      await viewport(page, { height: 220, offsetTop: 40 });
+      await expect(page.locator(".app-shell")).toHaveCSS("height", "220px");
       const inputInView = () => page.evaluate(() => {
         const surface = document.querySelector<HTMLElement>("#chat-surface")!;
         const clip = surface.getBoundingClientRect();

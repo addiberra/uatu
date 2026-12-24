@@ -2393,13 +2393,13 @@ test.describe("a window just under the split's height", () => {
   // A 56 px tab bar leaves 454 px, under the 460 a side-by-side split asks for.
   const display: Display = { viewport: { width: 950, height: 510 }, points: { top: 0, right: 0, bottom: 0, left: 0 }, rest: 1 };
 
-  test("focusing Chat's input hides the tab bar and still shows one surface", async ({ page, request }) => {
+  test("focusing Chat's input keeps the tab bar and one surface", async ({ page, request }) => {
     await boot(page, request, display);
     await page.locator("#touch-tab-chat").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "off");
     await expect(page.locator("#split-toggle")).toBeHidden();
     await page.locator("#chat-input").click();
-    await expect(page.locator("#touch-tab-bar")).toBeHidden();
+    await expect(page.locator("#touch-tab-bar")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-split", "off");
     await expect(page.locator("html")).not.toHaveAttribute("data-split-roomy", /./);
     await expect(page.locator(".preview-shell")).toBeHidden();

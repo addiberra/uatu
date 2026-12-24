@@ -130,7 +130,7 @@ The panel SHALL remain resizable within the limits the visible work sets, with i
 
 #### Scenario: The terminal leaves the work its room
 - **WHEN** the user drags the bottom terminal's divider, moves it by key, or restores a taller stored height, and the window has room for both
-- **THEN** the terminal stops where an open Chat keeps the height it asks for, about 380 CSS pixels, with its whole composer and several lines of transcript, and Preview still has a readable strip
+- **THEN** the terminal stops where an open Chat keeps its useful height (`opencode-chat`: 180px plus 15rem), with its whole composer and several lines of transcript, and Preview still has a readable strip
 - **AND** a smaller window, or a composer that grows, shrinks the terminal the same way, and the stored size stays the one the user chose
 
 #### Scenario: No room for the terminal beside the work

@@ -59,6 +59,26 @@ export function chatMinimumHeight(fixed: number, rootFontSize = 16): number {
   return Math.ceil(fixed + Math.min(CHAT_TRANSCRIPT_MIN_CAP_REM * rootFontSize, Math.max(CHAT_TRANSCRIPT_MIN_HEIGHT, share)));
 }
 
+// What a short panel (`data-chat-tight`) keeps beside a transcript one can read
+// in: the header, the one-row composer and the folded work rows grow with the
+// text, the transcript does not.
+const CHAT_USEFUL_TRANSCRIPT_HEIGHT = 180;
+const CHAT_TIGHT_CHROME_REM = 15;
+
+// Under this Chat gives the transcript the room: see `data-chat-tight`.
+const CHAT_TIGHT_BELOW_REM = 36;
+
+/** Whether a desktop panel this high folds its work rows and keeps its composer to one row. */
+export function chatIsTight(height: number, rootFontSize = 16): boolean {
+  return height > 0 && height < CHAT_TIGHT_BELOW_REM * rootFontSize;
+}
+
+/** The smallest panel in which Chat still works: a useful transcript, with the
+ *  composer in one row and the work folded. `chatMinimumHeight` is what Chat gets in a window with no room for this. */
+export function chatUsefulHeight(rootFontSize = 16): number {
+  return CHAT_USEFUL_TRANSCRIPT_HEIGHT + CHAT_TIGHT_CHROME_REM * rootFontSize;
+}
+
 export type ChatPanelPreference = { open: boolean; fraction: number };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -171,26 +191,30 @@ export function chatPanelFixedHeight(): number {
   return fixed;
 }
 
+const rootFontSize = () => (typeof getComputedStyle === "function" && parseFloat(getComputedStyle(document.documentElement).fontSize)) || 16;
+
+/** Writes whether the desktop panel is a short one, and says whether that is
+ *  new. A collapsed panel has no height, and keeps what it was. */
+export function stampChatTight(surface: HTMLElement): boolean {
+  if (!(surface.clientHeight > 0)) return false;
+  const root = document.documentElement;
+  const tight = chatIsTight(surface.clientHeight, rootFontSize());
+  if (tight === root.hasAttribute("data-chat-tight")) return false;
+  root.toggleAttribute("data-chat-tight", tight);
+  return true;
+}
+
 /** What the desktop panel needs now, 0 while it is collapsed. */
 export function chatPanelMinimumHeight(): number {
   const fixed = chatPanelFixedHeight();
-  return fixed === 0 ? 0 : chatMinimumHeight(fixed, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  return fixed === 0 ? 0 : chatMinimumHeight(fixed, rootFontSize());
 }
 
-// What Chat asks of a panel that shares the window's height with it, where
-// styles.css names no `--chat-min-height`.
-const CHAT_COMFORTABLE_HEIGHT = 380;
-
-/** The height at which the desktop panel also has a transcript to read: the
- *  `--chat-min-height` Chat names (px or rem), and never less than what it
- *  needs. 0 while it is collapsed. */
+/** The height at which the desktop panel also has a transcript to read, and
+ *  never less than what it needs. 0 while it is collapsed. */
 export function chatPanelComfortableHeight(): number {
   const minimum = chatPanelMinimumHeight();
-  if (minimum === 0) return 0;
-  const named = getComputedStyle(document.getElementById("chat-surface")!).getPropertyValue("--chat-min-height").trim();
-  const amount = parseFloat(named);
-  const rem = named.endsWith("rem") ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 1;
-  return Math.max(minimum, amount > 0 ? amount * rem : CHAT_COMFORTABLE_HEIGHT);
+  return minimum === 0 ? 0 : Math.max(minimum, chatUsefulHeight(rootFontSize()));
 }
 
 /** Calls back whenever chatPanelMinimumHeight may have changed. */
