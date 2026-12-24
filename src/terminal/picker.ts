@@ -144,8 +144,9 @@ export function buildSwitcherRows(
     return {
       sessionId: pane.sessionId,
       // A pane whose session vanished from inventory between the GET and this
-      // render still belongs on the list — it's on screen.
-      label: session?.label ?? "shell",
+      // render still belongs on the list — it's on screen. Several are told
+      // apart by the number the panel's title gives them, not by the program.
+      label: `${panes.length > 1 ? `${panes.indexOf(pane) + 1} · ` : ""}${session?.label ?? "shell"}`,
       state: visible ? "visible" : "attached-here",
       age: session ? formatSessionAge(session.createdAt, now) : "",
       lastActive: pane.sessionId === lastPtyId,

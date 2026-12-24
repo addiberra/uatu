@@ -54,12 +54,32 @@ function writeActiveTabPreference(tab: TouchTab): void {
 }
 
 // Stamp the active tab on <html> (surface CSS keys on it, alongside
-// data-ui-mode) and sync each tab button's aria-selected.
+// data-ui-mode) and sync each tab button's aria-selected. The tablist is one
+// Tab stop, at the active tab.
 function applyActiveTabToDom(): void {
   document.dispatchEvent(new Event("uatu:before-surface-change"));
   document.documentElement.setAttribute("data-active-tab", appState.activeTab);
   for (const button of tabButtons) {
-    button.setAttribute("aria-selected", button.dataset.tab === appState.activeTab ? "true" : "false");
+    const active = button.dataset.tab === appState.activeTab;
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+  }
+}
+
+// The surfaces are the tabs' panels in touch mode only: in desktop mode there
+// are no tabs, and the page keeps its landmarks. A split exposes both.
+function syncTabPanels(): void {
+  const touch = uiMode() === "touch";
+  for (const button of tabButtons) {
+    const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
+    if (!panel) continue;
+    if (touch) {
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", button.id);
+    } else {
+      panel.removeAttribute("role");
+      panel.removeAttribute("aria-labelledby");
+    }
   }
 }
 
@@ -263,6 +283,8 @@ export function initTabBar(): () => void {
     }
   };
   cleanups.push(onUiModeChange(syncModeToggleLabels));
+  cleanups.push(onUiModeChange(syncTabPanels));
+  syncTabPanels();
   // Mode-switch normalization, desktop→touch half: touch presents one
   // surface at a time, so entering it lands on Chat only when the user was
   // last working in an open Chat panel; otherwise Preview. The touch→desktop

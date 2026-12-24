@@ -31,6 +31,29 @@ test("one key leaves the terminal for its controls, and the shell keeps Tab, Esc
   await expect(page.locator("#terminal-dock-toggle")).toBeFocused();
 });
 
+test("docked right, the header keeps the key; a split pane's text ends before its close button", async ({ page }) => {
+  await page.keyboard.press("Control+`");
+  await waitForTerminalReady(page);
+  await page.locator("#terminal-dock-toggle").click();
+  await focusTerminal(page);
+  const hint = page.locator("#terminal-leave-hint");
+  await expect(hint.locator("kbd")).toBeVisible();
+  await expect(hint).toHaveAttribute("title", /leaves the terminal/);
+  expect(await hint.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  await expect(page.locator(field)).toHaveAccessibleDescription(/leaves the terminal/);
+
+  for (const dock of ["right", "bottom"]) {
+    if (dock === "bottom") await page.locator("#terminal-dock-toggle").click();
+    else await page.locator("#terminal-split").click();
+    await waitForTerminalReady(page, 1);
+    const pane = page.locator(".terminal-pane").nth(1);
+    await expect.poll(async () => {
+      const [screen, close] = await Promise.all([pane.locator(".xterm-screen").boundingBox(), pane.locator(".terminal-pane-close").boundingBox()]);
+      return screen!.x + screen!.width <= close!.x;
+    }, { message: dock }).toBe(true);
+  }
+});
+
 test("hiding the terminal gives focus and the selected text back to a text field", async ({ page }) => {
   const query = page.locator("#files-query");
   await query.fill("readme");

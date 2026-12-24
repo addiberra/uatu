@@ -219,6 +219,9 @@ export class TreeView {
   // the pane settles on its height, until the user works in the tree.
   private keepSelectionInView = false;
   private containerObserver: ResizeObserver | null = null;
+  // The open file whose row was last brought into view. A filter can take the
+  // row away and give it back; that is no file opening.
+  private shownDocumentId: string | null = null;
 
   constructor(options: TreeViewOptions) {
     this.container = options.container;
@@ -273,6 +276,17 @@ export class TreeView {
     const path = this.currentSelectedPath;
     if (!this.keepSelectionInView || !this.tree || path === null || this.container.clientHeight === 0) return;
     this.tree.scrollToPath(path, { offset: "nearest" });
+  }
+
+  // A file opened from outside the tree (Follow, a link, a search result)
+  // shows its row, unless the pointer or the keyboard is in the tree: rows
+  // must not move under someone who is about to use one.
+  private showOpenedRow(documentId: string | null): void {
+    if (documentId === this.shownDocumentId || this.currentSelectedPath === null) return;
+    this.shownDocumentId = documentId;
+    if (this.container.contains(document.activeElement) || this.container.matches(":hover")) return;
+    this.keepSelectionInView = true;
+    requestAnimationFrame(() => this.showSelectedRow());
   }
 
   // Replace the visible tree with the given roots. Safe to call repeatedly;
@@ -478,6 +492,7 @@ export class TreeView {
         if (this.query) this.tree.setSearch(this.query);
         this.syncMatchMarks();
         this.keepSelectionInView = true;
+        this.shownDocumentId = selectedDocumentId;
         requestAnimationFrame(() => this.showSelectedRow());
         this.refreshRecency();
         this.stopAges = onAgeTick(() => { if (!this.container.hidden) this.refreshRecency(); });
@@ -552,6 +567,7 @@ export class TreeView {
     if (this.followOverridePath !== null) {
       requestAnimationFrame(() => this.applyFollowOverrideAttribute());
     }
+    this.showOpenedRow(selectedDocumentId);
   }
 
   // Push the latest changed-files list into the library's git-status API.
@@ -669,6 +685,7 @@ export class TreeView {
     // patches do not sort/join the complete path list to maintain a hash.
     if (operations.length) this.lastPathsKey = "";
     this.refreshRecency();
+    this.showOpenedRow(selectedId);
     return true;
   }
 

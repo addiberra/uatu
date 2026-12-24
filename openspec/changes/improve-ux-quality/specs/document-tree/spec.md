@@ -52,7 +52,7 @@ The folders open in the full tree SHALL be kept per workspace for the browser ta
 - **THEN** the folders that were open under All are open
 
 ### Requirement: Tree rows suit the pointer and show the open file
-File rows SHALL be at least 44px tall in touch mode and keep their compact height in desktop mode, with the tree's scrolling and keyboard use following the row height. When the tree first shows, and when its pane changes size before the user works in it, the open file's row SHALL be in view.
+File rows SHALL be at least 44px tall in touch mode and keep their compact height in desktop mode, with the tree's scrolling and keyboard use following the row height. When the tree first shows, and when its pane changes size before the user works in it, the open file's row SHALL be in view. A file opened from outside the tree SHALL bring its row into view.
 
 #### Scenario: Rows on a phone
 - **WHEN** the Files tab is shown in touch mode
@@ -63,6 +63,11 @@ File rows SHALL be at least 44px tall in touch mode and keep their compact heigh
 - **WHEN** a page loads with a file selected that is below the visible rows
 - **THEN** the tree scrolls until its row is in view
 - **AND** once the user scrolls or uses the tree, a pane resize no longer moves it
+
+#### Scenario: Another file opens while the tree is scrolled away
+- **WHEN** Follow, a link or a search result opens a file whose row is out of view
+- **THEN** the tree scrolls until that row is in view, without taking focus
+- **AND** it stays where it is while the pointer or the keyboard focus is in the tree
 
 ### Requirement: A row says when its file was written
 A file row SHALL show how long ago its file was written, whole at any sidebar width: the file's name gives way first. The clock mark SHALL belong to the most recently written of all files, and show only when that file is listed.

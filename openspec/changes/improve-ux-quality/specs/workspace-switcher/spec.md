@@ -8,7 +8,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **THEN** the bottom bar's last control, about one and a half tab cells wide with a divider before it, shows a branch glyph over `uatu` with `feat/switcher` in smaller muted text below, each cut in the middle when long
 - **AND** it is a button outside the tablist: it never reads as selected, the arrow keys that rove the four tabs skip it, and it is one Tab stop after the tabs
 - **AND** its accessible name reads like `Switch. Working in uatu, feat/switcher. 1 other workspace needs your answer: notes.`, naming the workspaces it counts (the first three of more)
-- **AND** it carries the attention badge under the existing badge rules, for the most urgent of what the others need (an answer, a look at finished work, or nothing yet while agents work): their number alone, at the glyph's shoulder and off the name, with the button's name and tooltip saying it in full; its face dims while the session is stopped, and it is present on every tab
+- **AND** it carries the attention badge under the existing badge rules, for the most urgent of what the others need (an answer, a look at finished work, or nothing yet while agents work): their number alone, at the glyph's shoulder and off the name, with the button's name and tooltip saying it in full, and an open ring around the number of working ones where the others' is closed; its face dims while the session is stopped, and it is present on every tab
 
 #### Scenario: A phone in landscape
 - **WHEN** the same page is shown on an 844×390 touch phone

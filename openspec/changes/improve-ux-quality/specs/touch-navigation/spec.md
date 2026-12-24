@@ -38,6 +38,12 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 - **THEN** the bar or side rail is visible, and the composer stands clear of it
 - **AND** it hides only while a software keyboard covers part of the page
 
+#### Scenario: The tabs and their surfaces for assistive technology
+- **WHEN** the bar or rail shows, with one surface or a split
+- **THEN** each tab names its surface with `aria-controls`, and each surface on screen, both in a split, is a tab panel labelled by its tab
+- **AND** the tablist is one Tab stop, on the active tab, and the arrow keys, Home and End move within it
+- **AND** in desktop mode the surfaces are no tab panels and keep their landmarks
+
 #### Scenario: Tab labels are legible
 - **WHEN** the bar shows its labels on a phone
 - **THEN** each label is at least 11 points and stays inside its tab at a width of 320 CSS pixels
@@ -94,9 +100,9 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 - **AND** a device with no stored choice expands Files
 - **AND** the choice is kept apart from the desktop stack, whose collapsed panes and heights the accordion leaves unchanged
 
-#### Scenario: Hiding the expanded pane expands the next one shown
+#### Scenario: Hiding the expanded pane opens another one
 - **WHEN** the expanded pane is hidden, by its hide action in touch mode or by a desktop layout that hid the pane the device would expand
-- **THEN** the first pane still shown is expanded, now and after a reload, so the stack never shows only folded headers unless the reader folded the expanded pane
+- **THEN** the pane open before it is expanded, else Files, else the first pane still shown, now and after a reload, so the stack never shows only folded headers unless the reader folded the expanded pane
 - **AND** showing the hidden pane again expands it
 
 #### Scenario: A revealed pane becomes the expanded one
