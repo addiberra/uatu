@@ -1921,7 +1921,33 @@ export function initChat(api = new ChatApiClient()): void {
     const top = surface.getBoundingClientRect().top;
     promptRail.style.setProperty("--chat-rail-ceiling", `${Math.round(area.top - top)}px`);
     promptRail.style.setProperty("--chat-rail-floor", `${Math.round(area.bottom - top)}px`);
+    // Two dots and the way to more need this much.
+    promptRail.toggleAttribute("data-no-room", area.height < 96);
+    showActiveDot();
   };
+  // A rail too long for the transcript scrolls; the current dot stays in view,
+  // except under the hand of someone moving along the rail.
+  // A pointer that only rests where the rail appeared does not hold it.
+  let railHeld = false;
+  const syncRailCue = () => {
+    if (!promptRail) return;
+    promptRail.toggleAttribute("data-more-above", promptRail.scrollTop > 1);
+    promptRail.toggleAttribute("data-more-below", promptRail.scrollTop + promptRail.clientHeight < promptRail.scrollHeight - 1);
+  };
+  const showDot = (dot: HTMLElement) => {
+    if (!promptRail) return;
+    const spare = (promptRail.clientHeight - dot.offsetHeight) / 2;
+    promptRail.scrollTop = dot.offsetTop - spare;
+  };
+  const showActiveDot = () => {
+    if (!promptRail || promptRail.hidden) return;
+    const active = promptRail.querySelector<HTMLElement>(".is-active");
+    if (active && !scrubbedDot && !railHeld && !promptRail.contains(document.activeElement) && promptRail.scrollHeight > promptRail.clientHeight) showDot(active);
+    syncRailCue();
+  };
+  promptRail?.addEventListener("scroll", syncRailCue, { passive: true });
+  promptRail?.addEventListener("pointerleave", () => { railHeld = false; showActiveDot(); });
+  promptRail?.addEventListener("focusout", () => queueMicrotask(showActiveDot));
   if (railArea && typeof ResizeObserver === "function") new ResizeObserver(syncPromptRailRoom).observe(railArea);
 
   /**
@@ -1986,9 +2012,38 @@ export function initChat(api = new ChatApiClient()): void {
         if (node && node.getBoundingClientRect().top - bounds.top <= 60) activeId = dot.dataset.promptTarget!;
       }
     }
+    const before = promptRail.querySelector(".is-active");
     for (const dot of dots) dot.classList.toggle("is-active", dot.dataset.promptTarget === activeId);
+    if (!promptRail.contains(document.activeElement)) setRailStop(promptRail.querySelector<HTMLElement>(".is-active") ?? dots.at(-1));
+    if (promptRail.querySelector(".is-active") !== before) showActiveDot();
     finish();
   };
+
+  // One Tab stop for the whole rail, on the prompt being read; the arrow keys
+  // move along it.
+  const setRailStop = (stop: HTMLElement | undefined) => {
+    for (const dot of promptRail?.querySelectorAll<HTMLElement>("[data-prompt-target]") ?? []) dot.tabIndex = dot === stop ? 0 : -1;
+  };
+  promptRail?.addEventListener("keydown", event => {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const dots = [...promptRail.querySelectorAll<HTMLElement>("[data-prompt-target]")];
+    const at = dots.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: dots.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const next = dots[Math.max(0, Math.min(dots.length - 1, to))]!;
+    setRailStop(next);
+    showDot(next);
+    next.focus({ preventScroll: true });
+  });
+
+  // Past the transcript and all that is in it, in both directions.
+  surface.addEventListener("click", event => {
+    const to = (event.target as Element).closest<HTMLElement>("[data-chat-skip]")?.dataset.chatSkip;
+    if (to === "message") input.focus();
+    if (to === "conversation") select.focus();
+  });
 
   // The rail scrubs like an iOS scroll index: press anywhere on it to see
   // which prompt a dot is, slide to preview others (the timeline follows
@@ -2006,7 +2061,7 @@ export function initChat(api = new ChatApiClient()): void {
     for (const dot of promptRail?.querySelectorAll<HTMLElement>("[data-prompt-target]") ?? []) {
       const rect = dot.getBoundingClientRect();
       const centre = (rect.top + rect.bottom) / 2;
-      // A rail far too long for the transcript cuts its oldest dots off at the top.
+      // A rail too long for the transcript has dots scrolled out of it.
       if (rail && (centre < rail.top || centre > rail.bottom)) continue;
       const distance = Math.abs(centre - clientY);
       if (distance < bestDistance) {
@@ -2077,7 +2132,7 @@ export function initChat(api = new ChatApiClient()): void {
     pointerMoved = pointerAt !== null && (pointerAt.x !== event.clientX || pointerAt.y !== event.clientY);
     pointerAt = { x: event.clientX, y: event.clientY };
   }, { capture: true, passive: true });
-  promptRail?.addEventListener("pointermove", event => { if (event.pointerType === "mouse" && pointerMoved) nameDotOf(event); });
+  promptRail?.addEventListener("pointermove", event => { if (event.pointerType !== "mouse" || !pointerMoved) return; railHeld = true; nameDotOf(event); });
   timeline.addEventListener("scroll", () => { if (!(promptRail?.contains(document.activeElement) && document.activeElement!.matches(":focus-visible"))) unnameDot(); }, { passive: true });
   promptRail?.addEventListener("pointerleave", unnameDot);
   promptRail?.addEventListener("focusin", event => { if ((event.target as Element).matches(":focus-visible")) nameDotOf(event); });
@@ -2109,6 +2164,10 @@ export function initChat(api = new ChatApiClient()): void {
     scrubY = event.clientY;
     scrubFrame ??= requestAnimationFrame(() => {
       scrubFrame = null;
+      // Past the end of a rail that scrolls, on to the next dot.
+      const rail = promptRail.getBoundingClientRect();
+      const beyond = scrubY < rail.top ? -1 : scrubY > rail.bottom ? 1 : 0;
+      if (beyond && scrubbedDot) promptRail.scrollTop += beyond * scrubbedDot.offsetHeight;
       const dot = railDotAt(scrubY);
       if (dot && dot !== scrubbedDot) {
         scrubbedDot = dot;
@@ -2796,6 +2855,7 @@ export function initChat(api = new ChatApiClient()): void {
   const identityLine = document.querySelector<HTMLElement>(".chat-header .chat-identity");
   // What waits stands on that line too, so that the picker's row is the
   // title's, and in a short desktop panel so does context use.
+  const unseenButton = document.querySelector<HTMLElement>("#chat-conversation-unseen-count");
   const waitingButton = document.querySelector<HTMLElement>("#chat-conversation-waiting");
   const place = (element: HTMLElement | null, away: boolean) => {
     if (!element || !identityLine) return;
@@ -2812,7 +2872,7 @@ export function initChat(api = new ChatApiClient()): void {
     const touch = root.dataset.uiMode === "touch";
     const header = touch && !root.hasAttribute("data-chat-short");
     place(contextUsage, !touch && root.hasAttribute("data-chat-tight"));
-    place(waitingButton, header && !root.hasAttribute("data-chat-low"));
+    for (const badge of [unseenButton, waitingButton]) place(badge, header && !root.hasAttribute("data-chat-low"));
     if (header && composerChips.parentElement !== identityLine) identityLine.append(composerChips);
     else if (!header && composerChips.parentElement !== usageHome.parent) usageHome.parent.insertBefore(composerChips, usageHome.next?.parentNode === usageHome.parent ? usageHome.next : null);
   };
@@ -3151,6 +3211,7 @@ export function initChat(api = new ChatApiClient()): void {
       || staged.variant && staged.variant !== effective?.variant
     ));
     const scope = nextTurn ? "Next turn" : "";
+    configurationTrigger.toggleAttribute("data-auto-model", configurationLabels.summary === AUTO_MODEL_LABEL);
     setText(configurationSummary, [configurationLabels.summary, scope].filter(Boolean).join(" · "));
     const inline = document.querySelector<HTMLElement>("#chat-inline-configuration");
     if (inline) {

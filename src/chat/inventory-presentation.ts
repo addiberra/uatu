@@ -131,7 +131,7 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
   const stripWaiting = expandStrip?.querySelector<HTMLElement>(".chat-expand-waiting");
   if (stripWaiting) {
     stripWaiting.hidden = !waiting;
-    stripWaiting.textContent = !waiting ? "" : typeof awaiting === "number" ? `${awaiting} waiting` : "Needs your answer";
+    stripWaiting.textContent = !waiting ? "" : typeof awaiting === "number" && awaiting > 1 ? `${awaiting} waiting` : "Needs your answer";
   }
 }
 

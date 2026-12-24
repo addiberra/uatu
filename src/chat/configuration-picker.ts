@@ -1,4 +1,5 @@
 import { onUiModeChange, uiMode, type UiMode } from "../shell/ui-mode";
+import { attachOverflowCue, syncOverflowCue } from "../shared/overflow-cue";
 import { layoutViewportSize, mayBeTyping, pageMagnification, screenViewportFrom } from "../shared/visual-viewport";
 import { loginActionElement, type LoginAction } from "./login-action";
 import type {
@@ -267,6 +268,7 @@ export function createChatConfigurationPicker(
   callbacks: ChatConfigurationPickerCallbacks,
   options: ChatConfigurationPickerOptions = {},
 ): ChatConfigurationPickerController {
+  attachOverflowCue([elements.models]);
   const browser = typeof window === "undefined" ? null : window;
   const environment: PickerEnvironment = {
     mode: options.environment?.mode ?? uiMode,
@@ -581,6 +583,7 @@ export function createChatConfigurationPicker(
     rows.forEach((row, index) => { row.tabIndex = index === Math.max(0, activeIndex) ? 0 : -1; });
     activeModelValue = rows[Math.max(0, activeIndex)]?.dataset.modelValue ?? "";
     renderFooter();
+    syncOverflowCue(elements.models);
   };
 
   const applyGeometry = (): void => {
@@ -622,6 +625,7 @@ export function createChatConfigurationPicker(
     elements.dialog.style.setProperty("--chat-configuration-max-height", `${geometry.maxHeight}px`);
     elements.dialog.style.setProperty("--chat-configuration-inset-bottom", geometry.coversBar ? "var(--usable-bottom)" : "0px");
     elements.dialog.toggleAttribute("data-covers-bar", geometry.coversBar === true);
+    syncOverflowCue(elements.models);
   };
 
   const finishClose = (): void => {

@@ -472,6 +472,26 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
 }
 
+/* The same past the transcript, which can hold many stops (chat/ui.ts). */
+.chat-skip {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 1rem;
+  z-index: 6;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--border-medium);
+  border-radius: 0.6rem;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.chat-transcript-area > .chat-skip { top: 0.5rem; bottom: auto; }
+
+.chat-skip:not(:focus),
 .skip-links:not(:focus-within) {
   clip-path: inset(50%);
   width: 1px;
@@ -2725,9 +2745,9 @@ html[data-ui-mode="touch"] .search-hit {
    to whichever is being searched — a control that searches the terminal while
    floating over the document reads as searching the document.
 
-   The slots are zero-height positioning contexts (same approach as
-   .uatu-loading-bar) so opening find never reflows the content under it. The
-   terminal's is the exception: its first lines cannot be scrolled out from
+   The preview's slot is a zero-height positioning context (same approach as
+   .uatu-loading-bar) so opening find never reflows the page under it. The
+   terminal's and Chat's are not: their first lines cannot be scrolled out from
    under a bar, so an open one takes a strip of its own above them.
    z-index clears the sticky preview header (2) and the loading bar (3). */
 .find-slot {
@@ -2846,18 +2866,22 @@ html[data-ui-mode="touch"] .search-hit {
   text-align: right;
 }
 
-/* In touch mode Chat is the whole screen, or a whole pane, and its top is the
-   status area's: the bar hangs under Chat's header, inside the usable sides,
-   as the terminal's does. On a desktop it hangs there too, so the picker of
-   the conversation being searched stays in view. */
+/* Chat's strip stands under its header, so the picker of the conversation
+   being searched stays in view, and above the transcript, so no match lies
+   under it. */
 #chat-find-slot {
   position: relative;
+  flex: 0 0 auto;
+  height: auto;
 }
 
 #chat-find-slot .find-bar-inner {
-  max-width: calc(100% - 0.75rem);
-  right: 0.375rem;
-  z-index: 4;
+  position: static;
+  justify-content: flex-end;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+  border-radius: 0;
+  box-shadow: none;
 }
 
 /* The room a bar has is its surface: the screen, less a rail, or a pane of a
@@ -2891,6 +2915,11 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
   html:not([data-ui-mode="touch"]) .find-bar-inner { flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 0.2rem; }
   html:not([data-ui-mode="touch"]) .find-status { flex: 0 0 auto; min-width: 0; white-space: nowrap; }
   html:not([data-ui-mode="touch"]) .find-query { flex: 1 1 calc(100% - 10rem); }
+}
+/* In a short Chat one row, where the field still shows what was typed. */
+@container (min-width: 23rem) and (max-width: 34rem) {
+  html[data-ui-mode="desktop"][data-chat-tight] #chat-find-slot .find-bar-inner { flex-wrap: nowrap; }
+  html[data-ui-mode="desktop"][data-chat-tight] #chat-find-slot .find-query { flex: 1 1 4rem; }
 }
 
 /* The narrowest have no room for the field beside six buttons: the field and
@@ -8278,9 +8307,10 @@ html[data-ui-mode="desktop"] .chat-transcript-area {
   min-height: min(12rem, calc(var(--chat-panel-height, 0px) * 0.35), max(0px, calc(var(--chat-panel-height, 0px) - var(--chat-fixed-height, 0px) - 0.5rem)));
 }
 
-/* A short panel gives work way for a transcript one can read in (chat/surface.ts). */
+/* A short panel folds its work, which leaves the transcript 180px and more
+   (chat/surface.ts). Under this the folded rows go too, behind Show work. */
 html[data-ui-mode="desktop"][data-chat-tight] .chat-transcript-area {
-  min-height: min(180px, max(0px, calc(var(--chat-panel-height, 0px) - var(--chat-fixed-height, 0px) - 0.5rem)));
+  min-height: min(128px, max(0px, calc(var(--chat-panel-height, 0px) - var(--chat-fixed-height, 0px) - 0.5rem)));
 }
 
 /* Assistant messages render into `.markdown-body`, which github-markdown-css
@@ -8372,6 +8402,8 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-header {
 html[data-ui-mode="desktop"][data-chat-tight] .chat-identity { display: flex; align-items: center; gap: 0.5rem; }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-identity > .eyebrow { flex: 0 1 auto; min-width: 0; }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popover { top: calc(100% - 0.25rem); bottom: auto; }
+
+.chat-rename-button { color: var(--text-strong); }
 
 .chat-new-conversation-icon {
   display: none;
@@ -9129,20 +9161,17 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
 }
 
 /* One navigation model, two chromes. On the desktop split the child is an
-   inline drill-down laid over the parent's transcript — inset at the top and
-   shadowed, so the parent is visibly still there behind it rather than
-   replaced. Touch overrides this into a pushed screen further down. */
+   inline drill-down in the transcript's place, whole, so that no part of the
+   parent's shows through above it: the parent's header, work and composer
+   stay around it. Touch overrides this into a pushed screen further down. */
 .chat-drilldown {
   position: absolute;
-  inset: 1.75rem 0 0;
+  inset: 0;
   z-index: 4;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--border-medium);
-  border-radius: 0.75rem 0.75rem 0 0;
   background: var(--surface);
-  box-shadow: 0 -6px 20px rgb(0 0 0 / 18%);
 }
 
 .chat-drilldown[hidden] {
@@ -9156,7 +9185,6 @@ html[data-ui-mode="touch"] .chat-request:not([data-request-state="resolved"]) > 
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid var(--border-soft);
-  border-radius: 0.75rem 0.75rem 0 0;
   background: var(--surface-raised);
 }
 
@@ -10575,6 +10603,9 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > textarea:placehol
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer[data-draft-wraps] > textarea { flex-basis: 100%; }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > :is(.chat-attachments, .chat-composer-notices) { flex: 1 0 100%; min-width: 0; }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > .chat-composer-notices { order: 1; }
+/* Guidance waits for a panel with room; feedback, errors and scope do not. */
+html[data-ui-mode="desktop"][data-chat-tight] :is(#chat-queue-discovery, .chat-worker-dismissal-notice:not([data-feedback])),
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-notices:not(:has(> :not([hidden], #chat-queue-discovery, .chat-worker-dismissal-notice:not([data-feedback])))) { display: none; }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > .chat-composer-actions { flex: 1 1 auto; flex-wrap: nowrap; margin: 0; }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions::before,
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-keyboard-hint,
@@ -11009,6 +11040,14 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
 @container (max-width: 13.99rem) {
   .chat-configuration-reasoning {
     display: none;
+  }
+}
+
+/* "Auto" alone could be a mode: where there is room it says of what. */
+@container (min-width: 9rem) {
+  [data-auto-model] > .chat-configuration-summary::before,
+  [data-auto-model] .chat-inline-model::before {
+    content: "Model: ";
   }
 }
 
@@ -11728,6 +11767,13 @@ html[data-ui-mode="desktop"] .chat-configuration-models-section:not([hidden]) { 
 .chat-configuration-models {
   min-height: 0;
   overflow-y: auto;
+  /* A focused row stops clear of the fade below. */
+  scroll-padding-bottom: 2.5rem;
+}
+
+/* The list goes on: its last lines fade (shared/overflow-cue.ts). */
+.chat-configuration-models[data-overflow-below] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
 }
 
 .chat-configuration-provider h3,
@@ -11835,6 +11881,11 @@ html[data-ui-mode="desktop"] .chat-configuration-models-section:not([hidden]) { 
    of each stay its own. */
 html[data-ui-mode="touch"] .chat-file-change:has(button) {
   line-height: calc(30px / var(--rest-scale, 1));
+}
+
+/* List items are where names most often follow each other: a target each. */
+html[data-ui-mode="touch"] .chat-surface .markdown-body li + li {
+  margin-top: max(0.25em, calc(28px / var(--rest-scale, 1) - 1lh));
 }
 
 html[data-ui-mode="touch"] .chat-inline-file-ref {
@@ -12564,8 +12615,16 @@ html[data-ui-mode="touch"] .chat-conversation-controls > button {
 }
 
 /* As tall as the picker, and so a button's shape. */
-html[data-ui-mode="touch"] .chat-conversation-waiting {
+html[data-ui-mode="touch"] .chat-conversation-controls > .chat-conversation-waiting {
   border-radius: 0.6rem;
+}
+/* On the workspace's line it is as high as its text needs, and its target
+   reaches the header's edge and the picker's row. */
+html[data-ui-mode="touch"] .chat-identity > :is(.chat-conversation-unseen-count, .chat-conversation-waiting) { position: relative; }
+html[data-ui-mode="touch"] .chat-identity > :is(.chat-conversation-unseen-count, .chat-conversation-waiting)::after {
+  content: "";
+  position: absolute;
+  inset: -0.45rem -0.25rem -0.35rem;
 }
 
 html[data-ui-mode="touch"] #chat-new-conversation {
@@ -14365,28 +14424,39 @@ html[data-ui-mode="touch"] .chat-surface {
      terminal or a keyboard up, reached over the header or the composer. It
      stays on the transcript: chat/ui.ts gives the transcript's edges from the
      surface's top and the number of dots. With less room than the dots need
-     they close up, each still its own target, and under their least height
-     the oldest are cut off at the top. */
+     the rail scrolls by whole dots, with the current one in view, and with
+     hardly any it goes. */
   --chat-rail-dot: 1.5rem;
   --chat-rail-top: max(var(--usable-top), var(--chat-rail-ceiling, 0px));
   --chat-rail-room: max(0px, calc(var(--chat-rail-floor, 100%) - var(--chat-rail-top)));
-  --chat-rail-height: min(calc(var(--chat-rail-dots, 0) * var(--chat-rail-dot)), var(--chat-rail-room));
+  --chat-rail-height: min(calc(var(--chat-rail-dots, 0) * var(--chat-rail-dot)), round(down, var(--chat-rail-room), var(--chat-rail-dot)));
   top: clamp(calc(var(--chat-rail-top) + var(--chat-rail-height) / 2), 50%, calc(var(--chat-rail-floor, 100%) - var(--chat-rail-height) / 2));
   max-height: var(--chat-rail-height);
-  justify-content: flex-end;
-  overflow: hidden;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 
 .chat-prompt-rail[hidden] {
   display: none;
 }
 
+.chat-prompt-rail[data-no-room] {
+  visibility: hidden;
+}
+
+/* There are more dots that way. */
+.chat-prompt-rail:is([data-more-above], [data-more-below]) {
+  mask-image: linear-gradient(to bottom, var(--chat-rail-above, #000), #000 2.25rem calc(100% - 2.25rem), var(--chat-rail-below, #000));
+}
+.chat-prompt-rail[data-more-above] { --chat-rail-above: transparent; }
+.chat-prompt-rail[data-more-below] { --chat-rail-below: transparent; }
+
 .chat-prompt-dot {
   display: grid;
   place-items: center;
   width: var(--chat-rail-target, 1.5rem);
-  height: var(--chat-rail-dot);
-  min-height: 0.6rem;
+  flex: 0 0 var(--chat-rail-dot);
   border: 0;
   padding: 0;
   background: transparent;

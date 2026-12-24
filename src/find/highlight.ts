@@ -148,14 +148,16 @@ export function revealRangeDelta(range: Range, container: HTMLElement): number |
   const view = scrollportRect(container);
   // `scroll-padding-top` on the container reserves room for the sticky
   // preview header; honour it so a revealed match never lands underneath.
-  const paddingTop = Number.parseFloat(
-    getComputedStyle(container).scrollPaddingTop || "0",
-  ) || 0;
+  // `scroll-padding-bottom` does the same for what floats over the end, such
+  // as Chat's way to the latest message.
+  const css = getComputedStyle(container);
+  const paddingTop = Number.parseFloat(css.scrollPaddingTop || "0") || 0;
+  const paddingBottom = Number.parseFloat(css.scrollPaddingBottom || "0") || 0;
   const topLimit = view.top + paddingTop;
-  if (rect.top >= topLimit && rect.bottom <= view.bottom) {
+  if (rect.top >= topLimit && rect.bottom <= view.bottom - paddingBottom) {
     return 0;
   }
-  const usable = view.height - paddingTop;
+  const usable = Math.max(rect.height, view.height - paddingTop - paddingBottom);
   return rect.top - topLimit - (usable - rect.height) * REVEAL_BIAS;
 }
 
