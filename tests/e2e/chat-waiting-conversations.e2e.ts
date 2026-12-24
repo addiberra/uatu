@@ -50,7 +50,16 @@ test.describe("a conversation that waits on the reader", () => {
     const shortcut = page.locator("#chat-conversation-waiting");
     for (const width of [1440, 1024, 800]) {
       await page.setViewportSize({ width, height: 700 });
-      await expect(shortcut.locator(".chat-conversation-waiting-text")).toBeVisible();
+      // The agent's name is whole; the number stands alone where both do not fit.
+      await expect(shortcut.locator(".chat-conversation-waiting-text")).toBeVisible({ visible: width > 800 });
+      await expect(shortcut.locator(".chat-conversation-waiting-number")).toBeVisible();
+      expect(await page.locator(".chat-context-agent").evaluate(name => name.scrollWidth <= name.clientWidth + 1)).toBe(true);
+      // The workspace's is readable up to its separator, or gone.
+      expect(await page.locator(".chat-context-workspace").evaluate(part => {
+        const [box, line] = [part.getBoundingClientRect(), part.parentElement!.getBoundingClientRect()];
+        const whole = part.scrollWidth <= part.clientWidth + 1;
+        return box.top >= line.bottom - 1 ? "gone" : whole && part.firstElementChild!.clientWidth >= 24 ? "readable" : "cut";
+      })).not.toBe("cut");
       const [pill, controls] = [(await shortcut.boundingBox())!, (await page.locator("#chat-new-conversation").boundingBox())!];
       expect(pill.height).toBeGreaterThanOrEqual(24);
       expect(pill.x + pill.width <= controls.x || pill.y + pill.height <= controls.y).toBe(true);

@@ -8606,9 +8606,12 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popov
   html[data-ui-mode="desktop"] .chat-conversation-controls > * { order: 1; }
   html[data-ui-mode="desktop"] .chat-conversation-controls > .chat-conversation-picker { order: 2; flex: 1 0 100%; }
 }
-/* Enlarged text: the number alone, its words in the tooltip. */
-@container chat-header (max-width: 14rem) {
+/* The number alone, its words in the tooltip: the agent's name needs the room. */
+@container chat-header (max-width: 20rem) {
   html[data-ui-mode="desktop"] .chat-conversation-waiting-text { display: none; }
+}
+/* Enlarged text. */
+@container chat-header (max-width: 14rem) {
   html[data-ui-mode="desktop"] .chat-header :is(.chat-identity, .chat-conversation-controls > button) { margin-right: -0.5rem; }
 }
 
@@ -8621,8 +8624,12 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popov
 
 /* The workspace stands in the window's title and the address too; the agent
    only here, so it is the workspace's name that gives way. */
-.chat-header .eyebrow:has(> .chat-context-agent) { display: flex; }
-.chat-context-workspace { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Without room for a readable part of it, it wraps to a line that is cut off,
+   the agent's line being the one on top. */
+.chat-header .eyebrow:has(> .chat-context-agent) { display: flex; flex-wrap: wrap-reverse; align-content: flex-end; height: 1lh; }
+.chat-context-workspace { display: flex; flex: 1 1 5em; min-width: 0; max-width: max-content; white-space: pre; }
+.chat-context-workspace > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-context-workspace > :last-child { flex: 0 0 auto; }
 .chat-context-agent { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 
 /* The picker names the conversation, so it gets the slack — and gives it

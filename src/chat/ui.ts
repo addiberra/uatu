@@ -623,7 +623,11 @@ export function initChat(api = new ChatApiClient()): void {
         span.textContent = text;
         return span;
       };
-      if (workspace && name) chatContext.replaceChildren(part("chat-context-workspace", `${workspace} ·`), part("chat-context-agent", ` ${name}`));
+      if (workspace && name) {
+        const where = part("chat-context-workspace", "");
+        where.append(part("", workspace), part("", " · "));
+        chatContext.replaceChildren(where, part("chat-context-agent", name));
+      }
       else chatContext.textContent = context;
     }
     if (inputLabel) inputLabel.textContent = name ? `Message ${name}` : "Send a message";

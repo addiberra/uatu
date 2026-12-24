@@ -301,7 +301,7 @@ In a desktop panel up to 36rem wide the conversation chooser SHALL take the head
 #### Scenario: An ordinary title in a narrow panel
 - **WHEN** Chat is 340px wide, at 100% or 200% text
 - **THEN** the chooser is as wide as the header's content, and Rename, New conversation and Collapse stand above it inside the panel
-- **AND** at enlarged text the count of waiting conversations may show its number alone, its words in its name and tooltip
+- **AND** in a narrow header, and at enlarged text, the count of waiting conversations may show its number alone, its words in its name and tooltip
 
 #### Scenario: Something waits on a phone
 - **WHEN** another conversation waits while Chat is open at 390px
@@ -309,7 +309,7 @@ In a desktop panel up to 36rem wide the conversation chooser SHALL take the head
 
 #### Scenario: The names above it have little room
 - **WHEN** the workspace and agent names do not fit the header's first row
-- **THEN** the workspace's name is shortened first and the agent's only after it
+- **THEN** the workspace's name is shortened first, is left out when no readable part of it fits, and the agent's is shortened only after that
 
 #### Scenario: A rename is cancelled with Escape
 - **WHEN** Escape is pressed in the rename form
