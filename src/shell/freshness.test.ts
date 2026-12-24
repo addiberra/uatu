@@ -31,7 +31,7 @@ const matchingClient: ClientBuildIdentity = {
 
 describe("buildsMismatch", () => {
   test("revision 5 assets must reload against revision 6 even at the same product build", () => {
-    expect(BUNDLED_WEB_REVISION).toBe(6);
+    expect(BUNDLED_WEB_REVISION).toBe(7);
     const server = serverBuild({ ...CLIENT_BUILD_IDENTITY });
     const oldClient = { ...CLIENT_BUILD_IDENTITY, bundledWebRevision: 5 };
     expect(evaluateFreshness(oldClient, server, null)).toBe("reload");

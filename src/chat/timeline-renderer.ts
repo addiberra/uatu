@@ -1160,6 +1160,12 @@ export type QueueDockContext = {
   note?: HTMLElement;
   replacement?: boolean;
   pausedSteers?: number;
+  /** The heading says what the paused list waits for, so its cards do not. */
+  pauseExplained?: boolean;
+  /** How many messages are held; one alone is not chosen from others. */
+  heldCount?: number;
+  /** The edit this page's composer holds; any other open edit is elsewhere. */
+  editId?: string;
   // Page-local classification from a withdrawal-specific error, never inferred
   // from the public unconfirmed marker (which also covers admission/resume).
   withdrawalRetries?: Pick<ReadonlySet<string>, "has">;
@@ -1176,16 +1182,18 @@ export function pendingSteerReplacementNote(queued: readonly QueuedMessage[]): s
   return `${steers.length} pending steer${steers.length === 1 ? "" : "s"} will be delivered together with your replacement.`;
 }
 
-// What a paused entry waits for. The next message wakes the queue: without
-// steering it joins the end, so the held messages go first; with steering the
-// order depends on how that message is delivered, so none is promised.
+// What a paused list waits for, said once for all of it. The next message
+// wakes the queue: without steering it joins the end, so the held messages go
+// first; with steering the order depends on how that message is delivered, so
+// none is promised.
 function pausedQueueLine(count: number, steering: boolean): string {
-  return steering ? "Resumes when you send a message" : `Your next message sends ${count === 1 ? "this" : "these"} first`;
+  return steering ? "Resumes when you send a message" : `Your next message sends ${count === 1 ? "this first" : "these first, in this order"}`;
 }
 
-function queuedTag(entry: QueuedMessage, context: QueueDockContext, heldAdmissionBlocked: boolean): string {
+function queuedTag(entry: QueuedMessage, context: QueueDockContext, heldAdmissionBlocked: boolean, last: boolean): string {
   if (entry.paused && heldAdmissionBlocked) return "Blocked by unconfirmed admission";
-  return entry.paused ? pausedQueueLine(1, context.steering) : entry.delivery === "steer" ? "Next step" : "After this turn";
+  if (entry.editId) return [entry.editId === context.editId ? "" : "On another screen", last ? "" : "Later messages wait for it"].filter(Boolean).join(". ");
+  return entry.paused ? context.pauseExplained ? "" : pausedQueueLine(1, context.steering) : entry.delivery === "steer" ? "Next step" : "After this turn";
 }
 
 // The entry's own actions, in rail order (switch or send first, then edit,
@@ -1193,14 +1201,20 @@ function queuedTag(entry: QueuedMessage, context: QueueDockContext, heldAdmissio
 // and the tests share.
 export function queuedActions(entry: QueuedMessage, context: QueueDockContext): Array<[string, string]> {
   const actions: Array<[string, string]> = [];
-  if (entry.delivery === "steer") {
+  // While it is edited it goes nowhere. Here, the composer saves or cancels;
+  // elsewhere, Edit takes the edit over.
+  if (entry.editId && entry.editId === context.editId) return [];
+  const send = context.pausedSteers ? "Send now + paused steers" : (context.heldCount ?? 0) > 1 ? "Send only this" : "Send now";
+  if (entry.editId) {
+    // Edit and Remove alone.
+  } else if (entry.delivery === "steer") {
     actions.push(["data-queue-queue", "Queue"]);
   } else if (context.steering) {
     // On a steering agent, Send now IS the switch to steer (D8); a command
     // cannot go to the agent's inbox either way.
-    if (!context.isCommand(entry.text)) actions.push(context.running ? ["data-queue-steer", context.pausedSteers ? "Steer + paused steers" : "Steer"] : ["data-queue-send-now", context.pausedSteers ? "Send now + paused steers" : "Send now"]);
+    if (!context.isCommand(entry.text)) actions.push(context.running ? ["data-queue-steer", context.pausedSteers ? "Steer + paused steers" : "Steer"] : ["data-queue-send-now", send]);
   } else if (context.sendNow && !context.running) {
-    actions.push(["data-queue-send-now", "Send now"]);
+    actions.push(["data-queue-send-now", send]);
   }
   actions.push(["data-queue-edit", "Edit"], ["data-queue-remove", "Remove"]);
   return actions;
@@ -1209,7 +1223,7 @@ export function queuedActions(entry: QueuedMessage, context: QueueDockContext): 
 // A pending message is not a timeline item: it renders in the dock above the
 // composer with its delivery label and its actions, and only becomes a
 // transcript entry when the agent delivers it.
-function renderQueued(entry: QueuedMessage, context: QueueDockContext, discriminator?: number, heldAdmissionBlocked = false): string {
+function renderQueued(entry: QueuedMessage, context: QueueDockContext, discriminator?: number, heldAdmissionBlocked = false, last = true): string {
   const id = escapeHtmlAttribute(entry.id);
   const classes = `chat-queued-message ${entry.delivery === "steer" ? "is-steer" : "is-held"}`;
   const message = entry.text.trim() ? entry.text : "Image attachment";
@@ -1218,7 +1232,7 @@ function renderQueued(entry: QueuedMessage, context: QueueDockContext, discrimin
       : entry.admissionUncertaintyId ? [["data-queue-discard", "Discard local record"]] : []
     : queuedActions(entry, context);
   const buttons = actions.map(([attribute, label]) => `<button type="button" class="chat-queued-action${attribute === "data-queue-remove" ? " chat-queued-remove" : ""}" aria-label="${escapeHtmlAttribute(`${label} “${message}”${discriminator === undefined ? "" : `, pending message ${discriminator}`}`)}" ${attribute}="${id}"${context.pendingActions?.has(entry.id) ? " disabled" : ""}>${escapeHtml(label)}</button>`).join("");
-  return `<article class="${classes}" role="listitem" data-chat-queued-id="${id}" data-delivery="${entry.delivery}"${entry.paused ? " data-paused" : ""}><div class="chat-queued-heading"><strong class="chat-queued-badge">${entry.delivery === "steer" ? "Steer" : "Queue"}</strong>${entry.unconfirmed ? '<span class="chat-queued-paused">Outcome unconfirmed</span>' : entry.paused ? '<span class="chat-queued-paused">Paused</span>' : ""}<small class="chat-queued-tag">${entry.unconfirmed ? "Do not repeat this pending message" : escapeHtml(queuedTag(entry, context, heldAdmissionBlocked))}</small></div>${renderMessageAttachments(entry.attachments)}${entry.text ? `<p>${escapeHtml(entry.text)}</p>` : ""}<footer class="chat-queued-row"><span class="chat-queued-actions">${buttons}</span></footer></article>`;
+  return `<article class="${classes}" role="listitem" data-chat-queued-id="${id}" data-delivery="${entry.delivery}"${entry.paused ? " data-paused" : ""}${entry.editId ? " data-editing" : ""}><div class="chat-queued-heading"><strong class="chat-queued-badge">${entry.delivery === "steer" ? "Steer" : "Queue"}</strong>${entry.unconfirmed ? '<span class="chat-queued-paused">Outcome unconfirmed</span>' : entry.editId ? '<span class="chat-queued-paused">Being edited</span>' : entry.paused ? '<span class="chat-queued-paused">Paused</span>' : ""}<small class="chat-queued-tag">${entry.unconfirmed ? "Do not repeat this pending message" : escapeHtml(queuedTag(entry, context, heldAdmissionBlocked, last))}</small></div>${renderMessageAttachments(entry.attachments)}${entry.text ? `<p>${escapeHtml(entry.text)}</p>` : ""}<footer class="chat-queued-row"><span class="chat-queued-actions">${buttons}</span></footer></article>`;
 }
 
 // Only pending-card shapes belong here. In particular, never move a live
@@ -1229,6 +1243,7 @@ function patchQueuedCard(node: HTMLElement, next: HTMLElement, previousHtml: str
   node.className = next.className;
   node.dataset.delivery = next.dataset.delivery;
   node.toggleAttribute("data-paused", next.hasAttribute("data-paused"));
+  node.toggleAttribute("data-editing", next.hasAttribute("data-editing"));
   const heading = node.querySelector<HTMLElement>(".chat-queued-heading")!;
   const nextHeading = next.querySelector<HTMLElement>(".chat-queued-heading")!;
   if (heading.innerHTML !== nextHeading.innerHTML) heading.innerHTML = nextHeading.innerHTML;
@@ -1295,7 +1310,7 @@ export class QueueDockRenderer {
       this.conversationId = context.conversationId;
     }
     target.dataset.expanded = String(context.compactOpen !== false);
-    context = { ...context, pausedSteers: queued.filter(entry => entry.delivery === "steer" && entry.paused).length };
+    context = { ...context, pausedSteers: queued.filter(entry => entry.delivery === "steer" && entry.paused).length, heldCount: queued.filter(entry => entry.delivery === "queue").length };
     let header = target.querySelector<HTMLElement>(":scope > .chat-queue-header");
     if (!header) {
       header = target.ownerDocument.createElement("div");
@@ -1305,12 +1320,13 @@ export class QueueDockRenderer {
     const steers = queued.filter(entry => entry.delivery === "steer").length;
     const paused = queued.some(entry => entry.unconfirmed) ? undefined : queued.find(entry => entry.delivery === "steer" && entry.paused);
     const breakdown = [steers > 0 && `${steers} steer${steers === 1 ? "" : "s"}`, queued.length > steers && `${queued.length - steers} queued`].filter(Boolean).join(" · ");
-    // Closed, the list still says that it is paused and what the next message does.
+    // Open or closed, one line says that the list is paused and what the next message does.
     const held = queued.filter(entry => entry.paused && !entry.unconfirmed);
-    const pausedLine = context.compactOpen === false && held.length > 0 && !queued.some(entry => entry.unconfirmed)
+    const pausedLine = held.length > 0 && !queued.some(entry => entry.unconfirmed)
       ? `<span class="chat-queued-paused">Paused</span><span class="chat-pending-paused">${escapeHtml(pausedQueueLine(held.length, context.steering))}</span>` : "";
+    context.pauseExplained = pausedLine !== "";
     const counts = context.compactOpen === undefined
-      ? `<span>${queued.length} pending</span><span class="chat-queue-breakdown">${breakdown ? ` · ${breakdown}` : ""}</span>`
+      ? `<span>${queued.length} pending</span><span class="chat-queue-breakdown">${breakdown ? ` · ${breakdown}` : ""}</span>${pausedLine}`
       : `<span>${breakdown || "No pending messages"}</span>${pausedLine}`;
     const heading = context.compactOpen === undefined ? `<strong>${counts}</strong>` : `<button type="button" class="chat-pending-toggle" data-pending-toggle aria-expanded="${context.compactOpen}" aria-controls="chat-queue-items">${counts}</button>`;
     const headerHtml = heading;
@@ -1420,7 +1436,7 @@ export class QueueDockRenderer {
       this.pendingNumbers.delete(identity);
       this.pendingNumbers.set(identity, { number, disambiguated });
       if (existing) { existing.number = number; existing.disambiguated = disambiguated; }
-      const html = renderQueued(entry, context, disambiguated ? number : undefined, entry.delivery === "queue" && heldAdmissionBlocked);
+      const html = renderQueued(entry, context, disambiguated ? number : undefined, entry.delivery === "queue" && heldAdmissionBlocked, entry === queued.at(-1));
       if (existing && existing.html === html) {
         ordered.push(existing.node);
         continue;
@@ -2001,7 +2017,7 @@ function renderPermission(item: Extract<ConversationItem, { type: "permission" }
   // intents has no generic pair and so no stage.
   const body = pending && active
     ? renderPermissionActions(item, permissionScopeNote, confirming)
-    : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the first pending permission.</p>` : "";
+    : pending ? `<p class="chat-request-outcome">Answer the first request before this one.</p>` : "";
   const state = requestState(item.status, active);
   // Answered, the row still says what was decided about: the command or the
   // first resource, cut to the row, and how many more there are.
@@ -2223,7 +2239,13 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   const answers = item.outcome?.kind === "answered" ? item.outcome.answers : [];
   const answerText = (index: number) => answers[index]?.length ? answers[index]!.join(", ") : "No answer";
   const resolvedBody = item.questions.map((question, index) => `<p class="chat-request-asked">${escapeHtml(question.prompt)}${answers.length ? `<span class="chat-request-answer">${escapeHtml(answerText(index))}</span>` : ""}</p>`).join("");
-  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the active request first.</p>` : resolvedBody;
+  // What it will ask is read before its turn comes: the answer to the request
+  // in front of it can depend on it.
+  const upcoming = pending && !active ? item.questions.map(question => {
+    const choices = [...question.options.map(option => `${escapeHtml(option.label)}${option.description ? ` <small>${escapeHtml(option.description)}</small>` : ""}`), ...question.allowFreeForm ? ["Your own answer"] : []];
+    return `<div class="chat-question-upcoming"><p>${escapeHtml(question.prompt || question.header)}</p>${choices.length ? `<ul>${choices.map(choice => `<li>${choice}</li>`).join("")}</ul>` : ""}</div>`;
+  }).join("") : "";
+  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `${upcoming}<p class="chat-request-outcome">Answer the first request before this one.</p>` : resolvedBody;
   const state = requestState(item.status, active);
   // What was chosen, not only that something was; a set of questions names each.
   const answered = answers.length === 0 ? "Answered"

@@ -137,7 +137,7 @@ test("overflowing code says so, and its Copy button reads as in a document", asy
   await captureScreenshot(page, testInfo, "chat-code-overflow");
 });
 
-test("a queued message under edit has the field to itself, and the draft comes back after it is sent", async ({ page, request }) => {
+test("a queued message under edit has the field to itself, and the draft comes back after it is saved", async ({ page, request }) => {
   const conversationId = await boot(page, request, exchange(0));
   await control(request, { action: "status", conversationId, status: "running" });
   const input = page.locator("#chat-input"), held = page.locator("#chat-queue .is-held");
@@ -150,13 +150,12 @@ test("a queued message under edit has the field to itself, and the draft comes b
   await expect(input).toHaveValue("Run the tests after that");
   const kept = page.locator("#chat-kept-draft");
   await expect(kept).toBeVisible();
-  await kept.getByRole("button").click();
-  await expect(input).toHaveValue("Something else entirely");
-  await kept.getByRole("button").click();
-  await expect(input).toHaveValue("Run the tests after that");
+  // One way out beside Save: the draft is not swapped in while the edit is open.
+  await expect(kept.getByRole("button")).toHaveText(["Cancel edit"]);
+  await input.fill("Run all the tests after that");
   await input.press("Enter");
   await expect(held).toHaveCount(1);
-  await expect(held).toContainText("Run the tests after that");
+  await expect(held).toContainText("Run all the tests after that");
   await expect(input).toHaveValue("Something else entirely");
   await expect(kept).toBeHidden();
 });
@@ -167,7 +166,9 @@ test("a paused message says that the next one sends it first, and that is what h
   for (const text of ["Start", "Waiting"]) { await input.fill(text); await expect(page.locator("#chat-send")).toBeEnabled(); await input.press("Enter"); await expect(input).toHaveValue(""); }
   await expect(held).toHaveCount(1);
   await page.locator("#chat-stop").click();
-  await expect(held.locator(".chat-queued-tag")).toHaveText("Your next message sends this first");
+  // Said once, for the whole queue.
+  await expect(page.locator(".chat-pending-paused")).toHaveText("Your next message sends this first");
+  await expect(page.locator("#chat-queue").getByText(/next message sends/)).toHaveCount(1);
   await input.fill("Fresh");
   await input.press("Enter");
   await expect(page.locator("#chat-items .chat-user-message").last()).toContainText("Waiting");

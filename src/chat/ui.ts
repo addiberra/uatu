@@ -1,5 +1,5 @@
 import { boundedSet } from "../shared/bounded-map";
-import { Composer, steersWhileBusy, type HistoryResync, type PendingQueueAction } from "./composer";
+import { Composer, steersWhileBusy, type ComposerEdit, type HistoryResync, type PendingQueueAction } from "./composer";
 import { escapeHtml } from "../shared/html";
 import { screenViewport } from "../shared/visual-viewport";
 import { createLoadingSignal } from "../preview/loading-signal";
@@ -70,6 +70,7 @@ import { promptSnippet } from "./prompt-snippet";
 import { markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
 import { AUTO_MODEL_LABEL, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController, renderInlineConfiguration } from "./configuration-picker";
 import { loginActionElement, loginActionFor, type LoginAction } from "./login-action";
+import { markChoicesBelow } from "./choices-below";
 import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
 import { StoppedTurns, turnInProgress } from "./stopped-turns";
@@ -97,6 +98,8 @@ type Presentation = {
   drafts: Record<string, string>;
   // Drafts set aside while a pending message is edited (Composer).
   keptDrafts: Record<string, string>;
+  // The pending message each conversation's draft is an edit of (Composer).
+  edits: Record<string, ComposerEdit>;
   expanded: string[];
   anchors: Record<string, TimelineAnchor | Extract<TimelinePosition, { kind: "paused" }>>;
   workingSince: Record<string, number>;
@@ -130,7 +133,7 @@ type Announcer = ((message: string, error?: boolean) => void) & {
   spoken: Set<() => void>;
 };
 
-const EMPTY_PRESENTATION: Presentation = { drafts: {}, keptDrafts: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {}, staged: {} };
+const EMPTY_PRESENTATION: Presentation = { drafts: {}, keptDrafts: {}, edits: {}, expanded: [], anchors: {}, workingSince: {}, dismissedSubagents: {}, stoppedTurns: {}, staged: {} };
 
 export function initChat(api = new ChatApiClient()): void {
   let notificationTarget = notificationConversation(window.location?.search ?? "");
@@ -610,7 +613,19 @@ export function initChat(api = new ChatApiClient()): void {
     // and the agent name answers "who am I talking to". A nullish chain would
     // have hidden the agent on every workspace that has a root — which is all
     // of them — leaving the composer as the only place it was named.
-    if (chatContext) chatContext.textContent = [appState.roots[0]?.label, name].filter(Boolean).join(" · ") || "Chat";
+    // Apart, so the workspace's name is the one a narrow header shortens.
+    const workspace = appState.roots[0]?.label;
+    const context = [workspace, name].filter(Boolean).join(" · ") || "Chat";
+    if (chatContext && chatContext.textContent !== context) {
+      const part = (className: string, text: string) => {
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        return span;
+      };
+      if (workspace && name) chatContext.replaceChildren(part("chat-context-workspace", `${workspace} ·`), part("chat-context-agent", ` ${name}`));
+      else chatContext.textContent = context;
+    }
     if (inputLabel) inputLabel.textContent = name ? `Message ${name}` : "Send a message";
     if (input) input.placeholder = name ? `Ask ${name}…` : "Send a message…";
   };
@@ -1113,6 +1128,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (conversations.length > 0) {
       for (const key of Object.keys(presentation.drafts)) if (!known.has(key)) delete presentation.drafts[key];
       for (const key of Object.keys(presentation.keptDrafts)) if (!known.has(key)) delete presentation.keptDrafts[key];
+      for (const key of Object.keys(presentation.edits)) if (!known.has(key)) delete presentation.edits[key];
       for (const key of Object.keys(presentation.anchors)) if (!known.has(key)) delete presentation.anchors[key];
       for (const key of Object.keys(presentation.workingSince)) if (!known.has(key)) delete presentation.workingSince[key];
       for (const key of Object.keys(presentation.dismissedSubagents)) if (!known.has(key)) delete presentation.dismissedSubagents[key];
@@ -1702,6 +1718,8 @@ export function initChat(api = new ChatApiClient()): void {
     }, { root: timeline, threshold: Array.from({ length: 21 }, (_, index) => index / 20) });
     requestObserver.observe(card);
   };
+  const markParentChoicesBelow = markChoicesBelow(timeline);
+  const markChildChoicesBelow = drilldownTimeline && markChoicesBelow(drilldownTimeline);
   const syncOutstandingRequests = () => {
     if (!requestsJump) return;
     const outstanding = projection
@@ -1728,6 +1746,7 @@ export function initChat(api = new ChatApiClient()): void {
     outstandingCount = outstanding.length;
     observeRequestTarget(target?.id);
     syncRequestsJumpVisibility();
+    markParentChoicesBelow();
   };
 
   // A jump parked while the drill-down closes. Closing can be asynchronous —
@@ -2257,6 +2276,7 @@ export function initChat(api = new ChatApiClient()): void {
       running: isLiveConversationStatus(projection?.status),
       replacement: projection?.reversibleHistory?.staged === true,
       compactOpen: pendingOpen,
+      editId: composer.editing(pendingConversation)?.editId,
       isCommand: isListedCommand,
       ...(queueNoteElement ? { note: queueNoteElement } : {}),
     });
@@ -2467,6 +2487,11 @@ export function initChat(api = new ChatApiClient()): void {
       if (text) presentation.keptDrafts[id] = text; else delete presentation.keptDrafts[id];
       save();
     },
+    readEdit: id => presentation.edits[id] ?? null,
+    writeEdit: (id, edit) => {
+      if (edit) presentation.edits[id] = edit; else delete presentation.edits[id];
+      save();
+    },
   }, {
     changed: (change, id) => {
       if (change === "draft") closeCommandMenu();
@@ -2486,9 +2511,15 @@ export function initChat(api = new ChatApiClient()): void {
     heldByHold: () => queueDiscovery.accepted(true),
     intoTranscript: () => parentScroll.latest(),
   });
-  const keptDraftSwap = keptDraftNotice?.querySelector("button");
-  keptDraftSwap?.addEventListener("mousedown", event => keepTouchComposerFocus(event));
+  const keptDraftText = keptDraftNotice?.querySelector("span");
+  const keptDraftSwap = document.querySelector<HTMLButtonElement>("#chat-kept-draft-swap");
+  const editCancel = document.querySelector<HTMLButtonElement>("#chat-edit-cancel");
+  for (const button of [keptDraftSwap, editCancel]) button?.addEventListener("mousedown", event => keepTouchComposerFocus(event));
   keptDraftSwap?.addEventListener("click", () => composer.swapKeptDraft());
+  // Cancel goes away with the edit, so focus returns to the conversation.
+  editCancel?.addEventListener("click", () => void composer.cancelEdit().then(() => {
+    if (!composer.editing() && (document.activeElement === editCancel || document.activeElement === document.body)) focusConversation();
+  }));
   const currentPendingAttachments = () => composer.pendingAttachments();
   const currentUnavailableAttachments = () => composer.unavailableAttachments();
   const noteAttachmentRefusal = (id: string, count = 1) => composer.noteAttachmentRefusal(id, count);
@@ -3166,7 +3197,15 @@ export function initChat(api = new ChatApiClient()): void {
       syncComposerRoom();
       stop.title = workers ? "Stop the parent and still-blocking work. Detached workers continue; their later notifications can wake the parent again." : "Stop";
     }
-    if (keptDraftNotice) keptDraftNotice.hidden = !composer.hasKeptDraft(activeId);
+    const editing = composer.editing(activeId) !== null, kept = composer.hasKeptDraft(activeId);
+    if (keptDraftNotice && keptDraftText && keptDraftSwap && editCancel) {
+      if (editing || kept) setText(keptDraftText, editing ? `Editing a queued message.${kept ? " Your other draft returns afterwards." : ""}`
+        : "Your other draft is kept. It returns after you send this message.");
+      keptDraftSwap.hidden = editing;
+      editCancel.hidden = !editing;
+      editCancel.disabled = composer.submitting;
+      keptDraftNotice.hidden = !editing && !kept;
+    }
     if (actionFeedback) {
       const note = activeId ? composer.feedback(activeId) : "";
       actionFeedback.hidden = !note;
@@ -4211,9 +4250,17 @@ export function initChat(api = new ChatApiClient()): void {
     renameInput.focus();
     renameInput.select();
   });
-  renameCancel?.addEventListener("click", () => {
+  const cancelRename = (): void => {
     if (renameForm) renameForm.hidden = true;
     renameButton?.focus();
+  };
+  renameCancel?.addEventListener("click", cancelRename);
+  renameForm?.addEventListener("keydown", event => {
+    // The Escape that ends an input method's composition is not a Cancel.
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelRename();
   });
   renameForm?.addEventListener("submit", async event => {
     event.preventDefault();
@@ -4458,7 +4505,7 @@ export function initChat(api = new ChatApiClient()): void {
   }
   function sendSupportsHold(): boolean {
     const draft = input?.value ?? "";
-    return steersWhileBusy(declares) && !sideQuestionOperation(draft) && !localHistoryOperation(draft, commands, declares("reversible-history"));
+    return !composer.editing() && steersWhileBusy(declares) && !sideQuestionOperation(draft) && !localHistoryOperation(draft, commands, declares("reversible-history"));
   }
   // A key while no software keyboard covers the page comes from a hardware
   // one. A software keyboard's own keys, where it reports any, have no code.
@@ -4481,7 +4528,7 @@ export function initChat(api = new ChatApiClient()): void {
     const queueOnly = live && !steersWhileBusy(declares);
     const keyboardChoice = deliveryChoiceOffered() && sendSupportsHold() && plain;
     // One decision for the button's word, its accessible name and the hint.
-    const [verb, sendAction]: ["Ask" | "Send" | "Steer" | "Queue", string] = sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
+    const [verb, sendAction]: ["Save" | "Ask" | "Send" | "Steer" | "Queue", string] = composer.editing() ? ["Save", "Save changes to the queued message"] : sideQuestionOperation(draft) ? ["Ask", "Ask side question"]
       : localHistoryOperation(draft, commands, declares("reversible-history")) ? ["Send", "Send message"]
       : live && steersWhileBusy(declares) && plain || keyboardChoice ? ["Steer", "Send as steer; hold 2.5 seconds to queue"]
       : live ? ["Queue", steersWhileBusy(declares) ? "Send to queue" : "Queue message"]
@@ -4506,6 +4553,7 @@ export function initChat(api = new ChatApiClient()): void {
       : `${touch ? "Ctrl+Enter" : "Enter"} ${verb.toLowerCase()}s`;
     // What activating the button does with this draft, in the state it is in.
     const outcome = {
+      Save: "Saves your changes. The message keeps its place in the queue.",
       Ask: "Asks the side question now.",
       Steer: live ? "Steers the running turn with this message." : "Sends this message now. Queued messages follow it.",
       Queue: resumes ? `Sends the ${heldBefore === 1 ? "queued message" : `${heldBefore} queued messages`} first, then this one.`
@@ -5084,6 +5132,7 @@ export function initChat(api = new ChatApiClient()): void {
     childRenderer.setAuthors(displayAgentName() ?? "Agent", "Subagent");
     childRenderer.conversationTitle = child?.label;
     const dirty = childRenderer.render(drilldownItems, presentedProjection(child?.projection ?? null, childStoppedTurns), expanded, declares("subagents"), false, turnStartedAt(child?.projection));
+    markChildChoicesBelow?.();
     childRenderer.setShellOutputsHidden(false);
     syncWorkingTimer();
     if (drilldownOlder) drilldownOlder.hidden = !child?.projection?.olderCursor;
@@ -6821,6 +6870,7 @@ function readPresentation(storage: Storage | null): Presentation {
       codeWrap: typeof value.codeWrap === "boolean" ? value.codeWrap : undefined,
       drafts: value.drafts && typeof value.drafts === "object" ? value.drafts : {},
       keptDrafts: value.keptDrafts && typeof value.keptDrafts === "object" ? value.keptDrafts : {},
+      edits: parseStoredEdits(value.edits),
       expanded: Array.isArray(value.expanded) ? value.expanded.filter(item => typeof item === "string") : [],
       anchors: parseStoredPositions(value.anchors),
       workingSince: parseStoredTimestamps(value.workingSince),
@@ -6829,6 +6879,12 @@ function readPresentation(storage: Storage | null): Presentation {
       staged: parseStoredStages(value.staged),
     };
   } catch { return structuredClone(EMPTY_PRESENTATION); }
+}
+
+function parseStoredEdits(value: unknown): Record<string, ComposerEdit> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).flatMap(([key, edit]: [string, Partial<ComposerEdit> | null]) =>
+    typeof edit?.messageId === "string" && typeof edit.editId === "string" ? [[key, { messageId: edit.messageId, editId: edit.editId }]] : []));
 }
 
 function parseStoredIdLists(value: unknown): Record<string, string[]> {
