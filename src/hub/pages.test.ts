@@ -13,15 +13,17 @@ const htmlFor = {
   settings: () => settingsPage("alice"),
 };
 
-test("the steering preference explains its two terms in plain words and saves without a button", () => {
+test("the steering preference says its effect first, keeps its two terms in details, and saves without a button", () => {
   const { document } = parseHTML(settingsPage("alice"));
   const pane = document.querySelector("#personal-chat-preferences-pane")!;
   const help = pane.querySelector("#personal-chat-preferences-help")!.textContent!;
+  expect(help).toBe("When you steer OpenCode 2, the subagents and shell commands it has running carry on in the background instead of being stopped.");
   // Chat's own two words, told apart, and which agent offers which.
-  expect(help).toContain("Steer is available while OpenCode 2 or Antigravity is replying, and sends your message into that reply; Claude Code and OpenCode 1 offer Queue, which holds it until the reply ends.");
-  expect(help).toContain("subagents and shell commands");
-  expect(help).not.toMatch(/native|atomic|standalone/i);
-  expect(pane.querySelector("button, details")).toBeNull();
+  const details = pane.querySelector("details:not([open])")!.textContent!;
+  expect(details).toContain("Steer is available while OpenCode 2 or Antigravity is replying, and sends your message into that reply. Claude Code and OpenCode 1 offer Queue, which holds it until the reply ends.");
+  expect(details).toContain("applies to your account on this Hub");
+  expect(help + details).not.toMatch(/native|atomic|standalone/i);
+  expect(pane.querySelector("button")).toBeNull();
 });
 
 test("authenticated navigation lists its labelled actions; the Back control is keyed per user and absent on login", () => {
@@ -1068,7 +1070,7 @@ describe("settings page", () => {
     expect(html).toContain("const value = input.value;");
     expect(html).toContain("if (!value.trim())");
     expect(html).not.toContain("const value = input.value.trim()");
-    expect(html).toContain("is currently unavailable; onboarding falls back to");
+    expect(html).toContain("is currently unavailable; Add workspace falls back to");
     expect(html).toContain("Workspaces can still be added from anywhere.");
   });
 
