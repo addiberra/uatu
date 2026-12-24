@@ -169,8 +169,12 @@ export function arriveInView(documentId: string, left: LeftView | null): void {
   shown = { documentId, body: preview.firstChild };
   put = [];
   const kind = findDocumentById(documentId)?.kind;
-  if (!left || !kind) return;
+  if (!kind) return;
   const view = shownView();
+  if (!left) {
+    openHere(documentId, view, kind);
+    return;
+  }
   if (view === left.view) {
     // The single views' scroller is the pane itself, which has not moved.
     if (view !== "both" || !left.tops) return;
@@ -183,13 +187,20 @@ export function arriveInView(documentId: string, left: LeftView | null): void {
   withLines(documentId, view, left.lines, lines => putReader(left, view, kind, lines));
 }
 
-/** Put the reader at the line `find` names in the document's source, in the view on screen. Null leaves them where they are. */
-export function placeReader(documentId: string, find: (lines: readonly string[]) => Line): void {
-  const kind = findDocumentById(documentId)?.kind;
-  if (shown?.documentId !== documentId || !kind) return;
-  const view = shownView();
+// Where the page's first document is to open, until one is on screen.
+let opening: { documentId: string; find: (lines: readonly string[]) => Line } | null = null;
+
+/** The first render to arrive, if it is of `documentId`, opens at the line `find` names in its source. Null is its top. */
+export function openAt(documentId: string, find: (lines: readonly string[]) => Line): void {
+  opening = { documentId, find };
+}
+
+function openHere(documentId: string, view: Shown, kind: DocumentMeta["kind"]): void {
+  const wanted = opening;
+  opening = null;
+  if (wanted?.documentId !== documentId) return;
   withLines(documentId, view, null, lines => {
-    const line = find(lines);
+    const line = wanted.find(lines);
     const place = (): Line => line;
     if (line !== null) putReader({ documentId, view, layout: "", source: place, rendered: place, leading: "rendered", tops: null, lines }, view, kind, lines);
   });

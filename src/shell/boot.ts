@@ -200,11 +200,9 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   } else if (directLinkMessage) {
     renderEmptyPreview(directLinkMessage.title, directLinkMessage.body);
   } else if (appState.selectedId) {
-    const documentId = appState.selectedId;
-    await loadDocument(documentId, () => {
-      if (!initialHash) {
-        restoreTabPlace(documentId);
-      } else {
+    if (!initialHash) restoreTabPlace(appState.selectedId);
+    await loadDocument(appState.selectedId, () => {
+      if (initialHash) {
         // The browser hasn't laid out the freshly-rendered preview yet — defer
         // the scroll to the next frame so `scrollIntoView` has positions to
         // work with. Mirrors the TOC click path's timing (which only fires

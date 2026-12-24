@@ -13,6 +13,7 @@ test("an unchanged file gives the exact place back, also on a blank line", () =>
 test("lines added above move the place with its text", () => {
   const changed = ["new", "", "newer", ...lines];
   expect(findPlace(changed, keepPlace(lines, 9.4))).toBeCloseTo(12.4);
+  expect(findPlace(changed, keepPlace(lines, 10.5))).toBeCloseTo(13.5);
 });
 
 test("a line that is gone falls back to the nearest one above that is still there", () => {

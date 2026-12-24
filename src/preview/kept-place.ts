@@ -38,8 +38,11 @@ export function findPlace(lines: readonly string[], kept: KeptPlace): number | n
   });
   for (const [index, [hash, above]] of kept.anchors.entries()) {
     const line = at.get(hash);
-    // Only the line itself is known to be the same: what was below it may be gone.
-    if (line) return index === 0 && above < 1 ? line + above : line;
+    if (!line) continue;
+    // Only this line is known to be the same: what was below it may be gone,
+    // unless it was the blank lines that are there.
+    const between = lines.slice(line, line + Math.floor(above));
+    return index === 0 && between.every(text => !text.trim()) ? line + above : line;
   }
   return null;
 }

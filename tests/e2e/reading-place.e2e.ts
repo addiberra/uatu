@@ -168,7 +168,8 @@ test.describe("desktop", () => {
   });
 
   test("a new page in the same tab opens the document where it was left, but not past a fragment or in another file", async ({ page, request }) => {
-    await open(page, request);
+    const adoc = `= Long\n\n${Array.from({ length: 12 }, (_, part) => `== Part ${part}\n\n${"Words of this part. ".repeat(120)}\n`).join("\n")}`;
+    await open(page, request, { extras: { "long.md": LONG, "long.adoc": adoc } });
     const text = "Paragraph 3 of section 5";
     const put = async (pane = "#preview") => {
       await expect(page.locator("#preview")).toContainText(text);
@@ -201,13 +202,17 @@ test.describe("desktop", () => {
     expect(stored).not.toBe("");
     expect(stored).not.toMatch(/long|Paragraph/);
 
+    // The choice of view is saved a moment later.
+    const rest = () => page.evaluate(() => new Promise(done => setTimeout(done, 600)));
     await choose(page, "rendered");
-    await away("/long.md#section-1");
-    await expect.poll(async () => Math.abs(await below(page, "Section 1"))).toBeLessThan(40);
-    await scrollShell(page, 900);
-    await page.evaluate(() => new Promise(done => setTimeout(done, 600)));
-    await away("/README.md");
+    await rest();
+    // Markdown headings have no ids to address; AsciiDoc's have.
+    await away("/long.adoc");
     expect(await shellTop(page)).toBe(0);
+    await scrollShell(page, 300);
+    await rest();
+    await away("/long.adoc#_part_5");
+    await expect.poll(async () => Math.abs(await below(page, "Part 5"))).toBeLessThan(80);
   });
 
   test("the arrow keys change the view without losing the place", async ({ page, request }) => {

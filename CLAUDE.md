@@ -185,6 +185,8 @@ src/
 │                   diagrams, and the zoom session that carries them across
 │                   edits of the shown file),
 │                   scroll-memory (a document's reading position per session),
+│                   tab-place (the shown document's place for the tab's next
+│                   page in this workspace; kept-place holds its pure rules),
 │                   diff-rows (the +/- marks, line numbers and spoken text
 │                   added to a diff's rows), diff-changes (which rows make
 │                   one change), diff-navigation (previous and next change),
@@ -321,6 +323,7 @@ src/
                     restores its original state),
                     srcset (a srcset's candidates by the HTML parsing rules,
                     shared by the preview's pick and render/'s sanitizer),
+                    text-hash (a short name for a text not to be stored),
                     age-clock (the one clock and tick behind a written
                     file's age in the tree, Recent and the preview header),
                     link-click (whether a link click carries a modifier,

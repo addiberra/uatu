@@ -10,7 +10,7 @@ import { presentationSessionStorage } from "../shell/presentation-storage";
 import { appState } from "../shell/state";
 import { findPlace, keepPlace, readKeptPlace } from "./kept-place";
 import { documentSource } from "./mount";
-import { placeReader, readerPlace, type LeftView } from "./reading-place";
+import { openAt, readerPlace, type LeftView } from "./reading-place";
 
 const PLACE_KEY = "uatu:reading-place";
 const REST_MS = 300;
@@ -62,11 +62,11 @@ function stored(): { document?: unknown } | null {
   }
 }
 
-/** The page's first document is on screen: go to where this tab left it. */
+/** The page is about to load its first document: open it where this tab left it. */
 export function restoreTabPlace(documentId: string): void {
   const value = stored();
   const kept = readKeptPlace(value);
-  if (kept && value?.document === textHash(documentId)) placeReader(documentId, lines => findPlace(lines, kept));
+  if (kept && value?.document === textHash(documentId)) openAt(documentId, lines => findPlace(lines, kept));
 }
 
 export function initTabPlace(): void {
