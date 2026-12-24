@@ -698,7 +698,7 @@ describe("creation", () => {
     expect(h.main().querySelector("label")!.textContent).toContain("Existing branch");
   });
 
-  test("a new branch is created from the committed selection, closes the dialog and offers explicit Open", async () => {
+  test("a new branch is created from the committed selection, closes the dialog and offers explicit Start and open", async () => {
     const created = checkout({ checkoutId: "c-new", workspaceId: "w-new", branch: "feature/new" });
     const h = harness({
       "/": () => inventory([mainCheckout()], refs),
@@ -719,7 +719,7 @@ describe("creation", () => {
     const toast = h.document.querySelector("[data-worktree-confirmation]")!;
     expect(toast.textContent).toContain("Created feature/new");
     expect(h.navigations).toEqual([]);
-    h.click([...toast.querySelectorAll("button")].find(node => node.textContent === "Open"));
+    h.click([...toast.querySelectorAll("button")].find(node => node.textContent === "Start and open"));
     await settle();
     expect(h.navigations).toEqual(["/s/w-new/"]);
   });
@@ -2022,6 +2022,6 @@ describe("the committed-operation confirmation sits clear of navigation, in succ
     expect(check.getAttribute("aria-hidden")).toBe("true");
     expect(toast.textContent).toContain("Created feature/new");
     expect([...toast.querySelectorAll("button")].map(node => node.textContent))
-      .toEqual(["Open", "×"]);
+      .toEqual(["Start and open", "×"]);
   });
 });

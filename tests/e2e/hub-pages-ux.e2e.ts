@@ -1,12 +1,12 @@
 // The Hub's own pages: the dashboard's row actions and dialogs, the login
 // form after a refusal, and what Settings and Add workspace name and offer.
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
 
-import { chooseMore, chooseNewWorktree, test, expect } from "./hub-fixtures";
+import { chooseMore, chooseNewWorktree, signIn, test, expect } from "./hub-fixtures";
 import { captureScreenshot } from "./evidence";
 import { emulateDuoDevice } from "./duo-device";
 import { cssInsets, DUO } from "./foldable-helpers";
@@ -100,6 +100,16 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const rename = page.getByRole("dialog", { name: 'Rename workspace "alpha"' });
     const field = rename.getByLabel("Workspace name");
     await expect(field).toBeFocused();
+    // Escape keeps the name and the place.
+    await field.fill("not this");
+    await page.keyboard.press("Escape");
+    await expect(rename).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await expect(section(page, "alpha")).toBeVisible();
+    await page.keyboard.press("Enter");
+    if (phone) { await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); }
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveValue("alpha");
     await field.fill("alpha docs");
     await page.keyboard.press("Enter");
     await expect(section(page, "alpha docs")).toBeVisible();
@@ -196,6 +206,7 @@ test.describe("touch", () => {
 test("Add workspace goes straight to a typed folder, up by its whole row, and creates without asking twice", async ({ hub, hubContext }, info) => {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "uatu-hub-add-")));
   await mkdir(path.join(root, "nested"));
+  await mkdir(path.join(root, "closed"));
   const page = await hubContext.newPage();
   try {
     await page.goto(`${hub.origin}/clone`);
@@ -205,8 +216,28 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     // A path that is not there changes nothing but the message.
     await folder.fill(path.join(root, "absent"));
     await page.keyboard.press("Enter");
-    await expect(page.locator("#browser-error")).toContainText("cannot read directory");
+    const refusal = page.locator("#browser-error");
+    await expect(refusal).toHaveText(`This folder does not exist: ${path.join(root, "absent")}`);
     await expect(folder).toHaveValue(path.join(root, "absent"));
+    // Pressed with the pointer too, the field comes back to be corrected.
+    const go = page.getByRole("button", { name: "Go to folder", exact: true });
+    await go.click();
+    await expect(folder).toBeFocused();
+    await expect(folder).toHaveAccessibleDescription(/does not exist/);
+    // One that is there but closed says so. Root reads every folder.
+    if (process.getuid?.() !== 0) {
+      await chmod(path.join(root, "closed"), 0o000);
+      await folder.fill(path.join(root, "closed"));
+      await go.click();
+      await expect(refusal).toHaveText(`UatuCode may not read this folder: ${path.join(root, "closed")}`);
+    }
+    await rm(path.join(root, "closed"), { recursive: true });
+    await folder.fill("");
+    await expect(refusal).toBeHidden();
+    await expect(folder).not.toHaveAttribute("aria-invalid");
+    await go.click();
+    await expect(refusal).toHaveText("Enter a folder path.");
+    await expect(folder).toBeFocused();
     await expect(page.locator("[data-browse-target]").first()).toHaveText(start);
     await folder.fill(path.join(root, "nested"));
     await page.keyboard.press("Enter");
@@ -216,7 +247,7 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     // An empty folder says so, and is itself what can be added.
     const browser = page.locator("#browser");
     await expect(browser).toContainText("No folders in here.");
-    await browser.getByRole("button", { name: "Add this folder: nested", exact: true }).click();
+    await browser.getByRole("button", { name: "Add workspace for nested", exact: true }).click();
     const adding = page.getByRole("dialog", { name: "Add workspace", exact: true });
     await expect(adding).toContainText(path.join(root, "nested"));
     await expect(adding.getByLabel("Workspace name")).toHaveValue("nested");
@@ -251,7 +282,7 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(page.getByRole("dialog", { name: "Rename folder", exact: true }).getByLabel("Folder name")).toHaveValue("nested");
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
-    await expect(page.locator(".add-section button.primary")).toHaveText(["Add this folder", "Create workspace", "Clone"]);
+    await expect(page.locator(".add-section button.primary")).toHaveText(["Add workspace", "Create workspace", "Clone"]);
 
     // The credential notice belongs to Clone, whose fields it is about.
     const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
@@ -456,6 +487,21 @@ test("cloning asks for a URL first, offers only credentials there are, and leads
     await page.keyboard.press("Tab");
     await expect(next).toBeFocused();
   }
+  // Clone without a URL asks for one, where it goes.
+  const missing = clone.getByRole("alert").filter({ hasText: "Enter the URL of the repository to clone." });
+  await submit.click();
+  await expect(missing).toBeVisible();
+  await expect(url).toBeFocused();
+  await expect(clone.locator("#clone-panel")).toBeHidden();
+  await captureScreenshot(page, info, "clone-without-url");
+  await page.keyboard.type("h");
+  await expect(missing).toBeHidden();
+  // One that is refused leaves the focus with it as well.
+  await url.fill("https://");
+  await submit.click();
+  await expect(clone.locator("#clone-form-error")).toBeVisible();
+  await expect(url).toBeFocused();
+  await page.reload();
   await options.click();
   await expect(clone.getByLabel("Folder name")).toBeVisible();
   await expect(clone.getByRole("combobox")).toHaveCount(0);
@@ -481,7 +527,7 @@ test("cloning asks for a URL first, offers only credentials there are, and leads
     // A token signs nothing, so there is no list for it.
     await expect(clone.getByLabel("Commit signing")).toBeHidden();
     await captureScreenshot(page, info, "clone-options");
-    await page.locator("#browser").getByRole("button", { name: /^(Add this folder|Add workspace for)/ }).first().click();
+    await page.locator("#browser").getByRole("button", { name: /^Add workspace for/ }).first().click();
     const dialog = page.getByRole("dialog", { name: "Add workspace", exact: true });
     await dialog.getByText("Credentials (optional)").click();
     await expect(dialog.getByRole("combobox")).toHaveCount(1);
@@ -489,6 +535,34 @@ test("cloning asks for a URL first, offers only credentials there are, and leads
     await post(`/api/hub/credentials/${credential.id}/delete`, { confirm: true, unassign: true });
   }
 });
+
+for (const input of ["mouse", "touch"] as const) {
+  test(`${input}: a credential's purposes and Start after clone are whole rows to press`, async ({ hub, browser }) => {
+    const context = await browser.newContext({ viewport: { width: input === "touch" ? 820 : 1440, height: 1180 }, hasTouch: input === "touch" });
+    try {
+      const page = await context.newPage();
+      await signIn(page, hub);
+      await page.goto(`${hub.origin}/settings`);
+      const token = page.locator("details", { has: page.locator("#token-form") });
+      const press = async (label: Locator) => {
+        const tick = label.getByRole("checkbox");
+        const box = (await label.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(input === "touch" ? 44 : 36);
+        const square = (await tick.boundingBox())!;
+        expect(Math.abs(square.y + square.height / 2 - (box.y + box.height / 2))).toBeLessThan(1);
+        const before = await tick.isChecked();
+        // The row's lower right corner, away from the square and the words' line.
+        const position = { x: box.width - 3, y: box.height - 3 };
+        await (input === "touch" ? label.tap({ position }) : label.click({ position }));
+        await expect(tick).toBeChecked({ checked: !before });
+      };
+      await token.locator("summary").click();
+      for (const label of await token.locator(".choice-row label").all()) await press(label);
+      await page.goto(`${hub.origin}/clone`);
+      await press(page.locator("label", { hasText: "Start after clone" }));
+    } finally { await context.close(); }
+  });
+}
 
 test("every row has its actions in the same columns, worktrees and stopped workspaces included", async ({ hub, hubContext }, info) => {
   const page = await hubContext.newPage();
@@ -573,7 +647,7 @@ test("the add and create dialogs lead with opening, on one line on a phone", asy
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   };
   await oneLine("Create workspace", ["Cancel", "Create only", "Create and open"]);
-  await page.locator("#browser").getByRole("button", { name: /^(Add this folder|Add workspace for)/ }).first().click();
+  await page.locator("#browser").getByRole("button", { name: /^Add workspace for/ }).first().click();
   await oneLine("Add workspace", ["Cancel", "Add only", "Add and open"]);
 });
 

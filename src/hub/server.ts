@@ -660,15 +660,23 @@ export function createHubFetchHandler(deps: HubDeps) {
       ?? (await deps.preferences?.resolveDefaultWorkspaceParent())?.effective
       ?? os.homedir();
     if (!path.isAbsolute(requested)) {
-      return json(400, { error: "path must be absolute" });
+      return json(400, { error: "Enter the folder's full path, such as /srv/projects." });
     }
     let resolved = path.resolve(requested);
     let dirents;
     try {
       resolved = await fs.realpath(resolved);
       dirents = await fs.readdir(resolved, { withFileTypes: true });
-    } catch {
-      return json(404, { error: `cannot read directory: ${resolved}` });
+    } catch (error) {
+      // Missing or refused, as the folder routes tell apart too. A folder
+      // hidden behind an unreadable one is "may not read", never "missing".
+      const code = (error as NodeJS.ErrnoException).code;
+      const reason = code === "ENOENT" || code === "ENOTDIR"
+        ? "This folder does not exist"
+        : code === "EACCES" || code === "EPERM"
+          ? "UatuCode may not read this folder"
+          : "This folder could not be read";
+      return json(404, { error: `${reason}: ${path.resolve(requested)}` });
     }
     const dirs = await Promise.all(
       dirents
