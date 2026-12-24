@@ -1404,15 +1404,18 @@ One dock-header `Send N paused steers now` action calls `interrupt({resume:true}
 to wake every paused steer. Sending a held message now on a steering agent also
 wakes paused steers, explicitly named and confirmed in-app; the rest of a
 dormant held queue stays dormant. Claude's `send-now` dispatches the selected
-held entry under its frozen configuration while nothing runs. Withdrawing a
+held entry under its frozen configuration while nothing runs. An edit is a hold on
+the entry (`editId`, `POST .../queue/:messageId/edit`): the entry stays in the queue,
+delivery stops at it, and a save or cancel with a superseded `editId` is refused. A
+steer under edit is withdrawn into the held queue and steered again afterwards. Withdrawing a
 steer waits for cancellation settlement because native missing/delivered cancel
 also answers 204; delivered produces `steer-already-delivered`/409 and a neutral
 notice. A bounded silent timeout resolves through inbox/history evidence.
 
 The dock has sticky delivery counts, leading delivery/Paused badges, plain
 timing labels, and an overflow-only bottom fade within a roughly 40%-height
-scroll budget. Touch pending-message actions use the approved 32px minimum
-height with 8px gaps; batch Send and worker Stop retain 44px minimum heights.
+scroll budget. Touch pending-message actions are at least 36 points high
+(48px on a page that rests at 0.75) with 12px gaps; batch Send and worker Stop retain 44px minimum heights.
 Fine-pointer desktop uses 32px pending and batch actions and 28px worker Stop.
 Active/unknown worker Inspect has a 44px minimum height (28px in the wide
 fine-pointer desktop layout); settled rows retain compact inspection density

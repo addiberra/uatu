@@ -60,7 +60,12 @@ export interface ComposerDrafts {
   /** The text of a draft set aside while a pending message is edited. */
   readKept(id: string): string;
   writeKept(id: string, text: string): void;
+  /** The pending message this composer is editing. It outlives a reload with
+   * its text, which is the draft meanwhile. */
+  readEdit(id: string): ComposerEdit | null;
+  writeEdit(id: string, edit: ComposerEdit | null): void;
 }
+export type ComposerEdit = { messageId: string; editId: string };
 
 export type ComposerChange = "state" | "attachments" | "pending" | "projection" | "accepted" | "restored" | "draft" | "submit" | "edit" | "history";
 export interface ComposerPresentation {
@@ -79,7 +84,7 @@ export interface ComposerPresentation {
  * completion or restore focus as if the mutation succeeded. */
 export type ComposerConfirmation = { title: string; explanation: string; acceptLabel: string; confirm(): Promise<boolean> };
 type Resources = { create(file: File): string; release(url: string): void; id(): string };
-export type ComposerTransport = Pick<ChatApiClient, "prompt" | "uploadAttachment" | "attachmentUrl" | "generate" | "removeQueued" | "changeDelivery" | "sendNow" | "discardUnconfirmedSteer" | "undo" | "redo" | "revert" | "restore">;
+export type ComposerTransport = Pick<ChatApiClient, "prompt" | "uploadAttachment" | "attachmentUrl" | "generate" | "removeQueued" | "editQueued" | "changeDelivery" | "sendNow" | "discardUnconfirmedSteer" | "undo" | "redo" | "revert" | "restore">;
 
 /** Browser-facing composer. Workflows below are private, not caller closures.
  * No teardown on pagehide: that event does not end the document lifetime. */
@@ -97,6 +102,15 @@ export class Composer {
     authority: { conversationId: string; epoch: number; generation: string } }>();
   private readonly withdrawals = new Map<string, Map<string, { operation: string; entry: QueuedMessage }>>();
   private readonly actions = new Map<string, Map<string, PendingQueueAction>>();
+  // Edits begun here whose hold no queue frame has shown yet: until one does,
+  // a frame without it is older than the edit, not its end.
+  private readonly unseenEdits = new Set<string>();
+  // Edits whose attachments this page holds: begun here, or read back from
+  // the queue after a reload, which keeps only the text.
+  private readonly loadedEdits = new Set<string>();
+  // The save on its way or last left unanswered, by conversation: pressing
+  // Save again repeats it, and a queue that shows its content settles it.
+  private readonly saves = new Map<string, { text: string; attachments: string; requestId: string; running: boolean }>();
   private readonly unknown = new Map<string, ChatProjection["acceptedDrafts"]>();
   // Steer refusals seen for drafts not yet settled, by conversation and
   // request, with the agent's reason: a refusal can arrive before the
@@ -167,6 +181,7 @@ export class Composer {
     for (const item of snapshot.items) if (item.type === "user_message" && item.requestId) this.noteConfirmed(current.conversationId, item.requestId);
     current = this.dropConfirmed(current.conversationId, current);
     this.historyRefresh.delete(current.conversationId);
+    this.reconcileEdit(current);
     return current;
   }
   /** Called only after the projection owner classified the event. The module
@@ -185,6 +200,11 @@ export class Composer {
     }
     if (!applied) return;
     if (event.type === "conversation.queue" && (event.change.kind === "removed" || event.change.kind === "delivered")) this.terminal(event.conversationId, event.change.messageId);
+    if (event.type === "conversation.queue") {
+      if ((event.change.kind === "removed" || event.change.kind === "delivered") && this.editing(event.conversationId)?.messageId === event.change.messageId) this.unseenEdits.delete(this.editing(event.conversationId)!.editId);
+      const current = this.conversation.read();
+      if (current?.conversationId === event.conversationId) this.reconcileEdit(current);
+    }
     if (event.type === "conversation.queue" || event.type === "item.upsert") this.update(event.conversationId, current => this.protect(current));
   }
   checkedSnapshot(id: string, snapshot: ConversationSnapshot, pending?: { id: string; action: PendingQueueAction }): ConversationSnapshot {
@@ -212,12 +232,112 @@ export class Composer {
     if (!reloads.length) this.reloads.delete(id);
     if (status === "completed") this.conversation.refreshCommands(reload.agentId);
   }
+  /** The pending message whose text the composer holds, if one is being edited. */
+  editing(id = this.conversation.selected()): ComposerEdit | null { return id ? this.drafts.readEdit(id) : null; }
+  /** An edit ends without this composer when its message leaves the queue or
+   * another client takes the edit over. The text written here is never lost. */
+  private reconcileEdit(current: ChatProjection): void {
+    const id = current.conversationId, edit = this.editing(id), save = this.saves.get(id);
+    if (!edit || save?.running) return;
+    const entry = current.queued.find(candidate => candidate.id === edit.messageId);
+    if (entry?.editId === edit.editId) {
+      this.unseenEdits.delete(edit.editId);
+      if (!this.loadedEdits.has(edit.editId)) {
+        this.loadedEdits.add(edit.editId);
+        this.loadAttachments(id, entry.attachments);
+        this.changed("restored", id);
+      }
+      return;
+    }
+    if (this.unseenEdits.has(edit.editId)) return;
+    if (save && (entry ? !entry.editId && entry.text === save.text : current.items.some(item => item.type === "user_message" && item.text === save.text))) {
+      this.endEdit(id, this.drafts.read(id) === save.text);
+      this.presentation.error(null, id);
+      return;
+    }
+    this.drafts.writeEdit(id, null);
+    this.saves.delete(id);
+    this.changed("projection", id);
+    this.presentation.error(entry?.editId ? "This message is now being edited somewhere else. Your text stays here as a draft."
+      : entry ? "The edit was ended somewhere else. Your text stays here as a draft."
+      : "The message you were editing is no longer in the queue. Your text stays here as a draft.", id);
+  }
+  /** The edited content leaves the composer, and a kept draft has it again. */
+  private endEdit(id: string, clear = true): void {
+    const edit = this.editing(id);
+    if (edit) { this.unseenEdits.delete(edit.editId); this.loadedEdits.delete(edit.editId); }
+    this.drafts.writeEdit(id, null);
+    this.saves.delete(id);
+    if (clear) {
+      this.drafts.write(id, "");
+      for (const entry of this.pendingAttachments(id)) this.release(entry.previewUrl);
+      this.putAttachments(id, []); this.putUnavailable(id, []);
+      this.returnKeptDraft(id);
+    }
+    this.changed("restored", id);
+  }
+  /** Leaves the pending message as it was, free to be delivered again. */
+  async cancelEdit(id = this.conversation.selected()): Promise<void> {
+    const edit = this.editing(id);
+    if (!id || !edit || this.busy || this.disposed) return;
+    this.busy = true; this.changed();
+    try {
+      await this.repeatUnanswered(() => this.transport.editQueued(id, edit.messageId, this.resources.id(), { action: "cancel", editId: edit.editId }));
+    } catch (error) {
+      if (this.disposed) return;
+      // Refused: the edit had already ended, which is what Cancel asks for.
+      if (!(error instanceof ChatTransportError && error.status === 409)) {
+        this.presentation.error(`${messageOf(error)}. The message is still being edited.`, id);
+        return;
+      }
+    } finally { this.busy = false; this.changed(); }
+    if (this.disposed) return;
+    this.update(id, p => ({ ...p, queued: p.queued.map(entry => entry.id === edit.messageId && entry.editId === edit.editId ? { ...entry, editId: undefined } : entry) }));
+    this.presentation.error(null, id); this.presentation.note(null);
+    this.endEdit(id);
+  }
+  // Ending an edit is receipt-keyed and changes one entry once, so an
+  // unanswered request can be repeated under the same identity.
+  private async repeatUnanswered<T>(request: () => Promise<T>): Promise<T> {
+    try { return await request(); }
+    catch (error) {
+      if (this.disposed || !(error instanceof ChatConnectionInterruptedError || error instanceof ChatTransportError && error.status === undefined)) throw error;
+      return request();
+    }
+  }
+  private async saveEdit(id: string, edit: ComposerEdit, text: string): Promise<void> {
+    const staged = this.pendingAttachments(id).map(({ id, name, mimeType }) => ({ id, name, mimeType }));
+    const attachments = staged.map(entry => entry.id).join("\n"), last = this.saves.get(id);
+    const save = last?.text === text && last.attachments === attachments ? last : { text, attachments, requestId: this.resources.id(), running: true };
+    save.running = true;
+    this.saves.set(id, save);
+    this.presentation.note("Saving...");
+    try {
+      await this.repeatUnanswered(() => this.transport.editQueued(id, edit.messageId, save.requestId, { action: "save", editId: edit.editId, text, ...(staged.length ? { attachments: staged } : {}) }));
+      if (this.disposed) return;
+      this.update(id, p => ({ ...p, queued: p.queued.map(entry => entry.id === edit.messageId && entry.editId === edit.editId ? { ...entry, editId: undefined, text, attachments: staged.length ? staged : undefined } : entry) }));
+      this.presentation.error(null, id); this.presentation.note(null);
+      // What was typed while the save was on its way is a draft of its own.
+      const newer = this.drafts.read(id);
+      this.endEdit(id);
+      if (newer) this.merge(id, newer);
+    } catch (error) {
+      if (this.disposed) return;
+      save.running = false;
+      this.merge(id, text);
+      const message = `${messageOf(error)}. Your changes are not saved yet.`;
+      this.presentation.error(message, id); this.presentation.note(null); this.presentation.announce(message, true);
+      this.changed("restored", id);
+      // A refusal can mean the edit is over; the queue as it stands says so.
+      if (error instanceof ChatTransportError && error.status === 409) await this.conversation.refresh(id);
+    }
+  }
   /** Whether another draft waits behind the one being written. */
   hasKeptDraft(id = this.conversation.selected()): boolean { return id !== null && (this.drafts.readKept(id).trim() !== "" || this.keptAttachments.has(id)); }
   private blank(id: string): boolean { return !this.drafts.read(id).trim() && !this.pendingAttachments(id).length && !this.unavailableAttachments(id).length; }
   /** Trades the draft being written for the kept one; either may be empty. */
   swapKeptDraft(id = this.conversation.selected()): void {
-    if (!id || !this.hasKeptDraft(id)) return;
+    if (!id || this.editing(id) || !this.hasKeptDraft(id)) return;
     this.exchangeKept(id);
     this.changed("edit", id);
   }
@@ -375,6 +495,10 @@ export class Composer {
     if (this.busy || this.conversation.cancelling() || this.disposed) return;
     const id = current.conversationId, text = this.drafts.read(id);
     const side = sideQuestionOperation(text);
+    if (this.editing(id) && (side || localHistoryOperation(text, this.conversation.commands(), this.conversation.declares("reversible-history")))) {
+      this.presentation.error(`${text.trim().split(/\s/)[0]} cannot wait in the queue. Change the text, or cancel the edit.`, id);
+      return;
+    }
     if (side) { await this.askSide(id, text, side.question); return; }
     const history = localHistoryOperation(text, this.conversation.commands(), this.conversation.declares("reversible-history"));
     if (history) {
@@ -405,7 +529,8 @@ export class Composer {
       if (!text.trim() && !this.pendingAttachments(id).length) { if (!this.drafts.read(id).trim() && text) this.drafts.write(id, text); return; }
       const support = this.conversation.imageSupport();
       if (!support.supported && this.pendingAttachments(id).length) { this.merge(id, text); this.presentation.error(`${support.modelName} cannot see images. Remove them or pick a model with image support.`); return; }
-      await this.dispatch(id, text, options);
+      const edit = this.editing(id);
+      await (edit ? this.saveEdit(id, edit, text) : this.dispatch(id, text, options));
     } finally { this.busy = false; this.returnKeptDraft(id); this.changed(); }
   }
   private async dispatch(id: string, text: string, options: { delivery?: MessageDelivery; byHold?: boolean }): Promise<void> {
@@ -536,6 +661,10 @@ export class Composer {
     if (!entry || !this.eligible(id, entry, action)) return;
     if (action === "edit") {
       if ([...this.actions.get(id)?.values() ?? []].some(pending => pending.edit)) return;
+      if (this.editing(id)) {
+        this.presentation.error("Save or cancel the message you are editing first.", id);
+        return;
+      }
       // One draft can be set aside. A third text, or an image still on its way
       // into the draft, has nowhere of its own to go.
       if (this.staging.has(id) || !this.blank(id) && this.hasKeptDraft(id)) {
@@ -603,12 +732,18 @@ export class Composer {
         });
         return true;
       }
-      const result = action === "remove" || action === "edit" ? await this.transport.removeQueued(id, messageId, operation)
+      const result = action === "edit" ? await this.transport.editQueued(id, messageId, operation, { action: "begin" })
+        : action === "remove" ? await this.transport.removeQueued(id, messageId, operation)
         : action === "queue" || action === "steer" ? await this.transport.changeDelivery(id, messageId, operation, action) : await this.transport.sendNow(id, messageId, operation);
       if (this.disposed) return false;
       if (action === "edit") {
         if (this.withdrawals.get(id)?.has(messageId)) throw new ChatTransportError("Withdrawal is still unconfirmed", 409, STEER_WITHDRAWAL_UNCONFIRMED_CODE);
-        this.loadPending(id, entry);
+        if ("editId" in result && result.editId) {
+          this.unseenEdits.add(result.editId); this.loadedEdits.add(result.editId);
+          this.drafts.writeEdit(id, { messageId: result.messageId, editId: result.editId });
+          this.loadPending(id, { text: result.text ?? entry.text, attachments: result.attachments });
+          if (this.conversation.read()?.conversationId === id) this.reconcileEdit(this.conversation.read()!);
+        }
       }
       if (action === "remove" && withdrawalUnknown && "removed" in result && result.removed === true) {
         this.terminal(id, messageId);
@@ -639,12 +774,15 @@ export class Composer {
     // Authenticated stored URLs are borrowed, never added to owned blob previews.
     return { available, unavailable };
   }
-  private loadPending(id: string, entry: QueuedMessage): void {
-    const { available, unavailable } = this.convertStoredAttachments(entry.attachments ?? []);
-    // The message being edited gets the composer to itself. The draft there is
-    // kept whole and comes back after the send.
-    if (!this.blank(id) && !this.hasKeptDraft(id)) this.exchangeKept(id);
+  private loadAttachments(id: string, attachments: readonly MessageAttachment[] = []): void {
+    const { available, unavailable } = this.convertStoredAttachments(attachments);
     this.putAttachments(id, [...this.pendingAttachments(id), ...available]); this.putUnavailable(id, [...this.unavailableAttachments(id), ...unavailable]);
+  }
+  private loadPending(id: string, entry: Pick<QueuedMessage, "text" | "attachments">): void {
+    // The message being edited gets the composer to itself. The draft there is
+    // kept whole and comes back once the edit is saved or cancelled.
+    if (!this.blank(id) && !this.hasKeptDraft(id)) this.exchangeKept(id);
+    this.loadAttachments(id, entry.attachments);
     if (entry.text) { const newer = this.drafts.read(id); this.drafts.write(id, newer.trim() ? `${entry.text}\n${newer}` : entry.text); }
     this.changed("edit", id);
   }
@@ -692,6 +830,7 @@ export class Composer {
   }
   async history(operation: HistoryOperation, id: string, messageId?: string): Promise<void> {
     if (this.busy || this.disposed) return;
+    if (this.editing(id)) { this.presentation.error("Save or cancel the queued message you are editing first.", id); return; }
     const label = operation[0]!.toUpperCase() + operation.slice(1);
     this.busy = true;
     this.histories.add(id);

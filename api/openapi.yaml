@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: UatuCode public API
-  version: 16.39.0-experimental
+  version: 16.40.0-experimental
   license: { name: MIT, identifier: MIT }
-  summary: Hub revision 16 and workspace revision 39
+  summary: Hub revision 16 and workspace revision 40
   description: |
     Canonical HTTP contract for the UatuCode Hub API, the only public API.
     Under `/s/{workspaceId}/` the Hub serves personal state, worker
@@ -22,7 +22,7 @@ info:
     published snapshot is recorded in that snapshot's `contract.json`.
   x-uatu-revisions:
     hubApiRevision: 16
-    workspaceApiRevision: 39
+    workspaceApiRevision: 40
 servers:
   - url: https://{hubHost}
     variables:
@@ -150,8 +150,8 @@ paths:
                   value:
                     version: 0.5.1 (abcdef0)
                     hubApiRevision: 16
-                    workspaceApiRevision: 39
-                    workspaces: [{ id: uatu, displayName: Uatu Docs, path: /src/uatu, backend: local, running: true, credentialRestartRequired: false, credentialAssignments: { authentication: [Work GitHub], signing: [Work signing] }, workspaceApiRevision: 39, shells: [{ attached: false, label: zsh }] }]
+                    workspaceApiRevision: 40
+                    workspaces: [{ id: uatu, displayName: Uatu Docs, path: /src/uatu, backend: local, running: true, credentialRestartRequired: false, credentialAssignments: { authentication: [Work GitHub], signing: [Work signing] }, workspaceApiRevision: 40, shells: [{ attached: false, label: zsh }] }]
                     workspaceDefaults: { configured: /srv/workspaces, configuredAvailable: true, effective: /srv/workspaces }
                 worktrees:
                   summary: A main workspace and one linked worktree
@@ -2657,6 +2657,12 @@ components:
         delivery: { enum: [steer, queue] }
         paused: { const: true }
         unconfirmed: { const: true }
+        editId:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: '^[^\u0000-\u001f\u007f]+$'
+          description: "Present while someone edits this queued message in place: the opaque identity of that edit. The message keeps its position, and neither it nor any later queued message is delivered until the edit is saved or cancelled. A new edit replaces it."
         admissionUncertaintyId:
           type: string
           minLength: 1
@@ -2675,7 +2681,7 @@ components:
         - { type: object, required: [generation, sequence, conversationId, type, status], properties: { generation: { type: string }, sequence: { type: integer, minimum: 0 }, conversationId: { type: string }, type: { const: conversation.status }, status: { $ref: '#/components/schemas/ConversationStatus' }, message: { type: string } }, additionalProperties: false }
         - { type: object, required: [generation, sequence, conversationId, type, configuration], properties: { generation: { type: string }, sequence: { type: integer, minimum: 0 }, conversationId: { type: string }, type: { const: conversation.configuration }, configuration: { $ref: '#/components/schemas/ConversationConfiguration' } }, additionalProperties: false }
         - { type: object, required: [generation, sequence, conversationId, type, conversation], properties: { generation: { type: string }, sequence: { type: integer, minimum: 0 }, conversationId: { type: string }, type: { const: conversation.updated }, conversation: { allOf: [{ $ref: '#/components/schemas/ConversationSummary' }], description: "Updated summary for this conversation. Its id is the event conversationId." } }, additionalProperties: false }
-        - { type: object, required: [generation, sequence, conversationId, type, queued, change], description: "Restates every pending message after a change — steers first in enqueue order, then held messages in submission order — so replayed or duplicated frames converge on the same state. `change.kind` names what happened to `change.messageId`: `held` or `steered` (accepted), `switched` (delivery changed), `paused` or `resumed` (paused state changed), `removed`, `delivered`.", properties: { generation: { type: string }, sequence: { type: integer, minimum: 0 }, conversationId: { type: string }, type: { const: conversation.queue }, queued: { type: array, items: { $ref: '#/components/schemas/QueuedMessage' } }, change: { type: object, required: [kind, messageId], properties: { kind: { enum: [held, steered, removed, switched, paused, resumed, delivered] }, messageId: { type: string } }, additionalProperties: false } }, additionalProperties: false }
+        - { type: object, required: [generation, sequence, conversationId, type, queued, change], description: "Restates every pending message after a change — steers first in enqueue order, then held messages in submission order — so replayed or duplicated frames converge on the same state. `change.kind` names what happened to `change.messageId`: `held` or `steered` (accepted), `switched` (delivery changed), `paused` or `resumed` (paused state changed), `editing` or `edited` (an edit in place began, or was saved or cancelled), `removed`, `delivered`.", properties: { generation: { type: string }, sequence: { type: integer, minimum: 0 }, conversationId: { type: string }, type: { const: conversation.queue }, queued: { type: array, items: { $ref: '#/components/schemas/QueuedMessage' } }, change: { type: object, required: [kind, messageId], properties: { kind: { enum: [held, steered, removed, switched, paused, resumed, editing, edited, delivered] }, messageId: { type: string } }, additionalProperties: false } }, additionalProperties: false }
         - { $ref: '#/components/schemas/ChatResyncEvent' }
     ChatResyncEvent: { type: object, required: [generation, sequence, conversationId, type, reason], properties: { generation: { type: string }, sequence: { type: integer, minimum: 0 }, conversationId: { type: string }, type: { const: resync }, reason: { enum: [generation-changed, retention-gap, invalid-cursor, conversation-rewritten] } }, additionalProperties: false }
     DocumentMeta:

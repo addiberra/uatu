@@ -433,8 +433,8 @@ test.describe("steering an OpenCode 2.x turn", () => {
     });
     // Lose the browser request without a response. The server's fresh read
     // still shows the native entry; it does not authorize editing/replay.
-    await page.route("**/queue/*", async route => {
-      if (route.request().method() === "DELETE" && mutations.length === 1) await route.abort("failed");
+    await page.route(/\/queue\//, async route => {
+      if (route.request().method() !== "GET" && mutations.length === 1) await route.abort("failed");
       else await route.continue();
     });
     await entry.locator("[data-queue-edit]").click();
@@ -448,7 +448,8 @@ test.describe("steering an OpenCode 2.x turn", () => {
     await entry.locator("[data-queue-remove]").click();
     expect((await retry).ok()).toBe(true);
     await expect(entry).toHaveCount(0);
-    expect(mutations).toEqual([{ method: "DELETE", path: expect.stringContaining(encodeURIComponent(id!)) }, { method: "DELETE", path: mutations[0]!.path }]);
+    const target = expect.stringContaining(encodeURIComponent(id!));
+    expect(mutations).toEqual([{ method: "POST", path: target }, { method: "DELETE", path: target }]);
     await expect(input).toHaveValue("Newer private draft");
     expect((await fakeSession(request, conversationId))?.pending).toEqual([]);
   });
@@ -481,7 +482,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
     expect((await fakeSession(request, conversationId))?.pending).toEqual([]);
   });
 
-  test("a steer can be removed, or edited back into the composer, once OpenCode confirms the withdrawal", async ({ page, request }) => {
+  test("a steer can be removed, or withheld while it is edited, once OpenCode confirms the withdrawal", async ({ page, request }) => {
     const conversationId = await startTurn(page, request);
     expect(await submit(page, "Remove me")).toMatchObject({ delivery: "steer" });
     expect(await submit(page, "Edit me instead")).toMatchObject({ delivery: "steer" });
@@ -494,12 +495,19 @@ test.describe("steering an OpenCode 2.x turn", () => {
     await expect(steers(page)).toHaveCount(1);
     await expect(page.locator("#chat-items")).not.toContainText("Remove me");
 
-    const withdrawal = page.waitForResponse(response => response.url().includes("/queue/") && response.request().method() === "DELETE");
+    const withdrawal = page.waitForResponse(response => response.url().endsWith("/edit"));
     await steers(page).filter({ hasText: "Edit me instead" }).locator("[data-queue-edit]").click();
     expect((await withdrawal).status()).toBe(200);
+    // OpenCode no longer has it, and Uatu shows it where it stood.
     await expect(steers(page)).toHaveCount(0);
+    await expect(held(page)).toHaveText([/Being edited.*Edit me instead/]);
     await expect(page.locator("#chat-input")).toHaveValue("Edit me instead");
     expect((await fakeSession(request, conversationId))?.pending).toEqual([]);
+    // Saved while the turn runs, it is a steer again.
+    await page.locator("#chat-input").fill("Edited steer");
+    await page.locator("#chat-send").click();
+    await expect(steers(page)).toHaveText([/Edited steer/]);
+    expect((await fakeSession(request, conversationId))?.pending.map(entry => entry.payload.text)).toEqual(["Edited steer"]);
     await control(request, { action: "opencode", op: "finish", conversationId, text: "Done" });
     await expect(page.locator("#chat-items")).not.toContainText("Remove me");
     await expect(page.locator("#chat-items")).not.toContainText("Edit me instead");
@@ -516,7 +524,7 @@ test.describe("steering an OpenCode 2.x turn", () => {
       await page.locator("#chat-input").fill("My private draft");
       // OpenCode delivers the entry as the cancel arrives, and confirms no cancel.
       await control(request, { action: "opencode", op: "raceDeliverOnCancel", inboxId });
-      const attempt = page.waitForResponse(response => response.url().includes("/queue/") && response.request().method() === (action === "queue" ? "PATCH" : "DELETE"));
+      const attempt = page.waitForResponse(response => response.url().includes("/queue/") && response.request().method() === { queue: "PATCH", edit: "POST", remove: "DELETE" }[action]);
       await steer.locator(`[data-queue-${action}]`).click();
       expect((await attempt).status()).toBe(409);
       await expect(page.locator("#chat-composer-error")).toBeVisible();
@@ -832,16 +840,14 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     await expect(steers(page)).toHaveText([/Touch steer/]);
     await input.fill("Private draft");
     await steers(page).locator("[data-queue-edit]").tap();
-    // The private draft is set aside whole, and one tap away.
+    // The private draft is set aside whole, and Cancel brings it back.
     await expect(input).toHaveValue("Touch steer");
     await expect(input).toBeFocused();
-    const other = page.locator("#chat-kept-draft-swap");
-    await other.tap();
+    await expect(held(page)).toHaveText([/Being edited.*Touch steer/]);
+    await page.locator("#chat-edit-cancel").tap();
     await expect(input).toHaveValue("Private draft");
-    await input.fill("");
-    await other.tap();
-    await expect(input).toHaveValue("Touch steer");
-    await expect(other).toBeHidden();
+    await expect(steers(page)).toHaveText([/Touch steer/]);
+    await steers(page).locator("[data-queue-remove]").tap();
     await expect(dock(page)).toHaveCount(0);
     await sendChoice("First touch steer", "steer");
     await sendChoice("Second touch steer", "steer");
@@ -890,13 +896,13 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`steeri
     await saveEvidence(info, `pending-${browserName}-${theme}-dimensions.json`, JSON.stringify(dimensions, null, 2));
     await captureScreenshot(page, info, `pending-${browserName}-${theme}-density`);
     expect(dimensions.header!.height).toBeCloseTo(28, 0);
-    expect(dimensions.card!.height).toBeCloseTo(62, 0);
+    expect(dimensions.card!.height).toBeCloseTo(66, 0);
     await expect(header).toHaveText(/1 queued/);
     await expect(header).not.toContainText(/0 steers|1 pending/);
     const actions = await card.locator("button").all();
     for (let index = 0; index < actions.length; index++) {
       const rect = (await actions[index]!.boundingBox())!;
-      expect(rect.height).toBeGreaterThanOrEqual(32);
+      expect(rect.height).toBeGreaterThanOrEqual(36);
       if (index > 0) { const previous = (await actions[index - 1]!.boundingBox())!; expect(rect.x - previous.x - previous.width).toBeGreaterThanOrEqual(8); }
     }
     // Readable content, one scroll owner and transcript budget survive keyboards.

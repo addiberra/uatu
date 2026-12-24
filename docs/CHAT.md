@@ -330,10 +330,11 @@ queue, the current entry stays visible with an error. Nothing is automatically
 resent; an unconfirmed withdrawal still permits only an explicit withdrawal retry.
 Paused messages wait for your next message or an explicit send action. Your next
 message joins the end of the list and delivery starts again at the top, so the
-paused messages go to the agent before the one you just sent; their cards say
-so. A closed list says **Paused** and the same order, and the send button reads
-**Queue** while your message would join the list. **Send now** on a paused card sends that message alone. OpenCode 1.x
-has no Send now.
+paused messages go to the agent before the one you just sent. The line above the
+list says so once, **Paused** and the order, and the send button reads
+**Queue** while your message would join the list. **Send only this** on a paused
+card sends that message and leaves the others held; it reads **Send now** when
+nothing else is held. OpenCode 1.x has neither.
 **Send N paused steers now** wakes them together. Sending a queued message as a
 steer also wakes paused steers; its label and confirmation explain that effect.
 Other dormant queued messages remain held. Undo's count-only warning explains
@@ -441,12 +442,18 @@ list while retaining complete model rows and touch targets. Browser regressions
 cover resizing, scrolling to the last model and selecting it; physical-iPhone
 acceptance remains user-owned.
 
-Edit returns an entry to the composer only after withdrawal succeeds. If you are
-already writing something else, Chat sets that draft aside, text and images,
-and says so above the composer. **Switch to it** trades the two, and the draft
-comes back by itself once you have sent the edited message. Only one draft can
-be set aside: to edit a third message, send or clear the current text first. If
-delivery wins first, **Too late — already delivered** is informational: your
+**Edit** opens a pending message in the composer and leaves it at its place in the
+list, marked **Being edited**. Send reads **Save**: the changed message goes back
+to the same place. **Cancel edit** leaves it as it was. Until then it is not sent,
+and later messages wait for it, also when the reply ends. A steer that OpenCode
+still holds is withdrawn first; after Save or Cancel it is a steer again while the
+turn runs, and stays queued otherwise. The edit survives a reload. Another screen
+shows that the message is being edited, and Edit there takes it over; the first
+screen then keeps your text as a draft.
+
+If you are already writing something else when you press Edit, Chat sets that draft
+aside, text and images, says so above the composer and brings it back after Save or
+Cancel. If delivery wins first, **Too late — already delivered** is informational: your
 private draft stays intact and the delivered message appears only once.
 
 If withdrawal cannot be confirmed, the pending entry and private draft stay
@@ -518,8 +525,8 @@ Touch has one initially collapsed pending summary and one worker summary.
 Pending counts distinguish steers from queued input without repeating the total
 or zero categories (for example, **1 queued** or **2 steers · 1 queued**).
 Its header matches Workers' 28px minimum; compact cards share the delivery label and message
-line where they fit, followed by inline actions. Pending actions use the explicitly
-approved 32px density tradeoff with independent 8px gaps, including before Remove;
+line where they fit, followed by inline actions. Pending actions are at least 36 points high, also on an iPhone Duo, with independent
+12px gaps, including before Remove;
 existing confirmation safeguards remain unchanged. Composer Send/Stop and
 paused-batch Send stay 44px.
 Pending message leading scales with text enlargement (14px type/20px leading at

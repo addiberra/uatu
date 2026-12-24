@@ -7,7 +7,7 @@ import { visualAdmissionIdentity, visualCaptureIdentity } from "./visual-identit
 import { decodeReplayCursor } from "./replay";
 import { ConversationInventoryBroadcaster, type ConversationInventorySubscription } from "./inventory-broadcaster";
 import { NotificationFeed } from "./notification-feed";
-import type { ChatActionContext, AutomaticBackgroundFeedback } from "./types";
+import type { ChatActionContext, AutomaticBackgroundFeedback, QueueEdit, QueueEditResult } from "./types";
 import { qualifyNotificationEvent } from "./notifications";
 import type { WorkspaceChatService } from "./service";
 import { ConversationNotFoundError } from "./workspace";
@@ -132,6 +132,7 @@ export interface MultiAgentWorkspaceChatService {
     conversation?: AgentConversationSummary;
   } & AutomaticBackgroundFeedback>;
   removeQueued(id: string, messageId: string, requestId: string): Promise<{ removed: true }>;
+  editQueued(id: string, messageId: string, requestId: string, edit: QueueEdit): Promise<QueueEditResult>;
   discardUnconfirmedSteer(id: string, messageId: string, requestId: string, uncertaintyId: string): Promise<{ discarded: true; outcomeUnconfirmed: true }>;
   changeDelivery(id: string, messageId: string, requestId: string, delivery: MessageDelivery, context?: ChatActionContext, operationReceipt?: string): Promise<{ messageId: string; delivery: MessageDelivery } & AutomaticBackgroundFeedback>;
   sendNow(id: string, messageId: string, requestId: string, context?: ChatActionContext, operationReceipt?: string): Promise<{ messageId: string; delivery: MessageDelivery } & AutomaticBackgroundFeedback>;
@@ -769,6 +770,11 @@ export class MultiAgentChatService implements MultiAgentWorkspaceChatService {
   async removeQueued(id: string, messageId: string, requestId: string) {
     const { agent, conversationId } = this.resolve(id);
     return agent.service.removeQueued(conversationId, messageId, requestId);
+  }
+
+  async editQueued(id: string, messageId: string, requestId: string, edit: QueueEdit) {
+    const { agent, conversationId } = this.resolve(id);
+    return agent.service.editQueued(conversationId, messageId, requestId, edit);
   }
 
   async discardUnconfirmedSteer(id: string, messageId: string, requestId: string, uncertaintyId: string) {
