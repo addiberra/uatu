@@ -21,6 +21,10 @@ if (!previewElementMaybe || !previewShellElementMaybe) {
 const previewElement: HTMLElement = previewElementMaybe;
 const previewShellElement: HTMLElement = previewShellElementMaybe;
 
+// A result opened to be read wants the lines after it too: at the bottom edge
+// it counts as out of view.
+const ROOM_BELOW = 0.2;
+
 // Highlight and scroll to an occurrence of `text` in the current view.
 //
 // `occurrence` is which one, counted from zero in document order. Project
@@ -73,7 +77,9 @@ export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: 
   // shell unconditionally is why a search hit painted but never scrolled in
   // touch mode (#181).
   leadToMatch(range);
-  revealRange(range, previewScrollRootOf(range.startContainer));
+  keepShown(() => {
+    if (range.startContainer.isConnected) revealRange(range, previewScrollRootOf(range.startContainer), ROOM_BELOW);
+  });
   // Focus the document so it is immediately scrollable — the reader came here
   // to read, not to go back to the sidebar for arrow keys. Focus stays on the
   // shell even when the page is the scroller: it is the focusable surface, and
@@ -133,6 +139,7 @@ function markDiagram(diagram: HTMLElement | null): void {
 let externalMatchShown = false;
 
 onHighlightsPainted(() => {
+  stopKeeping?.();
   externalMatchShown = false;
   markDiagram(null);
 });
@@ -141,23 +148,50 @@ export function revealDiagram(diagram: HTMLElement): void {
   clearHighlights();
   markDiagram(diagram);
   externalMatchShown = true;
-  const show = (): void => diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
-  show();
   previewShellElement.focus({ preventScroll: true });
-  if (!diagram.classList.contains("mermaid-pending")) return;
-  // Not drawn yet: its height, and that of diagrams above it, is still to
-  // come. Shown once more when it is drawn, unless the reader has moved on.
-  const settle = new MutationObserver(() => {
-    if (diagram.classList.contains("mermaid-pending")) return;
-    done();
-    if (markedDiagram === diagram) requestAnimationFrame(show);
+  const show = (): void => diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
+  // Its own height is still to come where it is not drawn yet, so once it is
+  // the diagram is shown again whether or not part of it shows.
+  let height = diagram.offsetHeight;
+  show();
+  keepShown(() => {
+    if (!diagram.isConnected || (diagram.offsetHeight === height && inView(diagram))) return;
+    height = diagram.offsetHeight;
+    show();
   });
-  const done = (): void => {
-    settle.disconnect();
-    for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) document.removeEventListener(type, done, true);
+}
+
+function inView(element: HTMLElement): boolean {
+  const { top, bottom } = element.getBoundingClientRect();
+  return top >= 0 && bottom <= window.innerHeight;
+}
+
+// How long a revealed match is kept in view while its document lays out.
+const SETTLE_MS = 10_000;
+const READER_MOVES = ["wheel", "touchmove", "keydown", "pointerdown"];
+let stopKeeping: (() => void) | null = null;
+
+// Shows a match, and again when a diagram or an image above it takes its
+// height and pushes it away. The reader's next move ends it, as does another
+// mark: from then on the place is theirs.
+function keepShown(show: () => void): void {
+  stopKeeping?.();
+  show();
+  // Watched as the boxes that scroll: the preview's own is as high as its
+  // text, a pane of Both is not and its blocks are.
+  const observer = new ResizeObserver(() => requestAnimationFrame(() => {
+    if (stopKeeping === stop) show();
+  }));
+  for (const element of [previewElement, ...previewElement.querySelectorAll(".preview-pane > *")]) observer.observe(element);
+  const stop = (): void => {
+    observer.disconnect();
+    clearTimeout(timer);
+    for (const type of READER_MOVES) document.removeEventListener(type, stop, true);
+    if (stopKeeping === stop) stopKeeping = null;
   };
-  settle.observe(diagram, { attributes: true, attributeFilter: ["class"] });
-  for (const type of ["wheel", "touchmove", "keydown", "pointerdown"]) document.addEventListener(type, done, { capture: true, passive: true });
+  const timer = setTimeout(stop, SETTLE_MS);
+  for (const type of READER_MOVES) document.addEventListener(type, stop, { capture: true, passive: true });
+  stopKeeping = stop;
 }
 
 // Takes the revealed match away again. What find has painted since stays.

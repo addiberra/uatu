@@ -131,31 +131,33 @@ export function clearHighlights(): void {
   currentMatch?.clear();
 }
 
-// Fraction of the viewport to leave above a revealed match. Slightly above
-// centre reads better than dead centre — the match keeps its following
-// context in view, which is usually what you want to read next.
-const REVEAL_BIAS = 0.4;
+// Fraction of the visible area to leave above a revealed match. Above centre
+// reads better than dead centre: the match keeps its following context in
+// view, which is usually what you want to read next.
+const REVEAL_BIAS = 1 / 3;
 
 // Compute the vertical scroll delta needed to bring `range` comfortably into
 // view inside `container`. Returns `null` for a collapsed/unrendered range,
 // `0` when the range is already inside the visible band, or the signed pixel
-// delta to add to `container.scrollTop`.
-export function revealRangeDelta(range: Range, container: HTMLElement): number | null {
+// delta to add to `container.scrollTop`. `room` is the share of the visible
+// area below the match without which it does not count as in view.
+export function revealRangeDelta(range: Range, container: HTMLElement, room = 0): number | null {
   const rect = range.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) {
     return null;
   }
   const view = scrollportRect(container);
-  // `scroll-padding-top` on the container reserves room for the sticky
-  // preview header; honour it so a revealed match never lands underneath.
-  const paddingTop = Number.parseFloat(
-    getComputedStyle(container).scrollPaddingTop || "0",
-  ) || 0;
+  // The container's `scroll-padding` reserves room for the sticky preview
+  // header and touch mode's tab bar; honour it so a revealed match never lands
+  // underneath either.
+  const style = getComputedStyle(container);
+  const paddingTop = Number.parseFloat(style.scrollPaddingTop) || 0;
+  const paddingBottom = Number.parseFloat(style.scrollPaddingBottom) || 0;
   const topLimit = view.top + paddingTop;
-  if (rect.top >= topLimit && rect.bottom <= view.bottom) {
+  const usable = view.height - paddingTop - paddingBottom;
+  if (rect.top >= topLimit && rect.bottom <= view.bottom - paddingBottom - usable * room) {
     return 0;
   }
-  const usable = view.height - paddingTop;
   return rect.top - topLimit - (usable - rect.height) * REVEAL_BIAS;
 }
 
@@ -190,9 +192,9 @@ function revealSideways(range: Range, container: HTMLElement): void {
 // (see shell/preview-scroll-root). It used to be `.preview-shell`
 // unconditionally, which is right on desktop and a silent no-op in touch mode
 // and the ≤900px stacked layout, where the page scrolls instead (#181).
-export function revealRange(range: Range, container: HTMLElement): void {
+export function revealRange(range: Range, container: HTMLElement, room = 0): void {
   revealSideways(range, container);
-  const delta = revealRangeDelta(range, container);
+  const delta = revealRangeDelta(range, container, room);
   if (delta === null || delta === 0) {
     return;
   }

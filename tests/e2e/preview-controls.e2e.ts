@@ -219,6 +219,13 @@ test.describe("desktop", () => {
     await expect.poll(() => page.evaluate(() => [...CSS.highlights.values()].flatMap(highlight => [...highlight]).map(range => (range as Range).toString().toLowerCase()))).toContain("gateway");
     await hit(8).click();
     await expect(marked).toContainText("Store");
+    // Its frame ends above the line below the diagram.
+    await expect(marked.locator("svg").first()).toBeVisible();
+    const gap = await marked.evaluate(diagram => {
+      const frame = getComputedStyle(diagram, "::after");
+      return diagram.nextElementSibling!.getBoundingClientRect().top - (diagram.getBoundingClientRect().bottom - parseFloat(frame.bottom));
+    });
+    expect(gap).toBeGreaterThan(6);
   });
 
   test("an AsciiDoc admonition looks like the Markdown alert of its kind", async ({ page, request }) => {

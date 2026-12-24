@@ -6240,11 +6240,25 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   pointer-events: none;
 }
 
-/* The diagram a search result is in (find/reveal.ts). */
+/* The diagram a search result is in (find/reveal.ts), framed within its own box
+   and clear of the next line, which starts right below it. Not drawn yet, the
+   slot itself is marked. */
 .mermaid.is-search-match {
-  outline: 3px solid var(--find-current-bg, #ffd33d);
-  outline-offset: 4px;
+  position: relative;
+}
+
+.mermaid.is-search-match:not(.mermaid-pending)::after {
+  content: "";
+  position: absolute;
+  inset: 0.3rem 0 0.8rem;
+  border: 3px solid var(--find-current-bg, #ffd33d);
   border-radius: 4px;
+  pointer-events: none;
+}
+
+.preview .mermaid.mermaid-pending.is-search-match {
+  outline: 3px solid var(--find-current-bg, #ffd33d);
+  outline-offset: -3px;
 }
 
 /* The clip a zoom is cut to. At fit it has no box of its own, so the
