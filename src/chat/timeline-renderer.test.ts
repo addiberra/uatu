@@ -1677,9 +1677,11 @@ describe("presentation details", () => {
       expect(entries.map(entry => entry.classList.contains("is-steer"))).toEqual([true, false, true]);
       expect(entries.map(entry => entry.querySelector(".chat-queued-tag")?.textContent)).toEqual([
         "Next step",
-        "Resumes when you send a message",
-        "Resumes when you send a message",
+        "",
+        "",
       ]);
+      // Said once, for the whole list.
+      expect(host.querySelector(".chat-queue-header")!.textContent).toContain("PausedResumes when you send a message");
       expect(entries.map(entry => entry.hasAttribute("data-paused"))).toEqual([false, true, true]);
       expect(note.hidden).toBe(false);
       expect(note.textContent).toContain("model and mode");
@@ -1707,7 +1709,7 @@ describe("presentation details", () => {
       // The same agent at rest (dormant or idle): a queued message is sent
       // now, which steers it; a command still cannot be steered.
       dock.render(host, [queued({ id: "held-1", text: "later", paused: true }), queued({ id: "held-2", text: "/review all", paused: true })], { ...steering, running: false });
-      expect(actions(entry("held-1"))).toEqual(["Send now", "Edit", "Remove"]);
+      expect(actions(entry("held-1"))).toEqual(["Send only this", "Edit", "Remove"]);
       expect(entry("held-1").querySelector("[data-queue-send-now='held-1']")).not.toBeNull();
       expect(actions(entry("held-2"))).toEqual(["Edit", "Remove"]);
       // Send now without steering (Claude Code): only while nothing runs,
@@ -1716,13 +1718,29 @@ describe("presentation details", () => {
       dock.render(host, [queued({ id: "held-1", text: "later" }), queued({ id: "held-2", text: "/review all" })], { ...claude, running: true });
       expect(actions(entry("held-1"))).toEqual(["Edit", "Remove"]);
       dock.render(host, [queued({ id: "held-1", text: "later", paused: true }), queued({ id: "held-2", text: "/review all", paused: true })], { ...claude, running: false });
-      expect(actions(entry("held-1"))).toEqual(["Send now", "Edit", "Remove"]);
-      expect(actions(entry("held-2"))).toEqual(["Send now", "Edit", "Remove"]);
+      expect(actions(entry("held-1"))).toEqual(["Send only this", "Edit", "Remove"]);
+      expect(actions(entry("held-2"))).toEqual(["Send only this", "Edit", "Remove"]);
+      expect(host.querySelector(".chat-queue-header")!.textContent).toContain("Your next message sends these first, in this order");
       // Neither capability (OpenCode 1.x): remove and edit only.
       dock.render(host, [queued({ id: "held-1", text: "later", paused: true })], { steering: false, sendNow: false, running: false, isCommand: steering.isCommand });
       expect(actions(entry("held-1"))).toEqual(["Edit", "Remove"]);
       expect(entry("held-1").querySelector("[data-queue-edit='held-1']")).not.toBeNull();
       expect(entry("held-1").querySelector("[data-queue-remove='held-1']")).not.toBeNull();
+    });
+
+    test("a message being edited keeps its place without actions here, and can be taken over elsewhere", () => {
+      const dock = new QueueDockRenderer();
+      const host = target();
+      const list = [queued({ id: "held-1", text: "first", editId: "edit-1" }), queued({ id: "held-2", text: "second" })];
+      const card = (id: string) => host.querySelector(`[data-chat-queued-id="${id}"]`)!;
+      dock.render(host, list, { ...steering, editId: "edit-1" });
+      expect([...host.querySelectorAll("[data-chat-queued-id]")].map(node => node.getAttribute("data-chat-queued-id"))).toEqual(["held-1", "held-2"]);
+      expect(card("held-1").querySelector(".chat-queued-heading")!.textContent).toBe("QueueBeing editedLater messages wait for it");
+      expect(actions(card("held-1"))).toEqual([]);
+      expect(actions(card("held-2"))).toEqual(["Steer", "Edit", "Remove"]);
+      dock.render(host, list, steering);
+      expect(card("held-1").querySelector(".chat-queued-tag")!.textContent).toBe("On another screen. Later messages wait for it");
+      expect(actions(card("held-1"))).toEqual(["Edit", "Remove"]);
     });
 
     test("a change of delivery, paused state, or available actions re-renders the entry in place", () => {

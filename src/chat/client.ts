@@ -1,5 +1,5 @@
 import { appUrl } from "../shared/app-url";
-import type { AutomaticBackgroundFeedback } from "./types";
+import type { AutomaticBackgroundFeedback, QueueEdit, QueueEditResult } from "./types";
 import { parseAutomaticBackground } from "./validation";
 import { liveChannel } from "../shell/live";
 import type { LiveChannel } from "../shell/live-channel";
@@ -236,6 +236,22 @@ export class ChatApiClient {
         return value as { removed: boolean };
       },
       "DELETE",
+    );
+  }
+
+  // Edits a pending message where it stands. Beginning holds its delivery,
+  // and that of everything behind it, until the edit is saved or cancelled.
+  editQueued(conversationId: string, messageId: string, requestId: string, edit: QueueEdit): Promise<QueueEditResult> {
+    return this.mutate(
+      appUrl(`/api/chat/conversations/${encodeURIComponent(conversationId)}/queue/${encodeURIComponent(messageId)}/edit`),
+      { requestId, ...edit },
+      value => {
+        const result = value as QueueEditResult | null;
+        if (typeof result?.messageId !== "string" || edit.action === "begin" && (typeof result.editId !== "string" || typeof result.text !== "string")) {
+          throw new ChatTransportError("Chat returned an invalid edit result");
+        }
+        return result;
+      },
     );
   }
 
