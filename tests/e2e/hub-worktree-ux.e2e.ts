@@ -22,7 +22,7 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     await expect(create).toBeDisabled();
     await name.fill(`${size.name}/ux-test`);
     await expect(dialog.getByText("cannot contain spaces")).toBeHidden();
-    await create.click();
+    await page.keyboard.press("Enter");
 
     const toast = page.locator("[data-worktree-confirmation]");
     await expect(toast).toContainText(`Created ${size.name}/ux-test`);
@@ -34,6 +34,9 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
     const created = page.locator(".row.is-new", { hasText: `${size.name}/ux-test` });
     await expect(created).toBeVisible();
     await expect(created).toBeInViewport();
+    // The next Enter is the new row's, not the main checkout's above it.
+    await expect(created.getByRole("button", { name: `Start and open ${size.name}/ux-test`, exact: true })).toBeFocused();
+    await expect(created.getByText("Stopped", { exact: true })).toBeVisible();
     await created.getByRole("button", { name: `More actions for ${size.name}/ux-test`, exact: true }).click();
     // The one that deletes files is the red one, keeping the files is not.
     const red = await page.locator(".hub-header").evaluate(node => { const probe = document.createElement("i"); probe.style.color = "var(--danger)"; node.append(probe); const { color } = getComputedStyle(probe); probe.remove(); return color; });

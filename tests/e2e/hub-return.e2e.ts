@@ -139,6 +139,12 @@ test.describe("desktop", () => {
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     await expectPinnedInView(page);
+    // Its band covers the page to both edges, and widens nothing.
+    const covered = await page.screenshot({ clip: { x: 0, y: 0, width: 200, height: 36 } });
+    await page.locator("main > [data-hub-page]").evaluate(node => { (node as HTMLElement).style.outline = "200px solid red"; });
+    expect(await page.screenshot({ clip: { x: 0, y: 0, width: 200, height: 36 } })).toEqual(covered);
+    await page.locator("main > [data-hub-page]").evaluate(node => { (node as HTMLElement).style.outline = ""; });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await page.setViewportSize({ width: 1280, height: 900 });
 
     await back(page).click();
