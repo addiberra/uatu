@@ -2335,7 +2335,10 @@ the xterm search addon happens to take the same three options and report the
 same index/total pair the preview matcher does. Highlighting never mutates the
 preview — it paints `Range`s through `CSS.highlights`, so rendered output,
 mermaid diagrams, anchors, and code-block decorations are untouched by
-searching. Because the preview is replaced wholesale on live reload, the
+searching. Chat's bar takes a strip of its own above the transcript instead of
+floating over it, and a match scrolls clear of whatever `scroll-padding` its
+scroller declares, so neither the bar, the day header nor Latest covers it.
+Because the preview is replaced wholesale on live reload, the
 preview engine holds no DOM references across a swap and re-indexes on a scoped
 `childList` observer.
 

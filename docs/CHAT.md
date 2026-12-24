@@ -546,7 +546,9 @@ from the surrounding layout instead of relying on native control overflow rules.
 On touch, Rename and New conversation stay beside the picker on the same row,
 with 44px targets even at enlarged text. New conversation uses a plus SVG with
 the same accessible name; desktop keeps its text label. Long selected titles
-yield width instead of pushing actions onto another row. Header actions stay
+yield width instead of pushing actions onto another row. In a narrow or short
+panel the waiting count and context usage move to the line below, so the title
+keeps its row. Header actions stay
 outside the paint boundary; no header-level overflow clipping is added.
 Touch transcript-edge navigation is contained within the transcript, so a
 Latest button taller than an enlarged short-landscape reading strip cannot
@@ -695,6 +697,11 @@ minimum, **Show work** opens a scrollable sheet above the composer rather than
 clipping actions; **Close work** or Escape restores the entry. Drafts and
 persistent feedback stay intact. Keyboard focus reveals the complete action
 and ring within the work scrollers, without panning the outer surface.
+A desktop chat panel lower than 36rem folds Workers and Pending to their one-line
+headers by itself and gives a one-line draft a single composer row, so the
+conversation keeps the room. A card you open there stays open, and the Show work
+sheet shows every card as usual. `--chat-min-height` on the page's root is the
+smallest panel height that still reads well: 180px of transcript and 15rem of chrome.
 
 **Stop parent** affects the current parent execution and its still-blocking
 dependencies, not detached workers. **Stop worker** targets that verified
