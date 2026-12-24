@@ -391,6 +391,7 @@ const SHARED_STYLE = `
     :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="color"], [type="image"], [type="hidden"]), textarea, select, [contenteditable]:not([contenteditable="false"])) { font-size: var(--zoom-free-text, 16px); }
     input[type="text"], input[type="password"], textarea, select { font-size: max(var(--zoom-free-text, 16px), 0.85rem); }
   }
+  input[aria-invalid="true"] { border-color: var(--danger); }
   ::placeholder { color: var(--placeholder-text); opacity: 1; font-style: italic; }
   input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin: 0; flex-shrink: 0; }
   input[type="file"] { min-height: 1.75rem; font-weight: 400; }
@@ -413,7 +414,6 @@ const SHARED_STYLE = `
     .hub-nav a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
     .row-actions { gap: 0.75rem; }
     input[type="file"] { min-height: var(--touch-target); padding-block: 0.6rem; box-sizing: border-box; }
-    .choice-row label { min-height: var(--touch-target); }
     summary { min-height: var(--touch-target); }
     input[type="text"], input[type="password"], select { min-height: var(--touch-target); }
     summary, .credential-create > summary, .credential-card > summary, .workspace-credential-section > summary, details.dialog-options > summary { padding-block: 0.8rem; }
@@ -424,9 +424,10 @@ const SHARED_STYLE = `
   .form-stack { display: grid; gap: 0.55rem; padding: 0.75rem 1rem; }
   .form-stack label, .field-label { color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .form-stack label > input, .form-stack label > textarea, .form-stack label > select { display: block; margin-top: 0.2rem; }
-  .form-stack .choice-row > input { margin-top: 0; }
+  .form-stack .choice-row input { margin-top: 0; }
   .choice-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-  .choice-row label, label.choice-row { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 1.75rem; color: var(--text-strong); cursor: pointer; }
+  .choice-row label, label.choice-row { display: inline-flex; gap: 0.5rem; align-items: center; min-height: 2.25rem; color: var(--text-strong); cursor: pointer; }
+  @media (any-pointer: coarse), (max-width: 600px) { .choice-row label, label.choice-row { min-height: var(--touch-target); } }
   #personal-chat-preferences-form { gap: 0.4rem; }
   #personal-chat-preferences-form p { margin: 0; }
   #personal-chat-preferences-form .personal-chat-switch { display: flex; gap: 0.65rem; align-items: center; min-height: var(--touch-target); color: var(--text-strong); font-size: 0.85rem; cursor: pointer; }
@@ -762,8 +763,8 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       <label>Git URL<input type="text" id="clone-url" placeholder="e.g. https://github.com/owner/repository.git" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
       <button type="submit" class="primary">Clone</button>
     </div>
-    <p class="row-detail" style="margin: 0; overflow-wrap: anywhere;">Into <span class="browse-target" data-browse-target>the folder shown above</span> · <a href="#browse-path" data-change-folder>Change folder</a></p>
     <p class="local-error" id="clone-form-error" role="alert" hidden></p>
+    <p class="row-detail" style="margin: 0; overflow-wrap: anywhere;">Into <span class="browse-target" data-browse-target>the folder shown above</span> · <a href="#browse-path" data-change-folder>Change folder</a></p>
     <label class="choice-row"><input type="checkbox" id="clone-start-after" /> Start after clone</label>
     <details class="dialog-options" id="clone-options">
     <summary>More options<span id="clone-options-hint" class="row-detail"></span></summary>
@@ -1310,6 +1311,22 @@ function assignmentSummary(assignments) {
 function setLocalError(target, message) {
   target.textContent = message || "";
   target.hidden = !message;
+  if (message || !target.id) return;
+  for (const field of document.querySelectorAll('[aria-invalid="true"][aria-describedby~="' + target.id + '"]')) {
+    field.removeAttribute("aria-invalid");
+    const rest = field.getAttribute("aria-describedby").split(" ").filter(id => id !== target.id).join(" ");
+    if (rest) field.setAttribute("aria-describedby", rest); else field.removeAttribute("aria-describedby");
+  }
+}
+// A field whose value was refused: the reason beside it, and the focus in it.
+// Typing takes the message away.
+function refuseField(field, target, message) {
+  setLocalError(target, "");
+  setLocalError(target, message);
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", [target.id, field.getAttribute("aria-describedby")].filter(Boolean).join(" "));
+  field.focus();
+  field.addEventListener("input", () => setLocalError(target, ""), { once: true });
 }
 function actionErrorFor(control) {
   const rowMain = control.closest(".row")?.querySelector(".row-main");
@@ -1682,13 +1699,14 @@ async function loadTools() {
       const test = el("button", null, "Test");
       const clear = el("button", null, "Use detected path");
       const toolError = el("p", "local-error");
+      toolError.id = "tool-error-" + tool.tool;
       toolError.setAttribute("role", "alert");
       toolError.hidden = true;
       form.append(label, save, clear, test);
       form.onsubmit = event => event.preventDefault();
       save.onclick = async () => {
         setLocalError(toolError, "");
-        if (!input.value.trim()) { setLocalError(toolError, "Enter an absolute executable path."); return; }
+        if (!input.value.trim()) { refuseField(input, toolError, "Enter an absolute executable path."); return; }
         await withBusy(save, "Saving…", async () => {
           try { await api(toolPath + "/" + encodeURIComponent(tool.tool), { path: input.value.trim() }); input.value = ""; await loadTools(); }
           catch (error) { setLocalError(toolError, error.message); }
@@ -2032,12 +2050,13 @@ async function removeFolder(folder, name, button) {
 }
 // Goes to another folder. The page stays where it was if that cannot be read.
 async function openFolder(target) {
-  if (!(await loadBrowser({ target }))) return;
+  if (!(await loadBrowser({ target }))) return false;
   const browser = document.getElementById("browser");
   const count = browser.querySelectorAll("[data-folder]").length;
   document.getElementById("browser-status").hidden = true;
   announce("Showing " + browsePath + ", " + (count === 1 ? "1 folder" : count + " folders"));
   if (document.activeElement === document.body) (browser.querySelector("a") || document.getElementById("browse-path")).focus();
+  return true;
 }
 // What a folder offers as a workspace: Add when it is not one, else Open or
 // Start.
@@ -2062,7 +2081,6 @@ function currentFolderRow(listing, current) {
   const action = folderAction(current, listing.path);
   // The section's one filled button: the folder itself, not each one in it.
   action.className = "primary";
-  if (!current.registeredId) { action.label = "Add this folder"; action.ariaLabel = "Add this folder: " + current.name; }
   return row({
     title: current.name,
     owner: ["data-current-folder", listing.path],
@@ -2571,10 +2589,13 @@ let cloneEvents = null;
 let cloneBusy = false;
 let clonePromptText = "";
 
-document.getElementById("browse-form").onsubmit = event => {
+document.getElementById("browse-form").onsubmit = async event => {
   event.preventDefault();
-  const typed = document.getElementById("browse-path").value.trim();
-  if (typed) openFolder(typed);
+  const field = document.getElementById("browse-path");
+  const error = document.getElementById("browser-error");
+  const typed = field.value.trim();
+  if (!typed) { refuseField(field, error, "Enter a folder path."); return; }
+  if (!(await openFolder(typed)) && !error.hidden) refuseField(field, error, error.textContent);
 };
 for (const change of document.querySelectorAll("[data-change-folder]")) change.onclick = event => {
   event.preventDefault();
@@ -2588,7 +2609,7 @@ document.getElementById("create-folder").onclick = async event => {
   // names, so only emptiness is judged trimmed and the typed name is
   // submitted as-is.
   const name = newFolderName.value;
-  if (!name.trim()) { setLocalError(newFolderError, "Enter a name for the folder."); newFolderName.focus(); return; }
+  if (!name.trim()) { refuseField(newFolderName, newFolderError, "Enter a name for the folder."); return; }
   setLocalError(newFolderError, "");
   const button = event.currentTarget;
   await withBusy(button, "Creating…", async () => {
@@ -2624,7 +2645,7 @@ renameFolderForm.onsubmit = async event => {
   // is pre-filled with the current basename — trimming here would silently
   // rename " project " on an untouched submit.
   const name = renameFolderName.value;
-  if (!name.trim()) return;
+  if (!name.trim()) { refuseField(renameFolderName, renameFolderError, "Enter a name for the folder."); return; }
   setLocalError(renameFolderError, "");
   renameFolderSubmit.disabled = true;
   renameFolderCancel.disabled = true;
@@ -2877,8 +2898,7 @@ async function createWorkspace(button, start) {
   if (createWorkspaceBusy) return;
   setLocalError(createWorkspaceError, "");
   if (!createWorkspaceFolder.value.trim()) {
-    setLocalError(createWorkspaceError, "Enter a name for the folder.");
-    createWorkspaceFolder.focus();
+    refuseField(createWorkspaceFolder, createWorkspaceError, "Enter a name for the folder.");
     return;
   }
   const authentication = authSelectionFrom(createWorkspaceAuth, createWorkspaceHost, createWorkspaceError);
@@ -3171,7 +3191,7 @@ cloneForm.onsubmit = async event => {
   const url = input.value.trim();
   const folderName = folderNameInput.value.trim();
   const selectedCredential = credentialCatalog.find(item => item.id === cloneCredential.value);
-  if (!url) return;
+  if (!url) { refuseField(input, cloneFormError, "Enter the URL of the repository to clone."); return; }
   const button = cloneSubmit;
   uiBusy += 1;
   cloneBusy = true;
@@ -3246,6 +3266,8 @@ cloneForm.onsubmit = async event => {
     cloneStartAfter.disabled = false;
     cloneUnlockPassphrase.disabled = false;
     button.textContent = "Clone";
+    // Disabling the form dropped its focus.
+    if (document.activeElement === button || document.activeElement === document.body) input.focus();
   }
 };
 cloneResponseForm.onsubmit = async event => {
@@ -3355,7 +3377,7 @@ function initWorkspaceDefaults() {
     event.preventDefault();
     setLocalError(errorTarget, "");
     const value = input.value;
-    if (!value.trim()) { setLocalError(errorTarget, "Enter an absolute directory path, or use Clear."); return; }
+    if (!value.trim()) { refuseField(input, errorTarget, "Enter an absolute directory path, or use Clear."); return; }
     const button = form.querySelector('button[type="submit"]');
     await withBusy(button, "Saving…", async () => {
       try {

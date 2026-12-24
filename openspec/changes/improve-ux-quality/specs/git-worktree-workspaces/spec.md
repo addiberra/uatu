@@ -125,7 +125,7 @@ The Hub SHALL create ordinary linked worktrees from explicit new-local, existing
 
 #### Scenario: Remote ref becomes a tracking branch
 - **WHEN** a user selects a remote-qualified branch in the combined selector and confirms Create
-- **THEN** creation derives its local name by removing the remote prefix and establishes that branch with the selected upstream; the popup closes, lists refresh and a small `Created <branch>` confirmation at the bottom of the usable area, clear of navigation, offers explicit Open while the child remains stopped and the source remains selected
+- **THEN** creation derives its local name by removing the remote prefix and establishes that branch with the selected upstream; the popup closes, lists refresh and a small `Created <branch>` confirmation at the bottom of the usable area, clear of navigation, offers explicit Start and open while the child remains stopped and the source remains selected
 - **AND** an existing local name is refused without reset and cached refs are not described as network-fresh
 
 #### Scenario: Checked-out branch offers opening
