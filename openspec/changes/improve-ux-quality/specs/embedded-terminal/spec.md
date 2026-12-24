@@ -48,7 +48,7 @@ The desktop panel header SHALL provide minimize, fullscreen, and Close controls.
 
 ### Requirement: Panel supports splitting into multiple terminal panes
 
-The panel SHALL provide a split control creating concurrent panes within it, each with its own PTY, `sessionId`, focus, Close (×) while there are several, and resizer between siblings. Panes SHALL be side-by-side when bottom-docked and stacked when right-docked. Pane count is bounded by the soft cap (8) and per-pane minimum drag size, preventing unusable widths; splitting SHALL be disabled at the cap. Closing the last pane SHALL hide the panel.
+The panel SHALL provide a split control creating concurrent panes within it, each with its own PTY, `sessionId`, focus, Close (×) while there are several in desktop mode, and resizer between siblings. Panes SHALL be side-by-side when bottom-docked and stacked when right-docked. Pane count is bounded by the soft cap (8) and per-pane minimum drag size, preventing unusable widths; splitting SHALL be disabled at the cap. Closing the last pane SHALL hide the panel.
 
 #### Scenario: Split dragging cannot collapse a pane below usable size
 - **WHEN** the user drags a resizer between sibling panes
@@ -93,6 +93,14 @@ The panel SHALL provide a split control creating concurrent panes within it, eac
 #### Scenario: One pane has one close control
 - **WHEN** the panel shows a single pane
 - **THEN** the pane has no close control of its own, since the panel's Close control does the same
+
+#### Scenario: Close covers no text
+- **WHEN** the panel shows several panes in desktop mode and a line fills a pane's width
+- **THEN** the line wraps before the pane's Close control
+
+#### Scenario: One close control in touch mode
+- **WHEN** several panes are attached in touch mode, which shows one of them
+- **THEN** the panel's Close control is the only one on the surface, and the terminal switcher ends a single terminal
 
 ### Requirement: Phone-class viewports hide panel geometry controls
 In touch mode the panel header SHALL hide the split, dock-toggle, minimize and fullscreen controls and the panel resizer, keeping the title, font-size and close controls: the tab bar is the way out of the terminal. Hiding SHALL be presentation-only: stored dock, size, and split state remain intact and reappear in desktop mode.
@@ -296,6 +304,19 @@ Ctrl+Shift+Up (also Cmd+Shift+Up) in a terminal pane SHALL move focus to the pan
 - **WHEN** a pane has focus and the user presses Ctrl+Shift+Up
 - **THEN** the panel's first control has focus and nothing reaches the shell
 - **AND** Tab moves on through the panel's controls
+
+#### Scenario: A terminal docked right
+- **WHEN** a pane has focus and the header, at least 320px wide, has no room for the sentence
+- **THEN** it shows the key alone, whose tooltip says that it leaves the terminal
+
+### Requirement: Touch mode says which terminal is shown
+While several terminals are attached in touch mode, the panel's title SHALL say which one is shown and how many there are, and the terminal switcher SHALL number this window's terminals the same way.
+
+#### Scenario: Two shells on a phone
+- **WHEN** two shells are attached and the second is shown
+- **THEN** the title reads `Terminal 2 of 2`, and the switcher lists `1 · bash` and `2 · bash`
+- **WHEN** one of them ends
+- **THEN** the title reads `Terminal`
 
 ### Requirement: Hiding the terminal returns focus
 Hiding or closing the terminal while focus is in it SHALL return focus, and the text selection, to where they were before the user went to the terminal.

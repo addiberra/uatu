@@ -135,6 +135,8 @@ function showMacShortcuts(): void {
   // Not ⌃⇧↑, which macOS keeps for Mission Control.
   const leaveKey = document.querySelector("#terminal-leave-hint kbd");
   if (leaveKey) leaveKey.textContent = "⇧⌘↑";
+  const leaveHint = document.querySelector<HTMLElement>("#terminal-leave-hint");
+  if (leaveHint) leaveHint.title = "⇧⌘↑ leaves the terminal";
 }
 
 // Touch-mode terminal surface: the panel renders fullscreen whenever the
@@ -764,6 +766,7 @@ export function setupTerminalPanel(
         entry.element.removeAttribute("data-active");
       }
     }
+    syncPanelTitle();
     // With terminal find open, the engine is bound to the pane that was
     // active — switching panes must rebind it now, or the old pane stays
     // highlighted and the counter keeps describing it until the query is
@@ -875,12 +878,25 @@ export function setupTerminalPanel(
     return entry;
   }
 
+  function orderedPanes(): TerminalPaneEntry[] {
+    return Array.from(panes.values()).sort(
+      (a, b) => a.record.createdAt - b.record.createdAt,
+    );
+  }
+
+  // Touch mode shows one pane at a time: the header says which of how many.
+  function syncPanelTitle(): void {
+    const title = panel!.querySelector(".terminal-panel-title");
+    if (!title) return;
+    const position = orderedPanes().findIndex(entry => entry.record.id === activePaneId) + 1;
+    title.textContent = touchModeNow() && panes.size > 1 && position > 0 ? `Terminal ${position} of ${panes.size}` : "Terminal";
+  }
+
   function rebuildPanesContainer() {
     // Render order: by record.createdAt ascending. Inserts the inter-pane
     // resizer between siblings so the user can adjust the split ratio.
-    const ordered = Array.from(panes.values()).sort(
-      (a, b) => a.record.createdAt - b.record.createdAt,
-    );
+    const ordered = orderedPanes();
+    syncPanelTitle();
     panesContainer!.replaceChildren();
     ordered.forEach((entry, index) => {
       panesContainer!.appendChild(entry.element);
@@ -1489,7 +1505,7 @@ export function setupTerminalPanel(
       ? panes.get(activePaneId)?.record.sessionId
       : undefined;
     const rows = buildSwitcherRows(
-      Array.from(panes.values(), entry => ({
+      orderedPanes().map(entry => ({
         sessionId: entry.record.sessionId,
         attached: entry.handle.isAttached(),
       })),
@@ -2397,6 +2413,7 @@ export function setupTerminalPanel(
     // Left open, the stale sheet would reappear unbidden on the way back to
     // the Terminal tab.
     if (!terminalSurfaceShowing(panel!)) dismissSwitcher();
+    syncPanelTitle();
     applyDockToDom();
     if (!touchModeNow()) writePanelSize();
     syncCrowded();

@@ -78,9 +78,15 @@ test.describe("touch terminal switcher", () => {
       staged[2]!,
     );
 
+    // The header says that there are others, and has the only close control.
+    const title = page.locator(".terminal-panel-title");
+    await expect(title).toHaveText("Terminal 3 of 3");
+    await expect(page.locator(".terminal-pane-close:visible")).toHaveCount(0);
+
     // The switcher lists every terminal: the visible one plus the two held
-    // behind it.
+    // behind it, by the header's numbers.
     await page.locator(switchKey).click();
+    await expect(page.locator(".terminal-switcher-label")).toHaveText([/^1 · /, /^2 · /, /^3 · /]);
     await expect(page.locator("#terminal-switcher")).toBeVisible();
     await expect(page.locator(switchKey)).toHaveAttribute("aria-expanded", "true");
     await expect(page.locator(".terminal-switcher-row")).toHaveCount(3);
@@ -103,6 +109,7 @@ test.describe("touch terminal switcher", () => {
       staged[0]!,
     );
     await expect(page.locator(".terminal-pane:visible")).toHaveCount(1);
+    await expect(title).toHaveText("Terminal 1 of 3");
 
     // Still three panes: switching reveals, it never detaches.
     await expect(page.locator(".terminal-pane")).toHaveCount(3);
