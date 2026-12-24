@@ -69,6 +69,12 @@ for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.fol
     // Read from the card's start: the row stands on the lower edge.
     await card.evaluate(element => element.scrollIntoView({ block: "start" }));
     await expect.poll(inView).toBe(true);
+    // The choices that the row covers are announced, and the cue goes with them.
+    await expect(actions).toHaveAttribute("data-more-below", "");
+    await captureScreenshot(page, testInfo, `chat-low-question-more-${viewport.width}`);
+    await card.evaluate(element => element.scrollIntoView({ block: "end" }));
+    await expect(actions).not.toHaveAttribute("data-more-below", "");
+    await card.evaluate(element => element.scrollIntoView({ block: "start" }));
     const option = card.locator(".chat-question-option").nth(1);
     await option.tap();
     await expect(option.locator("input")).toBeChecked();
