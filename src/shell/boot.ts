@@ -7,6 +7,7 @@
 import { appDocumentRelativePath, appUrl } from "../shared/app-url";
 import { findDocumentById, findDocumentByRelativePath, syncStateGeneration } from "./storage";
 import { loadDocument } from "../preview/mount";
+import { restoreTabPlace } from "../preview/tab-place";
 import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setupTerminalPanel } from "../terminal/panel";
@@ -199,6 +200,7 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   } else if (directLinkMessage) {
     renderEmptyPreview(directLinkMessage.title, directLinkMessage.body);
   } else if (appState.selectedId) {
+    if (!initialHash) restoreTabPlace(appState.selectedId);
     await loadDocument(appState.selectedId, () => {
       if (initialHash) {
         // The browser hasn't laid out the freshly-rendered preview yet — defer

@@ -2786,10 +2786,10 @@ html[data-ui-mode="touch"] .search-hit {
    to whichever is being searched — a control that searches the terminal while
    floating over the document reads as searching the document.
 
-   The preview's slot is a zero-height positioning context (same approach as
-   .uatu-loading-bar) so opening find never reflows the page under it. The
-   terminal's and Chat's are not: their first lines cannot be scrolled out from
-   under a bar, so an open one takes a strip of its own above them.
+   An open bar takes a strip of its own above what is searched, whose first
+   lines could not be scrolled out from under it. The preview's strip scrolls
+   away with the document while the bar stays, over the text: find-bar.ts keeps
+   the reader's place as it comes and goes.
    z-index clears the sticky preview header (2) and the loading bar (3). */
 .find-slot {
   height: 0;
@@ -2802,6 +2802,17 @@ html[data-ui-mode="touch"] .search-hit {
 #preview-find-slot {
   position: sticky;
   top: 0;
+  flex: 0 0 auto;
+  height: auto;
+  /* Only the bar takes the pointer, not the strip beside it. */
+  pointer-events: none;
+}
+
+#preview-find-slot .find-bar-inner {
+  position: static;
+  width: fit-content;
+  margin: 0.6rem 0 0 auto;
+  pointer-events: auto;
 }
 
 /* The terminal panel does not scroll; relative is enough to anchor the bar. */
@@ -4713,7 +4724,16 @@ html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control {
 }
 
 html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control:has(#view-both:not([hidden])) .view-segment {
-  padding-inline: 3px;
+  /* Larger text needs the room for the labels themselves: 3px from 19px text. */
+  padding-inline: clamp(3px, 22px - 1rem, 6px);
+}
+
+/* Here, and no narrower, the four views still share a row with a diff's
+   buttons, if the labels give up some room. */
+@media (min-width: 368px) and (max-width: 383px) {
+  html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control:has(#view-both:not([hidden])) .view-segment {
+    padding-inline: 3px;
+  }
 }
 
 /* Otherwise the document's actions stand at the end of the title's row, and the
@@ -6220,6 +6240,11 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   .preview .code-copy { font-size: max(0.7rem, var(--touch-label)); }
 }
 
+/* `--` is one word (src/preview/mount.ts says which code is short). */
+.preview code.is-short {
+  white-space: nowrap;
+}
+
 .preview img {
   max-width: 100%;
 }
@@ -6523,12 +6548,13 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
 }
 
 /* A diagram draws to its edges: its toolbar stands on the frame's top edge,
-   over the drawing's own margin and the gap above it. It still touches the
-   frame, as below. */
+   in the gap above it. The drawing's own margin shrinks with it on a narrow
+   page, so the toolbar overlaps no more than it takes to touch the frame, as
+   below. */
 .preview .media-zoom-frame:has(> .media-zoom-clip > .mermaid-trigger):not(.is-compact, .is-touch-zoomed) > .media-zoom-toolbar {
   top: auto;
   right: 0;
-  bottom: calc(100% - 6px);
+  bottom: calc(100% - 2px);
 }
 
 /* Narrow media (src/zoom/inline.ts marks it compact): the toolbar sits just

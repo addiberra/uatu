@@ -1,6 +1,6 @@
 // Where each document was scrolled when the preview last left it, for the
-// browser's Back and Forward. Kept for the page's life only: a new page starts
-// at the top, or at the address's fragment.
+// browser's Back and Forward. Kept for the page's life only: what a new
+// page opens at is tab-place.ts's.
 
 import { previewScrollRoot } from "../shell/preview-scroll-root";
 import { appState } from "../shell/state";

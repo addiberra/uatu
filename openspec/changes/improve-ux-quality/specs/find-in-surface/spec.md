@@ -25,6 +25,17 @@ While it is open, the terminal's find bar SHALL take a strip above the terminal'
 - **WHEN** the reader opens find in a terminal whose output starts at the panel's top
 - **THEN** the first line is in view below the bar
 
+### Requirement: The preview's find bar covers no first line
+While it is open, the preview's find bar SHALL take a strip above the document, which scrolls away with it while the bar stays in view. In Both the strip SHALL be above the panes. Opening and closing the bar SHALL NOT move the text of a reader who has scrolled.
+
+#### Scenario: A short document
+- **WHEN** the reader opens find in a document of one line
+- **THEN** that line is in view below the bar, and back in its place once the bar closes
+
+#### Scenario: Part-way down
+- **WHEN** the reader has scrolled and opens find without a query
+- **THEN** the text stays where it is on screen
+
 ### Requirement: Chat's find bar takes its own strip
 While it is open, Chat's find bar SHALL take a strip between Chat's header and the transcript and cover neither. Each step SHALL bring its match into view clear of the day's header and of the way to the latest message.
 

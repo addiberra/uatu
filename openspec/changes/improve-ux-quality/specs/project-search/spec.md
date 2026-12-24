@@ -62,6 +62,17 @@ The query, its match options and scope, and which result was opened SHALL be kep
 - **THEN** the pane's header gives no count and no verdict
 - **AND** a finished search without a hit reads `No results` in the muted colour; only a pattern error or a failed search takes the error colour
 
+### Requirement: An opened result stays marked
+The match of the result opened last SHALL stay marked while its document is on screen, also after a change of view or a reload of the file, in each view that shows it. Marking it again SHALL NOT move the reader. It SHALL end with another result, another document, a find, or the search.
+
+#### Scenario: From Rendered to Source
+- **WHEN** the reader opens a result in Rendered and then chooses Source or Both
+- **THEN** the same match is marked there
+
+#### Scenario: Both beside a diagram
+- **WHEN** the match is in a diagram's source and Both is shown
+- **THEN** the diagram and the text in Source are both marked
+
 ## MODIFIED Requirements
 
 ### Requirement: Activating a result opens the document at the match

@@ -319,6 +319,16 @@ export function firstAvailableViewMode(payload: RenderedDocument | null): ViewMo
   return null;
 }
 
+// A short piece of inline code reads as one word: `--` or `x-y` is not broken
+// at its hyphens. Longer code still wraps.
+const SHORT_CODE = 16;
+
+function keepShortCodeWhole(content: ParentNode): void {
+  for (const code of content.querySelectorAll<HTMLElement>("code:not(pre code)")) {
+    code.classList.toggle("is-short", (code.textContent ?? "").length <= SHORT_CODE);
+  }
+}
+
 // What scrolls sideways in a document: code inside its block, a bare literal
 // block, a table.
 const SIDEWAYS_SCROLLERS = "pre > code, pre:not(:has(> code)), table";
@@ -361,6 +371,7 @@ export async function renderSinglePayload(
     applySourceWrap(previewElement, wrapsNow());
   }
   attachCopyButtons(previewElement);
+  keepShortCodeWhole(previewElement);
   fitTables(previewElement);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
   // Rebuild the outline + action bar from the freshly-mounted content. In
@@ -500,6 +511,7 @@ export async function renderSplitPayloads(
   attachLinkScroll(sourcePane, renderedPane, renderedPayload.kind);
   applySourceWrap(sourcePane, wrapsNow());
   attachCopyButtons(renderedPane);
+  keepShortCodeWhole(renderedPane);
   fitTables(previewElement);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
 

@@ -38,6 +38,13 @@ The preview header SHALL display a small chip next to the document title indicat
 
 ## ADDED Requirements
 
+### Requirement: Short inline code is not broken
+Inline code of up to 16 characters in a rendered document SHALL stay on one line. Longer code SHALL wrap.
+
+#### Scenario: Two hyphens at a line's end
+- **WHEN** `--` in backticks does not fit at the end of a line
+- **THEN** both hyphens are on the next one
+
 ### Requirement: The preview says when it is busy
 The preview SHALL be marked busy to assistive technology from the start of a load until its newest content, or the message in its place, is shown, and not after. A load that a newer one replaced MUST NOT end the newer one's wait.
 
