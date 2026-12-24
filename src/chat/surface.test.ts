@@ -7,6 +7,7 @@ import {
   CHAT_PREVIEW_MIN_WIDTH,
   CHAT_ROW_COMFORTABLE_WIDTH,
   chatMinimumHeight,
+  chatIsTight,
   chatUsefulHeight,
   chatViewportFits,
   clampChatFraction,
@@ -205,5 +206,13 @@ describe("chatUsefulHeight", () => {
   test("holds a 180px transcript beside chrome that grows with the text", () => {
     expect(chatUsefulHeight()).toBe(420);
     expect(chatUsefulHeight(32)).toBe(660);
+  });
+});
+
+describe("chatIsTight", () => {
+  test("grows with the text, and a collapsed panel has no height to judge", () => {
+    expect([575, 576].map(height => chatIsTight(height))).toEqual([true, false]);
+    expect(chatIsTight(900, 32)).toBe(true);
+    expect(chatIsTight(0)).toBe(false);
   });
 });

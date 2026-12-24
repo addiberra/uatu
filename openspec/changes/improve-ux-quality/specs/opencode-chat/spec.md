@@ -12,7 +12,7 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 #### Scenario: The strip and the tab announce a waiting conversation
 - **WHEN** a request waits in the workspace, also before Chat has been opened
 - **THEN** the collapsed strip and the touch Chat tab show a badge and include "a conversation needs your answer" in their accessible names
-- **AND** the strip shows in words how many conversations wait, such as "2 waiting", or "Needs your answer" while the number is not known
+- **AND** the strip shows "Needs your answer", or how many conversations wait when it is more than one, such as "2 waiting"
 
 #### Scenario: The chooser marks what other conversations are doing
 - **WHEN** the user opens the conversation chooser
@@ -25,7 +25,7 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 - **WHEN** a request is raised in a conversation other than the one shown
 - **THEN** the shown conversation and its draft stay as they are
 - **AND** a control beside the chooser says how many conversations wait, such as "1 waiting", and opens the most recent one at its request
-- **AND** it keeps the word at every width of Chat
+- **AND** it keeps the word at every width of Chat at 100% text
 
 ### Requirement: A stopped reply says that it was stopped
 
@@ -138,8 +138,8 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 
 #### Scenario: The prompt rail has less room than its dots need
 - **WHEN** the transcript is too short for the dots at their full height
-- **THEN** the dots close up and each stays its own target
-- **AND** the rail and its targets stay within the transcript, clear of the header and the message field
+- **THEN** the rail scrolls by whole dots, each at its full height, with the dot of the prompt being read in view and a fade where there are more
+- **AND** the rail and its targets stay within the transcript, clear of the header and the message field, and a transcript under 96px has none
 
 #### Scenario: A rail dot is pointed at
 - **WHEN** the pointer rests on a dot or the keyboard focuses it
@@ -152,6 +152,10 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 #### Scenario: A conversation grows its second prompt
 - **WHEN** the rail appears or goes
 - **THEN** the transcript's text keeps its width, because the rail's room is always reserved
+
+#### Scenario: File names stand in neighboring list items
+- **WHEN** a touch reply lists file names, one to an item
+- **THEN** the items stand far enough apart for each name to have 28px of its own
 
 #### Scenario: File names stand on neighboring lines
 - **WHEN** a reply in touch mode has file names on lines that follow each other
@@ -257,7 +261,288 @@ A conversation without messages SHALL name its agent, say what the agent can see
 - **THEN** its text is in the message field, after any draft that was there, with focus in the field
 - **AND** nothing is sent
 
+### Requirement: A short desktop panel keeps a useful transcript
+
+In a desktop panel under 36rem high, Chat SHALL give its room to the transcript: Workers and Pending SHALL fold to their headers unless the reader opened them, and the composer SHALL keep to its field and its actions. From a panel height of 180px plus 15rem the transcript SHALL keep at least 180px beside running work with no notice shown. Chat SHALL publish that height as `--chat-min-height` for the surfaces that share the window.
+
+#### Scenario: The terminal takes part of the window
+- **WHEN** a running turn, a worker and a queued message are shown and the panel becomes shorter than 36rem
+- **THEN** both cards fold to their one-line headers, and the transcript is at least 180px high at the published height
+- **WHEN** the panel is given its height back
+- **THEN** the cards that folded by themselves are open again
+
+#### Scenario: The reader opens a card in a short panel
+- **WHEN** the reader opens a folded card
+- **THEN** it stays open until the reader closes it, also while its work changes and the panel changes height
+- **WHEN** even the headers do not fit and the reader activates Show work
+- **THEN** the sheet shows the cards as they are in a panel with room
+
+#### Scenario: The composer of a short panel
+- **WHEN** the short panel is wide enough for the field and its actions side by side
+- **THEN** they share one row, and a draft that needs more than one line gets a row of its own, above the actions, until it is empty
+- **AND** the keyboard hint, guidance and the plan's chip give way, the chip unless it carries a warning, and context use stands beside the workspace's name
+
+### Requirement: The conversation's title has a row of its own
+
+In a desktop panel up to 36rem wide the conversation chooser SHALL take the header's full width, with the header's actions beside the workspace's name. On a phone the counts of waiting and of new conversations SHALL stand beside the workspace's name wherever the header shows it on its own line.
+
+#### Scenario: An ordinary title in a narrow panel
+- **WHEN** Chat is 340px wide, at 100% or 200% text
+- **THEN** the chooser is as wide as the header's content, and Rename, New conversation and Collapse stand above it inside the panel
+- **AND** at enlarged text the count of waiting conversations may show its number alone, its words in its name and tooltip
+
+#### Scenario: Something waits on a phone
+- **WHEN** another conversation waits while Chat is open at 390px
+- **THEN** "1 waiting" stands on the workspace's line with a target at least 36 points high that ends above the chooser
+
+### Requirement: The keyboard passes the transcript in either direction
+
+Chat SHALL offer one Tab stop before the transcript that leads to the message field, and one before the message field that leads to the conversation chooser, each visible while focused. The prompt rail SHALL be one Tab stop, on the prompt being read, with the arrow keys, Home and End moving along it.
+
+#### Scenario: From the message field to the chooser
+- **WHEN** a keyboard user in the message field presses Shift+Tab and then Enter
+- **THEN** focus is on the conversation chooser, however long the transcript is
+
+#### Scenario: Along the prompt rail
+- **WHEN** the rail has focus and the user presses an arrow key, Home or End
+- **THEN** focus moves to that dot, its label shows, and the rail scrolls to it
+
 ## MODIFIED Requirements
+
+### Requirement: Desktop expanded work retains a useful conversation band
+In desktop UI mode, with any pointer, expanded cards SHALL prefer 50% of measured remaining layout height for conversation, bounded to 200–420px, rather than the 20%/32–96px reserve above. Whole measured headers/actions MAY reduce this reserve to the existing lesser-of-16px-or-10% emergency floor. Independent panel scrolling, headers, selected-pane short-window priority and reachable composer/Stop SHALL remain intact. Touch expanded allocation SHALL remain unchanged.
+
+#### Scenario: Expanded desktop work shares remaining space with conversation
+- **WHEN** two long work panels expand with 720px remaining after fixed chrome and fitting action minima
+- **THEN** conversation retains 360px and the cards share 360px through separate scrollports
+- **AND** short windows yield conversation space to measured whole headers/actions rather than clipping Stop
+
+### Requirement: Touch pending messages and workers use compact deliberate disclosures
+
+Pending and worker disclosures SHALL be bounded with truthful visible-row counts. Choices SHALL be retained separately per conversation and UI mode in a page-local cache bounded to 200 conversations. Touch SHALL default collapsed; desktop SHALL auto-open new active batches subject to deliberate collapse. Accessible row density, safe actions, dismissal, and independent reading ownership SHALL remain intact.
+
+The collapsed touch defaults are an explicit exception to desktop automatic expansion.
+
+#### Scenario: Touch Chat shows pending messages and working, unresolved, or finished worker occurrences across updates and reselection
+- **WHEN** touch Chat renders empty or nonempty pending-message and worker sets, including updates or reselection
+- **THEN** Touch chat SHALL show at most one initially collapsed pending-message summary and one initially collapsed worker summary, omitting an empty summary.
+- **AND** Pending text SHALL identify only nonzero steer/queued categories without repeating the total, such as `1 queued` or `2 steers · 1 queued`.
+- **AND** Its header and inline pending actions SHALL use the approved 32px minimum density exception with independent 8px gaps including before Remove, preserving existing confirmations.
+- **AND** Cards SHALL share compact delivery labels and message content on a line where space permits rather than forcing three rows; long messages and warnings SHALL remain readable.
+
+#### Scenario: Touch worker summaries distinguish current activity from uncertainty
+- **WHEN** a touch worker summary includes current, unverified, dismissed, or settled occurrences
+- **THEN** Worker text SHALL identify Working, Unresolved and Finished occurrences, omitting zero-count groups; Finished SHALL include confirmed terminal failures/stops without implying successful completion.
+- **AND** Checking status and unverified task activity SHALL count under Unresolved, not Working or Finished.
+- **AND** A request positively linked to the current task SHALL show Needs your answer and count under Working.
+- **AND** Dismissed counts SHALL NOT be visible; when no visible workers remain the whole worker card SHALL be absent.
+
+#### Scenario: Touch disclosure choices survive work updates and navigation
+- **WHEN** touch pending or worker disclosure state is displayed or updated, including history replay or returning with empty or nonempty summaries
+- **THEN** New work, replay and settlement SHALL update the summaries without automatically expanding touch details.
+- **AND** Deliberate per-conversation expansion SHALL survive repaint, reselection and viewport changes within the page without leaking to other conversations.
+
+#### Scenario: Pending messages use multiline, image-containing, or enlarged-text presentations
+- **WHEN** pending messages are displayed, including single-line default-text, multiline, image-containing or enlarged-text presentations
+- **THEN** Pending message leading SHALL scale with text size, preserving 14px type/20px leading at default size and 28px/40px at 200% root text.
+- **AND** Multiline glyph rectangles SHALL remain vertically separated; enlarged multiline and image-containing cards SHALL grow naturally within the existing dock scroller without horizontal overflow or reduced mutation targets.
+
+#### Scenario: Pending actions retain replacement wrapping and paused-batch Send access
+- **WHEN** pending-message actions are displayed, including after replacement changes or with paused steers and collapsed entries
+- **THEN** After replacement changes the available actions, pending footers and action groups SHALL shrink to their card's content width and long labels such as `Send now + paused steers` SHALL wrap without clipping or truncation.
+- **AND** Paused-batch Send SHALL retain a 44px target in Pending's independent content pane, available even with entries collapsed; the count header SHALL remain visible outside that pane.
+- **AND** Existing confirmation wording, cancellation without mutation and confirmed paused-batch delivery semantics SHALL remain unchanged.
+
+#### Scenario: Pending and worker cards retain nonhorizontal geometry and accessible actions
+- **WHEN** pending or worker cards are displayed on desktop or touch, whether or not replacement changes their actions
+- **THEN** Cards and their shared height budget SHALL NOT acquire horizontal scrolling.
+- **AND** Actions SHALL retain at least 32px targets and independent 8px gaps, and SHALL be fully exposable within all clipping ancestors.
+
+#### Scenario: The reader expands pending or worker details while replacement, batch, or operation warnings exist
+- **WHEN** pending or worker details are expanded or collapsed, with or without replacement, batch or operation warnings
+- **THEN** Expanded pending details SHALL retain delivery order and existing edit/remove/convert/Send now actions.
+- **AND** Expanded worker details SHALL retain inspection, truthful terminal outcomes, available shell output and existing parent/worker-stop safeguards.
+- **AND** Replacement consequences, paused-batch warnings and applicable batch Send, and actionable operation failure/uncertainty SHALL remain visible outside collapsed details.
+
+#### Scenario: Desktop UI mode receives a new active batch, a deliberate collapse, repaint, mode switch, or temporary null selection
+- **WHEN** desktop pending or worker disclosures are displayed or updated, including new batches, finished-only history, deliberate collapse, repaint, mode switches or temporary null selection
+- **THEN** In selected desktop UI mode, Workers SHALL automatically open when a new batch of visible Working or Unresolved occurrences first appears, and Pending SHALL automatically open for a new nonempty batch, including paused entries, except in the short panel that "A short desktop panel keeps a useful transcript" describes.
+- **AND** Deliberate collapse SHALL hold until that card's visible Working/Unresolved or pending batch becomes empty; further arrivals SHALL NOT reopen it.
+- **AND** Ending a batch SHALL leave its current open state alone and clear the collapse veto for the next batch.
+- **AND** Finished-only history SHALL NOT invent a new active batch.
+
+#### Scenario: Disclosure retention distinguishes gestures from refresh with or without an active batch
+- **WHEN** pending or worker disclosures are displayed or interacted with in any conversation and UI mode, including finished-only history with no active batch
+- **THEN** Choices SHALL be retained separately per conversation and UI mode in a page-local cache bounded to 200 conversations, without inheriting another conversation's choice or treating automatic expansion, mode changes or delayed programmatic toggle echoes as user gestures.
+- **AND** Null selection during refresh SHALL NOT end a batch.
+- **AND** Native pointer/keyboard changes SHALL survive a live repaint before their deferred toggle event arrives.
+- **AND** Canonical rows, independent pane offsets, focus and reading-anchor ownership SHALL remain unchanged.
+
+#### Scenario: Expanded worker details render active, unresolved, settled, and stoppable occurrences
+- **WHEN** expanded worker details render any active, unresolved, settled or stoppable occurrences
+- **THEN** Expanded worker details SHALL show one flat list: Working and Unresolved workers first, then Finished history ordered newest first from available execution timestamps, without a separate Finished disclosure.
+- **AND** Each occurrence SHALL have one whole-row inspection target.
+- **AND** Names SHALL remain readable at at least 14px and metadata at at least 13px, subject to the documented compact-density exceptions.
+- **AND** Occurrences offering Stop SHALL use two lines within the existing 44px action height: task title first, then the actual reported agent, model and explicitly cumulative Σ usage.
+- **AND** Missing metadata SHALL NOT be invented.
+- **AND** Settled and inspection-only rows SHALL retain the approved single-line density exception of at most 28px at default text scale.
+- **AND** State-specific glyphs SHALL distinguish working, unresolved, finished, failed and stopped; required activity/evidence wording SHALL remain readable without redundant repeated terminal labels.
+- **AND** Unresolved and settled glyphs SHALL NOT imply live execution.
+- **AND** Stop SHALL remain a separate 44px target with an 8px gap and a semantic accessible name identifying its worker; its visible label SHALL be Stop, or Stopping… while pending.
+- **AND** Existing compact desktop target exceptions SHALL remain unchanged.
+
+#### Scenario: Worker summary dismissal, Stop authority, parent labeling, or operation feedback changes
+- **WHEN** a worker summary, its actions or operation feedback is presented or updated, including before dismissal, Stop authority or parent labeling changes
+- **THEN** The compact main header SHALL use a small chevron rather than a native triangle, expose its expanded state accessibly, and contain Dismiss finished on the right in the same row, without a footer or duplicate finished count.
+- **AND** Dismiss finished SHALL persist view-only hiding through the personal per-conversation dismissal seam without displaying hidden counts or deleting provider history.
+- **AND** Short or empty lists SHALL NOT reserve unused height after dismissal.
+- **AND** Restore finished SHALL be absent, with no replacement visible control.
+- **AND** Settled results and inspection SHALL remain reachable from the timeline.
+
+#### Scenario: Worker action authority remains independent of display wording
+- **WHEN** worker metadata and native validation determine which Stop actions can be enabled
+- **THEN** Enabled Stop worker SHALL require current ownership, retained exact-occurrence authorization and fresh native validation.
+- **AND** Only confirmed live background workers or verified unsettled native shell jobs after process exit SHALL offer this action.
+- **AND** Unverified control SHALL disable Stop independently of activity wording.
+- **AND** Only verified live workers SHALL cause the parent Stop label to read Stop parent.
+
+#### Scenario: Dock feedback and counts stay consistent across UI modes
+- **WHEN** Chat reports send, dock-mutation or automatic-background status or outcomes on desktop or touch, including failed, unavailable or meaningful unknown states
+- **THEN** Successful sends, dock mutations and automatic-background outcomes SHALL be silent; failed, unavailable and meaningful unknown guidance SHALL remain persistent.
+
+#### Scenario: Disclosure policy and counts follow selected UI mode in every work state
+- **WHEN** pending and worker disclosures are rendered in any state or selected UI mode, including empty and finished-only states
+- **THEN** Desktop and touch SHALL use the same worker state groups and visible-row counts.
+- **AND** Policy SHALL follow `data-ui-mode`, not fine-pointer density; tablet desktop mode SHALL use desktop defaults.
+
+#### Scenario: Loaded touch chat starts compact
+- **WHEN** a touch conversation has two pending steers, one queued message, two working and four confirmed terminal worker occurrences
+- **THEN** its pending and worker summaries are collapsed and show their respective counts
+- **AND** no second pinned worker list duplicates the same work
+
+#### Scenario: Desktop new work is reachable without disclosure
+- **WHEN** visible Working/Unresolved workers or pending entries first appear in desktop UI mode, including on touch-first hardware explicitly using desktop mode
+- **THEN** the corresponding canonical card opens without moving focus
+- **AND** finished-only worker hydration stays initially collapsed and touch still starts collapsed
+
+#### Scenario: Desktop manual collapse belongs to its current batch
+- **WHEN** the user closes a desktop card and more Working/Unresolved workers or pending entries arrive before its batch empties
+- **THEN** the card remains closed, including when repaint precedes the native toggle event
+- **AND** settlement leaves its current state alone, while the next batch after empty opens again
+
+#### Scenario: Mode changes and refresh do not create disclosure choices
+- **WHEN** a user switches UI modes or conversations, returns, or refresh temporarily clears selection while a batch remains active
+- **THEN** each conversation and mode retains its own page-local choice without automatic or delayed-toggle choice leakage
+- **AND** temporary null selection does not end the current desktop collapse veto
+
+#### Scenario: Work changes without opening details
+- **WHEN** a worker appears or settles, or the conversation rehydrates while its touch details are collapsed
+- **THEN** summary counts and outcome/uncertainty wording update without opening the details or moving focus
+
+#### Scenario: Expanded details preserve actions and deliberate state
+- **WHEN** the user expands details, changes conversations, returns and receives live updates
+- **THEN** the original conversation retains its deliberate disclosure state and existing pending/worker actions
+- **AND** another conversation does not inherit that deliberate state
+
+#### Scenario: Replacement and batch risks remain readable while collapsed
+- **WHEN** Undo/revert has staged a replacement and paused steers would resume together with the replacement or batch Send
+- **THEN** pending counts, the applicable batch action and the full replacement/batch consequence remain readable without expanding details, including while typing
+- **AND** no hidden warning is treated as user confirmation
+
+#### Scenario: Settled and uncertain workers remain truthful
+- **WHEN** the retained worker set includes a failure, a stopped worker and one unresolved outcome
+- **THEN** the confirmed terminal occurrences contribute to Finished with their individual outcomes available in details
+- **AND** the unresolved occurrence contributes only to Unresolved, not Finished or successful
+
+#### Scenario: Expanded workers retain the pending overview
+- **WHEN** six or more workers and pending messages are expanded on touch or desktop, including while the touch keyboard is open
+- **THEN** one bordered canonical worker card contains its header and rows, and a separate compact Pending disclosure follows the card before the composer, without duplicate desktop subagent/background summaries
+- **AND** Workers and Pending keep separate bounded content scrollports in every disclosure combination, including replacement warnings and the explicit desktop work sheet; neither header nor the outer dock scrolls
+- **AND** summary action identity, composing focus, reading anchors, safe areas and existing transcript budgets are preserved
+- **AND** insufficient short bands yield transcript space and prioritize the pane selected by its header or content; both headers remain visible and Pending never appears between the worker header and its rows
+
+#### Scenario: Enlarged question options remain readable beneath date history
+- **WHEN** question options intersect a sticky date marker on a 390px touch viewport at 200% root text size
+- **THEN** the marker does not paint over the interactive question content and keyboard answering remains available without changing scroll-anchor geometry
+
+#### Scenario: Dismissing finished workers preserves timeline history
+- **WHEN** the user dismisses finished workers and reloads the conversation
+- **THEN** those overview rows remain hidden without a Restore finished button or replacement menu
+- **AND** their retained reports and existing transcript inspection remain reachable in the timeline, without provider history deletion
+
+### Requirement: Desktop work shares measured panel space
+
+Worker and Pending cards SHALL share measured layout capacity, not a scroller, with matching persistent headers and independent content panes. Collapsed cards SHALL retain normal budgets; expanded cards SHALL use measured remaining space and the specified transcript reserve and emergency floor.
+
+#### Scenario: Worker and pending content is scrolled, grows, or collapses within desktop or touch dock space
+- **WHEN** worker and pending content is scrolled, grows, or collapses within desktop or touch dock space
+- **THEN** Worker and pending cards SHALL share a measured height budget, not a scrollport.
+- **AND** Their headers SHALL match in height, padding, typography, custom chevron, border, radius and color.
+- **AND** Each header SHALL remain outside its independently scrolling content pane; scrolling either pane SHALL NOT move the other pane's header or scroll offset, the transcript, or the composer.
+- **AND** The outer dock SHALL NOT scroll.
+- **AND** Long content SHALL share available space and short or collapsed content SHALL yield unused space.
+- **AND** With both cards collapsed, desktop's normal budget remains 40% of actual panel height capped at 25rem, reserving the lesser of 12rem or 35% for the transcript; touch retains its normal phone/tablet reading budget and safe insets.
+
+#### Scenario: Either card expands and measured chrome, warnings, composer, and safe areas constrain remaining panel height
+- **WHEN** either card expands and measured chrome, warnings, composer, and safe areas constrain remaining panel height
+- **THEN** With either card expanded, the dock SHALL use the remaining measured panel height after all in-flow chrome, warnings, composer and safe-area padding, not a fixed viewport height.
+- **AND** The preferred transcript reserve SHALL be 20% of that remaining region, bounded to 32–96 CSS pixels.
+- **AND** Whole measured headers/actions MAY reduce that reserve, retaining at least the lesser of 16px or 10% of the remaining region where physically possible.
+- **AND** The remaining capacity SHALL be available to the cards without forcing short lists to fill it.
+- **AND** Both expanded long lists SHALL partition that capacity; a short or collapsed sibling SHALL yield its unused share.
+- **AND** Collapsing both SHALL restore the normal reading budget without blank card height or a forced conversation jump.
+- **AND** Expanded desktop cards SHALL NOT require Show work when their measured actions fit beside the small conversation strip.
+
+#### Scenario: Expanded pending entries grow while the keyboard is hidden
+- **WHEN** the touch composer remains focused without a software keyboard and expanded pending work grows from one to two to five entries beside busy workers
+- **THEN** the expanded measured budget supersedes the collapsed hardware-editing cap, making complete entries/actions visible wherever the remaining capacity permits
+- **AND** short or collapsed cards return unused height to the transcript
+
+#### Scenario: Measured minima exceed the space there is
+- **WHEN** headers, actions and the composer do not physically fit beside the transcript
+- **THEN** Physically insufficient space SHALL prioritize a whole actionable row in the explicitly focused/touched pane while retaining both headers and the unobstructed composer.
+- **AND** The emergency transcript strip MAY yield to zero to fit those measured minima.
+- **AND** If primary chrome, both whole headers and that action still physically exceed the visual band, native vertical outer scrolling SHALL expose the controls without shrinking enlarged type: the touch surface or the explicit desktop overlay region.
+- **AND** This physical-minimum exception supersedes the unconditional no-outer-scroll statements above; card bodies SHALL retain independent scrollports and touch SHALL NOT add Show work.
+- **AND** The existing explicit desktop Show work fallback MAY cover the chat header but SHALL NOT overlap the composer; its own available region SHALL include Close work and all margins/gaps in its allocation.
+- **AND** Disclosure state, keyed controls, focus and independent reading offsets SHALL survive unrelated worker/pending updates.
+- **AND** Replacement warnings SHALL reveal once inside the pending pane, never by scrolling the shared dock in fitting geometry.
+
+#### Scenario: Enlarged physical minima exceed the visual band
+- **WHEN** 200% text at 390px width has only a 200px visual band and measured chrome, both headers and a whole selected action cannot fit
+- **THEN** native vertical surface scrolling exposes both cards and composer actions without reducing text, hiding a header or forcing a touch overlay
+- **AND** each card body retains its own scrollport and native header activation selects its actionable body without programmatic focus assistance
+- **AND** while this measured exception is active, viewport and foreground resync preserve native surface scrolling and keyboard focus reveal; when it ends, normal zero-offset surface behavior resumes
+
+#### Scenario: Enlarged explicit desktop work owns its budget
+- **WHEN** Show work opens with 200% text and twenty workers and pending messages at 1100×700 or 1440×480
+- **THEN** its measured region above the composer budgets Close work, both headers and independently scrolling action panes, using outer overlay scrolling only if their physical minima cannot fit
+
+#### Scenario: Independent saturated work cards
+- **WHEN** twenty workers and twenty pending messages coexist in any of the four disclosure combinations, including enlarged text
+- **THEN** wheel and touch scrolling within either open content pane leave the other pane and transcript offsets unchanged
+- **AND** both headers remain fully visible, pending actions can be fully exposed through every clipping ancestor, and Send/Stop remain accessible
+
+#### Scenario: Header taps expose constrained actions without focus assistance
+- **WHEN** both panels are expanded in a 230px landscape keyboard band at normal or 200% text and the user activates either header
+- **THEN** the selected pane receives enough independent scroll space to fully expose its action targets, without requiring programmatic action focus
+- **AND** both headers and composer actions remain visible, worker Stop stays reachable by selecting Workers, and parent Stop/Cancel remains operable
+
+#### Scenario: Pending disclosure scroll remains conversation-local
+- **WHEN** a reader scrolls Pending, closes and reopens it, or returns from another conversation
+- **THEN** its saved session offset is restored after allocation without replacing keyed controls or changing the sibling or transcript offsets
+- **AND** another conversation does not inherit that offset
+
+#### Scenario: Detached worker and pending steer coexist in a short split
+- **WHEN** default-split desktop chat has a running turn, one pending steer and one detached worker at 1280×600 or 1280×480
+- **THEN** Send and Stop are fully inside the measured panel and center-hit-testable, with the tracks folded to their headers where the panel is short
+- **AND** the transcript retains its reserved space, the draft/focus survives resizing, and a subsequent Revert reveals its replacement consequence
+
+#### Scenario: Long history cannot compress actionable work into a sliver
+- **WHEN** long history, a live worker and pending input coexist in a short desktop panel
+- **THEN** non-empty work reserves at least max(52px, 3.25rem) when feasible, yielding transcript space down to its reserved floor first
+- **AND** keyboard navigation can expose the full 44px worker action and its visible focus outline within every clipping ancestor
+- **AND** if the measured remaining space cannot fit that minimum, an accessible 44px Show work entry opens a scrollable sheet above the composer, with Close work/Escape restoring the entry while retaining drafts and warnings
 
 ### Requirement: The conversation timeline marks the day its content happened
 
@@ -1141,7 +1426,7 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 - **WHEN** the reader changes configuration or the effective model is unknown or unavailable
 - **THEN** Choosing model, mode, or reasoning SHALL update the displayed staged configuration immediately and SHALL preserve the existing rule that staged values travel with the next prompt.
 - **AND** An unavailable effective value SHALL remain identifiable but MUST NOT be offered as a newly selectable value.
-- **AND** Where no explicit model override exists, the picker SHALL describe the agent-controlled choice without claiming a model Uatu does not know, and the trigger SHALL say "Auto".
+- **AND** Where no explicit model override exists, the picker SHALL describe the agent-controlled choice without claiming a model Uatu does not know, and the trigger SHALL say "Auto", as "Model: Auto" where it has room.
 
 #### Scenario: Desktop opens one anchored configuration panel
 - **WHEN** a desktop user activates the configuration trigger
@@ -1158,6 +1443,11 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 - **WHEN** the user enters text matching a model name, provider name, provider id, or model id with different letter casing
 - **THEN** the corresponding model remains in the filtered result list
 - **AND** the result count reflects the filtered inventory
+
+#### Scenario: The model list goes on
+- **WHEN** the list holds more than it shows
+- **THEN** its lower edge fades until the reader has scrolled to its end
+- **AND** the count above it is the number of models, without the agent-controlled choice
 
 #### Scenario: The search narrows the list
 - **WHEN** the user types in the model search

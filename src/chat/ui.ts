@@ -1061,16 +1061,17 @@ export function initChat(api = new ChatApiClient()): void {
     inspected: () => save(),
   };
   // A short panel (chat/viewport.ts) folds the work rows the reader did not
-  // open and keeps the composer to one row.
-  const workFolds = () => document.documentElement.hasAttribute("data-chat-tight");
+  // open and keeps the composer to one row. Show work asks for all of them.
+  const workFolds = () => document.documentElement.hasAttribute("data-chat-tight") && !document.documentElement.hasAttribute("data-chat-work-expanded");
   let endTyping = () => {};
   // In a short panel the actions stand beside the field. A draft that needs
   // more than one line there gets a row of its own, and keeps it until it is
   // empty: the row never comes and goes while typing.
   const fitDraft = (widthChanged = false) => {
-    if (!input.value || !workFolds()) form.removeAttribute("data-draft-wraps");
+    const tight = document.documentElement.hasAttribute("data-chat-tight");
+    if (!input.value || !tight) form.removeAttribute("data-draft-wraps");
     autosize(input, widthChanged);
-    if (!input.value || !workFolds() || form.hasAttribute("data-draft-wraps")) return;
+    if (!input.value || !tight || form.hasAttribute("data-draft-wraps")) return;
     const css = getComputedStyle(input);
     const oneLine = parseFloat(css.lineHeight) + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
     if (!(parseFloat(input.style.height) > oneLine * 1.4)) return;
@@ -2878,8 +2879,9 @@ export function initChat(api = new ChatApiClient()): void {
   };
   new MutationObserver(records => {
     placeUsageIndicator();
-    if (records.some(record => record.attributeName === "data-chat-tight")) { fitDraft(); scheduleRender(); }
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-mode", "data-chat-short", "data-chat-low", "data-chat-tight"] });
+    if (records.some(record => record.attributeName === "data-chat-tight")) fitDraft();
+    if (records.some(record => record.attributeName === "data-chat-tight" || record.attributeName === "data-chat-work-expanded")) scheduleRender();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-mode", "data-chat-short", "data-chat-low", "data-chat-tight", "data-chat-work-expanded"] });
   placeUsageIndicator();
   // The accessible name follows the layout the reader sees.
   const applyPlanUsageLabel = () => {

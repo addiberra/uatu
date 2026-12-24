@@ -486,7 +486,7 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   color: var(--text-strong);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: max(0.85rem, var(--touch-label));
   cursor: pointer;
 }
 .chat-transcript-area > .chat-skip { top: 0.5rem; bottom: auto; }

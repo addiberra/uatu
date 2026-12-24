@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { revealRange, revealRangeDelta } from "./highlight";
 
 const PADDING_TOP = 144; // 9rem at a 16px root — the sticky-header reservation.
+let PADDING_BOTTOM = 0;
 const VIEWPORT_HEIGHT = 800;
 const DOCUMENT_HEIGHT = 5000;
 
@@ -67,6 +68,7 @@ const originalGetComputedStyle = (globalThis as Record<string, unknown>).getComp
 beforeAll(() => {
   (globalThis as Record<string, unknown>).getComputedStyle = () => ({
     scrollPaddingTop: `${PADDING_TOP}px`,
+    scrollPaddingBottom: `${PADDING_BOTTOM}px`,
   });
 });
 
@@ -130,5 +132,17 @@ describe("revealRange", () => {
       1200 - PADDING_TOP - (VIEWPORT_HEIGHT - PADDING_TOP - 20) * 0.4,
       5,
     );
+  });
+
+  test("room reserved at the end, as for Chat's way to the latest, hides a match too", () => {
+    const container = viewportContainer();
+    const top = VIEWPORT_HEIGHT - 30;
+    expect(revealRangeDelta(rangeAt(top), container)).toBe(0);
+    PADDING_BOTTOM = 40;
+    try {
+      const delta = revealRangeDelta(rangeAt(top), container)!;
+      expect(delta).toBeGreaterThan(0);
+      expect(top - delta + 20).toBeLessThanOrEqual(VIEWPORT_HEIGHT - PADDING_BOTTOM);
+    } finally { PADDING_BOTTOM = 0; }
   });
 });
