@@ -26,8 +26,9 @@ export function markChoicesBelow(scroller: HTMLElement): () => void {
     form = next;
     sizes?.disconnect();
     if (!form) return;
-    // Observing reports the first sizes too.
-    sizes?.observe(scroller);
+    // Observing reports the first sizes too. The scroller's own box follows
+    // its parent's.
+    sizes?.observe(scroller.parentElement ?? scroller);
     sizes?.observe(form);
   };
 }

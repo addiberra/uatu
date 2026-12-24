@@ -10112,8 +10112,10 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 /* A pinned date remains useful history chrome, never a veil over a choice.
    Paint-only: keep the date's reserved space and all scroll anchors intact. */
 .chat-request:has(.chat-question-option) { position: relative; z-index: 3; }
-/* That order ends with the transcript: what stands over it covers the card. */
-.chat-timeline { isolation: isolate; }
+/* That order ends with the transcript: the strip that Latest stands in covers
+   the card. Not while an answer is typed, when the card's own row is placed at
+   the lower edge and stays in front. */
+html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
 
 .chat-request,
 .chat-file-change,
