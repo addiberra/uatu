@@ -188,7 +188,7 @@ test("the setting's scope and the shells it reaches are stated apart from machin
   expect(section.textContent).toContain("Personal chat preferences");
   expect(section.textContent).toContain("Keep workers running when I steer");
   expect(section.querySelector('[role="switch"]')).not.toBeNull();
-  expect(section.querySelector("#personal-chat-preferences-help")!.textContent).toContain("Applies to your account on this Hub.");
+  expect(section.querySelector(".personal-chat-details")!.textContent).toContain("applies to your account on this Hub.");
   expect(section.textContent).toContain("shell commands");
   expect(document.querySelector("#agent-accounts-pane")!.textContent).toContain("this machine");
 });
