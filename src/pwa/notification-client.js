@@ -58,6 +58,19 @@ export function reconcileNotifications(options) {
   }).catch(() => {});
 }
 
+// Each workspace followed by its worktrees, and a worktree named after both:
+// branches alike in two repositories are otherwise the same line twice. The
+// branch is the name the dashboard gives it (shell/checkout-model.ts).
+function workspaceChoices(workspaces) {
+  const name = workspace => workspace.displayName || workspace.id;
+  const ids = new Set(workspaces.map(workspace => workspace.id));
+  return workspaces.filter(workspace => !ids.has(workspace.parentId)).flatMap(workspace => [
+    { id: workspace.id, label: name(workspace) },
+    ...workspaces.filter(child => child.parentId === workspace.id)
+      .map(child => ({ id: child.id, label: `${name(workspace)} · ${(!child.detached && child.branch) || name(child)}` })),
+  ]);
+}
+
 export function mountNotifications(options) {
   if (document.getElementById("uatu-notifications")) return;
   const dialog = document.createElement("dialog");
@@ -76,7 +89,7 @@ export function mountNotifications(options) {
     <p class="notification-help">Notifications use this browser or installed app's permission. Signing out or expiration of this login stops future notifications.</p>
     <div class="dialog-actions"><button type="button" class="danger" data-disable hidden>Disable on this device</button><button type="button" data-close>Close</button><button type="button" class="primary" data-enable disabled>Enable notifications</button></div></div>`;
   const style = document.createElement("style");
-  style.textContent = `#uatu-notifications p{margin:0;color:var(--text-subtle);font-size:var(--dialog-text-size)}#uatu-notifications .notification-help{font-size:.76rem}#uatu-notifications fieldset{min-width:0;margin:0;padding:0;border:0}#uatu-notifications legend{padding:0;color:var(--text-subtle);font-size:.72rem;font-weight:600}#uatu-notifications label{display:flex;gap:.5rem;align-items:center;min-height:1.9rem;color:var(--text-strong);font-size:.85rem;font-weight:400;overflow-wrap:anywhere}#uatu-notifications label>input{margin:0}#uatu-notifications [data-disable]{margin-inline-end:auto}#uatu-notifications .notification-workspaces label:not(.notification-all):has(input:disabled){opacity:.5}@media(any-pointer:coarse),(max-width:600px){#uatu-notifications label{min-height:44px}}.hub-nav .uatu-notifications-trigger{font:inherit;cursor:pointer}`;
+  style.textContent = `#uatu-notifications p{margin:0;color:var(--text-subtle);font-size:var(--dialog-text-size)}#uatu-notifications .notification-help{font-size:.76rem}#uatu-notifications fieldset{min-width:0;margin:0;padding:0;border:0}#uatu-notifications legend{padding:0;color:var(--text-subtle);font-size:.72rem;font-weight:600}#uatu-notifications label{display:flex;gap:.5rem;align-items:center;min-height:2.25rem;color:var(--text-strong);font-size:.85rem;font-weight:400;overflow-wrap:anywhere}#uatu-notifications label>input{margin:0}#uatu-notifications [data-disable]{margin-inline-end:auto}#uatu-notifications .notification-workspaces label:not(.notification-all):has(input:disabled){opacity:.5}@media(any-pointer:coarse),(max-width:600px){#uatu-notifications label{min-height:var(--touch-target,44px)}}.hub-nav .uatu-notifications-trigger{font:inherit;cursor:pointer}`;
   document.head.append(style);
   document.body.append(dialog);
   const status = dialog.querySelector('[role="status"]');
@@ -112,12 +125,12 @@ export function mountNotifications(options) {
       disable.hidden = !remote;
       workspaces.querySelectorAll("label:not(.notification-all)").forEach(label => label.remove());
       all.checked = remote?.allWorkspaces ?? false;
-      for (const workspace of hub.workspaces) {
+      for (const workspace of workspaceChoices(hub.workspaces)) {
         const label = document.createElement("label");
         const input = document.createElement("input");
         input.type = "checkbox"; input.value = workspace.id;
         input.checked = remote ? remote.workspaceIds.includes(workspace.id) : false;
-        label.append(input, document.createTextNode(workspace.displayName || workspace.id));
+        label.append(input, document.createTextNode(workspace.label));
         workspaces.append(label);
       }
       applyMode();

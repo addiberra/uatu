@@ -98,6 +98,25 @@ test("device enrollment uses a user gesture and survives workspace navigation an
   expect(await page.evaluate(() => localStorage.getItem("test:subscription"))).toBeNull();
 });
 
+test("worktrees are listed with their workspace, and named after it", async ({ hub, hubContext }, info) => {
+  const page = await hubContext.newPage();
+  // Two repositories with the same branch, as the Hub reports them.
+  await page.route("**/api/hub/state", async route => {
+    const response = await route.fetch();
+    const state = await response.json() as { workspaces: { id: string; displayName: string }[] };
+    const [alpha, beta] = state.workspaces.filter(workspace => ["alpha", "beta"].includes(workspace.id));
+    const worktree = (parent: typeof alpha, extra: object = {}) => ({ ...parent!, id: `${parent!.id}-tree`, parentId: parent!.id, displayName: "tree", branch: "feature/judge", ...extra });
+    await route.fulfill({ response, json: { ...state, workspaces: [alpha, beta, worktree(beta), worktree(alpha), worktree(alpha, { id: "alpha-loose", detached: true })] } });
+  });
+  await page.goto(`${hub.origin}/settings`);
+  await page.getByRole("button", { name: "Manage notifications", exact: true }).click();
+  const names = page.getByRole("dialog").getByRole("group", { name: "Workspaces on this device" }).locator("label:not(.notification-all)");
+  await expect(names).toHaveText(["alpha", "alpha · feature/judge", "alpha · tree", "beta", "beta · feature/judge"]);
+  await page.getByRole("checkbox", { name: "beta · feature/judge", exact: true }).check();
+  await expect(page.locator(".notification-workspaces input:checked")).toHaveValue("beta-tree");
+  await captureScreenshot(page, info, "notifications-worktrees");
+});
+
 for (const mode of ["desktop", "touch", "narrow-desktop"] as const) {
   test(`notification destination opens the named conversation in ${mode}`, async ({ hub, hubContext }) => {
     const workspace = hub.workspaces[0]!;
