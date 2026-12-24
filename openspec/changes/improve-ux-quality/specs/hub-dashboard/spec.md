@@ -72,6 +72,10 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 - **WHEN** either page renders in light or dark
 - **THEN** both private key fields SHALL have distinct accessible names, and status chips and primary buttons SHALL meet 4.5:1 contrast, chips at 11px or more
 
+#### Scenario: A credential's purposes are easy to tick
+- **WHEN** a credential form's purposes, or Start after clone, are shown
+- **THEN** each checkbox SHALL share a row with its label, all of it clickable, at least 36px high, and 44 points on touch or at 600px and below
+
 #### Scenario: An agent's login state is said once
 - **WHEN** Settings lists an agent that is installed but not logged in
 - **THEN** its status SHALL read `Not logged in` once, and the line under its name SHALL say what logging in is for
@@ -181,9 +185,11 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 - **AND** that API SHALL start at the available configured default workspace parent, otherwise the daemon user's home, and return parent and child directories with name, Git status, registration identity, and running state
 - **AND** it SHALL list directories only, hiding dot-directories
 - **AND** a folder path field SHALL take the browser straight to a typed folder without registering it, and one full-width row SHALL lead to the parent folder
-- **AND** the folder being shown SHALL have a row of its own with Add this folder, or Start or Open when it is a workspace, and a folder without subfolders SHALL say so
+- **AND** the folder being shown SHALL have a row of its own with Add workspace, or Start or Open when it is a workspace, and a folder without subfolders SHALL say so
 - **WHEN** a typed folder cannot be read
-- **THEN** the reason SHALL be shown, and the typed path and the listing SHALL stay as they were
+- **THEN** the message SHALL say whether the folder does not exist or may not be read, with its path; the field SHALL have focus, and the typed path and the listing SHALL stay as they were
+- **WHEN** Go to folder or Clone is pressed with its field empty
+- **THEN** a message at the field SHALL ask for the path or URL, the field SHALL have focus, and typing SHALL take the message away
 - **WHEN** a listed folder is chosen
 - **THEN** an unregistered repository SHALL open Add workspace, a registered stopped workspace SHALL offer Start, and a running one SHALL offer Open
 - **AND** adding a non-Git folder SHALL require explicit Git initialization confirmation before registration
@@ -436,7 +442,7 @@ One unchanged client dialog module SHALL render every worktree view from publish
 
 #### Scenario: Dialog results stay in their originating flow
 - **WHEN** creation succeeds on any entry path
-- **THEN** its dialog SHALL close, source lists refresh, and a small success-coloured `Created <branch>` confirmation with explicit Open SHALL appear at the bottom of the usable area, clear of the Hub's navigation and the touch tab bar, without automatic switching, and SHALL leave by itself unless pointed at, focused or reporting an Open
+- **THEN** its dialog SHALL close, source lists refresh, and a small success-coloured `Created <branch>` confirmation with explicit Start and open SHALL appear at the bottom of the usable area, clear of the Hub's navigation and the touch tab bar, without automatic switching, and SHALL leave by itself unless pointed at, focused or reporting an Open
 - **WHEN** an operation is refused or registration fails after checkout retention
 - **THEN** a short actionable reason SHALL replace normal consequences in the originating flow, with retry only where meaningful and registration retry on that same retained checkout
 
@@ -542,9 +548,9 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 
 #### Scenario: Created workspace is opened deliberately
 - **WHEN** creation succeeds without a start request
-- **THEN** the popup closes, the source list/switcher/dashboard refreshes, the source remains selected and a small `Created <branch>` confirmation, rendered at the bottom of the usable area, above the touch tab bar, and in the app's success colour, offers Open while leaving the child stopped
+- **THEN** the popup closes, the source list/switcher/dashboard refreshes, the source remains selected and a small `Created <branch>` confirmation, rendered at the bottom of the usable area, above the touch tab bar, and in the app's success colour, offers Start and open while leaving the child stopped
 - **AND** no Worktree ready, Details or registration popup opens automatically on any SPA, dashboard or review creation path
-- **AND** only explicit Open starts then navigates to its separate stable session URL displaying its own files, preview, terminal and chat
+- **AND** only explicit Start and open starts then navigates to its separate stable session URL displaying its own files, preview, terminal and chat
 
 #### Scenario: Partial creation is not described as total failure
 - **WHEN** checkout creation succeeds but registration fails
