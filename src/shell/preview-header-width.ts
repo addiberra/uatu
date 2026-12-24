@@ -94,7 +94,7 @@ export function attachPreviewHeaderWidth(): void {
   const watch = (element: Element | null, attributeFilter: string[]) => {
     if (element) steps.observe(element, { attributes: true, attributeFilter });
   };
-  watch(document.documentElement, ["data-chat-panel", "data-chat-overlay"]);
+  watch(document.documentElement, ["data-chat-panel", "data-chat-overlay", "data-ui-mode"]);
   watch(document.querySelector(".app-shell"), ["class"]);
   watch(document.querySelector(".terminal-panel"), ["hidden", "data-dock", "data-display"]);
 }
