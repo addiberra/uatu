@@ -255,6 +255,8 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
 
     // The credential notice belongs to Clone, whose fields it is about.
     const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
+    await expect(clone.locator("[data-shared-uid-warning]")).toBeHidden();
+    await clone.getByText("More options", { exact: true }).click();
     await expect(clone.locator("[data-shared-uid-warning]")).toBeVisible();
     await expect(page.locator("[data-shared-uid-warning]")).toHaveCount(1);
     await captureScreenshot(page, info, "add-workspace-folder");
@@ -363,6 +365,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     for (const heading of ["Open an existing folder", "Create a workspace", "Clone a repository"]) {
       await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     }
+    await page.getByText("More options", { exact: true }).click();
     for (const label of ["Folder path", "New folder name", "Git URL", "Folder name (optional", "Workspace name (optional"]) {
       await expect(page.getByLabel(label).first()).toBeVisible();
     }
@@ -435,6 +438,58 @@ for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "phon
   });
 }
 
+test("cloning asks for a URL first, offers only credentials there are, and leads to its folder", async ({ hub, hubContext }, info) => {
+  const page = await hubContext.newPage();
+  const post = async (address: string, data: object) => {
+    const response = await hubContext.request.post(`${hub.origin}${address}`, { headers: { Origin: hub.origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await page.goto(`${hub.origin}/clone`);
+  const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
+  const url = clone.getByLabel("Git URL");
+  const submit = clone.getByRole("button", { name: "Clone", exact: true });
+  const options = clone.getByText("More options");
+  // The whole task without a disclosure: URL, Clone, destination, start.
+  await url.focus();
+  for (const next of [submit, clone.getByRole("link", { name: "Change folder", exact: true }), clone.getByLabel("Start after clone")]) {
+    await page.keyboard.press("Tab");
+    await expect(next).toBeFocused();
+  }
+  await options.click();
+  await expect(clone.getByLabel("Folder name")).toBeVisible();
+  await expect(clone.getByRole("combobox")).toHaveCount(0);
+  await expect(clone).toContainText("No credentials are stored on this Hub.");
+
+  // The folder is chosen in one place; the link goes there.
+  await clone.getByRole("link", { name: "Change folder", exact: true }).click();
+  const folder = page.getByLabel("Folder path", { exact: true });
+  await expect(folder).toBeFocused();
+  await expect(folder).toBeInViewport();
+  expect(await folder.evaluate((node: HTMLInputElement) => node.selectionEnd! - node.selectionStart! === node.value.length)).toBe(true);
+
+  const { credential } = await post("/api/hub/credentials/token", { name: "forge", host: "forge.example", token: "example-token", capabilities: ["https-git"] });
+  try {
+    await page.reload();
+    await url.fill("https://elsewhere.example/a/b.git");
+    await expect(options).toHaveText("More options");
+    await url.fill("https://forge.example/a/b.git");
+    await expect(options).toHaveText("More options1 stored credential fits this URL");
+    await options.click();
+    await expect(clone.getByLabel("Clone credential")).toBeVisible();
+    await expect(clone.getByLabel("Workspace authentication")).toBeVisible();
+    // A token signs nothing, so there is no list for it.
+    await expect(clone.getByLabel("Commit signing")).toBeHidden();
+    await captureScreenshot(page, info, "clone-options");
+    await page.locator("#browser").getByRole("button", { name: /^(Add this folder|Add workspace for)/ }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Add workspace", exact: true });
+    await dialog.getByText("Credentials (optional)").click();
+    await expect(dialog.getByRole("combobox")).toHaveCount(1);
+  } finally {
+    await post(`/api/hub/credentials/${credential.id}/delete`, { confirm: true, unassign: true });
+  }
+});
+
 test("every row has its actions in the same columns, worktrees and stopped workspaces included", async ({ hub, hubContext }, info) => {
   const page = await hubContext.newPage();
   const post = async (address: string, data: object = {}) => {
@@ -471,6 +526,12 @@ test("every row has its actions in the same columns, worktrees and stopped works
         near(await edges(section(page, "alpha").getByRole("button", { name: "New worktree in alpha", exact: true })), await edges(page.getByRole("button", { name: "New worktree in beta", exact: true })));
       }
       near(await edges(row("gamma").getByRole("button", { name: /^More actions/ })), more);
+      // The repository's rows are in an outline that ends before the next one.
+      const group = (await section(page, "alpha").boundingBox())!;
+      const next = (await section(page, "beta").boundingBox())!;
+      expect(next.y - (group.y + group.height)).toBeGreaterThanOrEqual(8);
+      expect(group.x).toBeGreaterThan(next.x + 4);
+      await expect(section(page, "alpha")).toHaveCSS("border-left-style", "solid");
       await captureScreenshot(page, info, `dashboard-columns-${width}`);
     }
     // The main checkout's Stop is in its More on a phone, like any other's.
@@ -515,6 +576,31 @@ test("the add and create dialogs lead with opening, on one line on a phone", asy
   await page.locator("#browser").getByRole("button", { name: /^(Add this folder|Add workspace for)/ }).first().click();
   await oneLine("Add workspace", ["Cancel", "Add only", "Add and open"]);
 });
+
+for (const { name, size } of [{ name: "iPhone Duo, folded on its side", size: null }, { name: "a short desktop window", size: { width: 1280, height: 600 } }]) {
+  test(`${name}: brand and navigation share one line, and the build is at the end`, async ({ hub, hubContext }, info) => {
+    const page = await hubContext.newPage();
+    if (size) await page.setViewportSize(size);
+    else { await emulateDuoDevice(page); await page.setViewportSize(DUO.foldedLandscape.viewport); }
+    const places: number[][] = [];
+    for (const address of ["/", "/clone", "/settings"]) {
+      await page.goto(`${hub.origin}${address}`);
+      const middles = await page.locator(".hub-header, .hub-nav :is(a, button)").evaluateAll(nodes => nodes.map(node => { const box = node.getBoundingClientRect(); return box.top + box.height / 2; }));
+      expect(middles).toHaveLength(5);
+      expect(Math.max(...middles) - Math.min(...middles), address).toBeLessThan(3);
+      places.push(await page.locator(".hub-nav a").evaluateAll(nodes => nodes.map(node => Math.round(node.getBoundingClientRect().x))));
+    }
+    expect(places[1]).toEqual(places[2]!);
+    expect(places[0]).toEqual(places[1]!);
+    await page.goto(`${hub.origin}/`);
+    await expect(page.locator("#hub-version")).toHaveText(/\S/);
+    const version = (await page.locator("#hub-version").boundingBox())!;
+    const last = (await page.locator(".pane").last().boundingBox())!;
+    expect(version.y).toBeGreaterThan(last.y + last.height);
+    expect((await page.locator(".pane").first().boundingBox())!.y).toBeLessThan(size ? 100 : 130);
+    await captureScreenshot(page, info, `short-window-${size ? "desktop" : "duo"}`);
+  });
+}
 
 for (const name of ["folded", "foldedLandscape", "unfoldedLandscape", "unfoldedPortrait"] as const) {
   test.describe(`iPhone Duo, ${name}`, () => {

@@ -151,10 +151,10 @@ const SHARED_STYLE = `
      transparent titlebar/tab bar and announces the covered height as
      --titlebar-inset on <html>; pad below it so nothing renders under the
      native chrome. Plain browsers see the 0px default. */
-  main { position: relative; max-width: 42.5rem; margin: 0 auto; padding: calc(1.25rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
+  main { --page-width: 42.5rem; position: relative; max-width: var(--page-width); margin: 0 auto; padding: calc(1.25rem + var(--titlebar-inset, 0px)) 1.25rem 4rem; }
   /* Rows of names, states, paths and actions use a desktop's width; the other
      pages are forms, and keep a readable line. */
-  main:has(> [data-hub-page="dashboard"]) { max-width: 65rem; }
+  main:has(> [data-hub-page="dashboard"]) { --page-width: 65rem; }
   .hub-nav { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; row-gap: 0.35rem; margin: 0 0 1.25rem; }
   .hub-nav > * + * { margin-left: 0.35rem; }
   .hub-nav a { padding: 0.3rem 0.65rem; border-radius: 0.375rem; color: var(--text-subtle); font-size: 0.78rem; font-weight: 600; }
@@ -183,6 +183,23 @@ const SHARED_STYLE = `
 
   /* Brand header — the watcher, centered, wordmark beneath. */
   .hub-header { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0 0 0.75rem; }
+  /* A short window, as a folded Duo's on its side: brand and navigation share
+     one line where they fit, and the build is named at the page's end. */
+  @media (max-height: 40rem) {
+    main { padding-top: calc(0.75rem + var(--titlebar-inset, 0px)); }
+    .hub-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem 0.75rem; margin-bottom: 0.75rem; }
+    .hub-top > * { margin: 0; }
+    .hub-top .hub-header { gap: 0.4rem; }
+    .hub-top .brand-logo { width: 1.5rem; height: 1.5rem; }
+    .hub-top .brand-wordmark { font-size: 0.95rem; }
+    .hub-top .hub-nav { container-type: normal; }
+    .hub-top .hub-nav :is(a, button) { padding-inline: 0.3rem; }
+    .hub-top .hub-nav > a + a { margin-left: 0; }
+    .hub-top .hub-nav > .sign-out { margin-left: 0.7rem; }
+    .hub-top .sign-out::before { left: -0.35rem; }
+    [data-hub-page] { display: flex; flex-direction: column; }
+    .hub-version { order: 1; margin: 0; }
+  }
   .hub-header + .pane { margin-top: 1.25rem; }
   .brand-logo { display: block; width: 2.5rem; height: 2.5rem; flex-shrink: 0; }
   .brand-logo path[fill="#0a1c38"] { fill: light-dark(#0a1c38, #dbe4f0); }
@@ -259,7 +276,6 @@ const SHARED_STYLE = `
     white-space: nowrap;
   }
   .row-title a { display: inline-block; min-width: 1.5rem; min-height: 1.5rem; line-height: 1.5rem; }
-  .row-title a:focus-visible { outline-offset: -2px; }
   .row-title a:hover { color: var(--accent); text-decoration: none; }
   .row-path { display: flex; color: var(--text-subtle); font-size: 0.72rem; font-family: var(--mono-font-family); }
   .row-path > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -422,6 +438,7 @@ const SHARED_STYLE = `
   .personal-chat-switch input:disabled { opacity: 0.5; cursor: default; }
   /* The confirmation sits beside the switch, so it moves nothing. */
   .personal-chat-row { margin-block: -0.4rem -0.2rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 0.75rem; }
+  .personal-chat-details > summary { cursor: pointer; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .credential-create { border-top: 1px solid var(--border-soft); }
   .credential-create summary { cursor: pointer; padding: 0.6rem 1rem; font-size: 0.78rem; font-weight: 600; }
   .credential-card { border-bottom: 1px solid var(--border-soft); }
@@ -539,6 +556,12 @@ const SHARED_STYLE = `
   .folder-create-form label { flex: 1 1 12rem; min-width: 0; color: var(--text-subtle); font-size: 0.72rem; font-weight: 600; }
   .folder-create-form input { display: block; margin-top: 0.2rem; }
   .folder-create-form .local-error { flex: 1 0 100%; margin: 0; }
+  .clone-lead { display: flex; gap: 0.5rem; }
+  .clone-lead > label { flex-basis: 20rem; }
+  .clone-lead > button { min-width: 5rem; }
+  #clone-options > .form-stack { padding: 0.55rem 0 0; }
+  #clone-options-hint:not(:empty)::before { content: "· "; }
+  #clone-options-hint { margin-left: 0.35rem; font-weight: 400; }
   .dialog-options > summary { cursor: pointer; padding-block: 0.25rem; color: var(--text-strong); font-size: 0.78rem; font-weight: 600; }
   .dialog-options > label { display: block; margin-top: 0.55rem; }
   @container (max-width: 30rem) {
@@ -652,13 +675,13 @@ ${call}(${options});
 function authenticatedChrome(current: AuthenticatedPage, user?: string): string {
   const link = (pageName: AuthenticatedPage, href: string, label: string) =>
     `<a href="${href}"${current === pageName ? ' aria-current="page"' : ""}>${label}</a>`;
-  return `${user === undefined ? "" : hubReturnBar}${brandHeader()}
+  return `${user === undefined ? "" : hubReturnBar}<div class="hub-top">${brandHeader()}
 <nav class="hub-nav" aria-label="Hub">
   ${link("dashboard", "/", "Dashboard")}
   ${link("clone", "/clone", "Add workspace")}
   ${link("settings", "/settings", "Settings")}
   <form class="sign-out" method="post" action="/logout"><button type="submit">Sign out</button></form>
-</nav>${notificationsScript(current)}${user === undefined ? "" : `
+</nav></div>${notificationsScript(current)}${user === undefined ? "" : `
 <script type="module">(${mountHubReturn.toString()})(document, window, ${JSON.stringify(hubReturnKey(user))}, ${JSON.stringify(HUB_STATE_EVENT)}, (${createHubReturnBarRules.toString()})(${sessionBasePath.toString()}));</script>`}`;
 }
 
@@ -724,7 +747,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
 </section>
 <section class="pane add-section" aria-labelledby="create-title">
   <div class="pane-header"><h2 id="create-title">Create a workspace</h2></div>
-  <p class="row-detail">In <span class="browse-target" data-browse-target>the folder shown above</span>. A workspace is a new folder with a Git repository, added to the Hub. “Create folder only” just makes the folder.</p>
+  <p class="row-detail">In <span class="browse-target" data-browse-target>the folder shown above</span> · <a href="#browse-path" data-change-folder>Change folder</a><br />A workspace is a new folder with a Git repository, added to the Hub. “Create folder only” just makes the folder.</p>
   <form id="new-folder-form" class="form-row folder-create-form">
     <label>New folder name<input id="new-folder-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
     <button type="submit" id="create-workspace-open" class="primary">Create workspace</button>
@@ -734,12 +757,21 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
 </section>
 <section class="pane add-section" aria-labelledby="clone-title">
   <div class="pane-header"><h2 id="clone-title">Clone a repository</h2></div>
-  <p class="row-detail">Into <span class="browse-target" data-browse-target>the folder shown above</span>.</p>
   <form class="form-stack" id="clone-form">
-    <label>Git URL<input type="text" id="clone-url" placeholder="e.g. https://github.com/owner/repository.git" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+    <div class="folder-create-form clone-lead">
+      <label>Git URL<input type="text" id="clone-url" placeholder="e.g. https://github.com/owner/repository.git" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+      <button type="submit" class="primary">Clone</button>
+    </div>
+    <p class="row-detail" style="margin: 0; overflow-wrap: anywhere;">Into <span class="browse-target" data-browse-target>the folder shown above</span> · <a href="#browse-path" data-change-folder>Change folder</a></p>
+    <p class="local-error" id="clone-form-error" role="alert" hidden></p>
+    <label class="choice-row"><input type="checkbox" id="clone-start-after" /> Start after clone</label>
+    <details class="dialog-options" id="clone-options">
+    <summary>More options<span id="clone-options-hint" class="row-detail"></span></summary>
+    <div class="form-stack">
     <label>Folder name (optional, defaults from the URL)<input type="text" id="clone-folder-name" /></label>
     <label>Workspace name (optional, defaults from the folder)<input type="text" id="clone-display-name" maxlength="64" /></label>
     ${sharedUidAdvisory}
+    <p id="clone-no-credentials" class="row-detail" style="margin: 0;" hidden>No credentials are stored on this Hub. If the repository needs a login, Git asks for it here. <a href="/settings#credentials-pane">Store credentials</a></p>
     <label>Clone credential
       <select id="clone-credential" aria-describedby="clone-credential-help"><option value="">None (ask me if needed)</option></select>
     </label>
@@ -751,13 +783,12 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <label>Commit signing
       <select id="clone-signing"><option value="">None</option></select>
     </label>
-    <label class="choice-row"><input type="checkbox" id="clone-start-after" /> Start after clone</label>
     <div id="clone-unlock" class="inline-form" hidden>
       <label>Unlock passphrase<input id="clone-unlock-passphrase" type="password" autocomplete="off" /></label>
       <span class="row-detail">Unlock the selected Hub credential before Git starts.</span>
     </div>
-    <p class="local-error" id="clone-form-error" role="alert" hidden></p>
-    <div><button type="submit" class="primary">Clone</button></div>
+    </div>
+    </details>
   </form>
   <div id="clone-panel" class="clone-panel" hidden>
     <div class="clone-status">
@@ -818,7 +849,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
       <p id="create-workspace-parent" class="row-detail" style="margin: 0; word-break: break-all;"></p>
       <label id="create-workspace-folder-label">Folder name<input id="create-workspace-folder" type="text" /></label>
       <details class="dialog-options">
-        <summary>Workspace name and credentials (optional)</summary>
+        <summary>Workspace name<span data-names-credentials> and credentials</span> (optional)</summary>
         <label>Workspace name<input id="create-workspace-name" type="text" maxlength="64" /></label>
         <label>Authentication
           <select id="create-workspace-auth"><option value="">None</option></select>
@@ -940,7 +971,9 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   <form id="personal-chat-preferences-form" class="form-stack">
     <div class="personal-chat-row"><label class="personal-chat-switch"><input id="personal-chat-auto-background" type="checkbox" role="switch" disabled aria-describedby="personal-chat-preferences-help" /><span>Keep workers running when I steer</span></label>
     <p id="personal-chat-preferences-status" class="row-detail" role="status">Loading…</p></div>
-    <p id="personal-chat-preferences-help" class="row-detail">Steer is available while OpenCode 2 or Antigravity is replying, and sends your message into that reply; Claude Code and OpenCode 1 offer Queue, which holds it until the reply ends. With this switch on, steering OpenCode 2 lets the subagents and shell commands it has running carry on in the background instead of being stopped. Applies to your account on this Hub.</p>
+    <p id="personal-chat-preferences-help" class="row-detail">When you steer OpenCode 2, the subagents and shell commands it has running carry on in the background instead of being stopped.</p>
+    <details class="personal-chat-details"><summary>What steering is, and which agents have it</summary>
+    <p class="row-detail">Steer is available while OpenCode 2 or Antigravity is replying, and sends your message into that reply. Claude Code and OpenCode 1 offer Queue, which holds it until the reply ends. The switch changes only OpenCode 2, and applies to your account on this Hub.</p></details>
     <p id="personal-chat-preferences-error" class="local-error" role="alert" hidden></p>
   </form>
 </section>`;
@@ -2543,6 +2576,13 @@ document.getElementById("browse-form").onsubmit = event => {
   const typed = document.getElementById("browse-path").value.trim();
   if (typed) openFolder(typed);
 };
+for (const change of document.querySelectorAll("[data-change-folder]")) change.onclick = event => {
+  event.preventDefault();
+  const field = document.getElementById("browse-path");
+  field.closest(".pane").scrollIntoView({ block: "start" });
+  field.focus({ preventScroll: true });
+  field.select();
+};
 document.getElementById("create-folder").onclick = async event => {
   // Same contract as the rename dialog: the server accepts visible padded
   // names, so only emptiness is judged trimmed and the typed name is
@@ -2645,6 +2685,18 @@ let pendingAddWorkspace = null;
 let addWorkspaceBusy = false;
 let createWorkspaceBusy = false;
 
+// A list with nothing in it but "None" is no question: it is left out, with
+// the text that explains it (its next line, or the label it governs).
+function offerWithChoices(...selects) {
+  for (const select of selects) {
+    const label = select.closest("label");
+    const none = select.options.length < 2;
+    label.hidden = none;
+    const governed = label.nextElementSibling;
+    if (governed && (governed.id === select.getAttribute("aria-describedby") || governed.id === select.id.replace(/-auth$/, "-host-label"))) governed.hidden = none;
+  }
+  return selects.some(select => select.options.length > 1);
+}
 function updateOnboardingCredentialSelects() {
   fillCredentialSelect(addWorkspaceAuth, authCapableCredentials(), "None");
   fillCredentialSelect(addWorkspaceSigning, signingCapableCredentials(), "None");
@@ -2652,6 +2704,8 @@ function updateOnboardingCredentialSelects() {
   fillCredentialSelect(createWorkspaceSigning, signingCapableCredentials(), "None");
   syncAuthHost(addWorkspaceAuth, addWorkspaceHost);
   syncAuthHost(createWorkspaceAuth, createWorkspaceHost);
+  addWorkspaceForm.querySelector(".dialog-options").hidden = !offerWithChoices(addWorkspaceAuth, addWorkspaceSigning);
+  createWorkspaceForm.querySelector("[data-names-credentials]").hidden = !offerWithChoices(createWorkspaceAuth, createWorkspaceSigning);
 }
 addWorkspaceAuth.addEventListener("change", () => syncAuthHost(addWorkspaceAuth, addWorkspaceHost));
 createWorkspaceAuth.addEventListener("change", () => syncAuthHost(createWorkspaceAuth, createWorkspaceHost));
@@ -2928,6 +2982,11 @@ function updateCloneCredentials() {
   if ([...cloneCredential.options].some(option => option.value === selected)) cloneCredential.value = selected;
   fillCredentialSelect(cloneRetainedAuth, authCapableCredentials(), "None");
   fillCredentialSelect(cloneSigning, signingCapableCredentials(), "None");
+  const offered = offerWithChoices(cloneCredential, cloneRetainedAuth, cloneSigning);
+  document.getElementById("clone-no-credentials").hidden = offered || credentialCatalog.length > 0;
+  // Folded away, a credential made for this URL would be missed.
+  const fitting = cloneCredential.options.length - 1;
+  document.getElementById("clone-options-hint").textContent = fitting < 1 ? "" : fitting === 1 ? "1 stored credential fits this URL" : fitting + " stored credentials fit this URL";
   updateCloneCredentialState();
 }
 // The retained workspace authentication is an explicit choice: selecting a
@@ -3255,9 +3314,9 @@ function bindCredentialForm(id, endpoint, buildBody) {
   };
 }
 function describeWorkspaceDefaults(state) {
-  if (!state.configured) return "No default configured — onboarding starts at the Hub user's home directory (" + state.effective + ").";
+  if (!state.configured) return "No default configured — Add workspace starts at the Hub user's home directory (" + state.effective + ").";
   if (state.configuredAvailable) return "Configured default: " + state.configured;
-  return "Configured default " + state.configured + " is currently unavailable; onboarding falls back to " + state.effective + ".";
+  return "Configured default " + state.configured + " is currently unavailable; Add workspace falls back to " + state.effective + ".";
 }
 function setWorkspaceDefaultsAvailable(available) {
   for (const control of document.querySelectorAll("#workspace-defaults-parent, #workspace-defaults-form button:not(#workspace-defaults-retry)")) control.disabled = !available;
