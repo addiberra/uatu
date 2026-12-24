@@ -369,13 +369,16 @@ test.describe("typing gives the transcript the room", () => {
     await expect.poll(async () => (await rail()).top).toBeGreaterThanOrEqual(inset - 0.5);
     const typing = await rail();
     expect(typing.bottom).toBeLessThanOrEqual(transcript.bottom + 0.5);
-    // Its dots have closed up to fit: all twelve are in it, one under the other, and each takes a tap.
+    // Its dots keep their size and the rail scrolls: the newest are in it, whole, and each takes a tap.
     expect(typing.height).toBeLessThan(resting.height - 20);
-    expect(typing.shown.filter(dot => dot.inside && dot.tappable)).toHaveLength(12);
+    const shown = typing.shown.filter(dot => dot.inside && dot.tappable).map(dot => dot.index);
+    expect(shown.length).toBeGreaterThanOrEqual(3);
+    expect(shown).toEqual(Array.from({ length: shown.length }, (_, index) => 12 - shown.length + index));
+    await expect(page.locator("#chat-prompt-rail")).toHaveAttribute("data-more-above", "");
     const heights = await dots.evaluateAll(all => all.map(dot => dot.getBoundingClientRect()).map((rect, index, rects) => ({ height: rect.height, gap: index === 0 ? 1 : rect.top - rects[index - 1]!.bottom })));
     for (const dot of heights) {
-      expect(dot.height).toBeGreaterThanOrEqual(9.5);
-      expect(dot.gap).toBeGreaterThanOrEqual(0);
+      expect(dot.height).toBeGreaterThanOrEqual(23.5);
+      expect(dot.gap).toBeGreaterThanOrEqual(-0.5);
     }
     await shot(page, testInfo, "typing-portrait-prompt-rail");
 
