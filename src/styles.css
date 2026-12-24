@@ -6132,9 +6132,22 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   line-height: 0;
   color: transparent;
   background: var(--surface-muted);
-  border: 1px dashed var(--border-soft);
+  outline: 1px dashed var(--border-soft);
+  outline-offset: -1px;
   border-radius: 0.5rem;
   user-select: none;
+}
+
+/* A diagram drawn before (src/render/diagram-sizes.ts): the slot is as high as
+   the drawing will be in this column. */
+.preview .mermaid.mermaid-pending[data-sized] { min-height: 0; }
+
+.preview .mermaid.mermaid-pending[data-sized]::after {
+  content: "";
+  flex: 0 1 auto;
+  width: var(--diagram-width);
+  max-width: 100%;
+  aspect-ratio: var(--diagram-ratio);
 }
 
 .preview .mermaid.mermaid-pending::before {

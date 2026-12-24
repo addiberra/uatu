@@ -253,7 +253,9 @@ src/
 │                   classify, git-base-ref, git-data (the repository-level
 │                   sweep: changed files, commit log, repo metadata),
 │                   language detection
-├── render/         source → HTML (markdown, asciidoc, mermaid sanitization)
+├── render/         source → HTML (markdown, asciidoc, mermaid sanitization);
+│                   diagram-sizes remembers how large a diagram was drawn, so
+│                   its slot has that height the next time
 ├── ignore/         engine + config (the `.uatu.json ignore` block — explicit
 │                   exposure excludes, narrow build/dist output includes, and
 │                   legacy initial ignored-visibility defaults)

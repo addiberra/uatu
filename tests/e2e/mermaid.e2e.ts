@@ -339,6 +339,54 @@ test.describe("desktop layout", () => {
     await expect(bottom.locator("button.mermaid-trigger")).toBeVisible();
   });
 
+  test("a diagram is drawn before the reader gets to it, and its slot keeps its size the next time", async ({ page, request }) => {
+    const filler = (name: string) => Array.from({ length: 45 }, (_, index) => `${name} ${index}.`);
+    const chart = "graph TD; A-->B; B-->C; C-->D; D-->E;";
+    await request.post("/__e2e/reset", { data: { extras: { "ahead.md": ["# Ahead", ...filler("Before"), `\`\`\`mermaid\n${chart}\n\`\`\``, ...filler("After")].join("\n\n") } } });
+    // The slot's heights, from its first frame to its last.
+    await page.addInitScript(() => {
+      const heights: number[] = [];
+      Object.assign(window, { slotHeights: heights });
+      const look = () => {
+        const height = document.querySelector<HTMLElement>("#preview .mermaid")?.offsetHeight;
+        if (height && heights.at(-1) !== height) heights.push(height);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.goto("/ahead.md");
+    const diagram = page.locator("#preview .mermaid");
+    // Two windows below, with no scroll at all.
+    expect(await diagram.evaluate(slot => slot.getBoundingClientRect().top)).toBeGreaterThan(1.5 * page.viewportSize()!.height);
+    await expect(diagram.locator("svg").first()).toBeAttached();
+    const heights = () => page.evaluate(() => (window as unknown as { slotHeights: number[] }).slotHeights);
+    const drawn = await diagram.evaluate(slot => (slot as HTMLElement).offsetHeight);
+    expect(drawn).toBeGreaterThan(250);
+    await expect.poll(async () => (await heights()).at(-1)).toBe(drawn);
+    expect((await heights())[0]).toBeLessThan(drawn);
+
+    await page.reload();
+    await expect(diagram.locator("svg").first()).toBeAttached();
+    expect((await heights()).every(height => Math.abs(height - drawn) <= 1)).toBe(true);
+  });
+
+  test("a diagram drawn above the reader leaves them where they were", async ({ page, request }) => {
+    const filler = (name: string) => Array.from({ length: 60 }, (_, index) => `${name} ${index}.`);
+    await request.post("/__e2e/reset", { data: { extras: { "above.md": ["# Above", ...filler("Before"), "```mermaid\ngraph TD; A-->B; B-->C; C-->D; D-->E;\n```", ...filler("After")].join("\n\n") } } });
+    // The library arrives when the test says so.
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/assets/mermaid.min.js", async route => { await held; await route.continue(); });
+    await page.goto("/above.md");
+    const line = page.locator("#preview p", { hasText: "After 30." });
+    await line.evaluate(element => element.scrollIntoView({ block: "center", behavior: "instant" }));
+    await expect(page.locator("#preview .mermaid.mermaid-pending")).toHaveCount(1);
+    const before = (await line.boundingBox())!.y;
+    release();
+    await expect(page.locator("#preview .mermaid svg").first()).toBeAttached();
+    expect(Math.abs((await line.boundingBox())!.y - before)).toBeLessThan(2);
+  });
+
   test("renders GFM content and Mermaid diagrams", async ({ page }) => {
     await openTreeFile(page, "diagram.md");
 
