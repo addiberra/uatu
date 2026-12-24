@@ -1521,9 +1521,10 @@ html[data-ui-mode="touch"] .switcher-start {
 }
 
 /* A repository's heading and its rows are one card, so what follows it is
-   plainly outside. Clipped, not hidden: the heading sticks to the lists. */
+   plainly outside (the Hub's pages outline a repository the same way).
+   Clipped, not hidden: the heading sticks to the lists. */
 .switcher-repo-group:has(> .switcher-repo-heading:not([hidden])) {
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--border-medium);
   border-radius: 0.6rem;
   overflow: clip;
 }
