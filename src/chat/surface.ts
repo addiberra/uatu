@@ -59,6 +59,19 @@ export function chatMinimumHeight(fixed: number, rootFontSize = 16): number {
   return Math.ceil(fixed + Math.min(CHAT_TRANSCRIPT_MIN_CAP_REM * rootFontSize, Math.max(CHAT_TRANSCRIPT_MIN_HEIGHT, share)));
 }
 
+// What a short panel (`data-chat-tight`) keeps beside a transcript one can read
+// in: the header, the one-row composer and the folded work rows grow with the
+// text, the transcript does not.
+const CHAT_USEFUL_TRANSCRIPT_HEIGHT = 180;
+const CHAT_TIGHT_CHROME_REM = 12;
+
+/** The smallest panel in which Chat still works: a useful transcript, with the
+ *  composer in one row and the work folded. On the page as `--chat-min-height`.
+ *  `chatMinimumHeight` is what Chat gets in a window with no room for this. */
+export function chatUsefulHeight(rootFontSize = 16): number {
+  return CHAT_USEFUL_TRANSCRIPT_HEIGHT + CHAT_TIGHT_CHROME_REM * rootFontSize;
+}
+
 export type ChatPanelPreference = { open: boolean; fraction: number };
 
 type StorageLike = Pick<Storage, "getItem" | "setItem">;
@@ -327,6 +340,7 @@ function initDivider(divider: HTMLElement, workRow: HTMLElement): void {
 
 export function initChatPanel(): void {
   preference = readChatPanelPreference();
+  document.documentElement.style.setProperty("--chat-min-height", `calc(${CHAT_USEFUL_TRANSCRIPT_HEIGHT}px + ${CHAT_TIGHT_CHROME_REM}rem)`);
 
   const workRow = document.querySelector<HTMLElement>(".work-row");
   const divider = document.getElementById("chat-resizer");
