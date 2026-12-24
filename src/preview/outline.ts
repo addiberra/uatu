@@ -30,6 +30,7 @@ import { presentationLocalStorage } from "../shell/presentation-storage";
 import { tabBarBottomInset } from "../shell/tab-bar";
 import { copySourceButton, outlineToggleButton } from "./header";
 import { showPane } from "./both-panes";
+import { outlineWouldSqueezeColumns } from "./layout";
 import { showHeadingSource } from "./link-scroll";
 import { collectHeadings, spyTriggerOffset, type OutlineHeading } from "./outline-headings";
 import {
@@ -66,8 +67,10 @@ function writeWidthPreference(width: number): void {
 
 // Module-level overlay state. The panel is created once (lazily) and reused
 // across documents; the heading list and scroll-spy observer are rebuilt on
-// every refresh. The outline is always docked — it reserves a right-hand gutter
-// so the document reflows beside it (never covering text), like a side panel.
+// every refresh. As a rail the outline is docked: it reserves a right-hand
+// gutter so the document reflows beside it, like a side panel. Only over two
+// columns too narrow to give that room up does it lie on the document, and then
+// it goes, as the sheet does, once an entry is chosen.
 let panel: HTMLElement | null = null;
 let listElement: HTMLElement | null = null;
 let filterInput: HTMLInputElement | null = null;
@@ -349,9 +352,22 @@ function layoutPanel(): void {
   // a `bottom` offset on a fixed element wants.
   const bottomGap = Math.max(0, window.innerHeight - usableBottom);
 
+  // Clamp the drawn width so the readable measure survives beside it.
+  //
+  // The presentation rule asks about the rail's DEFAULT footprint so dragging
+  // never flips it mid-drag; that leaves a stored width free to violate the
+  // same promise from the other direction — a 500px rail saved on a desktop
+  // reapplied verbatim on an 834px tablet leaves ~270px of prose. Clamping here
+  // closes that without making the presentation depend on stored state.
+  const maxWidth = area ? Math.max(MIN_WIDTH, maxRailWidth(area)) : MIN_WIDTH;
+  const clamped = Math.round(Math.min(Math.max(width, MIN_WIDTH), maxWidth));
+  const gutter = clamped + EDGE_MARGIN;
+  const floating = presentation === "rail" && outlineWouldSqueezeColumns(gutter);
+  panel.toggleAttribute("data-floating", floating);
+
   // Two stacked panes: the rail stands beside the first alone, where that is
   // tall enough for it, and the second keeps the whole width.
-  const beside = presentation === "rail" ? stackedSourcePane() : null;
+  const beside = presentation === "rail" && !floating ? stackedSourcePane() : null;
   shell.toggleAttribute("data-outline-beside-source", beside !== null);
 
   const findBottom = findBarBottomInPane();
@@ -394,18 +410,18 @@ function layoutPanel(): void {
   // As tall as its entries, up to the room there is.
   panel.style.maxHeight = `${Math.round(Math.max(120, (beside ? beside.getBoundingClientRect().bottom - 8 : usableBottom - EDGE_MARGIN) - top))}px`;
 
-  // Clamp the drawn width so the readable measure survives beside it.
-  //
-  // The presentation rule asks about the rail's DEFAULT footprint so dragging
-  // never flips it mid-drag; that leaves a stored width free to violate the
-  // same promise from the other direction — a 500px rail saved on a desktop
-  // reapplied verbatim on an 834px tablet leaves ~270px of prose. Clamping here
-  // closes that without making the presentation depend on stored state.
-  const maxWidth = area ? Math.max(MIN_WIDTH, maxRailWidth(area)) : MIN_WIDTH;
-  const clamped = Math.round(Math.min(Math.max(width, MIN_WIDTH), maxWidth));
   panel.style.width = `${clamped}px`;
-  shell.style.setProperty("--outline-gutter", `${clamped + EDGE_MARGIN}px`);
+  if (floating) {
+    releaseGutter();
+    return;
+  }
+  shell.style.setProperty("--outline-gutter", `${gutter}px`);
   shell.classList.add("is-outline-docked");
+}
+
+/** Whether the open outline lies over the document it lists, as a sheet or floating. */
+function coversDocument(): boolean {
+  return currentPresentation() === "sheet" || panel?.dataset.floating !== undefined;
 }
 
 // Release the reserved document gutter (panel closing / hidden / no headings),
@@ -498,7 +514,7 @@ function setOpen(next: boolean): void {
   open = next;
   const shown = panel;
   const hadFocus = shown?.contains(document.activeElement) ?? false;
-  const wasRail = shown?.dataset.presentation === "rail";
+  const wasRail = shown?.dataset.presentation === "rail" && !coversDocument();
   // Opened anew, it lists every heading.
   if (changed && next && filterInput?.value) {
     filterInput.value = "";
@@ -576,10 +592,10 @@ function buildList(headings: OutlineHeading[]): void {
       event.preventDefault();
       jumpTo(heading.element);
       setActiveLink(heading.element);
-      // A sheet covers the document it just navigated, so staying open would
-      // hide the destination. The rail sits beside the document and stays, as
-      // it always has.
-      if (currentPresentation() === "sheet") {
+      // Over the document it just navigated, staying open would hide the
+      // destination. The rail sits beside the document and stays, as it always
+      // has.
+      if (coversDocument()) {
         setOpen(false);
       }
     });
@@ -848,10 +864,10 @@ export function refreshOutline(doc: OutlineDocument | null): void {
   attachScrollSpy(roots.scrollRoot, previewScrollEventTarget());
   observeSourcePane();
   // Preserve the open/closed state across remounts (panel stays open if the
-  // user had it open); default is closed. The sheet is the exception: it covers
-  // the preview, so carrying it across a document change would leave a modal
-  // surface on top of the document the user just chose to open.
-  setOpen(open && !(documentChanged && currentPresentation() === "sheet"));
+  // user had it open); default is closed. One that covers the
+  // document is the exception: carrying it across a document change would leave
+  // it on top of the document the user just chose to open.
+  setOpen(open && !(documentChanged && coversDocument()));
 }
 
 async function handleCopySource(): Promise<void> {

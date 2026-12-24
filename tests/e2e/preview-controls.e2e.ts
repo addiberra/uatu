@@ -199,6 +199,29 @@ test.describe("desktop", () => {
       return left.x + left.width <= right.x && Math.abs(left.y - right.y) < 1 && right.width > 200;
     };
     await expect.poll(beside).toBe(true);
+    // The columns keep their width: the outline lies over Rendered instead, and
+    // goes once it has taken the reader to a section, or on Escape.
+    const outline = page.locator("#document-outline");
+    const width = async () => Math.round((await rendered.boundingBox())!.width);
+    const under = await width();
+    const [panel, pane] = [(await outline.boundingBox())!, (await rendered.boundingBox())!];
+    expect(panel.x + panel.width).toBeLessThanOrEqual(pane.x + pane.width + 40);
+    expect(panel.x).toBeLessThan(pane.x + pane.width - 100);
+    await page.locator(".uatu-outline-link", { hasText: "Section 7" }).click();
+    await expect(outline).toBeHidden();
+    await expect.poll(async () => Math.abs(await offset(rendered, "Section 7", "h2"))).toBeLessThan(80);
+    expect(await width()).toBe(under);
+    await page.locator("#outline-toggle").click();
+    await expect(outline).toBeVisible();
+    expect(await width()).toBe(under);
+    // Stacked, it is beside Source again and stays; and back over two columns.
+    await page.locator('[data-layout-value="split-v"]').click();
+    await expect(page.locator(".preview-shell.is-outline-docked[data-outline-beside-source]")).toHaveCount(1);
+    await page.locator('[data-layout-value="split-h"]').click();
+    await expect(page.locator(".preview-shell.is-outline-docked")).toHaveCount(0);
+    await expect.poll(width).toBe(under);
+    await page.keyboard.press("Escape");
+    await expect(outline).toBeHidden();
     // Also where the page opens in a narrow preview.
     await page.setViewportSize({ width: 800, height: 900 });
     await page.reload();
@@ -721,6 +744,26 @@ test.describe("touch", () => {
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.9);
     await expand.tap();
     await expectViewerOpen(page);
+  });
+
+  test("the viewer's button covers no node, short code stays whole and the view labels keep off their edges", async ({ page, request }) => {
+    await onDisplay(page, PHONE);
+    const nodes = ["Client", "Gateway", "Ledger", "Postgres", "Notifier", "Archive"];
+    const text = `# Wide\n\n${Array.from({ length: 40 }, (_, words) => `${"word ".repeat(words % 9)}\`--\``).join(" ")}\n\nBefore.\n\n\`\`\`mermaid\nflowchart LR\n${nodes.slice(1).map((name, index) => `  ${nodes[index]} --> ${name}`).join("\n")}\n\`\`\`\n`;
+    await open(page, request, "wide.md", { extras: { ...EXTRAS, "wide.md": text } });
+    expect(await page.locator("#preview p > code").evaluateAll(codes => codes.filter(code => code.getClientRects().length > 1).length)).toBe(0);
+    const diagram = page.locator("#preview .mermaid");
+    await diagram.scrollIntoViewIfNeeded();
+    await expect(diagram.locator("svg .node").first()).toBeVisible();
+    const button = (await diagram.locator('[data-zoom-action="expand"]').boundingBox())!;
+    const highest = await diagram.locator("svg .node").evaluateAll(all => Math.min(...all.map(node => node.getBoundingClientRect().top)));
+    expect(button.y + button.height).toBeLessThanOrEqual(highest);
+    expect((await page.locator("#preview p", { hasText: "Before." }).evaluate(p => p.getBoundingClientRect().bottom))).toBeLessThanOrEqual(button.y);
+    expect(await page.locator("#view-rendered").evaluate(label => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().left - label.getBoundingClientRect().left;
+    })).toBeGreaterThanOrEqual(5.5);
   });
 
   test("the metadata card's heading and a code block's Copy take a tap across 44px", async ({ page, request }) => {

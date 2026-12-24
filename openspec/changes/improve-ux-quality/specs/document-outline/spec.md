@@ -72,7 +72,7 @@ AsciiDoc documents without renderer-specific logic.
 
 ### Requirement: Outline is docked beside the content
 
-As a rail the outline SHALL be docked at the right of the preview, as tall as its headings need and no taller than the visible preview. The document SHALL reflow beside it, so the panel covers no content; closing it SHALL release that space. Over two stacked panes it SHALL stand beside Source alone, no lower than it, while Source is at least 200 px high. The sheet SHALL reserve no space and SHALL NOT reflow the document.
+As a rail the outline SHALL be docked at the right of the preview, as tall as its headings need and no taller than the visible preview. The document SHALL reflow beside it; closing it SHALL release that space. Over columns the reader chose although narrow, it SHALL lie on the document and reserve nothing. Over two stacked panes it SHALL stand beside Source alone, no lower than it, while Source is at least 200 px high. The sheet SHALL reserve no space and SHALL NOT reflow the document.
 
 #### Scenario: Docking reflows the document
 - **WHEN** the outline is open in the rail presentation
@@ -91,6 +91,12 @@ As a rail the outline SHALL be docked at the right of the preview, as tall as it
 - **WHEN** an open rail becomes a sheet because the available width shrank
 - **THEN** the reserved gutter is released and the document returns to full
   width
+
+#### Scenario: Two columns too narrow to give up room
+- **WHEN** the reader chose Side by side where columns are narrow, and opens the outline in a 1080 px wide preview
+- **THEN** both panes keep their width, and the outline lies over Rendered with its close control in view
+- **WHEN** they choose an entry, press Escape or open another document
+- **THEN** the outline closes
 
 #### Scenario: Stacked panes
 - **WHEN** Both is stacked and the reader opens the outline as a rail

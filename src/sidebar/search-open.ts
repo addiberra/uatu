@@ -12,7 +12,7 @@
 import { applyUserRowClick } from "../shell/follow";
 import { showSourceOnce } from "../preview/view-mode";
 import { appState } from "../shell/state";
-import { countOccurrences, revealDiagram, revealExternalMatch } from "../find/reveal";
+import { countOccurrences, keepMarked, revealDiagram, revealExternalMatch, type MarkAgain } from "../find/reveal";
 import { documentSource } from "../preview/mount";
 import { blockSpans } from "../preview/source-map";
 import { refreshServerStateForContext } from "../shell/events";
@@ -72,31 +72,10 @@ export async function openSearchResult(
     return;
   }
 
-  // A diagram shows none of its source: a match in one is that diagram.
-  const beside = await besideDiagrams(target, matchText);
-  if (appState.selectedId !== target.documentId) return;
-  if (beside?.diagram) {
-    // Source, where it is on screen as well, marks the text itself.
-    if (document.querySelector("#preview .preview-pane-source")) revealExternalMatch(matchText, occurrence, options?.sourceTotal);
-    revealDiagram(beside.diagram);
-    return;
-  }
-
-  // Try where the reader already is. Forcing Rendered would override a
-  // deliberate global preference on every single result click.
-  //
-  // `sourceTotal` makes the attempt honest: the ordinal is a *source* ordinal,
-  // and rendering can drop occurrences (a match inside a link URL exists in
-  // the file but not in the rendered DOM). If an earlier occurrence was the
-  // dropped one, ordinal n would land on a *different* visible occurrence and
-  // silently highlight the wrong place — so the reveal first checks that the
-  // view holds exactly as many occurrences as the source, and refuses when it
-  // does not. The refusal falls through to Source below, where the ordinal is
-  // exact because source is what was searched. An extra view flip when the
-  // counts diverge is the price of never lying about which hit was opened.
-  if (beside && options?.sourceTotal !== undefined
-    ? revealExternalMatch(matchText, occurrence - beside.before, options.sourceTotal - beside.total)
-    : revealExternalMatch(matchText, occurrence, options?.sourceTotal)) {
+  const revealed = await revealHere(target, matchText, occurrence, options?.sourceTotal);
+  if (revealed === null) return;
+  if (revealed) {
+    keepMarkedHere(target, matchText, occurrence, options?.sourceTotal);
     return;
   }
 
@@ -110,8 +89,61 @@ export async function openSearchResult(
     const mounted = nextMount();
     showSourceOnce();
     await mounted;
-    revealExternalMatch(matchText, occurrence);
+    if (revealExternalMatch(matchText, occurrence)) keepMarkedHere(target, matchText, occurrence, options?.sourceTotal);
   }
+}
+
+// Another view of the document, or a reload of it, marks the same match while
+// that view shows it, without moving the reader.
+function keepMarkedHere(target: SearchResultTarget, matchText: string, occurrence: number, sourceTotal?: number): void {
+  keepMarked(markAgain => {
+    if (appState.selectedId === target.documentId && appState.previewMode.kind === "document") {
+      void revealHere(target, matchText, occurrence, sourceTotal, markAgain);
+    }
+  });
+}
+
+// Reveals the hit in the view on screen. False where that view does not show
+// it, null where another file has been opened meanwhile. With `markAgain` it only
+// marks one that was revealed before, and leaves the reader where they are.
+async function revealHere(
+  target: SearchResultTarget,
+  matchText: string,
+  occurrence: number,
+  sourceTotal: number | undefined,
+  markAgain?: MarkAgain,
+): Promise<boolean | null> {
+  // A diagram shows none of its source: a match in one is that diagram.
+  const beside = await besideDiagrams(target, matchText);
+  if (appState.selectedId !== target.documentId) return null;
+  const again = markAgain !== undefined;
+  const reveal = (): boolean => {
+    if (beside?.diagram) {
+      // Source, where it is on screen as well, marks the text itself.
+      const inSource = document.querySelector("#preview .preview-pane-source") !== null
+        && revealExternalMatch(matchText, occurrence, sourceTotal, again);
+      revealDiagram(beside.diagram, inSource, again);
+      return true;
+    }
+    // Try where the reader already is. Forcing Rendered would override a
+    // deliberate global preference on every single result click.
+    //
+    // `sourceTotal` makes the attempt honest: the ordinal is a *source* ordinal,
+    // and rendering can drop occurrences (a match inside a link URL exists in
+    // the file but not in the rendered DOM). If an earlier occurrence was the
+    // dropped one, ordinal n would land on a *different* visible occurrence and
+    // silently highlight the wrong place — so the reveal first checks that the
+    // view holds exactly as many occurrences as the source, and refuses when it
+    // does not. The refusal falls through to Source, where the ordinal is
+    // exact because source is what was searched. An extra view flip when the
+    // counts diverge is the price of never lying about which hit was opened.
+    return beside && sourceTotal !== undefined
+      ? revealExternalMatch(matchText, occurrence - beside.before, sourceTotal - beside.total, again)
+      : revealExternalMatch(matchText, occurrence, sourceTotal, again);
+  };
+  if (!markAgain) return reveal();
+  markAgain(reveal);
+  return true;
 }
 
 // The drawn diagram that holds the hit or, for a hit beside diagrams, how many

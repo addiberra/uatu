@@ -230,21 +230,34 @@ function syncShownToolbar(): void {
   if (toolbar) syncLayoutToolbar(toolbar, appState.viewLayout, bothShowsColumns(), room !== "none");
 }
 
-function measureColumns(): void {
+/** The room for two columns beside an outline that takes `gutter`; null in a hidden Preview. */
+function roomBeside(gutter: number): typeof room | null {
   // The shell's own box, not the document's: that changes with the scrollbar,
   // which stacking the columns can bring or take away.
   const outer = previewShellElement.offsetWidth;
   // 0 is a hidden Preview tab, not a narrow one.
-  if (!(outer > 0)) return;
+  if (!(outer > 0)) return null;
   const style = getComputedStyle(previewShellElement);
-  const docked = previewShellElement.classList.contains("is-outline-docked");
-  const gutter = docked
-    ? parseFloat(previewShellElement.style.getPropertyValue("--outline-gutter")) || 0 : 0;
   const width = outer - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - gutter;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const least = window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM;
   const offered = width >= MIN_OFFERED_COLUMNS_REM * rem && width + gutter >= MIN_OFFERING_HEADER_REM * rem;
-  room = width >= least * rem ? "fits" : offered ? "tight" : "none";
+  return width >= least * rem ? "fits" : offered ? "tight" : "none";
+}
+
+function measureColumns(): void {
+  const docked = previewShellElement.classList.contains("is-outline-docked");
+  room = roomBeside(docked ? parseFloat(previewShellElement.style.getPropertyValue("--outline-gutter")) || 0 : 0) ?? room;
+}
+
+/**
+ * Whether an outline that would take `gutter` must lie over the panes instead:
+ * the reader has Both side by side where columns are narrow, and the outline's
+ * room would come out of theirs.
+ */
+export function outlineWouldSqueezeColumns(gutter: number): boolean {
+  return narrowColumns && appState.viewLayout === "split-h" && previewElement.classList.contains("is-split")
+    && roomBeside(gutter) !== "fits" && roomBeside(0) !== "none";
 }
 
 export function applyAutoStackIfNeeded(): void {

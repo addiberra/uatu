@@ -45,7 +45,10 @@ const ROOM_BELOW = 0.2;
 // occurrence is some *other* occurrence, and landing there would silently
 // highlight the wrong place. A count mismatch therefore refuses the reveal so
 // the caller falls back to Source, where the ordinal is exact.
-export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: number): boolean {
+//
+// `markOnly` paints without moving the reader: the match is one they were
+// already taken to, in a view that has been drawn again.
+export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: number, markOnly = false): boolean {
   markDiagram(null);
   if (text.length === 0) {
     return false;
@@ -72,6 +75,7 @@ export function revealExternalMatch(text: string, occurrence = 0, sourceTotal?: 
   // reader asked for.
   paintMatches([range], 0);
   externalMatchShown = true;
+  if (markOnly) return true;
   // Resolved per call, not captured at module load: which element scrolls
   // depends on the layout and UI mode, and both change live. Passing the
   // shell unconditionally is why a search hit painted but never scrolled in
@@ -138,16 +142,51 @@ function markDiagram(diagram: HTMLElement | null): void {
 // and any clearing, ends that.
 let externalMatchShown = false;
 
+// How the revealed match is marked again where the document is drawn anew, by a
+// change of view or of the file: the ranges and the diagram went with the old
+// drawing. Another paint, and clearing, ends it.
+let redraws: MutationObserver | null = null;
+let markingAgain = false;
+
+function stopMarkingAgain(): void {
+  redraws?.disconnect();
+  redraws = null;
+}
+
+/** Runs `paint` as a repeat of the mark on screen, unless another has taken its place. */
+export type MarkAgain = (paint: () => void) => void;
+
+/** A match was just revealed: `redrawn` is called each time the document has been drawn anew, for as long as the match is the one marked. */
+export function keepMarked(redrawn: (markAgain: MarkAgain) => void): void {
+  stopMarkingAgain();
+  const observer = redraws = new MutationObserver(() => {
+    // The mount goes on after the swap: line numbers, for one.
+    requestAnimationFrame(() => redrawn(paint => {
+      if (redraws !== observer) return;
+      markingAgain = true;
+      try {
+        paint();
+      } finally {
+        markingAgain = false;
+      }
+    }));
+  });
+  observer.observe(previewElement, { childList: true });
+}
+
 onHighlightsPainted(() => {
+  if (!markingAgain) stopMarkingAgain();
   stopKeeping?.();
   externalMatchShown = false;
   markDiagram(null);
 });
 
-export function revealDiagram(diagram: HTMLElement): void {
-  clearHighlights();
+/** `withText` keeps the match just marked in the Source pane beside it. */
+export function revealDiagram(diagram: HTMLElement, withText = false, markOnly = false): void {
+  if (!withText) clearHighlights();
   markDiagram(diagram);
   externalMatchShown = true;
+  if (markOnly) return;
   previewShellElement.focus({ preventScroll: true });
   const show = (): void => diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
   // Its own height is still to come where it is not drawn yet, so once it is
@@ -196,5 +235,5 @@ function keepShown(show: () => void): void {
 
 // Takes the revealed match away again. What find has painted since stays.
 export function clearExternalMatch(): void {
-  if (externalMatchShown) clearHighlights();
+  if (externalMatchShown || redraws) clearHighlights();
 }
