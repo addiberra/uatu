@@ -38,6 +38,11 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 - **THEN** the bar is visible, even though the composer may keep the focus
 - **AND** it hides again when the user types or taps in the composer
 
+#### Scenario: A rail stays while a message is written
+- **WHEN** the bar is a rail beside the content and the composer takes the focus with no software keyboard showing
+- **THEN** the rail stays, since hiding it would give the conversation no height
+- **AND** a software keyboard hides it as it does the bar
+
 #### Scenario: Tab labels are legible
 - **WHEN** the bar shows its labels on a phone
 - **THEN** each label is at least 11 points and stays inside its tab at a width of 320 CSS pixels

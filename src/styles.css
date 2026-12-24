@@ -1517,16 +1517,25 @@ html[data-ui-mode="touch"] .switcher-start {
 }
 
 .switcher-repo-group + .switcher-repo-group {
-  margin-top: 0.35rem;
+  margin-top: 0.75rem;
 }
 
-/* A repository that is one row, which names it: apart from the group above. */
+/* A repository's heading and its rows are one card, so what follows it is
+   plainly outside. Clipped, not hidden: the heading sticks to the lists. */
+.switcher-repo-group:has(> .switcher-repo-heading:not([hidden])) {
+  border: 1px solid var(--border-soft);
+  border-radius: 0.6rem;
+  overflow: clip;
+}
+
+.switcher-repo-group:has(> .switcher-repo-heading:not([hidden])) > .switcher-repo-rows {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+/* A repository that is one row, which names it. */
 .switcher-repo-heading[hidden] {
   display: none;
-}
-
-.switcher-repo-group + .switcher-repo-group:has(> .switcher-repo-heading[hidden]) {
-  margin-top: 0.75rem;
 }
 
 /* The name truncates; a path tail that tells two same-named repositories
@@ -1536,8 +1545,8 @@ html[data-ui-mode="touch"] .switcher-start {
   top: 0;
   z-index: 1;
   display: flex;
-  padding: 0.3rem 0.15rem 0.25rem;
-  background: var(--surface-raised);
+  padding: 0.35rem 0.75rem 0.3rem;
+  background: var(--surface-muted);
   color: var(--text-subtle);
   font-size: 0.8rem;
   font-weight: 600;
@@ -1829,6 +1838,23 @@ html[data-ui-mode="touch"] .switcher {
      status column or a notch on either side. */
   padding-left: var(--usable-left);
   padding-right: var(--usable-right);
+}
+
+/* Beside a rail the sheet ends where the surfaces and Chat's own sheet do:
+   the tabs stay in view under the backdrop, and no empty strip belongs to the
+   sheet. Clear of the glass on every side, it is rounded on every side. */
+@media (min-height: 501px) {
+  html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .switcher {
+    --switcher-glass: min(0.5rem, var(--corner-top));
+    --switcher-foot: max(var(--usable-bottom), var(--switcher-visual-bottom, 0px));
+    --switcher-max: calc(100% - var(--switcher-foot) - var(--switcher-visual-top, 0px) - var(--usable-top) - var(--switcher-gap));
+    left: calc(var(--usable-left) + var(--switcher-glass));
+    right: calc(var(--usable-right) + var(--switcher-glass));
+    bottom: var(--switcher-foot);
+    padding: 0;
+    border-bottom: 1px solid var(--border-medium);
+    border-radius: 1rem;
+  }
 }
 
 html[data-ui-mode="touch"] :is(.switcher-grab, .chat-configuration-grab) {
@@ -2268,8 +2294,12 @@ html[data-ui-mode="touch"] .sidebar-search-button {
   line-height: 1.2;
 }
 
+/* One look for the three: no box around one of them. */
+html[data-ui-mode="touch"] .sidebar-search-button { border-color: transparent; color: var(--text-subtle); }
+html[data-ui-mode="touch"] .sidebar-search-button svg { width: 14px; height: 14px; }
+
 @container files-top (min-width: 34rem) {
-  html[data-ui-mode="touch"] .sidebar-header-actions .icon-button {
+  html[data-ui-mode="touch"] :is(.sidebar-header-actions .icon-button, .sidebar-search-button) {
     flex-direction: row;
     gap: 0.35rem;
     padding: 0 0.45rem;
@@ -2616,13 +2646,15 @@ html[data-ui-mode="touch"] .search-clear {
   min-height: 0;
   margin-inline: -0.35rem;
   overflow-y: auto;
-  /* A focused row stops clear of the fade below. */
-  scroll-padding-bottom: 2.5rem;
+  /* The fade below is shallower than a row, and a focused or an opened row
+     stops clear of it. */
+  --search-fade: 1rem;
+  scroll-padding-bottom: var(--search-fade);
 }
 
 /* The list goes on: its last lines fade (shared/overflow-cue.ts). */
 .search-results[data-overflow-below] {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--search-fade)), transparent);
 }
 
 .search-file {
@@ -5003,26 +5035,40 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 .recent-files { --recent-row-height: 32px; overflow: auto; flex: 1 1 0; min-height: 0; position: relative; overflow-anchor: none; }
 html[data-ui-mode="touch"] .recent-files { --recent-row-height: var(--touch-target); }
 .recent-files > div { position: relative; }
-.recent-file { position: absolute; left: 0; right: 0; height: var(--recent-row-height); }
+/* A row looks like the tree's (sidebar/file-row-look.ts brings the colours):
+   the same inset, icon, letter and rounded selection. */
+.recent-file { position: absolute; left: calc(var(--sidebar-inset) - 8px); right: calc(var(--sidebar-inset) - 8px); height: var(--recent-row-height); }
 .recent-file-open {
-  display: flex; align-items: center; gap: 0.5rem; width: 100%; height: 100%; border: 0;
-  padding: 0 var(--sidebar-inset); text-align: left; background: transparent; color: var(--text-strong); cursor: pointer; font: inherit;
+  display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; border: 0; border-radius: 6px;
+  padding: 0 8px; text-align: left; background: transparent; color: var(--file-row-git, var(--file-row-fg)); cursor: pointer; font: inherit;
 }
-.recent-file-open:hover { background: var(--surface-muted); }
-.recent-file-open.is-selected { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.recent-file-open:hover { background: var(--file-row-hover); }
+.recent-file-open.is-selected { background: var(--file-row-selected-bg); color: var(--file-row-git, var(--file-row-selected-fg)); }
 .recent-file-open:focus-visible { outline-offset: -2px; }
-.recent-file-icon { flex: 0 0 18px; color: var(--accent); }
-.recent-file-icon.is-binary { color: var(--text-subtle); }
+.recent-file-open[data-git-status="added"] { --file-row-git: var(--file-row-added); }
+.recent-file-open[data-git-status="deleted"] { --file-row-git: var(--file-row-deleted); }
+.recent-file-open[data-git-status="modified"] { --file-row-git: var(--file-row-modified); }
+.recent-file-open[data-git-status="renamed"] { --file-row-git: var(--file-row-renamed); }
+.recent-file-open[data-git-status="untracked"] { --file-row-git: var(--file-row-untracked); }
+.recent-file-icon { display: flex; flex: 0 0 16px; color: var(--file-row-git, var(--file-row-muted)); }
+.recent-file-icon svg { width: 16px; height: 16px; fill: currentColor; }
+.recent-file-status { flex: 0 0 12px; font-size: 0.8125rem; font-weight: 600; text-align: center; }
+::highlight(uatu-file-match-recent) { background-color: var(--find-match-bg); color: var(--text-strong); }
 .recent-file-labels { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; flex: 1; }
 .recent-file-name, .recent-file-path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-file-labels > [data-uatu-shifted] {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 0.75rem calc(100% - 0.75rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 0.75rem calc(100% - 0.75rem), transparent);
+}
 .recent-file-name { flex: 0 1 auto; min-width: 3rem; }
 .recent-file-path { flex: 1 1 0; min-width: 0; }
-.recent-file-name { font-size: 0.8rem; }
+.recent-file-name { font-size: 0.8125rem; }
 .recent-file-path, .recent-file time { font-size: 0.6875rem; color: var(--text-subtle); }
 .recent-file time { flex-shrink: 0; }
-.recent-file-open.is-ignored .recent-file-name { color: var(--text-subtle); }
-.recent-file-open.is-ignored .recent-file-icon { opacity: 0.55; }
-.recent-file-open.is-ignored.is-selected .recent-file-name { color: var(--text-strong); }
+.recent-file-open.is-ignored .recent-file-name { color: var(--file-row-muted); }
+.recent-file-open.is-ignored .recent-file-icon { opacity: 0.5; }
+.recent-file-open.is-ignored.is-selected .recent-file-name { color: var(--file-row-selected-fg); }
 .files-options { position: relative; }
 .files-options-trigger {
   display: flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px;
@@ -12282,6 +12328,9 @@ html[data-ui-mode="touch"] .sidebar-search-button { min-width: var(--touch-targe
 html[data-ui-mode="touch"] .sidebar-search-button[data-pane-shown] { display: none; }
 html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { flex: none; font-size: 0; }
 html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label::before { content: attr(data-short); font-size: var(--touch-label); }
+@container files-top (min-width: 34rem) {
+  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label::before { font-size: calc(0.76rem * var(--touch-scale)); }
+}
 /* The first item to give way, and the one that takes what is left over. */
 html[data-ui-mode="touch"] .brand { flex: 100 1 6rem; gap: 0.35rem; min-height: var(--touch-target); }
 html[data-ui-mode="touch"] .brand-logo { width: calc(28px * var(--touch-scale)); height: calc(28px * var(--touch-scale)); }
@@ -12304,8 +12353,7 @@ html[data-ui-mode="touch"] .connection-error { flex-basis: 100%; }
 }
 @container files-top (min-width: 48rem) {
   html[data-ui-mode="touch"] .sidebar-mode-row { flex-basis: 14rem; }
-  html[data-ui-mode="touch"] .sidebar-search-button { flex-direction: row; gap: 0.35rem; padding-inline: 0.6rem; }
-  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { font-size: calc(0.82rem * var(--touch-scale)); }
+  html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label { font-size: calc(0.76rem * var(--touch-scale)); }
   html[data-ui-mode="touch"] .sidebar-search-button .terminal-toggle-label::before { content: none; }
 }
 /* Text in points: on a page that rests below scale 1 each size grows with it. */
@@ -12659,8 +12707,9 @@ html[data-ui-mode="touch"][data-chat-keyboard] .touch-tab-bar {
   display: none;
 }
 
-html[data-ui-mode="touch"][data-chat-input-focused] .touch-tab-bar,
-html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar {
+/* Under the composer the bar gives way as soon as typing starts. A side rail
+   takes no room from it, so only a keyboard on the screen hides that one. */
+html[data-ui-mode="touch"]:is([data-chat-input-focused], [data-chat-editing]):not([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-tab-bar {
   display: none;
 }
 

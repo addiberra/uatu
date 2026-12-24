@@ -85,6 +85,12 @@ for (const name of ["folded", "foldedLandscape", "unfoldedLandscape", "unfoldedP
     await expect(page.locator("#switcher-footer .switcher-build")).toHaveText(/\S/);
     await expect(page.locator("#switcher-footer .switcher-build")).not.toContainText("built");
     await captureScreenshot(page, testInfo, `foldable-${name}-switcher`);
+    if (display.points.right > 0) {
+      // Beside a rail the sheet ends where Chat's picker does: before the rail.
+      const sheet = await rect(page.locator("#hub-menu"));
+      expect(sheet.right).toBeLessThanOrEqual((await rect(page.locator("#touch-tab-bar"))).left);
+      expect(sheet.bottom).toBeLessThan(display.viewport.height);
+    }
     if (name === "folded" || name === "unfoldedLandscape") {
       // The page follows the system's theme as it changes.
       await page.emulateMedia({ colorScheme: "dark" });
