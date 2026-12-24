@@ -5752,6 +5752,21 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   content: "";
 }
 
+/* The same arrow as Chat's rows that open. */
+.metadata-card-summary::before {
+  content: "▸";
+  content: "▸" / "";
+  display: inline-block;
+  width: 1.05em;
+  font-size: 0.95em;
+  color: var(--text-subtle);
+}
+
+.metadata-card[open] > .metadata-card-summary::before {
+  content: "▾";
+  content: "▾" / "";
+}
+
 .metadata-card-summary-label {
   display: inline-block;
   font-weight: 600;
