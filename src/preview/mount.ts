@@ -25,6 +25,7 @@ import {
   setPreviewType,
 } from "./header";
 import { attachOverflowCue } from "../shared/overflow-cue";
+import { fitTables } from "./table-fit";
 import { applySourceWrap, attachCopyButtons, attachLineNumbers } from "./code-block";
 import {
   applyAutoStackIfNeeded,
@@ -360,6 +361,7 @@ export async function renderSinglePayload(
     applySourceWrap(previewElement, wrapsNow());
   }
   attachCopyButtons(previewElement);
+  fitTables(previewElement);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
   // Rebuild the outline + action bar from the freshly-mounted content. In
   // Source view this hides the outline (a `<pre>` has no heading elements);
@@ -498,6 +500,7 @@ export async function renderSplitPayloads(
   attachLinkScroll(sourcePane, renderedPane, renderedPayload.kind);
   applySourceWrap(sourcePane, wrapsNow());
   attachCopyButtons(renderedPane);
+  fitTables(previewElement);
   attachOverflowCue(previewElement.querySelectorAll<HTMLElement>(SIDEWAYS_SCROLLERS));
 
   // Apply persisted ratio for the active orientation. The auto-stack

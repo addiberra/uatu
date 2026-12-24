@@ -462,3 +462,16 @@ describe("callouts", () => {
     expect(html).not.toContain("evil");
   });
 });
+
+test("a checklist has Markdown's checkboxes and no bullets, with either kind of icon", async () => {
+  for (const icons of ["", ":icons: font\n\n"]) {
+    const { html } = await renderAsciidocToHtml(`${icons}* [x] done\n* [ ] pending *bold*\n** [*] nested\n* plain\n`);
+    expect(html).not.toMatch(/[\u2713\u274F]|<i\b/);
+    expect(html.match(/<li class="task-list-item">/g)).toHaveLength(3);
+    expect(html.match(/<input[^>]*type="checkbox"[^>]*>/g)).toHaveLength(3);
+    expect(html.match(/<input[^>]*checked[^>]*>/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="pending bold"');
+  }
+  const { html } = await renderAsciidocToHtml("* \u2713 a tick the author wrote\n");
+  expect(html).not.toContain("<input");
+});

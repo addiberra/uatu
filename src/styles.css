@@ -5623,7 +5623,12 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   > :is(pre, table, .listingblock, .literalblock):not(.uatu-source-pre) {
   width: fit-content;
   min-width: min(100%, var(--prose-measure));
-  max-width: 100%;
+  max-width: var(--grows-to, 100%);
+}
+
+/* A table that would grow by a few pixels only (src/preview/table-fit.ts). */
+.preview table.keeps-to-column {
+  --grows-to: min(100%, var(--prose-measure));
 }
 
 .preview.empty {

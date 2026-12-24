@@ -178,6 +178,8 @@ src/
 │                   from view to view), busy (aria-busy while a load is on its
 │                   way), pinned-focus (Tab in the header scrolls nothing), diff view,
 │                   svg-images (visibility-bound image loading and suspension),
+│                   table-fit (a table a little wider than the reading column
+│                   keeps to it),
 │                   mermaid (theme, lazy-render re-observation), media-zoom
 │                   (inline zoom and the viewer for preview images and
 │                   diagrams, and the zoom session that carries them across
