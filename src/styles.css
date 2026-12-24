@@ -8284,7 +8284,12 @@ html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface {
   max-width: none;
 }
 
-html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface > :not(.chat-expand-strip),
+/* Whatever the open panel's own layouts say (a short window gives the composer
+   a grid of its own), collapsed shows the strip alone. */
+html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface > :not(.chat-expand-strip) {
+  display: none !important;
+}
+
 html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-resizer,
 html[data-ui-mode="touch"] .chat-resizer {
   display: none;
@@ -12018,25 +12023,36 @@ html[data-ui-mode="touch"] .chat-surface .markdown-body li + li {
   margin-top: max(0.25em, calc(28px / var(--rest-scale, 1) - 1lh));
 }
 
-html[data-ui-mode="touch"] .chat-inline-file-ref {
+.chat-inline-file-ref {
   position: relative;
+}
+
+.chat-inline-file-ref::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: max(100%, 24px);
+  transform: translateY(-50%);
+}
+
+html[data-ui-mode="touch"] .chat-inline-file-ref {
   line-height: inherit;
   vertical-align: baseline;
 }
 
 html[data-ui-mode="touch"] .chat-inline-file-ref::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
   height: max(100%, calc(28px / var(--rest-scale, 1)));
-  transform: translateY(-50%);
 }
 
 html[data-ui-mode="touch"] .chat-file-change button {
   min-height: calc(30px / var(--rest-scale, 1));
   margin-block: -8px;
   line-height: inherit;
+}
+
+html[data-ui-mode="desktop"] .chat-surface a[data-file-ref] {
+  padding-block: 3px;
 }
 
 html[data-ui-mode="touch"] .chat-surface a[data-file-ref] {
@@ -13561,6 +13577,15 @@ html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-colu
 @container chat-pending (max-width: 20rem) {
   html[data-ui-mode="desktop"] .chat-queued-message { grid-template-columns: minmax(0, 1fr); }
   html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-column: 1; grid-row: auto; margin-top: 0.25rem; }
+}
+
+.chat-queued-tag:empty {
+  display: none;
+}
+
+/* The message the composer is editing holds its place in the list. */
+.chat-queued-message[data-editing] > p {
+  color: var(--text-subtle);
 }
 
 .chat-queued-tag {
@@ -15155,7 +15180,7 @@ html[data-ui-mode="touch"] #chat-configuration-trigger { display: none; }
   text-align: left;
   cursor: pointer;
 }
-/* A closed list that is paused still says what the next message does. */
+/* The heading of a paused list says what the next message does. */
 .chat-pending-toggle:has(.chat-pending-paused) { flex-wrap: wrap; column-gap: 8px; row-gap: 4px; }
 .chat-pending-toggle .chat-queued-paused { color: var(--text-strong); font-size: inherit; }
 .chat-pending-toggle::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
@@ -15290,8 +15315,9 @@ html[data-ui-mode="touch"] .chat-surface[data-work-overflow] .chat-transcript-ar
 .chat-hold-origin { position: fixed; left: 0; top: 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; visibility: hidden; pointer-events: none; }
 .chat-hold-upward::before { content: ""; position: absolute; inset: 0; background: #167c62; transform: scaleY(var(--hold-progress, 0)); transform-origin: bottom; }
 .chat-hold-cap { position: absolute; top: 8px; inset-inline: 0; text-align: center; white-space: pre-line; font-size: 12px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* Pending inspection/mutations use the explicitly approved 32px density
-   tradeoff. Send/Stop remain 44px; Remove keeps an independent 8px gap. */
+/* Pending inspection/mutations use the explicitly approved density tradeoff:
+   36 points on every device. Send/Stop remain 44px; Remove keeps an
+   independent 12px gap. */
 html[data-ui-mode="touch"] .chat-queue { container: chat-pending / inline-size; gap: 4px; padding-top: 0; }
 html[data-ui-mode="touch"] .chat-queue-header { top: 0; gap: 8px; padding-block: 0; min-height: calc(32px / var(--rest-scale, 1)); }
 html[data-ui-mode="touch"] .chat-pending-toggle { min-height: calc(32px / var(--rest-scale, 1)); }
@@ -15305,8 +15331,8 @@ html[data-ui-mode="touch"] .chat-queued-message .chat-message-attachment { min-w
 html[data-ui-mode="touch"] .chat-queued-message .chat-attachment-view { min-width: 0; max-width: 100%; }
 html[data-ui-mode="touch"] .chat-queued-message .chat-message-attachment-thumb { max-width: min(8rem, 100%); box-sizing: border-box; }
 html[data-ui-mode="touch"] .chat-queued-message > .chat-queued-row { flex: 1 1 100%; min-width: 0; max-width: 100%; margin-top: 0; }
-html[data-ui-mode="touch"] .chat-queued-actions { min-width: 0; max-width: 100%; gap: 8px; }
-html[data-ui-mode="touch"] .chat-queued-message .chat-queued-action { min-width: 32px; min-height: 32px; max-width: 100%; box-sizing: border-box; padding: 2px 6px; font-size: 0.75rem; white-space: normal; overflow-wrap: anywhere; }
+html[data-ui-mode="touch"] .chat-queued-actions { min-width: 0; max-width: 100%; gap: 12px; }
+html[data-ui-mode="touch"] .chat-queued-message .chat-queued-action { min-width: 36px; min-height: calc(36px / var(--rest-scale, 1)); max-width: 100%; box-sizing: border-box; padding: 2px 6px; font-size: 0.75rem; white-space: normal; overflow-wrap: anywhere; }
 /* Enlarged batch chrome must scroll away to expose a whole wrapped action.
    A text-relative threshold preserves normal-size sticky count behavior. */
 @container chat-pending (max-width: 13rem) {
