@@ -109,7 +109,7 @@ for (const touch of [false, true]) test.describe(touch ? "real worktrees touch" 
     await writeFile(path.join(child.path, "CHILD.md"), "# child-checkout-marker\n");
     await git(child.path, ["add", "CHILD.md"]);
     await git(child.path, ["-c", "user.name=Uatu Test", "-c", "user.email=uatu@example.test", "commit", "-m", "child-only-commit"]);
-    await page.getByRole("button", { name: "Open", exact: true }).click();
+    await page.getByRole("button", { name: "Start and open", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/s/${child.workspaceId}/`));
     await surface(page, "Files");
     await page.locator("#follow-toggle").click();

@@ -925,7 +925,7 @@ describe("clone page", () => {
     // trimmed and the submitted name keeps its whitespace.
     expect(html).toContain("const name = renameFolderName.value;");
     expect(html).toContain("const name = newFolderName.value;");
-    expect(html).toContain("if (!name.trim()) return;");
+    expect(html).toContain("if (!name.trim()) { refuseField(renameFolderName,");
     expect(html).not.toContain("renameFolderName.value.trim()");
     expect(html).not.toContain("newFolderName.value.trim()");
     // Create workspace follows the same FolderName contract: trim only the
