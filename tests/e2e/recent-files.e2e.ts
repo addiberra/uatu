@@ -276,3 +276,33 @@ for (const engine of ["chromium", "webkit"] as const) {
     await browser.close();
   });
 }
+
+test("a Recent row has the icon, Git letter and colours of its row in All", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { follow: false, git: true, dirty: { "guides/setup.md": "# Setup\n\nEdited.\n" } } });
+  await page.goto("/");
+  await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+  await treeRow(page, "guides/").click();
+  const inTree = treeRow(page, "guides/setup.md");
+  await inTree.click();
+  await expect(inTree.locator('[data-item-section="git"]')).toHaveText("M");
+  await page.mouse.move(0, 0);
+  const tree = await inTree.evaluate(row => ({
+    background: getComputedStyle(row).backgroundColor,
+    letter: getComputedStyle(row.querySelector('[data-item-section="git"]')!).color,
+    icon: row.querySelector('[data-item-section="icon"] use')!.getAttribute("href"),
+  }));
+
+  await page.locator("#files-pane-filter-recent").click();
+  const open = recentRow(page, "guides/setup.md");
+  await expect(open).toHaveAttribute("aria-label", /modified/i);
+  await page.mouse.move(0, 0);
+  const recent = await open.evaluate(button => {
+    return {
+      background: getComputedStyle(button).backgroundColor,
+      letter: getComputedStyle(button.querySelector(".recent-file-status")!).color,
+      icon: button.querySelector("use")!.getAttribute("href"),
+      text: button.querySelector(".recent-file-status")!.textContent,
+    };
+  });
+  expect(recent).toEqual({ ...tree, text: "M" });
+});

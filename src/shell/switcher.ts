@@ -182,6 +182,8 @@ function renderChrome(): void {
   if (control) control.hidden = facts === null;
   if (button) button.hidden = facts === null;
   if (rail) rail.hidden = facts === null;
+  const skipLink = $<HTMLElement>('[data-skip-to="workspaces"]');
+  if (skipLink) skipLink.hidden = facts === null;
   if (!facts) return;
   const spoken = switcherSpokenName({ repository: facts.repository, name: facts.name, badge: facts.badgeLabel, stopped: facts.running === false });
 

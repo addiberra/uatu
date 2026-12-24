@@ -278,10 +278,14 @@ export function writeTerminalFontSizeOverride(storage: StorageLike, value: numbe
   }
 }
 
-// Precedence: per-device override → `.uatu.json` config → built-in 13.
-export function resolveTerminalFontSize(override: number | null): number {
+// The smallest default text on a page that rests below scale 1, in points.
+const TERMINAL_FONT_POINTS_MIN = 12;
+
+// Precedence: per-device override → built-in 13, or what makes 12 points on a
+// page the device shows smaller (an iPhone Duo rests at 0.75: 16).
+export function resolveTerminalFontSize(override: number | null, restScale = 1): number {
   if (override !== null) return clampTerminalFontSize(override);
-  return 13;
+  return Math.max(13, Math.ceil(TERMINAL_FONT_POINTS_MIN / restScale));
 }
 
 export function defaultTerminalPanelState(): TerminalPanelState {

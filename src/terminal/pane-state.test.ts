@@ -533,6 +533,12 @@ describe("terminal font-size override", () => {
     expect(resolveTerminalFontSize(null)).toBe(13);
   });
 
+  it("makes the default at least 12 points where the page rests below scale 1, and keeps a chosen size", () => {
+    expect(resolveTerminalFontSize(null, 1)).toBe(13);
+    expect(resolveTerminalFontSize(null, 0.75)).toBe(16);
+    expect(resolveTerminalFontSize(11, 0.75)).toBe(11);
+  });
+
   it("swallows storage failures", () => {
     const failing = createFailingStorage();
     expect(readTerminalFontSizeOverride(failing)).toBe(null);

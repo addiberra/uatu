@@ -205,7 +205,7 @@ for (const engine of ["chromium", "webkit"] as const) {
       await recent.focus();
       await expect(recent).toBeFocused();
       await expect(recent).toHaveCSS("outline-style", "solid");
-      await expect(recent.locator(".recent-file-icon")).toHaveCSS("opacity", "0.55");
+      await expect(recent.locator(".recent-file-icon")).toHaveCSS("opacity", "0.5");
       await expect(recent.locator("time")).toHaveAttribute("aria-label", /^Written .*(ago|now)$/);
       await expect(recent).not.toHaveText(/ignored/i);
       const focus = await recent.evaluate(el => ({ color: getComputedStyle(el.querySelector(".recent-file-name")!).color,

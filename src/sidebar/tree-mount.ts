@@ -4,9 +4,9 @@
 import { applyUserAncestorCollapse, applyUserRowClick } from "../shell/follow";
 import { TreeView } from "./tree-view";
 import { auditionFromFiles } from "./media-browsing";
-import { clearFilesQuery } from "./files-filter";
+import { clearFilesQuery, focusFilesQuery } from "./files-filter";
 import { listIgnoredFolder } from "./folder-listing";
-import { presentationSessionStorage } from "../shell/presentation-storage";
+import { presentationLocalStorage, presentationSessionStorage } from "../shell/presentation-storage";
 import { uiMode } from "../shell/ui-mode";
 
 const treeElementMaybe = document.querySelector<HTMLDivElement>("#tree");
@@ -36,27 +36,34 @@ export function syncTreeRowHeight(): boolean {
 // teardowns when the watched roots become empty don't leak a hidden instance.
 let treeView: TreeView | null = null;
 
-// Which folders were open, kept for this workspace's page session: another
-// workspace is another page, and coming back shows them open again.
+// Which folders were open, kept for this workspace: another workspace is
+// another page, and coming back shows them open again. A tab goes by its own
+// folders; a new one (or the installed app after it was closed) starts with
+// the ones last left on this device.
 const OPEN_FOLDERS_KEY = "uatu:open-folders";
 
 function rememberedOpenFolders(): string[] {
   try {
-    const value: unknown = JSON.parse(presentationSessionStorage()?.getItem(OPEN_FOLDERS_KEY) ?? "[]");
+    const value: unknown = JSON.parse(presentationSessionStorage()?.getItem(OPEN_FOLDERS_KEY) ?? presentationLocalStorage()?.getItem(OPEN_FOLDERS_KEY) ?? "[]");
     return Array.isArray(value) ? value.filter(path => typeof path === "string") : [];
   } catch {
     return [];
   }
 }
 
-window.addEventListener("pagehide", () => {
+function rememberOpenFolders(): void {
   if (treeView === null) return;
+  const folders = JSON.stringify(treeView.openFolders());
   try {
-    presentationSessionStorage()?.setItem(OPEN_FOLDERS_KEY, JSON.stringify(treeView.openFolders()));
+    presentationSessionStorage()?.setItem(OPEN_FOLDERS_KEY, folders);
+    presentationLocalStorage()?.setItem(OPEN_FOLDERS_KEY, folders);
   } catch {
     // Storage full or refused: the folders are only not remembered.
   }
-});
+}
+window.addEventListener("pagehide", rememberOpenFolders);
+// A phone may end a page in the background without another word.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") rememberOpenFolders(); });
 
 export function ensureTreeView(): TreeView {
   if (treeView === null) {
@@ -72,6 +79,7 @@ export function ensureTreeView(): TreeView {
       onPlayDocument: auditionFromFiles,
       onListFolder: listIgnoredFolder,
       onClearQuery: clearFilesQuery,
+      onLeaveTop: focusFilesQuery,
       rowHeight: rowHeight(),
       openFolders: rememberedOpenFolders(),
     });

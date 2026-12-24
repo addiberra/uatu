@@ -19,7 +19,7 @@ In desktop mode the sidebar's header SHALL hold a `Keyboard shortcuts` button be
 
 #### Scenario: Looking up a shortcut
 - **WHEN** a desktop user activates `Keyboard shortcuts`
-- **THEN** the list names the keys for project search, find, moving between changes, sending or steering, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
+- **THEN** the list names the keys for project search, find, the next and previous match, moving from a filter to its list, moving between changes, sending or steering, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
 - **AND** touch mode, which has no keyboard to speak of, does not show the button
 
 ### Requirement: Chat has an entry beside the terminal's
@@ -62,6 +62,14 @@ Hiding a pane with its own control SHALL show a notice in the sidebar for about 
 
 ### Requirement: The filename filter leads to its matches
 From the Files filename filter, ArrowDown SHALL move focus into the list: to the first match of a query, or to the open file (else the first row) without one. Enter SHALL open the first match. A query with no counted match SHALL say what was searched, naming the query, and under Changed SHALL say only changed files were searched and offer to search all files.
+
+#### Scenario: Seeing why a file matches
+- **WHEN** the query `telltale` matches the middle or the end of a name too long for its row
+- **THEN** the matched part is highlighted and in view, in the tree and in Recent, once the name has taken the row's empty lanes
+
+#### Scenario: Back to the filter
+- **WHEN** the first row of the tree or of Recent, or the first match of a query, has focus and the user presses ArrowUp
+- **THEN** the filter field has focus and its query stands
 
 #### Scenario: Keyboard from the filter
 - **WHEN** the user types `setup` and presses Enter
@@ -387,6 +395,10 @@ The `Git Log` pane SHALL render bounded history for the selected or only detecte
 - **WHEN** a user uses a browser link affordance on a commit row such as copy link, open in new tab, or a modifier-click
 - **THEN** the commit row behaves as a normal same-origin link
 - **AND** the SPA click interception does not prevent the browser's requested link behavior
+
+#### Scenario: The commits from the keyboard
+- **WHEN** a commit row has focus and the user presses ArrowDown, ArrowUp, Home or End
+- **THEN** the next, previous, first or last commit has focus and is in view, and Enter opens it
 
 #### Scenario: Multiple repositories have commits
 - **WHEN** the browser receives commit logs for multiple detected repositories

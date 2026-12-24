@@ -131,6 +131,14 @@ Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a 
 - **THEN** the sheet stands on the screen's bottom edge, as tall as its sections, and scrolls its list only when it reaches the top inset
 - **AND** a search that shortens the list leaves the sheet's height as it was until the field is cleared
 
+#### Scenario: A sheet beside a rail
+- **WHEN** the switcher opens where the tab bar is a rail inside a wide side inset, on a screen more than 500 CSS px tall
+- **THEN** the sheet has the bounds of the Chat picker's sheet: it keeps clear of the rail's side and of the home indicator, with every corner rounded
+
+#### Scenario: Whose checkouts these are
+- **WHEN** a repository's group carries a visible heading
+- **THEN** the heading and its rows are enclosed together, set apart from the next group and from rows outside any repository
+
 #### Scenario: A narrow desktop window
 - **WHEN** the switcher opens in desktop mode in a window 390px wide, from the chip or from the collapsed sidebar's rail
 - **THEN** the panel stays whole inside the viewport, its left edge moved in from its anchor as far as it needs

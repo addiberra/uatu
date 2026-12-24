@@ -133,3 +133,22 @@ test("commit ages pause while the page is hidden and catch up when it returns", 
   await setHidden(false);
   await expect(age).toHaveText(/^(19|20) minutes ago$/);
 });
+
+test("the arrow keys, Home and End walk the commits, and Enter opens the focused one", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { git: true } });
+  await page.goto("/");
+  await showGitLogPane(page);
+  const commits = page.locator("#git-log .commit-log a");
+  await expect(commits.nth(1)).toBeVisible();
+  await commits.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(commits.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(commits.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(commits.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(commits.first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".commit-preview")).toBeVisible();
+});
