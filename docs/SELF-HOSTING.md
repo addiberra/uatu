@@ -37,7 +37,7 @@ A hub on your own machine takes four steps.
    uatu hub
    ```
 
-4. Open the URL, sign in, and choose **Add Folder**. The folder becomes a
+4. Open the URL, sign in, and choose **Add workspace**. The folder becomes a
    workspace, and its session opens at `/s/<workspace-id>/`.
 
 To reach the hub from other devices, give it a certificate
@@ -83,7 +83,7 @@ with an error.
   agents, unset that configuration, and use a credential assigned elsewhere.
   Restart a running workspace after changing its assignments.
 - **Signed-in users can browse the daemon user's filesystem.** The
-  dashboard's Add Folder browser lists directories so users can pick any
+  Add workspace page lists directories so users can pick any
   folder to serve. This adds nothing to the threat model — the embedded
   terminal already grants a full shell as the daemon user — but be aware
   that the login is the *only* boundary.
@@ -126,14 +126,16 @@ printf '%s' 'your-password-here' | uatu hub hash-password
 
 Paste the printed `$argon2id$…` string into `users[].passwordHash`.
 
-**Workspaces are folders you add**, anywhere on the machine: the dashboard's
-Add Folder pane is a directory browser (starting at the daemon user's home)
+**Workspaces are folders you add**, anywhere on the machine: the
+Add workspace page has a directory browser (starting at the daemon user's home)
 — drill to a folder and add it, and `git clone` checks out into whichever
-directory you have browsed to. There is no configured workspaces root; a
+directory you have browsed to; **Change folder** beside the destination takes
+you back to the browser. There is no configured workspaces root; a
 `workspacesDir` key in the config is rejected at startup (it existed only in
 pre-release edge builds — delete the key).
 
-Clone credentials are selected in the dashboard's clone panel. The Hub runs
+Clone credentials are selected under **More options** in Add workspace's clone
+section, once the Hub has a credential that fits the URL. The Hub runs
 Git in a dedicated pseudo-terminal and disables ambient Git/SSH askpass
 programs, credential helpers, and agent sockets for that clone. Select a
 compatible Hub credential or answer Git and OpenSSH prompts in the browser.

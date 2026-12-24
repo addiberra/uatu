@@ -108,7 +108,9 @@ for (const browserName of ["chromium", "webkit"] as const) test.describe(`${brow
     const pane = page.locator("#personal-chat-preferences-pane");
     await expect(input).toHaveAttribute("role", "switch");
     await expect(pane.getByRole("button")).toHaveCount(0);
-    await expect(pane.locator("#personal-chat-preferences-help")).toContainText("Applies to your account on this Hub.");
+    await expect(pane.locator("#personal-chat-preferences-help")).toHaveText(/^When you steer OpenCode 2, [^.]+\.$/);
+    const about = pane.getByText("applies to your account on this Hub");
+    await expect(about).toBeHidden();
     expect((await pane.boundingBox())!.height).toBeLessThan(340);
     await expect(input).toBeChecked();
     const initial = await (await context.request.get(`${hub.origin}/api/hub/settings/chat-preferences`)).json();

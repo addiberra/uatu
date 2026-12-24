@@ -21,6 +21,8 @@ The Hub's pages SHALL use the app's interface font and its one visible focus rin
 - **THEN** focus SHALL be on that workspace's Start, in its row, and a status message SHALL name the workspace and its new state
 - **WHEN** a removed workspace's row is gone
 - **THEN** focus SHALL be on the heading of the list it was in
+- **WHEN** a worktree has been created from the dashboard
+- **THEN** focus SHALL be on the new row's Start and open, unless the user has moved it elsewhere
 
 #### Scenario: Targets are large enough
 - **WHEN** a Hub page is used with a mouse
@@ -36,6 +38,17 @@ Every Hub page, sign-in and the stopped-workspace page included, SHALL cover the
 - **WHEN** any Hub page is shown on a phone with a bottom safe area, on every iPhone Duo display, and is scrolled anywhere
 - **THEN** the area under the home indicator SHALL show only the page's background, and the page's last content SHALL scroll clear of it
 
+### Requirement: Hub pages spend little of a short window on their chrome
+In a window up to 640px high, the Hub's brand and navigation SHALL share one line where they fit, and the build identifier SHALL be at the page's end. Where shown, the link back to the last workspace SHALL lie in a slim pinned band in the page's colour.
+
+#### Scenario: A folded Duo on its side
+- **WHEN** the dashboard is shown on an iPhone Duo folded in landscape, or in any window of 640px or less in height with room for one line
+- **THEN** the brand and the four navigation entries SHALL be on one line, at the same place on every Hub page, with touch targets of 44 points
+
+#### Scenario: The page scrolls under the link back
+- **WHEN** a Hub page with the link back is scrolled
+- **THEN** the band SHALL reach both edges of the usable area with a line under it, nothing SHALL show beside the link, and the band SHALL stay out of the device's side insets without widening the page
+
 ### Requirement: Settings and Add workspace name their controls
 Settings and Add workspace SHALL give every text field a visible label, group Add workspace's open, create and clone tasks under headings, keep the same navigation links as the other Hub pages, and offer only controls that can act.
 
@@ -48,7 +61,10 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 #### Scenario: Add workspace asks for each thing once
 - **WHEN** Add workspace is shown
 - **THEN** opening an existing folder, creating a workspace and cloning a repository SHALL be three sections, the last two naming the browsed folder they will use
-- **AND** the credential notice SHALL be in the clone section, a listed folder's row SHALL show what it offers as a workspace and More, which SHALL hold Rename folder and a destructive-coloured Remove folder
+- **AND** the clone section SHALL lead with the URL and Clone, then the destination and Start after clone, and hold the optional names, the credentials and the credential notice under **More options**, whose line SHALL say when a stored credential fits the typed URL
+- **AND** a **Change folder** link beside each named folder SHALL go to the folder path field, with its text selected
+- **AND** no form SHALL show a credential list that offers only None; the clone section SHALL say so when no credentials are stored, with a link to store them
+- **AND** a listed folder's row SHALL show what it offers as a workspace and More, which SHALL hold Rename folder and a destructive-coloured Remove folder
 - **AND** each section SHALL have one filled button: the shown folder's own action, Create workspace, and Clone; the listed folders' actions and Create folder only SHALL be ordinary buttons
 - **AND** the create dialog SHALL NOT ask again for a folder name already typed, unless that name is refused
 
@@ -174,7 +190,7 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 
 #### Scenario: Clone options preserve explicit credential and startup intent
 - **WHEN** the user prepares `git clone <url>`
-- **THEN** the page SHALL offer a browsed destination, optional visible single-segment checkout folder defaulted from the remote, independently editable workspace display name defaulted from that folder, optional compatible clone authentication, optional retained workspace authentication/signing assignments, and Start after clone defaulting off
+- **THEN** the page SHALL offer a browsed destination, optional visible single-segment checkout folder defaulted from the remote, independently editable workspace display name defaulted from that folder, compatible clone authentication and retained workspace authentication/signing assignments where a stored credential can serve them, and Start after clone defaulting off
 - **AND** clone MUST NOT inherit an ambient external SSH agent, fall back automatically to unselected stored credentials, persist interactive credentials, or pass `--force` to the server
 - **AND** the local-backend warning SHALL explain same-UID processes can bypass normal tool configuration
 
@@ -262,7 +278,8 @@ Authenticated Hub Settings SHALL offer an account-scoped automatic-backgrounding
 
 #### Scenario: Personal preference controls disclose scope and effects
 - **WHEN** Personal chat preferences is displayed
-- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, explain steer and queue in the words Chat uses, name the agents that offer Steer and those that offer only Queue, say in at most three plain sentences what the switch does and for which agent and that it applies to the user's account on this Hub, and save when switched, without a Save button, with a target at least 44px tall
+- **THEN** a compact **Keep workers running when I steer** switch SHALL default ON without a saved value, say in one plain sentence what it does and for which agent, and save when switched, without a Save button, with a target at least 44px tall
+- **AND** a closed disclosure after that sentence SHALL explain steer and queue in the words Chat uses, name the agents that offer Steer and those that offer only Queue, and say that the switch applies to the user's account on this Hub
 - **AND** the setting SHALL apply only to the initiating account on this Hub across devices/workspaces, persist through restart, and never change another account's value
 - **AND** its text SHALL say that everything a steered turn is waiting on, shell commands included, goes on in the background; the remaining caveats belong in the chat documentation
 
@@ -379,7 +396,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 #### Scenario: A repository with one checkout is one row
 - **WHEN** a repository has no linked worktree in UatuCode
 - **THEN** it SHALL be one row without a separate heading or a `Main checkout` label: the repository's name as a heading that opens the checkout, its state and branch, its path, and Open, Stop, **New worktree** and More, of which a narrow row keeps Open and More
-- **AND** once it has a linked worktree it SHALL have its heading and separate rows
+- **AND** once it has a linked worktree it SHALL have its heading and separate rows, enclosed in an outline of their own with space after it, while their text and actions stay in the columns of the rows outside
 
 #### Scenario: Repository actions align and share the fork glyph
 - **WHEN** a repository heading renders at desktop or narrow width
@@ -388,6 +405,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 #### Scenario: Rare actions are in More
 - **WHEN** a checkout's row, main or linked, offers Rename workspace, Copy path, Assign credentials, Remove from UatuCode or Delete worktree
 - **THEN** they SHALL be in its labelled More menu, operable by keyboard, with focus back on More when the menu or a dialog it opened is dismissed
+- **AND** More and New worktree SHALL carry a caret, at every width, as they open a menu
 - **AND** a missing or replaced checkout SHALL keep Stop, Remove from UatuCode and Retry refresh in its row, at any width, under the warning
 
 #### Scenario: Every fork control uses the same single-definition glyph
@@ -402,6 +420,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 #### Scenario: Active and inactive group treatment
 - **WHEN** the worktree-capable dashboard loads
 - **THEN** groups with any running checkout appear first under Active, stopped children are under expandable `N stopped worktrees`, and entirely stopped repositories are under Inactive, unfolded, as the same rows and headings as active ones
+- **AND** a stopped checkout in a group under Active SHALL say `Stopped` beside its name
 - **AND** the fork control, or its entry in a narrow row's More, SHALL carry the visible label `New worktree`, and a worktree created from the dashboard SHALL be unfolded, highlighted and brought into view
 - **AND** desktop/touch keyboard disclosures and mixed/all-stopped evidence are required
 
