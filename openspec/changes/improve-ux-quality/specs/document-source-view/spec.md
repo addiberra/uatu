@@ -56,6 +56,10 @@ Side-by-side and stacked layouts SHALL render the active document's Source and R
 - **THEN** the preview body shows two panes: Source on the left, Rendered on the right
 - **AND** a vertical resizer is rendered between them
 
+#### Scenario: Stacked panes are named
+- **WHEN** both panes are shown stacked, by choice or for want of room
+- **THEN** a line above each says **Source** and **Rendered**, and Rendered's is the divider
+
 #### Scenario: Stacked renders source above rendered
 - **WHEN** a user is viewing a Markdown document
 - **AND** activates the stacked layout
@@ -106,7 +110,7 @@ Activating a layout segment MUST NOT change selected document, push history, alt
 
 ### Requirement: Side-by-side auto-stacks at narrow widths without overwriting preference
 
-If the stored layout is **side-by-side** but each pane would be narrower than about 25 times the root text size (22 in a window less than 40 high), the system SHALL render **stacked** without changing the stored preference. The width SHALL be what the panes really get, without the preview's margins and an open outline's rail. With room again, it SHALL restore side-by-side without user action.
+If the stored layout is **side-by-side** but each pane would be narrower than about 25 times the root text size (22 in a window less than 40 high), the system SHALL render **stacked** without changing the stored preference, unless the reader chose Side by side in such a preview. The width SHALL be what the panes really get, without the preview's margins and an open outline's rail. With room again, it SHALL restore side-by-side without user action.
 
 #### Scenario: Available width determines automatic fallback
 - **WHEN** side-by-side cannot fit two readable panes
@@ -133,6 +137,11 @@ If the stored layout is **side-by-side** but each pane would be narrower than ab
 - **THEN** the panes are stacked
 - **WHEN** the reader closes the outline
 - **THEN** the panes are side by side again
+
+#### Scenario: The reader chooses side by side all the same
+- **WHEN** the panes are stacked for want of room and the reader chooses Side by side
+- **THEN** they are side by side, also after a reload and in other previews that narrow, until the reader chooses Stacked in one
+- **AND** a preview too narrow for the layout chooser stacks them all the same
 
 #### Scenario: Two columns still fit beside the outline
 - **WHEN** side-by-side is shown in a 1300 px wide preview and the reader opens the outline
@@ -277,7 +286,7 @@ Where stacked panes would each be lower than 160 px, Both SHALL show one pane ov
 
 ### Requirement: Both offers its two arrangements
 
-While Both is the chosen view of a Markdown/AsciiDoc document, the header's view options SHALL offer a layout chooser: a radio control labelled **Side by side** and **Stacked**, in the view chooser's style and named for arranging Source and Rendered. It SHALL be hidden while two columns do not fit, since only Stacked is then possible.
+While Both is the chosen view of a Markdown/AsciiDoc document, the header's view options SHALL offer a layout chooser: a radio control labelled **Side by side** and **Stacked**, in the view chooser's style and named for arranging Source and Rendered. It SHALL check the arrangement on screen, and SHALL be hidden only where each column would be narrower than about 18 times the root text size, or the preview itself than 42 times: only Stacked is possible there.
 
 #### Scenario: Preview kind or view mode determines layout-chooser visibility
 - **WHEN** Rendered, Source or Diff is the chosen view, or a text/source document or a non-document preview (commit view, review-score view, empty state) is active
@@ -288,8 +297,12 @@ While Both is the chosen view of a Markdown/AsciiDoc document, the header's view
 - **THEN** the layout chooser appears among the view options with Side by side and Stacked
 - **AND** the arrangement last chosen is the checked one, Side by side on first use
 
+#### Scenario: Columns would be narrow
+- **WHEN** the outline or the window's width makes both views stack
+- **THEN** the layout chooser stays, with Stacked checked and Side by side on offer
+
 #### Scenario: Side by side does not fit
-- **WHEN** the preview is too narrow for two columns
+- **WHEN** the preview is too narrow for two columns, as on a phone
 - **THEN** both views are stacked and the layout chooser is hidden
 - **AND** a stored side-by-side preference is unchanged
 

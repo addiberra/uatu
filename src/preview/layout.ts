@@ -4,7 +4,9 @@
 // from `app.ts` so all of the layout-related DOM lives together.
 
 import {
+  readNarrowColumnsPreference,
   readSplitLayoutPreference,
+  writeNarrowColumnsPreference,
   writeSplitLayoutPreference,
   writeSplitRatioPreference,
   writeViewLayoutPreference,
@@ -16,6 +18,7 @@ import { applyDocumentPayload, documentViewCache, loadDocument, type RenderedDoc
 import { syncViewToggle } from "./view-mode";
 import { refitDiff } from "./diff";
 import { fitPanes } from "./both-panes";
+import { keepPlaceBetweenPanes } from "./reading-place";
 import { ensureLayoutToolbar, shownLayout, syncLayoutToolbar } from "./layout-toolbar";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -42,7 +45,7 @@ export function syncLayoutChooser(_payload: RenderedDocument | null): void {
 // `appState.viewLayout`. An existing toolbar is updated in place rather than
 // rebuilt, so a render landing mid-click can't swallow the click.
 export function mountLayoutToolbar(show: boolean): void {
-  ensureLayoutToolbar(viewOptionsElement, show && appState.viewLayout !== "single", appState.viewLayout, applyViewLayout, sideBySideFits());
+  ensureLayoutToolbar(viewOptionsElement, show && appState.viewLayout !== "single", appState.viewLayout, applyViewLayout, bothShowsColumns(), room !== "none");
 }
 
 /** The arrangement Both opens in: the last one chosen. */
@@ -54,8 +57,18 @@ export function chosenSplitLayout(): SplitLayout {
 export function applyViewLayout(next: ViewLayout): void {
   // A side-by-side shown stacked for want of room already is what Stacked
   // asks for: the stored preference stays for a wider preview.
-  if (shownLayout(appState.viewLayout, sideBySideFits()) === next) {
+  if (shownLayout(appState.viewLayout, bothShowsColumns()) === next) {
     return;
+  }
+  if (next !== "single" && room === "tight") {
+    narrowColumns = next === "split-h";
+    writeNarrowColumnsPreference(safeLocalStorage(), narrowColumns);
+    // The same render, with its panes the other way round.
+    if (next === appState.viewLayout) {
+      keepPlaceBetweenPanes(applyAutoStackIfNeeded);
+      syncShownToolbar();
+      return;
+    }
   }
   appState.viewLayout = next;
   writeViewLayoutPreference(safeLocalStorage(), next);
@@ -191,13 +204,30 @@ export function attachSplitResizer(resizer: HTMLElement): void {
 const MIN_TWO_COLUMNS_REM = 50;
 const MIN_TWO_COLUMNS_SHORT_REM = 44;
 const SHORT_WINDOW_REM = 40;
-let twoColumnsFit = true;
+// Narrower still, down to this, Both stacks by itself but side by side is
+// offered: a reader who chooses it there has it. Below, a column would hold
+// about 30 characters. The header, which has the outline's room too, must hold
+// the chooser without giving up the file's facts for it.
+const MIN_OFFERED_COLUMNS_REM = 36;
+const MIN_OFFERING_HEADER_REM = 42;
+let room: "fits" | "tight" | "none" = "fits";
+let narrowColumns = readNarrowColumnsPreference(safeLocalStorage());
 
 // Measured by the observer below and only read here: asking for the width in
 // the middle of a mount would lay out a document whose images have no size
 // yet, and clamp the reader's scroll position to its height.
 export function sideBySideFits(): boolean {
-  return twoColumnsFit;
+  return room === "fits";
+}
+
+/** Whether Both shows a stored side-by-side as that. */
+function bothShowsColumns(): boolean {
+  return room === "fits" || (room === "tight" && narrowColumns);
+}
+
+function syncShownToolbar(): void {
+  const toolbar = previewShellElement.querySelector<HTMLElement>(".uatu-layout-toolbar");
+  if (toolbar) syncLayoutToolbar(toolbar, appState.viewLayout, bothShowsColumns(), room !== "none");
 }
 
 function measureColumns(): void {
@@ -212,13 +242,15 @@ function measureColumns(): void {
     ? parseFloat(previewShellElement.style.getPropertyValue("--outline-gutter")) || 0 : 0;
   const width = outer - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - gutter;
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  twoColumnsFit = width >= (window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM) * rem;
+  const least = window.innerHeight < SHORT_WINDOW_REM * rem ? MIN_TWO_COLUMNS_SHORT_REM : MIN_TWO_COLUMNS_REM;
+  const offered = width >= MIN_OFFERED_COLUMNS_REM * rem && width + gutter >= MIN_OFFERING_HEADER_REM * rem;
+  room = width >= least * rem ? "fits" : offered ? "tight" : "none";
 }
 
 export function applyAutoStackIfNeeded(): void {
   const split = previewElement.classList.contains("is-split");
   if (split && appState.viewLayout === "split-h") {
-    if (sideBySideFits()) previewElement.removeAttribute("data-auto-stack");
+    if (bothShowsColumns()) previewElement.removeAttribute("data-auto-stack");
     else previewElement.setAttribute("data-auto-stack", "true");
     applySplitRatioToDom();
   } else {
@@ -227,7 +259,7 @@ export function applyAutoStackIfNeeded(): void {
   // Stacked, each pane needs its least height. The preview's own box says what
   // there is: it is the same with one pane in it as with two.
   const height = previewElement.clientHeight;
-  fitPanes(!split || height === 0 || shownLayout(appState.viewLayout, sideBySideFits()) !== "split-v" || height >= 2 * MIN_PANE_SIZE);
+  fitPanes(!split || height === 0 || shownLayout(appState.viewLayout, bothShowsColumns()) !== "split-v" || height >= 2 * MIN_PANE_SIZE);
 }
 
 // Install once at boot: a ResizeObserver on the preview body that applies the
@@ -235,13 +267,12 @@ export function applyAutoStackIfNeeded(): void {
 export function attachAutoStackObserver(): void {
   measureColumns();
   const refit = (): void => {
-    const fitted = twoColumnsFit;
+    const before = room;
     measureColumns();
     applyAutoStackIfNeeded();
-    if (twoColumnsFit === fitted) return;
-    const toolbar = previewShellElement.querySelector<HTMLElement>(".uatu-layout-toolbar");
-    if (toolbar) syncLayoutToolbar(toolbar, appState.viewLayout, twoColumnsFit);
-    refitDiff();
+    if (room === before) return;
+    syncShownToolbar();
+    if ((room === "fits") !== (before === "fits")) refitDiff();
   };
   const observer = new ResizeObserver(refit);
   observer.observe(previewElement);

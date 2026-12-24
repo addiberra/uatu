@@ -4,10 +4,15 @@
 import {
   reobserveMermaidDiagrams,
   rerenderMermaidDiagrams,
+  setMermaidSettle,
   type MermaidThemeInputs,
 } from "../render/preview";
 import { activeColorScheme, onColorSchemeChange } from "../shell/theme";
+import { keepReading } from "../shell/split";
 import { onUiModeChange } from "../shell/ui-mode";
+
+// A diagram above the reader takes another height than its slot had.
+setMermaidSettle(keepReading);
 
 // Mermaid's stock "dark" theme is nearly grayscale. The "base" theme with
 // explicit variables echoes the light default's lavender/amber hues on

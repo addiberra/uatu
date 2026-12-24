@@ -174,10 +174,9 @@ function ensurePanel(): HTMLElement {
   filter.addEventListener("input", () => applyFilter());
   filter.addEventListener("keydown", event => {
     if (event.key !== "Enter" || event.isComposing) return;
-    const matches = [...(listElement?.querySelectorAll<HTMLElement>(".uatu-outline-link:not([hidden])") ?? [])];
-    if (matches.length !== 1) return;
     event.preventDefault();
-    matches[0]!.click();
+    // The first match, as in the other lists. Nothing typed is no choice.
+    if (filter.value.trim()) listElement?.querySelector<HTMLElement>(".uatu-outline-link:not([hidden])")?.click();
   });
 
   const list = document.createElement("nav");
@@ -500,6 +499,11 @@ function setOpen(next: boolean): void {
   const shown = panel;
   const hadFocus = shown?.contains(document.activeElement) ?? false;
   const wasRail = shown?.dataset.presentation === "rail";
+  // Opened anew, it lists every heading.
+  if (changed && next && filterInput?.value) {
+    filterInput.value = "";
+    applyFilter();
+  }
   if (shown) {
     const arrange = (): void => {
       shown.hidden = !next;

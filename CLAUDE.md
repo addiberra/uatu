@@ -178,6 +178,8 @@ src/
 │                   from view to view), busy (aria-busy while a load is on its
 │                   way), pinned-focus (Tab in the header scrolls nothing), diff view,
 │                   svg-images (visibility-bound image loading and suspension),
+│                   table-fit (a table a little wider than the reading column
+│                   keeps to it),
 │                   mermaid (theme, lazy-render re-observation), media-zoom
 │                   (inline zoom and the viewer for preview images and
 │                   diagrams, and the zoom session that carries them across
@@ -253,7 +255,9 @@ src/
 │                   classify, git-base-ref, git-data (the repository-level
 │                   sweep: changed files, commit log, repo metadata),
 │                   language detection
-├── render/         source → HTML (markdown, asciidoc, mermaid sanitization)
+├── render/         source → HTML (markdown, asciidoc, mermaid sanitization);
+│                   diagram-sizes remembers how large a diagram was drawn, so
+│                   its slot has that height the next time
 ├── ignore/         engine + config (the `.uatu.json ignore` block — explicit
 │                   exposure excludes, narrow build/dist output includes, and
 │                   legacy initial ignored-visibility defaults)

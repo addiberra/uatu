@@ -53,7 +53,7 @@ A selection dragged across a code block SHALL hold the code and the text around 
 - **THEN** the selected text has no `Copy` in it
 
 ### Requirement: Render GitHub alerts and task lists
-A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` SHALL render as that alert, with its title and colour and without the marker. A task-list item SHALL show its checkbox, named by the item's text, and no list bullet. Neither SHALL loosen the sanitizer.
+A Markdown quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` SHALL render as that alert, with its title and colour and without the marker. A Markdown or AsciiDoc task-list item SHALL show its checkbox, named by the item's text, and no list bullet. Neither SHALL loosen the sanitizer.
 
 #### Scenario: Alert
 - **WHEN** a document contains `> [!WARNING]` followed by quoted text
@@ -68,6 +68,7 @@ A Markdown block quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTAN
 - **WHEN** a document contains `- [x] Done`
 - **THEN** the item shows one checked, read-only checkbox and no bullet
 - **AND** the checkbox's accessible name is `Done`, without the text of any task nested in it
+- **AND** `* [x] Done` in an AsciiDoc document shows the same
 
 ### Requirement: AsciiDoc admonitions look like Markdown alerts
 An AsciiDoc `NOTE`, `TIP`, `IMPORTANT`, `WARNING` or `CAUTION` admonition SHALL have the bar, the title and the colours that the Markdown alert of the same kind has, in both themes.
@@ -182,6 +183,7 @@ A rendered document's paragraphs, headings, rules, lists, quotes, code, tables a
 #### Scenario: A table that needs more
 - **WHEN** a table or a code line is wider than the column
 - **THEN** it extends equally to both sides of the column, never past the card's margins, and scrolls sideways if that is not enough
+- **AND** a table that needs at most a tenth more than the column keeps to it, where wrapping its cells makes it fit
 
 ### Requirement: Content that goes on sideways says so
 A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be the one Chat's code has: over the block's full height, the content fades out over the last 36px and a line marks the cut. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
@@ -195,6 +197,10 @@ A code block, a table, a Source view or a diff that scrolls sideways SHALL show 
 #### Scenario: A long line in a diff
 - **WHEN** Diff shows a line longer than its column, unified or split, without Wrap
 - **THEN** the column fades at that edge with the line at the cut, and its line numbers do not
+
+#### Scenario: A wrapped diff in a narrow pane
+- **WHEN** Diff is shown with Wrap in a pane 270 px wide, for a file without a last line break
+- **THEN** every line and the note about the file's end wrap within it, a long word breaks, and no edge fades
 
 #### Scenario: A table that nearly fits
 - **WHEN** a table on a phone fits once its cells take less room around their text

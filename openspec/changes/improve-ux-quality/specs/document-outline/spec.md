@@ -107,7 +107,7 @@ As a rail the outline SHALL be docked at the right of the preview, as tall as it
 The outline SHALL provide a text input that filters the visible heading entries
 by substring match. Filtering SHALL affect only which entries are visible and
 SHALL NOT change which heading is tracked as active. Enter in the input SHALL
-open the match when there is exactly one.
+open the first match. The outline SHALL open with an empty filter.
 
 #### Scenario: Filtering the outline
 - **WHEN** the user types text into the outline filter
@@ -117,13 +117,17 @@ open the match when there is exactly one.
 - **WHEN** a filter hides the currently active heading's entry
 - **THEN** active-heading tracking continues against the real document position
 
-#### Scenario: Enter opens the only match
-- **WHEN** the filter leaves one entry and the user presses Enter
-- **THEN** the document scrolls to that heading as if the entry had been clicked
+#### Scenario: Enter opens the first match
+- **WHEN** the filter leaves one entry or more and the user presses Enter
+- **THEN** the document scrolls to the first one's heading as if the entry had been clicked
 
-#### Scenario: Enter with several matches
-- **WHEN** the filter leaves more than one entry and the user presses Enter
+#### Scenario: Enter with nothing typed
+- **WHEN** the filter is empty and the user presses Enter
 - **THEN** nothing happens
+
+#### Scenario: Opened again
+- **WHEN** the reader closes the outline with text in its filter and opens it again
+- **THEN** the filter is empty and every heading is listed
 
 ### Requirement: Outline navigation jumps to the heading
 
