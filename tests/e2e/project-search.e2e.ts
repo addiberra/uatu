@@ -145,6 +145,30 @@ test("activating a prose match opens the document and highlights it", async ({ p
     .toBe(1);
 });
 
+test("the match stays marked from view to view and through a reload of the file, until the search is cleared", async ({ page }) => {
+  const marked = () => page.evaluate(() => {
+    const range = [...(CSS as unknown as { highlights: Map<string, Iterable<Range>> }).highlights.get("uatu-find-current") ?? []][0];
+    return range?.startContainer.isConnected ? `${range} ${range.startContainer.parentElement!.closest(".uatu-cl") ? "source" : "rendered"}` : null;
+  });
+  await openSearch(page);
+  await page.locator("#search-query").fill("compare-target");
+  await page.locator(".search-hit").first().click();
+  await expect.poll(marked).toBe("compare-target rendered");
+  for (const [view, shown] of [["source", "source"], ["both", "source"], ["rendered", "rendered"], ["source", "source"]]) {
+    await page.locator(`#view-${view}`).click();
+    await expect.poll(marked, { message: view }).toBe(`compare-target ${shown}`);
+  }
+  await fs.appendFile(workspacePath("alpha.md"), "\nOne more line.\n");
+  await expect(page.locator("#preview")).toContainText("One more line.");
+  await expect.poll(marked).toBe("compare-target source");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect.poll(marked).toBeNull();
+  await page.locator("#view-rendered").click();
+  await expect(page.locator("#preview h1")).toBeVisible();
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await marked()).toBeNull();
+});
+
 test("a search hit whose document cannot be reloaded is not revealed in the kept render", async ({ page }) => {
   // beta.md changed on disk and its reload is failing, so the preview keeps
   // the older render. The search answers from the new file, whose matches
