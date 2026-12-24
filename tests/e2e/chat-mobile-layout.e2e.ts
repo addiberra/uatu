@@ -790,8 +790,8 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`mobile layo
         await page.locator("#chat-input").focus();
       }
       await page.locator("#chat-work-dock").evaluate(node => { node.scrollTop = 0; });
-      await page.setViewportSize({ width: 1280, height: 360 });
-      // At 360px the yielded reading remainder cannot contain an action and
+      await page.setViewportSize({ width: 1280, height: 340 });
+      // At 340px the yielded reading remainder cannot contain an action and
       // its scroll insets. Work must use its explicit sheet, leaving Revert
       // in the parent's real reading band after that sheet has been closed.
       await expect(page.locator("#chat-work-toggle")).toBeVisible();
