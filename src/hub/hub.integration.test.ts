@@ -1122,6 +1122,7 @@ describe("hub end to end", () => {
       { headers: { cookie } },
     );
     expect(missing.status).toBe(404);
+    expect((await missing.clone().json() as { error: string }).error).toBe(`This folder does not exist: ${path.join(tempRoot, "no-such-dir")}`);
     await assertContract("GET", "/api/hub/browse", missing);
   });
 

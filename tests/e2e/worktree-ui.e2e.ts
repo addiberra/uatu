@@ -192,9 +192,9 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     expect(light.background).toBe("rgb(218, 251, 225)");
     expect(dark.background).toBe("rgb(18, 38, 30)");
 
-    // Only explicit Open starts it and navigates to its own session URL.
+    // Only explicit Start and open starts it and navigates to its own session URL.
     await writeFile(path.join(child.path, "CHILD.md"), "# dialog-child-marker\n");
-    await toast.getByRole("button", { name: "Open", exact: true }).click();
+    await toast.getByRole("button", { name: "Start and open", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/s/${child.workspaceId}/`));
     await files(page);
     await page.locator('[data-item-path="CHILD.md"]').click();
