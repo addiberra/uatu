@@ -101,6 +101,17 @@ export function persistGitLogLimit() {
 }
 
 export function initGitLogClickHandler(): void {
+  // The arrow keys, Home and End walk the commits, as in the other lists.
+  gitLogElement.addEventListener("keydown", event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const commits = [...gitLogElement.querySelectorAll<HTMLAnchorElement>("a[data-commit-sha]")];
+    const index = commits.indexOf(document.activeElement as HTMLAnchorElement);
+    const next = index < 0 ? -1 : event.key === "ArrowDown" ? Math.min(index + 1, commits.length - 1)
+      : event.key === "ArrowUp" ? Math.max(index - 1, 0) : event.key === "Home" ? 0 : event.key === "End" ? commits.length - 1 : -1;
+    if (next < 0) return;
+    event.preventDefault();
+    commits[next]!.focus();
+  });
   gitLogElement.addEventListener("click", event => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) {

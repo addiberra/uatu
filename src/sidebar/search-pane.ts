@@ -418,7 +418,7 @@ function restoreSearch(): void {
 function runRestoredSweep(): void {
   if (!restoredSweepOwed || appState.discovery.status !== "ready" || !documentIndexKnown()
     || !appState.panes.search.visible || paneCollapsed("search")) return;
-  void runSearch();
+  void runSearch().then(showOpenedHit);
 }
 
 function documentIndexKnown(): boolean {
@@ -429,6 +429,18 @@ function syncOpenedHit(): void {
   for (const hit of resultsElement.querySelectorAll(".search-hit")) {
     hit.setAttribute("aria-selected", String(hitIdentity(hit) === openedHit));
   }
+}
+
+// The opened row is whole and clear of the fade at the list's end: a press on
+// one cut off there moves the list by what was missing, and no further.
+function showOpenedHit(): void {
+  const hit = resultsElement.querySelector<HTMLElement>('.search-hit[aria-selected="true"]');
+  if (!hit || resultsElement.clientHeight === 0) return;
+  const list = resultsElement.getBoundingClientRect();
+  const row = hit.getBoundingClientRect();
+  const fade = parseFloat(getComputedStyle(resultsElement).scrollPaddingBottom) || 0;
+  if (row.top < list.top) resultsElement.scrollTop += row.top - list.top;
+  else if (row.bottom > list.bottom - fade) resultsElement.scrollTop += Math.ceil(row.bottom - list.bottom + fade);
 }
 
 function renderResults(): void {
@@ -504,10 +516,16 @@ function toggleOption(key: keyof SearchToggles): void {
   queryInput.focus();
 }
 
+// What had focus when the search was opened.
+let searchOrigin: HTMLElement | null = null;
+
 // Open the pane if hidden or collapsed and put the cursor in the query box.
 // Other panes' persisted state is left alone — revealing search must not
 // rearrange the sidebar the user set up.
 export function openSearchPane(seed?: string): void {
+  let origin = document.activeElement;
+  while (origin?.shadowRoot?.activeElement) origin = origin.shadowRoot.activeElement;
+  if (origin instanceof HTMLElement && !origin.closest('[data-pane-id="search"]')) searchOrigin = origin === document.body ? null : origin;
   // The Files tab first, in touch mode: only the active tab's surface renders,
   // so the sidebar is `display: none` whatever its collapsed state. This is
   // the same argument the `setSidebarCollapsed(false)` below already makes —
@@ -677,7 +695,7 @@ export function initSearchPane(): void {
     opener.addEventListener("click", () => openSearchPane());
   }
   queryInput.addEventListener("input", scheduleSearch);
-  document.querySelector("#search-clear")!.addEventListener("click", () => {
+  const clearSearch = () => {
     inFlight?.abort();
     if (debounceHandle !== null) window.clearTimeout(debounceHandle);
     debounceHandle = null;
@@ -685,15 +703,21 @@ export function initSearchPane(): void {
     openedHit = null;
     void runSearch();
     queryInput.focus();
-  });
+  };
+  document.querySelector("#search-clear")!.addEventListener("click", clearSearch);
   // Hidden, the pane no longer explains the mark it left in the Preview.
   const pane = queryInput.closest<HTMLElement>("[data-pane-id]")!;
   new MutationObserver(() => { if (pane.hidden) clearExternalMatch(); }).observe(pane, { attributes: true, attributeFilter: ["hidden"] });
   restoreSearch();
   queryInput.addEventListener("keydown", event => {
     if (event.key === "Escape") {
+      // As in the filename filter: the query first, then the field, back to
+      // where the search was opened from.
       event.preventDefault();
-      queryInput.blur();
+      if (event.isComposing) return;
+      if (queryInput.value) clearSearch();
+      else if (searchOrigin?.isConnected && searchOrigin.getClientRects().length > 0) searchOrigin.focus({ preventScroll: true });
+      else queryInput.blur();
       return;
     }
     const first = resultsElement.querySelector<HTMLButtonElement>(".search-hit");
@@ -752,6 +776,12 @@ export function initSearchPane(): void {
       hits[Math.max(0, Math.min(next, hits.length - 1))]!.focus();
       return;
     }
+    // Back to the field, which keeps the query: a search is dearer than a filter.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      queryInput.focus();
+      return;
+    }
     if (event.key === "Enter" && index >= 0) {
       event.preventDefault();
       activate(hits[index]!);
@@ -773,6 +803,7 @@ function activate(hit: HTMLElement): void {
   if (!results.some(result => result.documentId === documentId && result.rootId === hit.dataset.rootId && resultIsVisible(result))) return;
   openedHit = hitIdentity(hit);
   syncOpenedHit();
+  showOpenedHit();
   rememberSearch();
   // A row whose file changed since the sweep carries an ordinal captured
   // from the old content. The same literal may still occur the same number

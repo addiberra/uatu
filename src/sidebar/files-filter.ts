@@ -31,6 +31,12 @@ export function clearFilesQuery(): void {
   renderSidebar();
 }
 
+// ArrowUp from the first row, in the tree and in Recent alike. Touch mode may
+// have the field folded away: the focus then stays on the row.
+export function focusFilesQuery(): void {
+  document.querySelector<HTMLInputElement>("#files-query")?.focus();
+}
+
 // Owner mutator for `appState.filesPaneFilter`: assign + persist. Boot-time
 // hydration and the chip handler both go through here.
 export function setFilesPaneFilter(next: FilesPaneFilter): void {
