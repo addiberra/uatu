@@ -72,6 +72,11 @@ for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.fol
     // The choices that the row covers are announced, and the cue goes with them.
     await expect(actions).toHaveAttribute("data-more-below", "");
     await captureScreenshot(page, testInfo, `chat-low-question-more-${viewport.width}`);
+    // Nothing of the card shows below its answer row, beside "Latest".
+    expect(await page.evaluate(() => {
+      const row = document.querySelector(".chat-request-actions")!.getBoundingClientRect(), timeline = document.querySelector("#chat-timeline")!.getBoundingClientRect();
+      return document.elementFromPoint(row.left + 20, (row.bottom + timeline.bottom) / 2)?.closest(".chat-request") ?? null;
+    })).toBeNull();
     await card.evaluate(element => element.scrollIntoView({ block: "end" }));
     await expect(actions).not.toHaveAttribute("data-more-below", "");
     await card.evaluate(element => element.scrollIntoView({ block: "start" }));

@@ -8653,18 +8653,18 @@ html:not([data-chat-answering]) .chat-request-actions[data-more-below]::before {
   content: "";
   position: absolute;
   inset: auto 0 100%;
-  height: 2.5rem;
+  height: 1.75rem;
   background: linear-gradient(transparent, var(--surface-raised) 85%);
   pointer-events: none;
 }
 html:not([data-chat-answering]) .chat-request-actions[data-more-below]::after {
   content: "";
   position: absolute;
-  bottom: calc(100% + 0.35rem);
+  bottom: calc(100% + 0.2rem);
   left: 50%;
   width: 0.5rem;
   height: 0.5rem;
-  border: solid var(--text-body);
+  border: solid var(--text-strong);
   border-width: 0 2px 2px 0;
   transform: translateX(-50%) rotate(45deg);
   pointer-events: none;
@@ -10112,6 +10112,8 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 /* A pinned date remains useful history chrome, never a veil over a choice.
    Paint-only: keep the date's reserved space and all scroll anchors intact. */
 .chat-request:has(.chat-question-option) { position: relative; z-index: 3; }
+/* That order ends with the transcript: what stands over it covers the card. */
+.chat-timeline { isolation: isolate; }
 
 .chat-request,
 .chat-file-change,
