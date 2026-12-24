@@ -13,11 +13,21 @@ Mermaid diagram rendering SHALL be deferred until a diagram approaches the viewp
 
 #### Scenario: Eligible diagrams render incrementally without destabilizing reading
 - **WHEN** multiple diagrams become eligible together
-- **THEN** they SHALL render through one FIFO queue, one diagram per pass, yielding to the browser's paint cycle between passes so the batch never blocks the main thread as one unit
+- **THEN** they SHALL render through one queue in document order, one diagram per pass, yielding to the browser's paint cycle between passes so the batch never blocks the main thread as one unit
+- **AND** a diagram within half a window of what is visible SHALL come first, and one further off SHALL wait while the reader scrolls
+
+#### Scenario: Drawn before the reader arrives
+- **WHEN** a document rests at its top with a diagram within three windows below
+- **THEN** the diagram is drawn there, and scrolling to it neither stalls nor moves the text
+
+#### Scenario: A drawing replaces its slot above the reader
+- **WHEN** a diagram above what the reader reads is drawn and is not as high as its slot was
+- **THEN** the text they read stays where it is on screen
 
 #### Scenario: Unrendered diagram slots reserve pending placeholders
 - **WHEN** a mounted diagram has not yet rendered
 - **THEN** its slot SHALL reserve a minimum placeholder height to stabilize scroll position and SHALL look like a pending diagram rather than broken content
+- **AND** a diagram this browser has drawn before SHALL reserve the height of that drawing in the present column. Sizes are kept under a hash of the source, never with its text
 
 #### Scenario: Viewport observation is unavailable
 - **WHEN** the environment does not support viewport observation

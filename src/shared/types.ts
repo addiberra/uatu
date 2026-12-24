@@ -365,6 +365,26 @@ export function writeSplitLayoutPreference(storage: ModeStorage | null | undefin
   }
 }
 
+// Side by side chosen where the columns are narrow, and so stacked by default:
+// the reader's choice holds there, until they choose Stacked. Default off.
+export const NARROW_COLUMNS_STORAGE_KEY = "uatu:split-narrow-columns";
+
+export function readNarrowColumnsPreference(storage: ModeStorage | null | undefined): boolean {
+  try {
+    return storage?.getItem(NARROW_COLUMNS_STORAGE_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function writeNarrowColumnsPreference(storage: ModeStorage | null | undefined, on: boolean): void {
+  try {
+    storage?.setItem(NARROW_COLUMNS_STORAGE_KEY, on ? "on" : "off");
+  } catch {
+    // best-effort persistence
+  }
+}
+
 // Whether the panes of Both scroll together. Default on.
 export const LINK_SCROLL_STORAGE_KEY = "uatu:link-scroll";
 

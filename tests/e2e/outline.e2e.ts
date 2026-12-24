@@ -327,14 +327,23 @@ test("closing the outline keeps the reading position", async ({ page }) => {
   await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2);
 });
 
-test("Enter in the filter opens the only match", async ({ page }) => {
+test("Enter in the filter opens the first match, and the filter is empty when the outline opens again", async ({ page }) => {
   await openTreeFile(page, "asciidoc-cheatsheet.adoc");
   await page.locator("#outline-toggle").click();
   const filter = page.locator(".uatu-outline input");
-  await filter.fill("e");
   await filter.press("Enter");
   await expect.poll(() => page.locator(".preview-shell").evaluate(shell => shell.scrollTop)).toBe(0);
-  await filter.fill("Tables");
+  const top = (heading: string) => page.locator("#preview :is(h2, h3)", { hasText: heading }).first().evaluate(element => element.getBoundingClientRect().top);
+  // Lists, Checklist and Source Listings.
+  await filter.fill("list");
   await filter.press("Enter");
-  await expect.poll(() => page.locator("#preview h2", { hasText: "Tables" }).first().evaluate(heading => heading.getBoundingClientRect().top)).toBeLessThan(220);
+  await expect.poll(() => top("Lists")).toBeLessThan(220);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".uatu-outline")).toBeHidden();
+  await page.locator("#outline-toggle").click();
+  await expect(filter).toHaveValue("");
+  await expect(page.locator(".uatu-outline-link:visible")).not.toHaveCount(3);
+  await page.keyboard.type("tables");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => top("Tables")).toBeLessThan(220);
 });

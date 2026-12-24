@@ -291,7 +291,7 @@ function itemText(node: HtmlNode): string {
 
 // GitHub's task-list classes, which the vendored stylesheet uses to draw the
 // checkbox in place of the list marker. Also after sanitizing, as above.
-function applyTaskLists(parent: { children: HtmlNode[]; properties?: { className?: unknown } }): void {
+export function applyTaskLists(parent: { children: HtmlNode[]; properties?: { className?: unknown } }): void {
   let hasTask = false;
   for (const node of parent.children) {
     if (node.type !== "element") continue;

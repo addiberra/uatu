@@ -73,6 +73,14 @@ Activating a result SHALL open its document in the reader's current view and rev
 - **WHEN** the user activates a result whose matched text appears in the view they are already in
 - **THEN** the document opens in that view, scrolls to the match, and highlights it
 
+#### Scenario: Where the match lands
+- **WHEN** the match is out of view, under the header or the tab bar, or in the lowest fifth of the visible area
+- **THEN** it is brought to about a third of the way down that area, or as far as the document's end allows
+- **WHEN** a diagram or an image above it then takes its height
+- **THEN** it is brought back into view, until the reader scrolls, presses or types
+- **WHEN** the reader opens the same result again
+- **THEN** it is shown by the same rule
+
 #### Scenario: A Source-view reader is not moved to Rendered
 
 - **WHEN** a reader working in Source view activates any result
@@ -80,7 +88,7 @@ Activating a result SHALL open its document in the reader's current view and rev
 
 #### Scenario: Match inside a diagram
 - **WHEN** a Rendered reader activates a result on a line of a Mermaid block
-- **THEN** the document stays in Rendered, scrolls to that diagram and marks it
+- **THEN** the document stays in Rendered, scrolls to that diagram and marks it with a frame that covers no text around it
 - **WHEN** the reader activates a result for the same word in the text beside the diagram
 - **THEN** the word in the text is highlighted, and no diagram is marked
 

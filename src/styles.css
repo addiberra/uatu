@@ -4625,8 +4625,10 @@ html[data-ui-mode="touch"] .preview-header[data-width="tight"] .view-options {
   gap: 0.35rem 0.15rem;
 }
 
+/* The count is told with each step (#diff-change-status); beside the actions
+   there is no room for it, and the buttons would lie over them. */
 html[data-ui-mode="touch"] .preview-header[data-width="tight"] .diff-change-count {
-  min-width: 3.6rem;
+  display: none;
 }
 
 html[data-ui-mode="touch"] .preview-header[data-width="tight"] .preview-toolbar {
@@ -5670,7 +5672,12 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   > :is(pre, table, .listingblock, .literalblock):not(.uatu-source-pre) {
   width: fit-content;
   min-width: min(100%, var(--prose-measure));
-  max-width: 100%;
+  max-width: var(--grows-to, 100%);
+}
+
+/* A table that would grow by a few pixels only (src/preview/table-fit.ts). */
+.preview table.keeps-to-column {
+  --grows-to: min(100%, var(--prose-measure));
 }
 
 .preview.empty {
@@ -5792,6 +5799,21 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 
 .metadata-card-summary::marker {
   content: "";
+}
+
+/* The same arrow as Chat's rows that open. */
+.metadata-card-summary::before {
+  content: "▸";
+  content: "▸" / "";
+  display: inline-block;
+  width: 1.05em;
+  font-size: 0.95em;
+  color: var(--text-subtle);
+}
+
+.metadata-card[open] > .metadata-card-summary::before {
+  content: "▾";
+  content: "▾" / "";
 }
 
 .metadata-card-summary-label {
@@ -6179,9 +6201,22 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   line-height: 0;
   color: transparent;
   background: var(--surface-muted);
-  border: 1px dashed var(--border-soft);
+  outline: 1px dashed var(--border-soft);
+  outline-offset: -1px;
   border-radius: 0.5rem;
   user-select: none;
+}
+
+/* A diagram drawn before (src/render/diagram-sizes.ts): the slot is as high as
+   the drawing will be in this column. */
+.preview .mermaid.mermaid-pending[data-sized] { min-height: 0; }
+
+.preview .mermaid.mermaid-pending[data-sized]::after {
+  content: "";
+  flex: 0 1 auto;
+  width: var(--diagram-width);
+  max-width: 100%;
+  aspect-ratio: var(--diagram-ratio);
 }
 
 .preview .mermaid.mermaid-pending::before {
@@ -6287,11 +6322,25 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   pointer-events: none;
 }
 
-/* The diagram a search result is in (find/reveal.ts). */
+/* The diagram a search result is in (find/reveal.ts), framed within its own box
+   and clear of the next line, which starts right below it. Not drawn yet, the
+   slot itself is marked. */
 .mermaid.is-search-match {
-  outline: 3px solid var(--find-current-bg, #ffd33d);
-  outline-offset: 4px;
+  position: relative;
+}
+
+.mermaid.is-search-match:not(.mermaid-pending)::after {
+  content: "";
+  position: absolute;
+  inset: 0.3rem 0 0.8rem;
+  border: 3px solid var(--find-current-bg, #ffd33d);
   border-radius: 4px;
+  pointer-events: none;
+}
+
+.preview .mermaid.mermaid-pending.is-search-match {
+  outline: 3px solid var(--find-current-bg, #ffd33d);
+  outline-offset: -3px;
 }
 
 /* The clip a zoom is cut to. At fit it has no box of its own, so the
@@ -7694,6 +7743,40 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   height: 4px;
   width: 100%;
   cursor: row-resize;
+}
+
+/* Stacked, a line above each pane says which it is; Rendered's is the divider,
+   which is dragged by it. Side by side, Source is plain to see by its line
+   numbers beside the page it makes. */
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]):not([data-one-pane])::before,
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer {
+  box-sizing: border-box;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  padding: 0 0.75rem;
+  color: var(--text-subtle);
+  background: var(--surface-muted);
+  font-size: max(0.7rem, var(--touch-label));
+  font-weight: 600;
+  line-height: 1.35rem;
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]):not([data-one-pane])::before {
+  content: "Source";
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer {
+  border-block: 1px solid var(--border-soft);
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer::after {
+  content: "Rendered";
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer:is(:hover, .is-dragging) {
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .preview-split-resizer:hover,

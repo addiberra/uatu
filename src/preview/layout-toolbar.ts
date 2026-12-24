@@ -24,6 +24,7 @@ export function renderLayoutToolbar(
   current: ViewLayout,
   onSelect: (next: ViewLayout) => void,
   sideBySideFits = true,
+  offered = sideBySideFits,
 ): HTMLElement {
   const toolbar = doc.createElement("div");
   toolbar.className = "view-control uatu-layout-toolbar";
@@ -44,22 +45,23 @@ export function renderLayoutToolbar(
   }
 
   attachRadioKeys(toolbar);
-  syncLayoutToolbar(toolbar, current, sideBySideFits);
+  syncLayoutToolbar(toolbar, current, sideBySideFits, offered);
   return toolbar;
 }
 
 // The layout on screen: a stored side-by-side is shown stacked while the
-// preview is too narrow for it (see layout.ts).
+// preview is too narrow for it (see layout.ts), unless the reader chose it there.
 export function shownLayout(current: ViewLayout, sideBySideFits: boolean): ViewLayout {
   return current === "split-h" && !sideBySideFits ? "split-v" : current;
 }
 
 // Reflect `current` on an existing toolbar's segments without touching the
-// elements themselves. Where Side by side does not fit there is nothing to
-// choose, and in a view other than Both nothing to arrange, at any width.
-export function syncLayoutToolbar(toolbar: HTMLElement, current: ViewLayout, sideBySideFits = true): void {
+// elements themselves. `offered` is false where two columns are out of the
+// question and there is nothing to choose; in a view other than Both there is
+// nothing to arrange, at any width.
+export function syncLayoutToolbar(toolbar: HTMLElement, current: ViewLayout, sideBySideFits = true, offered = sideBySideFits): void {
   const shown = shownLayout(current, sideBySideFits);
-  toolbar.toggleAttribute("hidden", !sideBySideFits || toolbar.hasAttribute("data-withdrawn"));
+  toolbar.toggleAttribute("hidden", !offered || toolbar.hasAttribute("data-withdrawn"));
   for (const button of toolbar.querySelectorAll<HTMLElement>(".uatu-layout-toolbar-segment")) {
     const value = button.getAttribute("data-layout-value");
     const isActive = value === shown;
@@ -77,10 +79,11 @@ export function ensureLayoutToolbar(
   current: ViewLayout,
   onSelect: (next: ViewLayout) => void,
   sideBySideFits = true,
+  offered = sideBySideFits,
 ): void {
   const existing = options.querySelector<HTMLElement>(".uatu-layout-toolbar");
   existing?.toggleAttribute("data-withdrawn", !show);
   if (!show) existing?.toggleAttribute("hidden", true);
-  else if (existing) syncLayoutToolbar(existing, current, sideBySideFits);
-  else options.prepend(renderLayoutToolbar(options.ownerDocument, current, onSelect, sideBySideFits));
+  else if (existing) syncLayoutToolbar(existing, current, sideBySideFits, offered);
+  else options.prepend(renderLayoutToolbar(options.ownerDocument, current, onSelect, sideBySideFits, offered));
 }
