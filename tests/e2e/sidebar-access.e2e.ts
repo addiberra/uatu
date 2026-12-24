@@ -106,6 +106,73 @@ for (const view of ["all", "recent"] as const) {
   });
 }
 
+for (const view of ["All", "Recent"] as const) {
+  test(`the filename filter marks its match in ${view}, and ArrowUp from the first row leads back to it`, async ({ page, request }) => {
+    const long = "guides/a-very-long-name-that-does-not-fit-the-sidebar-at-its-usual-width-with-the-telltale-word.md";
+    await boot(page, request, { extras: { [long]: "# Long\n" } });
+    if (view === "Recent") await page.locator("#files-pane-filter-recent").click();
+    const query = page.locator("#files-query");
+    await query.fill("telltale");
+    const list = view === "All" ? "tree" : "recent";
+    // The marked text itself, and whether it lies inside the sidebar.
+    const marked = () => page.evaluate(name => {
+      const highlight = (CSS as any).highlights.get(`uatu-file-match-${name}`);
+      return [...(highlight ?? [])].map((range: Range) => {
+        const text = range.getBoundingClientRect();
+        const holder = range.startContainer.parentElement!;
+        const pane = (holder.getRootNode() instanceof ShadowRoot ? (holder.getRootNode() as ShadowRoot).host : holder.closest("#recent-files")!).getBoundingClientRect();
+        return { text: range.toString(), shown: text.width > 0 && text.left >= pane.left && text.right <= pane.right };
+      });
+    }, list);
+    await expect.poll(marked).toEqual([{ text: "telltale", shown: true }]);
+
+    await query.press("ArrowDown");
+    await expect(query).not.toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(query).toBeFocused();
+    await expect(query).toHaveValue("telltale");
+    await query.press("Escape");
+    await expect.poll(marked).toEqual([]);
+  });
+}
+
+test("Escape in Search clears the query, then returns to where it was opened; Escape in its results returns to the query", async ({ page, request }) => {
+  await boot(page, request);
+  await page.locator("#files-query").focus();
+  await page.keyboard.press("ControlOrMeta+Shift+f");
+  const query = page.locator("#search-query");
+  await query.fill("setup");
+  await expect(page.locator(".search-hit").first()).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".search-hit").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(query).toBeFocused();
+  await expect(query).toHaveValue("setup");
+  await page.keyboard.press("Escape");
+  await expect(query).toHaveValue("");
+  await expect(query).toBeFocused();
+  await expect(page.locator(".search-hit")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#files-query")).toBeFocused();
+});
+
+test("open folders are there after a reload, and in a new tab", async ({ page, request, context }) => {
+  await boot(page, request);
+  await treeRow(page, "guides/").click();
+  await expect(treeRow(page, "guides/")).toHaveAttribute("aria-expanded", "true");
+  await page.reload();
+  await expect(treeRow(page, "guides/")).toHaveAttribute("aria-expanded", "true");
+  await page.close();
+  const next = await context.newPage();
+  await next.goto("/");
+  await expect(treeRow(next, "guides/")).toHaveAttribute("aria-expanded", "true");
+  // Each tab keeps its own from there on.
+  await treeRow(next, "guides/").click();
+  await expect(treeRow(next, "guides/")).toHaveAttribute("aria-expanded", "false");
+  await next.reload();
+  await expect(treeRow(next, "guides/")).toHaveAttribute("aria-expanded", "false");
+});
+
 test("the changed-files count opens the changed files in Files, and the details stay a control of their own", async ({ page, request }) => {
   await boot(page, request, { git: true, dirty: { "src/auth/session.ts": "export const changed = true;\n" } });
   await page.locator("#files-query").fill("setup");
@@ -344,6 +411,32 @@ test("opening a result keeps the results' scroll position and marks the opened o
   await expect(page.locator('.search-hit[aria-selected="true"]')).toHaveCount(1);
   await page.waitForTimeout(300);
   expect(await top()).toBe(before);
+});
+
+test("a pressed result is whole and clear of the fade at the list's end", async ({ page, request }) => {
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`many-${i}.md`, "# Many\n\nneedle one\n\nneedle two\n"]));
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await boot(page, request, { extras: many });
+  await page.locator("#sidebar-search").click();
+  await page.locator("#search-query").fill("needle");
+  await expect(page.locator(".search-hit")).toHaveCount(24);
+  const results = page.locator("#search-results");
+  // The last row of which only the top shows.
+  const cut = await results.evaluate(list => {
+    const bottom = list.getBoundingClientRect().bottom;
+    const rows = [...list.querySelectorAll(".search-hit")];
+    const index = rows.findIndex(row => row.getBoundingClientRect().bottom > bottom - 40);
+    list.scrollTop += rows[index]!.getBoundingClientRect().top - bottom + 8;
+    return index;
+  });
+  const hit = page.locator(".search-hit").nth(cut);
+  const at = await hit.boundingBox();
+  await page.mouse.click(at!.x + 30, at!.y + 4);
+  await expect(hit).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => hit.evaluate(row => {
+    const list = row.closest("#search-results")!;
+    return list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).scrollPaddingBottom) - row.getBoundingClientRect().bottom;
+  })).toBeGreaterThanOrEqual(-1);
 });
 
 test("sidebar controls have at least 24px hit areas and no text under 11px", async ({ page, request }) => {

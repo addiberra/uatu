@@ -23,7 +23,7 @@ import { ChatViewportController } from "./viewport";
 import { revealCaret, revealsAfterRefit } from "./caret";
 import { notificationAwaiting, notificationConversation, notificationWorking } from "./notification-navigation";
 import { setActiveTab } from "../shell/tab-bar";
-import { expandChatPanel } from "./surface";
+import { expandChatPanel, stampChatTight } from "./surface";
 import { CHAT_SURFACE_ACTIVE_EVENT, chatSurfaceInView } from "./surface-visibility";
 import { newRequestId } from "./ids";
 import { activeInteractionRequests } from "./interaction-order";
@@ -4305,7 +4305,7 @@ export function initChat(api = new ChatApiClient()): void {
    * per update for an answer that could not differ.
    */
   function measureWorkAfterRender() {
-    const inputs = `${document.documentElement.dataset.uiMode}\u0001${timeline?.querySelector(".chat-message-revert") !== null}`;
+    const inputs = `${document.documentElement.dataset.uiMode}\u0001${document.documentElement.hasAttribute("data-chat-tight")}\u0001${timeline?.querySelector(".chat-message-revert") !== null}`;
     workContentChanged ||= workContent?.takeRecords().some(isWorkChange) ?? true;
     if (!workContentChanged && inputs === measuredWork) return;
     syncQueueOverflow();
@@ -5975,6 +5975,9 @@ export function initChat(api = new ChatApiClient()): void {
       toggle.hidden = close.hidden = true;
       return;
     }
+    // A panel that just became short or tall is about to fold or open its
+    // cards: the render that follows measures it, not this pass.
+    if (stampChatTight(surface)) return;
     if (!dock.hasAttribute("data-work-content-expanded") && !root.hasAttribute("data-chat-work-expanded")) dock.style.removeProperty("--chat-work-hard-available");
     dock.style.removeProperty("--chat-work-available");
     const hasWork = [...dock.children].some(child => child !== close && !(child as HTMLElement).hidden && getComputedStyle(child).display !== "none");

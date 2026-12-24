@@ -17,18 +17,22 @@ Each result's file heading SHALL start at the left, above its hits, keeping the 
 - **AND** Home does the same for the first
 
 ### Requirement: Opening a result keeps your place
-Opening a result SHALL leave the results at their scroll position and mark that result as the selected one, visibly and to assistive technology, until another is opened or the results change without it.
+Opening a result SHALL leave the results at their scroll position, except to bring a row cut off at an edge whole and clear of the fade, and mark that result as the selected one, visibly and to assistive technology, until another is opened or the results change without it.
 
 #### Scenario: Opening a result far down
 - **WHEN** the user scrolls the results and opens one
 - **THEN** the results have not moved, and that result alone is selected (`aria-selected`)
 
+#### Scenario: Opening a result cut off at the edge
+- **WHEN** the user presses a hit of which the list's end shows only a part
+- **THEN** the results move by the part that was missing, and the row is whole and clear of the fade
+
 ### Requirement: Results that go on are seen to go on
-While the results list continues below its pane's edge, its last lines SHALL fade. At its end, or when every result fits, they SHALL NOT.
+While the results list continues below its pane's edge, no more than its last row SHALL fade. At its end, or when every result fits, they SHALL NOT.
 
 #### Scenario: Scrolling to the end
 - **WHEN** more results are listed than the pane shows
-- **THEN** the lines at the bottom edge fade until the user has scrolled to the last one
+- **THEN** the line at the bottom edge fades until the user has scrolled to the last one
 
 ### Requirement: A search can be cleared and takes its mark with it
 With text in the query field, a `Clear search` control SHALL empty the query and the results and keep focus in the field. Clearing the search or hiding the Search pane SHALL remove the match it marked in the Preview, and SHALL leave the find bar's matches alone.
@@ -40,6 +44,11 @@ With text in the query field, a `Clear search` control SHALL empty the query and
 #### Scenario: Hiding the pane
 - **WHEN** a result has been opened and the user hides the Search pane
 - **THEN** the Preview marks no match, and the query is there again when the pane is
+
+#### Scenario: Escape goes back one step
+- **WHEN** a hit has focus and the user presses Escape
+- **THEN** the query field has focus and the query and results stand
+- **AND** Escape there clears the query, as `Clear search` does, and Escape in the empty field returns focus to where the search was opened from
 
 ### Requirement: A search survives leaving the workspace
 The query, its match options and scope, and which result was opened SHALL be kept for the browser tab's session, per workspace. On return the pane SHALL search again once the files are indexed and the pane is shown. No matched text or file content SHALL be stored.

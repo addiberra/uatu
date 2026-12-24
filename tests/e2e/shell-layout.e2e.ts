@@ -245,6 +245,81 @@ test.describe("desktop", () => {
     expect(JSON.parse((await stored(page, "uatu:terminal-state"))!).displayMode).toBe("normal");
   });
 
+  // Chat's useful height, chatUsefulHeight() in src/chat/surface.ts, at 16px and at 20px text.
+  for (const [width, height, text, floor] of [[1024, 768, 16, 420], [800, 700, 16, 420], [1024, 768, 20, 480], [800, 700, 20, 480]] as const) {
+    test(`at ${width}x${height} with ${text}px text a docked terminal leaves Chat ${floor}px, and a size kept from a larger window is not changed`, async ({ page, request }) => {
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await openConversation(page, request);
+      await page.addStyleTag({ content: `:root { font-size: ${text}px; }` });
+      await page.locator("#terminal-toggle, #rail-terminal-toggle").filter({ visible: true }).click();
+      await waitForTerminalReady(page);
+      const panel = page.locator("#terminal-panel");
+      const chatHeight = async () => (await box(page.locator("#chat-surface"))).height;
+      const transcriptHeight = async () => (await box(page.locator(".chat-transcript-area"))).height;
+      const storedHeight = async () => JSON.parse((await stored(page, "uatu:terminal-state"))!).bottomHeight as number;
+
+      // The size the terminal opens with.
+      await page.setViewportSize({ width, height });
+      await expect.poll(chatHeight).toBeGreaterThanOrEqual(floor - 1);
+      await expect.poll(transcriptHeight).toBeGreaterThanOrEqual(180);
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await expect.poll(chatHeight).toBeGreaterThan(height);
+
+      await page.locator("#terminal-resizer").focus();
+      await page.keyboard.press("End");
+      const chosen = await storedHeight();
+      expect(chosen).toBeGreaterThan(500);
+      expect(await chatHeight()).toBeGreaterThanOrEqual(floor - 1);
+
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await box(panel)).height).toBeLessThan(chosen);
+      await expect.poll(chatHeight).toBeGreaterThanOrEqual(floor - 1);
+      await expect.poll(transcriptHeight).toBeGreaterThanOrEqual(180);
+      expect(await storedHeight()).toBe(chosen);
+
+      // Room again: the size is back. Dragged as far as it goes in the small
+      // window, the terminal stops at the same place.
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await expect.poll(async () => Math.abs((await box(panel)).height - chosen)).toBeLessThanOrEqual(1);
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await box(panel)).height).toBeLessThan(chosen);
+      const line = await box(page.locator("#terminal-resizer"));
+      await page.mouse.move(line.x + line.width / 2, line.y + 2);
+      await page.mouse.down();
+      await page.mouse.move(line.x + line.width / 2, 5, { steps: 6 });
+      await page.mouse.up();
+      expect(await chatHeight()).toBeGreaterThanOrEqual(floor - 1);
+      expect(await transcriptHeight()).toBeGreaterThanOrEqual(180);
+      await page.locator("#chat-send").click({ trial: true, force: true });
+    });
+  }
+
+  test("a Chat covered by the terminal does not look open, and one press shows it with focus", async ({ page, request }) => {
+    await page.setViewportSize({ width: 640, height: 700 });
+    await openConversation(page, request);
+    await page.locator("#rail-terminal-toggle").click();
+    await waitForTerminalReady(page);
+    await page.setViewportSize({ width: 640, height: 430 });
+    const panel = page.locator("#terminal-panel");
+    const terminalToggle = page.locator("#rail-terminal-toggle");
+    const chatToggle = page.locator("#rail-chat-toggle");
+    if (await panel.getAttribute("data-display") !== "fullscreen") await terminalToggle.click();
+    await expect(panel).toHaveAttribute("data-display", "fullscreen");
+    await expect(terminalToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(chatToggle).toHaveAttribute("aria-pressed", "false");
+
+    await chatToggle.click();
+    await expect(page.locator("#chat-composer")).toBeVisible();
+    await expect(chatToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "open");
+    await expect.poll(() => page.evaluate(() => document.querySelector("#chat-surface")!.contains(document.activeElement))).toBe(true);
+    await page.locator("#chat-send").click({ trial: true, force: true });
+
+    // A second press closes the Chat that is shown, as ever.
+    await chatToggle.click();
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "collapsed");
+  });
+
   test("a minimized terminal leaves a window too short for it and Chat's composer, and its buttons bring it back", async ({ page, request }) => {
     await page.setViewportSize({ width: 640, height: 700 });
     await openConversation(page, request);
@@ -261,7 +336,7 @@ test.describe("desktop", () => {
       await page.locator("#chat-send").click({ trial: true });
     };
     // Each step down keeps Send whole: the transcript gives way, then the strip.
-    for (const height of [600, 520, 460, 420, 380, 350]) {
+    for (const height of [600, 520, 460, 420, 380, 350, 300, 250]) {
       await page.setViewportSize({ width: 640, height });
       await expect(whole).toPass({ timeout: 10_000 });
     }
@@ -412,21 +487,21 @@ test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test.beforeEach(async ({ page, request }) => boot(page, request));
 
-  test("the tab bar is back as soon as typing ends, and away while it goes on", async ({ page }) => {
+  test("the tab bar stays while a message is written without a software keyboard", async ({ page }) => {
     const bar = page.locator("#touch-tab-bar");
     await page.locator("#touch-tab-chat").tap();
     await page.getByRole("button", { name: "New conversation", exact: true }).tap();
     const input = page.locator("#chat-input");
     await expect(input).toBeEnabled();
     await input.tap();
-    await expect(bar).toBeHidden();
+    await expect(input).toBeFocused();
+    await expect(bar).toBeVisible();
     await input.fill("Say hello");
     await page.locator("#chat-send").tap();
     await expect(bar).toBeVisible();
-    // The composer still has the focus; typing on takes the bar away again.
     await expect(input).toBeFocused();
     await page.keyboard.type("more");
-    await expect(bar).toBeHidden();
+    await expect(bar).toBeVisible();
     await page.locator("#chat-configuration-trigger").tap();
     await expect(page.locator("#chat-configuration-dialog")).toBeVisible();
     await page.locator("#chat-configuration-done").tap();

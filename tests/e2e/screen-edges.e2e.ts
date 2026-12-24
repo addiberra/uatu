@@ -135,6 +135,32 @@ for (const name of ["folded", "foldedLandscape", "unfoldedLandscape"] as const) 
       await expect(page.locator("#touch-tab-bar [aria-selected=true]")).toHaveCount(1);
     });
 
+    test("the rail stays while a message is written, and gives way to a software keyboard", async ({ page, request }) => {
+      await boot(page, request, display);
+      await page.locator("#touch-tab-chat").click();
+      await page.locator("#chat-input").click();
+      await page.keyboard.type("no keyboard on the glass");
+      await expect(page.locator("#touch-tab-files")).toBeVisible();
+      await keyboard(page, display.viewport.height - 300);
+      await expect(page.locator("#touch-tab-files")).toBeHidden();
+      await keyboard(page, null);
+      await expect(page.locator("#touch-tab-files")).toBeVisible();
+    });
+
+    test("the terminal's text is 12 points until a size is chosen, which is kept", async ({ page, request }) => {
+      await boot(page, request, display);
+      await page.locator("#touch-tab-terminal").click();
+      await waitForTerminalReady(page);
+      const size = () => page.locator("#terminal-panel .xterm-rows, #terminal-panel .xterm-char-measure-element").first().evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+      await expect.poll(size).toBe(16);
+      await page.locator("#terminal-font-decrease").click();
+      await expect.poll(size).toBe(15);
+      await page.reload();
+      await page.locator("#touch-tab-terminal").click();
+      await waitForTerminalReady(page);
+      await expect.poll(size).toBe(15);
+    });
+
     test("typing in Chat and in the terminal keeps both left of the column and above the keyboard", async ({ page, request }) => {
       await boot(page, request, display);
       const visible = Math.round(display.viewport.height * 0.55);

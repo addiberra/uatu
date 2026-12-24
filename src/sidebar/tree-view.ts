@@ -18,6 +18,7 @@ import { fileKey, RecentModel, relativeWriteAge, writtenAgo, matchesFileQuery, n
 import { ageNow, onAgeTick } from "../shared/age-clock";
 import { isDocumentVisible } from "../shared/file-visibility";
 import { mediaKind } from "../shared/media";
+import { matchInSegment, paintFileMatches, showMatch, textRange } from "./file-match";
 import { compareTreePaths, matchesMediaType, type FilesMediaType } from "./media-browsing-model";
 
 // The library's palette is handed over as inline styles generated for the
@@ -68,6 +69,8 @@ export type TreeViewOptions = {
   // Escape on a row while a filename filter is on: the owner of the filter
   // ends it everywhere, field and count included.
   onClearQuery?: () => void;
+  // ArrowUp on the first row: back to the filename filter above the list.
+  onLeaveTop?: () => void;
   // Folders to open once they are listed.
   openFolders?: readonly string[];
   // Height of one row; the library's own when absent.
@@ -144,6 +147,7 @@ export class TreeView {
   private readonly listing = new Map<string, "pending" | "failed">();
   private readonly onListFolder: TreeViewOptions["onListFolder"];
   private readonly onClearQuery: TreeViewOptions["onClearQuery"];
+  private readonly onLeaveTop: TreeViewOptions["onLeaveTop"];
   private filter: FilesPaneFilterMembership | null = null;
   private readonly rootPrefixById = new Map<string, string>();
   // Visible-leaf counts the library is currently rendering. Drives the
@@ -200,6 +204,9 @@ export class TreeView {
   // renders — document-level stylesheets cannot pierce the library's open
   // shadow boundary, so a global rule in styles.css would be silently dead.
   private revealCueStyleElement: HTMLStyleElement | null = null;
+  // Marks what the filename filter matched in the rows on screen, while there
+  // is a filter: the library paints rows as they scroll by.
+  private matchObserver: MutationObserver | null = null;
   private unsubscribeColorScheme: (() => void) | null = null;
   // The library takes its row height at construction, so a change of it
   // rebuilds the tree on the next update, with these folders open again.
@@ -220,12 +227,14 @@ export class TreeView {
     this.onPlayDocument = options.onPlayDocument;
     this.onListFolder = options.onListFolder;
     this.onClearQuery = options.onClearQuery;
+    this.onLeaveTop = options.onLeaveTop;
     this.rowHeight = options.rowHeight;
     this.foldersToRestore = new Set(options.openFolders);
     const release = () => { this.keepSelectionInView = false; };
     for (const type of ["wheel", "pointerdown", "touchstart", "keydown"]) this.container.addEventListener(type, release, { passive: true });
     if (typeof ResizeObserver === "function") {
       this.containerObserver = new ResizeObserver(() => {
+        if (this.matchObserver) this.markMatches();
         // After the library has taken the new height for its own viewport.
         requestAnimationFrame(() => requestAnimationFrame(() => this.showSelectedRow()));
       });
@@ -467,6 +476,7 @@ export class TreeView {
         this.syncDocumentSelection(selectedDocumentId, initialSelectedPath, revealSelection);
         this.reopenedFolders = [];
         if (this.query) this.tree.setSearch(this.query);
+        this.syncMatchMarks();
         this.keepSelectionInView = true;
         requestAnimationFrame(() => this.showSelectedRow());
         this.refreshRecency();
@@ -779,6 +789,10 @@ export class TreeView {
     this.tree.setGitStatus(out);
   }
 
+  gitStatusOf(doc: DocumentMeta): GitStatusEntry["status"] | undefined {
+    return resolveFileGitStatus(doc, this.repositoryStatusByPath.get(`${this.rootPrefixById.get(doc.rootId) ?? ""}${doc.relativePath}`));
+  }
+
   // Number of leaf paths the library is currently rendering. Used by the
   // sidebar's `N of M files` count under the Changed filter; matches the
   // visible-row total seen by the user (follow-override row included).
@@ -799,6 +813,7 @@ export class TreeView {
     this.query = next;
     this.withProgrammaticUpdate(this.currentSelectedPath, () => this.tree?.setSearch(next || null));
     this.refreshRecency();
+    this.syncMatchMarks();
   }
 
   private eligible(doc: DocumentMeta): boolean {
@@ -896,6 +911,8 @@ export class TreeView {
       this.followOverrideObserver.disconnect();
       this.followOverrideObserver = null;
     }
+    this.matchObserver?.disconnect();
+    this.matchObserver = null;
     // The style element lives inside the library's shadow root, which the
     // unmount call below tears down — so we just drop our reference here.
     this.revealCueStyleElement = null;
@@ -1145,6 +1162,19 @@ export class TreeView {
       this.onClearQuery?.();
     };
     shadow.addEventListener("keydown", clearQuery, true);
+    const leaveTop = (event: Event) => {
+      const key = event as KeyboardEvent;
+      if (key.key !== "ArrowUp" || key.shiftKey || key.altKey || key.ctrlKey || key.metaKey || !this.onLeaveTop) return;
+      const row = event.composedPath()[0];
+      const path = row instanceof Element && row.matches('button[data-type="item"]') ? row.getAttribute("data-item-path") : null;
+      // With a query the arrows go from match to match, past the folders
+      // above the first.
+      const first = this.query ? this.tree?.getSearchMatchingPaths()[0] : this.tree?.getVisibleRows(0, 1)[0]?.path;
+      if (!path || path !== first) return;
+      event.preventDefault(); event.stopPropagation();
+      this.onLeaveTop();
+    };
+    shadow.addEventListener("keydown", leaveTop, true);
     // A genuine expansion of an unlisted ignored folder lists it. Only user
     // input reaches here: programmatic expand() dispatches no DOM events.
     const expandFolder = (event: Event) => {
@@ -1170,6 +1200,8 @@ export class TreeView {
     shadow.addEventListener("keydown", captureCollapse, true);
     shadow.addEventListener("click", activate);
     this.removeActivationBridge = () => {
+      shadow.removeEventListener("keydown", clearQuery, true);
+      shadow.removeEventListener("keydown", leaveTop, true);
       shadow.removeEventListener("click", expandFolder, true);
       shadow.removeEventListener("keydown", expandFolder, true);
       shadow.removeEventListener("keydown", contextKey, true);
@@ -1295,6 +1327,41 @@ export class TreeView {
     });
   }
 
+  private syncMatchMarks(): void {
+    const shadow = this.container.shadowRoot;
+    this.container.toggleAttribute("data-uatu-filtering", this.query !== "");
+    if (this.query && shadow && !this.matchObserver) {
+      this.matchObserver = new MutationObserver(() => this.markMatches());
+      this.matchObserver.observe(shadow, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-item-path"] });
+    } else if (!this.query) {
+      this.matchObserver?.disconnect();
+      this.matchObserver = null;
+    }
+    this.markMatches();
+  }
+
+  // The matched part is highlighted and in view: a name too long for its row
+  // first takes the empty lanes beside its age, then starts further on.
+  private markMatches(): void {
+    const ranges: Range[] = [];
+    for (const row of this.container.shadowRoot?.querySelectorAll<HTMLElement>('[data-type="item"][data-item-path]') ?? []) {
+      const label = row.querySelector<HTMLElement>('[data-item-section="content"] > :first-child');
+      if (!label) continue;
+      row.removeAttribute("data-uatu-roomy");
+      showMatch(label, null);
+      if (!this.query) continue;
+      if (label.scrollWidth > label.clientWidth) row.setAttribute("data-uatu-roomy", "");
+      const path = row.getAttribute("data-item-path")!.replace(/\/$/, "");
+      const start = path.lastIndexOf("/") + 1;
+      const match = label.textContent === path.slice(start) ? matchInSegment(path, start, path.length - start, this.query) : null;
+      const range = match && textRange(label, match);
+      if (!range) continue;
+      ranges.push(range);
+      showMatch(label, range);
+    }
+    paintFileMatches("tree", ranges);
+  }
+
   // Inject the reveal-cue CSS rule directly into the library's shadow root.
   // Document-level stylesheets cannot reach across the shadow boundary, so a
   // matching rule in styles.css would never apply. Idempotent — calling it
@@ -1317,6 +1384,21 @@ export class TreeView {
 [data-type="item"][data-item-focused="true"]:not(:focus-visible)::before { outline: none; }
 /* The age keeps its width; a long name gives way first. */
 [data-item-section="decoration"] { flex: 1 0 auto; }
+/* While the filename filter is on, a name ends in an ellipsis instead of
+   losing its middle, and one that does not fit takes the empty lanes (the row's
+   Options button then covers the age). */
+:host([data-uatu-filtering]) [data-item-section="content"] > [data-truncate-container] { direction: ltr; }
+:host([data-uatu-filtering]) [data-item-section="content"] > [data-truncate-container] :is([data-truncate-container], [data-truncate-priority], [data-truncate-content]) {
+  display: inline; direction: ltr; unicode-bidi: normal;
+}
+[data-item-section="content"] > [data-uatu-shifted] {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 0.75rem calc(100% - 0.75rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 0.75rem calc(100% - 0.75rem), transparent);
+}
+[data-uatu-roomy] > :is([data-item-section="git"]:empty, [data-item-section="action"]) { display: none; }
+[data-uatu-roomy]:is(:hover, :focus-visible) [data-item-section="decoration"] { visibility: hidden; }
+::highlight(uatu-file-match-tree) { background-color: var(--find-match-bg, #fff8c5); color: var(--text-strong, inherit); }
 [data-item-git-status="ignored"][data-item-selected="true"] > [data-item-section="content"] { color: var(--trees-selected-fg); }
 @media (hover: none) {
   /* Touch browsers (iOS Safari) keep :hover on the last tapped row, which

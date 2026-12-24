@@ -263,7 +263,7 @@ A conversation without messages SHALL name its agent, say what the agent can see
 
 ### Requirement: A short desktop panel keeps a useful transcript
 
-In a desktop panel under 36rem high, Chat SHALL give its room to the transcript: Workers and Pending SHALL fold to their headers unless the reader opened them, and the composer SHALL keep to its field and its actions. From a panel height of 180px plus 15rem the transcript SHALL keep at least 180px beside running work with no notice shown. Chat SHALL publish that height as `--chat-min-height` for the surfaces that share the window.
+In a desktop panel under 36rem high, Chat SHALL give its room to the transcript: Workers and Pending SHALL fold to their headers unless the reader opened them, and the composer SHALL keep to its field and its actions. From a panel height of 180px plus 15rem the transcript SHALL keep at least 180px beside running work with no notice shown.
 
 #### Scenario: The terminal takes part of the window
 - **WHEN** a running turn, a worker and a queued message are shown and the panel becomes shorter than 36rem

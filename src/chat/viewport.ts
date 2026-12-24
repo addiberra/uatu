@@ -3,7 +3,7 @@ import { onUiModeChange } from "../shell/ui-mode";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
 import { isPageZoomed, screenViewport } from "../shared/visual-viewport";
 import { EMERGENCY_READING } from "./work-budget";
-import { chatIsTight } from "./surface";
+import { stampChatTight } from "./surface";
 
 /** A restored page reports its final metrics a moment after the transition. */
 const RESYNC_SETTLE_MS = 250;
@@ -35,10 +35,6 @@ export function chatPaneTopCut(root: HTMLElement, top: number): number {
   if (root.getAttribute("data-split") !== "stacked") return 0;
   const paneTop = Number.parseFloat(root.style.getPropertyValue("--split-primary-top"));
   return Number.isFinite(paneTop) ? Math.max(0, paneTop - top) : 0;
-}
-
-function rootFontSize(root: HTMLElement): number {
-  return typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(root).fontSize) || 16 : 16;
 }
 
 export class ChatViewportController {
@@ -227,14 +223,7 @@ export class ChatViewportController {
       // Desktop's available band is the panel, not a guessed rem fallback
       // or the window: other shell surfaces can consume part of that height.
       const panelHeight = `${this.surface.clientHeight}px`;
-      // A collapsed panel has no height, and keeps what it was.
-      if (this.surface.clientHeight > 0) {
-        const tight = chatIsTight(this.surface.clientHeight, rootFontSize(root));
-        if (tight !== root.hasAttribute("data-chat-tight")) {
-          root.toggleAttribute("data-chat-tight", tight);
-          this.refitPending = true;
-        }
-      }
+      if (stampChatTight(this.surface)) this.refitPending = true;
       if (this.surface.style.getPropertyValue("--chat-panel-height") !== panelHeight) this.surface.style.setProperty("--chat-panel-height", panelHeight);
       // As in touch, only the transcript and dock bodies scroll. A pass that
       // runs before the shell adopts a keyboard's viewport measures the old

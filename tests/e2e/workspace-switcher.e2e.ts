@@ -716,6 +716,22 @@ test.describe("desktop", () => {
       expect(await (await focusedElement(page)).inside("#hub-menu"), `focus after ${index + 1} Tab presses`).toBe(true);
     }
   });
+
+  test("the Switch workspace skip link opens the switcher, and Escape returns to its button", async ({ hub, hubContext }) => {
+    const page = await hubContext.newPage();
+    await openAtlas(hub, page);
+    const link = page.getByRole("button", { name: "Switch workspace", exact: true });
+    // Hidden until the Hub has named the workspace.
+    await expect(link).toBeVisible();
+    await link.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await expect(search(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toBeHidden();
+    await expect(page.locator("#hub-toggle")).toBeFocused();
+  });
+
   test("while the switcher is open, find and project search leave the surfaces behind it alone", async ({ hub, hubContext }) => {
     const page = await hubContext.newPage();
     await openAtlas(hub, page);

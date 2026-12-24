@@ -12,7 +12,7 @@ Every control that takes keyboard focus SHALL show the same ring: one colour, on
 - **THEN** the browser's rule for visible focus decides, and the button shows no ring
 
 ### Requirement: Skip links lead to each surface
-The page's first Tab stops SHALL be links to Files, Preview, Chat and, where the workspace has a terminal, Terminal. They SHALL be visible while one of them has focus and out of sight otherwise. Following one SHALL bring that surface on screen and put focus in it.
+The page's first Tab stops SHALL be links to Files, Preview, Chat and, where the workspace has them, Terminal and the workspace switcher. They SHALL be visible while one of them has focus and out of sight otherwise. Following one SHALL bring that surface on screen and put focus in it.
 
 #### Scenario: The first Tab press
 - **WHEN** the user presses Tab on a freshly loaded page
@@ -21,6 +21,10 @@ The page's first Tab stops SHALL be links to Files, Preview, Chat and, where the
 #### Scenario: The surface is not showing
 - **WHEN** the user follows the link to a collapsed sidebar, a collapsed Chat, a hidden or minimized terminal, or an inactive touch tab
 - **THEN** that surface is shown the way its own control shows it, and focus is in it, for a terminal as soon as its shell opens
+
+#### Scenario: To another workspace
+- **WHEN** the user follows `Switch workspace` on a Hub's session page
+- **THEN** the workspace switcher opens with focus in its search on desktop, and Escape returns focus to the control that opens it
 
 #### Scenario: No terminal
 - **WHEN** the workspace has no terminal backend

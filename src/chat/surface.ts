@@ -74,8 +74,7 @@ export function chatIsTight(height: number, rootFontSize = 16): boolean {
 }
 
 /** The smallest panel in which Chat still works: a useful transcript, with the
- *  composer in one row and the work folded. On the page as `--chat-min-height`.
- *  `chatMinimumHeight` is what Chat gets in a window with no room for this. */
+ *  composer in one row and the work folded. `chatMinimumHeight` is what Chat gets in a window with no room for this. */
 export function chatUsefulHeight(rootFontSize = 16): number {
   return CHAT_USEFUL_TRANSCRIPT_HEIGHT + CHAT_TIGHT_CHROME_REM * rootFontSize;
 }
@@ -192,10 +191,30 @@ export function chatPanelFixedHeight(): number {
   return fixed;
 }
 
+const rootFontSize = () => (typeof getComputedStyle === "function" && parseFloat(getComputedStyle(document.documentElement).fontSize)) || 16;
+
+/** Writes whether the desktop panel is a short one, and says whether that is
+ *  new. A collapsed panel has no height, and keeps what it was. */
+export function stampChatTight(surface: HTMLElement): boolean {
+  if (!(surface.clientHeight > 0)) return false;
+  const root = document.documentElement;
+  const tight = chatIsTight(surface.clientHeight, rootFontSize());
+  if (tight === root.hasAttribute("data-chat-tight")) return false;
+  root.toggleAttribute("data-chat-tight", tight);
+  return true;
+}
+
 /** What the desktop panel needs now, 0 while it is collapsed. */
 export function chatPanelMinimumHeight(): number {
   const fixed = chatPanelFixedHeight();
-  return fixed === 0 ? 0 : chatMinimumHeight(fixed, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+  return fixed === 0 ? 0 : chatMinimumHeight(fixed, rootFontSize());
+}
+
+/** The height at which the desktop panel also has a transcript to read, and
+ *  never less than what it needs. 0 while it is collapsed. */
+export function chatPanelComfortableHeight(): number {
+  const minimum = chatPanelMinimumHeight();
+  return minimum === 0 ? 0 : Math.max(minimum, chatUsefulHeight(rootFontSize()));
 }
 
 /** Calls back whenever chatPanelMinimumHeight may have changed. */
@@ -209,6 +228,33 @@ export function onChatPanelMinimumChange(listener: () => void): () => void {
   return () => observer.disconnect();
 }
 
+// The terminal filling the work area lies over Preview and Chat. It registers
+// the way back here, because it imports this module.
+let uncoverWork: (() => void) | null = null;
+// Whether the user chose that size, rather than a window too short for both.
+let coverChosen = false;
+
+export function setWorkCover(uncover: (() => void) | null, chosen = false): void {
+  coverChosen = chosen;
+  if (uncoverWork === uncover) return;
+  uncoverWork = uncover;
+  syncChatToggles();
+}
+
+/** Brings Preview and Chat out from under a terminal that fills the window. */
+export function showWork(): void {
+  uncoverWork?.();
+}
+
+/** The user can see Chat: open, and nothing over it. */
+const isChatPanelShowing = () => isChatPanelOpen() && !uncoverWork;
+
+function syncChatToggles(): void {
+  for (const button of chatToggles()) button.setAttribute("aria-pressed", String(isChatPanelShowing()));
+  // Their tooltip says what a press does, and what waits behind it.
+  syncChatEntryNames(document);
+}
+
 function applyChatPanelDom(): void {
   document.dispatchEvent(new Event("uatu:before-surface-change"));
   const el = document.documentElement;
@@ -216,9 +262,7 @@ function applyChatPanelDom(): void {
   if (layout.chat === "overlay") el.setAttribute("data-chat-overlay", "");
   else el.removeAttribute("data-chat-overlay");
   el.style.setProperty("--chat-fraction", String(preference.fraction));
-  for (const button of chatToggles()) button.setAttribute("aria-pressed", String(isChatPanelOpen()));
-  // Their tooltip says what a press does, and what waits behind it.
-  syncChatEntryNames(document);
+  syncChatToggles();
 }
 
 const chatToggles = () => document.querySelectorAll<HTMLButtonElement>(".chat-panel-toggle");
@@ -275,12 +319,14 @@ export function setChatPanelOpen(open: boolean): void {
 // notification, a programmatic reveal. A no-op when it shows already.
 export function expandChatPanel(): void {
   if (!isChatPanelOpen()) setChatPanelOpen(true);
+  showWork();
 }
 
 /** Something in Preview is about to be shown to the user, so Chat stops
  *  covering it. The split leaves both in view and is not touched, and one that
  *  the sidebar displaced returns: the sidebar was opened to pick this. */
 export function uncoverPreview(): void {
+  if (!coverChosen) showWork();
   if (sidebarDisplacedChat) {
     sidebarDisplacedChat = false;
     sidebarRequested = false;
@@ -348,7 +394,6 @@ function initDivider(divider: HTMLElement, workRow: HTMLElement): void {
 
 export function initChatPanel(): void {
   preference = readChatPanelPreference();
-  document.documentElement.style.setProperty("--chat-min-height", `calc(${CHAT_USEFUL_TRANSCRIPT_HEIGHT}px + ${CHAT_TIGHT_CHROME_REM}rem)`);
 
   const workRow = document.querySelector<HTMLElement>(".work-row");
   const divider = document.getElementById("chat-resizer");
@@ -367,9 +412,11 @@ export function initChatPanel(): void {
 
   for (const button of chatToggles()) {
     button.addEventListener("click", () => {
-      const open = !isChatPanelOpen();
-      setChatPanelOpen(open);
-      if (!open) return;
+      if (isChatPanelShowing()) {
+        setChatPanelOpen(false);
+        return;
+      }
+      expandChatPanel();
       closeSidebarDrawer();
       document.getElementById("chat-surface")?.focus({ preventScroll: true });
     });

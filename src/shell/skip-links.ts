@@ -3,7 +3,7 @@
 // way its own control does and puts focus in it.
 
 import { revealPane } from "../sidebar/panes";
-import { setChatPanelOpen, isChatPanelOpen } from "../chat/surface";
+import { expandChatPanel, showWork } from "../chat/surface";
 import { focusPreview, setSidebarCollapsed } from "./sidebar-visibility";
 import { revealPreviewSurface, setActiveTab } from "./tab-bar";
 import { uiMode } from "./ui-mode";
@@ -17,28 +17,21 @@ function focusFirst(...selectors: string[]): void {
   }
 }
 
-// A desktop terminal filling the work area covers Preview and Chat.
-function leaveFullscreenTerminal(): void {
-  if (uiMode() !== "touch") document.querySelector<HTMLElement>("#terminal-panel[data-display=fullscreen]:not([hidden]) #terminal-fullscreen")?.click();
-}
-
 const TARGETS: Record<string, () => void> = {
   files() {
     if (uiMode() === "touch") setActiveTab("files");
     else setSidebarCollapsed(false);
+    revealPane("files");
     focusFirst("#files-query", "#files-pane-filter [aria-checked=true]", "#panels-toggle");
   },
   preview() {
-    leaveFullscreenTerminal();
+    showWork();
     revealPreviewSurface();
     focusPreview();
   },
   chat() {
     if (uiMode() === "touch") setActiveTab("chat");
-    else {
-      leaveFullscreenTerminal();
-      if (!isChatPanelOpen()) setChatPanelOpen(true);
-    }
+    else expandChatPanel();
     focusFirst("#chat-input", "#chat-surface");
   },
   // The terminal's own shortcut handler lives behind its toggle.
@@ -47,6 +40,14 @@ const TARGETS: Record<string, () => void> = {
     if (uiMode() === "touch") setActiveTab("terminal");
     else if (shown) shown.querySelector<HTMLElement>(".terminal-pane[data-active] textarea")?.focus({ preventScroll: true });
     else document.getElementById("terminal-toggle")?.click();
+  },
+  // The switcher's own opener that is on screen, which gets the focus back
+  // when it closes. Shown only on a page served through a Hub.
+  workspaces() {
+    const opener = [...document.querySelectorAll<HTMLElement>("#hub-toggle, #rail-switcher, #switcher-button")]
+      .find(element => element.getClientRects().length > 0);
+    opener?.focus({ preventScroll: true });
+    opener?.click();
   },
 };
 
@@ -63,7 +64,10 @@ export function initSkipLinks(): void {
   document.querySelector("#rail-files")?.addEventListener("click", showFiles);
   const onClick = (event: Event) => {
     const target = (event.target as Element).closest<HTMLElement>("[data-skip-to]")?.dataset.skipTo;
-    if (target) TARGETS[target]?.();
+    if (!target) return;
+    // The switcher closes on a click outside it, which this one would be.
+    if (target === "workspaces") event.stopPropagation();
+    TARGETS[target]?.();
   };
   document.querySelector(".skip-links")?.addEventListener("click", onClick);
   // An empty workspace's Preview offers Chat and Terminal (preview/empty.ts).

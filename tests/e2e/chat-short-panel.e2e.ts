@@ -44,14 +44,8 @@ async function busy(page: Page, request: APIRequestContext): Promise<string> {
 
 const box = async (locator: Locator) => (await locator.boundingBox())!;
 const heightOf = async (page: Page, selector: string) => (await box(page.locator(selector))).height;
-const usefulHeight = (page: Page) => page.evaluate(() => {
-  const probe = document.body.appendChild(document.createElement("div"));
-  probe.style.cssText = "position:absolute;height:var(--chat-min-height)";
-  const { height } = probe.getBoundingClientRect();
-  probe.remove();
-  return height;
-});
 
+// 420px is chatUsefulHeight() at the usual text size (src/chat/surface.ts).
 for (const size of [{ width: 800, height: 420 }, { width: 1024, height: 420 }]) {
   test(`at its smallest useful height Chat keeps 180px of transcript beside running work: ${size.width}`, async ({ page, request }, testInfo) => {
     await page.setViewportSize({ width: size.width, height: 900 });
@@ -62,7 +56,6 @@ for (const size of [{ width: 800, height: 420 }, { width: 1024, height: 420 }]) 
     await expect(pending).toHaveAttribute("aria-expanded", "true");
 
     await page.setViewportSize(size);
-    expect(await usefulHeight(page)).toBe(size.height);
     await expect(workers).not.toHaveAttribute("open");
     await expect(pending).toHaveAttribute("aria-expanded", "false");
     await expect.poll(() => heightOf(page, ".chat-transcript-area")).toBeGreaterThanOrEqual(180);

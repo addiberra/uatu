@@ -130,13 +130,18 @@ The panel SHALL remain resizable within the limits the visible work sets, with i
 
 #### Scenario: The terminal leaves the work its room
 - **WHEN** the user drags the bottom terminal's divider, moves it by key, or restores a taller stored height, and the window has room for both
-- **THEN** the terminal stops where an open Chat still shows its whole composer and Preview still has a readable strip
+- **THEN** the terminal stops where an open Chat keeps its useful height (`opencode-chat`: 180px plus 15rem), with its whole composer and several lines of transcript, and Preview still has a readable strip
 - **AND** a smaller window, or a composer that grows, shrinks the terminal the same way, and the stored size stays the one the user chose
 
 #### Scenario: No room for the terminal beside the work
-- **WHEN** a desktop window is too short for the bottom terminal and the work together
+- **WHEN** a desktop window is too short for the bottom terminal at its smallest and Chat's header, composer and one line of transcript together
 - **THEN** one of them is shown whole: the terminal filling the work area, or the work above the terminal's header row
 - **AND** the terminal's own controls and the ways into Preview and Chat change which one, and the stored display mode stays as it was, so a taller window shows both again
+
+#### Scenario: Chat under a terminal that fills the work area
+- **WHEN** Chat is open and the terminal fills the work area over it
+- **THEN** the Chat controls in the sidebar and on its rail read as not pressed, and the Terminal's as pressed
+- **AND** one press on a Chat control shows Chat, still open, with focus in it, and Restore, the Terminal controls or the terminal's shortcut bring the terminal back
 
 #### Scenario: A window too short for the terminal's header row
 - **WHEN** a desktop window has no room for Chat's header, its whole composer, a line of the transcript and the minimized terminal's header row
@@ -255,6 +260,32 @@ Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-
 - **WHEN** the keys do not all fit, as on a 390px phone
 - **THEN** the four arrow keys are within the first view and a control at the row's end shows that more keys follow and scrolls to them
 - **AND** at the end of the row, or when every key fits, that control is not shown
+
+### Requirement: Touch devices can adjust the terminal font size at runtime
+Coarse-pointer panel headers SHALL offer decrease/increase font-size controls that immediately update and refit every xterm pane without PTY reconnection. The default SHALL be 13 CSS pixels, or as many as make at least 12 points where the page rests below scale 1. A chosen size SHALL persist per device in place of the default, within fixed bounds; stepping back to the default SHALL clear it. Controls SHALL NOT appear on fine-pointer devices.
+
+#### Scenario: Font adjustments clamp and return to the configured default
+- **WHEN** a coarse-pointer user steps the font size to a bound or back to the default
+- **THEN** the size stops at that bound
+- **AND** reaching the default clears the per-device choice, so the default applies again
+
+#### Scenario: Growing the font on an iPad
+- **WHEN** a user on a coarse-pointer device taps the increase-font-size control
+- **THEN** every pane re-renders at the larger size and refits its rows and columns
+- **AND** the PTYs remain attached
+
+#### Scenario: Adjustment survives reload and shadows config
+- **WHEN** a user has stepped the font size up and reloads the page
+- **THEN** the terminal renders at the adjusted size, and a `terminal` block in `.uatu.json` changes nothing
+
+#### Scenario: A page that rests at three quarters
+- **WHEN** the terminal opens on an iPhone Duo, whose page rests at 0.75, with no size chosen
+- **THEN** its text is 16 CSS pixels, 12 points on the glass
+- **AND** a size the user chose there or before is kept as chosen
+
+#### Scenario: Desktop header is unchanged
+- **WHEN** the terminal panel renders on a fine-pointer device
+- **THEN** no font-size controls are shown
 
 ## ADDED Requirements
 

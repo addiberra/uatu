@@ -11,7 +11,7 @@ import {
   filterEmptyStateCopy,
   renderChangeOverview,
 } from "./change-overview";
-import { applyFilesPaneFilter, clearFilesQuery, filesQuery, syncFilesPaneFilterControl } from "./files-filter";
+import { applyFilesPaneFilter, clearFilesQuery, filesQuery, focusFilesQuery, syncFilesPaneFilterControl } from "./files-filter";
 import { renderGitLog } from "./git-log";
 import {
   renderPanelsMenu,
@@ -24,6 +24,8 @@ import type { DocumentPatch } from "../shared/document-updates";
 import { syncIndexStatus } from "../shell/index-status";
 import { matchesFileQuery, RecentModel } from "./recent-model";
 import { RecentView } from "./recent-view";
+import { copyTreePalette } from "./file-row-look";
+import { onColorSchemeChange } from "../shell/theme";
 import { applyUserRowClick } from "../shell/follow";
 import { initSeparator } from "../shared/separator";
 import { isDocumentVisible } from "../shared/file-visibility";
@@ -58,7 +60,15 @@ const documentCountElement: HTMLElement = documentCountElementMaybe;
 const recentElement = document.querySelector<HTMLElement>("#recent-files")!;
 const recentModel = new RecentModel();
 let recentRoots: typeof appState.roots | null = null;
-const recentView = new RecentView(recentElement, recentModel, applyUserRowClick, auditionFromFiles);
+const recentView = new RecentView(recentElement, recentModel, applyUserRowClick, auditionFromFiles, focusFilesQuery, doc => ensureTreeView().gitStatusOf(doc));
+// Recent's rows look like the tree's, whose colours follow the system's scheme.
+let recentHasPalette = false;
+onColorSchemeChange(() => { recentHasPalette = false; queueMicrotask(syncRecentPalette); });
+function syncRecentPalette(): void {
+  if (recentHasPalette || recentElement.hidden) return;
+  copyTreePalette(treeElement, recentElement);
+  recentHasPalette = true;
+}
 
 export function currentAuditionDocuments() {
   return appState.filesPaneFilter === "recent" ? recentView.getDocuments().filter(doc => isDocumentVisible(doc, appState.showIgnored)
@@ -83,7 +93,8 @@ function syncFilesPresentation(): void {
   syncIgnoredVisibilityControl();
   const entries = recentModel.entries(filesQuery).filter(doc => isDocumentVisible(doc, appState.showIgnored) && matchesMediaType(doc, filesMediaType));
   recentElement.hidden = !recent;
-  if (recent) recentView.update(entries, appState.selectedId);
+  syncRecentPalette();
+  if (recent) recentView.update(entries, appState.selectedId, filesQuery);
   const filterEmpty = appState.filesPaneFilter === "changed" && !view.hasFilterMembers();
   const listed = recent ? entries.length : filterEmpty ? 0 : view.getVisibleLeafCount();
   // Changed also lists the open file when it has not changed, so the reader
@@ -239,6 +250,7 @@ export function renderSidebarPatch(patch: DocumentPatch): void {
   if (patch.repositories) {
     renderGitLog(); syncFilesPaneFilterControl();
     view.setGitStatus(collectGitStatusEntries(appState.repositories));
+    recentView.refresh();
   }
 }
 

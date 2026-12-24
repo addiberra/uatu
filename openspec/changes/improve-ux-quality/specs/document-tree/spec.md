@@ -36,11 +36,16 @@ The sidebar SHALL display one quiet count of eligible file entries in the select
 ## ADDED Requirements
 
 ### Requirement: Open folders survive leaving the workspace
-The folders open in the full tree SHALL be kept for the browser tab's session, per workspace, and opened again when the page returns, each as soon as it is listed. A folder Git ignores as a whole SHALL NOT be opened again unasked, since that would list its contents.
+The folders open in the full tree SHALL be kept per workspace for the browser tab's session, and opened again when the page returns or reloads, each as soon as it is listed. A new tab SHALL start from the folders the workspace was last left with in this browser. A folder Git ignores as a whole SHALL NOT be opened again unasked, since that would list its contents.
 
 #### Scenario: To another workspace and back
 - **WHEN** the user opens `guides`, goes to another workspace in the same tab, and returns
 - **THEN** `guides` is open
+
+#### Scenario: A new tab
+- **WHEN** the user leaves the workspace with `guides` open and opens it in a new tab or in the installed app started again
+- **THEN** `guides` is open
+- **AND** closing it there is what that tab remembers from then on
 
 #### Scenario: Left while Changed was shown
 - **WHEN** the page is left with Changed selected and the user selects All after returning

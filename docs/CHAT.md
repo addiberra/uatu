@@ -700,8 +700,8 @@ and ring within the work scrollers, without panning the outer surface.
 A desktop chat panel lower than 36rem folds Workers and Pending to their one-line
 headers by itself and gives a one-line draft a single composer row, so the
 conversation keeps the room. A card you open there stays open, and the Show work
-sheet shows every card as usual. `--chat-min-height` on the page's root is the
-smallest panel height that still reads well: 180px of transcript and 15rem of chrome.
+sheet shows every card as usual. A docked terminal leaves the panel 180px and
+15rem (420px at the usual text size) wherever the window has them.
 
 **Stop parent** affects the current parent execution and its still-blocking
 dependencies, not detached workers. **Stop worker** targets that verified
