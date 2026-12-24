@@ -119,7 +119,7 @@ test.describe("desktop", () => {
     await page.locator("#outline-toggle").click();
     await expect(page.locator("#document-outline")).toBeVisible();
     await expect(stacked).toHaveCount(1);
-    await expect(page.locator(".uatu-layout-toolbar")).toBeHidden();
+    await expect(page.locator('[data-layout-value="split-v"]')).toHaveAttribute("aria-checked", "true");
     await page.locator("#outline-toggle").click();
     await expect(stacked).toHaveCount(0);
     await expect(page.locator('[data-layout-value="split-h"]')).toHaveAttribute("aria-checked", "true");
@@ -177,6 +177,64 @@ test.describe("desktop", () => {
     expect(await rendered.evaluate(pane => pane.scrollTop)).toBe(kept);
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("beside the outline the reader's choice of side by side wins, and stays", async ({ page, request }) => {
+    await open(page, request, "long.md");
+    await page.locator("#sidebar-collapse").click();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    await chooseLayout(page, "split-h");
+    const [source, rendered] = [page.locator(".preview-pane-source"), page.locator(".preview-pane-rendered")];
+    const label = (element: Locator, pseudo: string) => element.evaluate((node, which) => getComputedStyle(node, which).content, pseudo);
+    const [preview, divider] = [page.locator("#preview"), page.locator(".preview-split-resizer")];
+    expect(await label(divider, "::after")).toBe("none");
+    await page.locator("#outline-toggle").click();
+    await expect(page.locator('#preview[data-auto-stack="true"]')).toHaveCount(1);
+    expect([await label(preview, "::before"), await label(divider, "::after")]).toEqual(['"Source"', '"Rendered"']);
+
+    await page.locator('[data-layout-value="split-h"]').click();
+    await expect(page.locator('[data-layout-value="split-h"]')).toHaveAttribute("aria-checked", "true");
+    const beside = async () => {
+      const [left, right] = [(await source.boundingBox())!, (await rendered.boundingBox())!];
+      return left.x + left.width <= right.x && Math.abs(left.y - right.y) < 1 && right.width > 200;
+    };
+    await expect.poll(beside).toBe(true);
+    // Also where the page opens in a narrow preview.
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.reload();
+    await expect(rendered).toBeVisible();
+    await expect.poll(beside).toBe(true);
+    await page.locator('[data-layout-value="split-v"]').click();
+    await expect.poll(beside).toBe(false);
+  });
+
+  test("a search result stands clear of the edges, also once the diagrams above it are drawn", async ({ page, request }) => {
+    const tall = `flowchart TD\n${Array.from({ length: 6 }, (_, index) => `  n${index} --> n${index + 1}`).join("\n")}`;
+    const text = ["# Late", ...Array.from({ length: 12 }, (_, index) => `Before ${index}.`), "```mermaid", tall, "```", "The needle is here.", ...Array.from({ length: 40 }, (_, index) => `After ${index}.`)].join("\n\n").replace("```mermaid\n\n", "```mermaid\n").replace("\n\n```\n", "\n```\n");
+    const matchTop = () => page.evaluate(() => {
+      const range = [...CSS.highlights.get("uatu-find-current") ?? []][0] as Range | undefined;
+      const header = document.querySelector(".preview-header")!.getBoundingClientRect().bottom;
+      return range ? (range.getBoundingClientRect().top - header) / (innerHeight - header) : -1;
+    });
+    await open(page, request, "alert.md", { extras: { ...EXTRAS, "late.md": text } });
+    await page.keyboard.press("ControlOrMeta+Shift+f");
+    await page.locator("#search-query").fill("needle");
+    const hit = page.locator(".search-hit").first();
+    await hit.click();
+    await expect(page.locator("#preview-path")).toHaveText("late.md");
+    await expect(page.locator("#preview .mermaid svg")).toHaveCount(1);
+    await expect.poll(matchTop).toBeGreaterThan(0.2);
+    await expect.poll(matchTop).toBeLessThan(0.8);
+    // Scrolled to the edge, it is out of view for a reader: opened again it is not.
+    await page.locator(".preview-shell").evaluate((shell, top) => { shell.scrollTop -= shell.clientHeight * (0.93 - top); }, await matchTop());
+    await expect.poll(matchTop).toBeGreaterThan(0.85);
+    await hit.click();
+    await expect.poll(matchTop).toBeLessThan(0.45);
+    // The reader's own scroll is left alone.
+    const box = (await page.locator("#preview").boundingBox())!;
+    await page.mouse.move(box.x + 200, 500);
+    await page.mouse.wheel(0, -400);
+    await expect.poll(matchTop).toBeGreaterThan(0.45);
   });
 
   test("the outline is as tall as its headings, up to the preview's height", async ({ page, request }) => {

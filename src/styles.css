@@ -7698,6 +7698,40 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   cursor: row-resize;
 }
 
+/* Stacked, a line above each pane says which it is; Rendered's is the divider,
+   which is dragged by it. Side by side, Source is plain to see by its line
+   numbers beside the page it makes. */
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]):not([data-one-pane])::before,
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer {
+  box-sizing: border-box;
+  height: 1.35rem;
+  flex: 0 0 auto;
+  padding: 0 0.75rem;
+  color: var(--text-subtle);
+  background: var(--surface-muted);
+  font-size: max(0.7rem, var(--touch-label));
+  font-weight: 600;
+  line-height: 1.35rem;
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]):not([data-one-pane])::before {
+  content: "Source";
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer {
+  border-block: 1px solid var(--border-soft);
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer::after {
+  content: "Rendered";
+}
+
+.preview.is-split:is(.is-split-v, [data-auto-stack="true"]) .preview-split-resizer:is(:hover, .is-dragging) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .preview-split-resizer:hover,
 .preview-split-resizer.is-dragging {
   background: var(--accent);
