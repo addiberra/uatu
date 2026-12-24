@@ -746,6 +746,26 @@ test.describe("touch", () => {
     await expectViewerOpen(page);
   });
 
+  test("the viewer's button covers no node, short code stays whole and the view labels keep off their edges", async ({ page, request }) => {
+    await onDisplay(page, PHONE);
+    const nodes = ["Client", "Gateway", "Ledger", "Postgres", "Notifier", "Archive"];
+    const text = `# Wide\n\n${Array.from({ length: 40 }, (_, words) => `${"word ".repeat(words % 9)}\`--\``).join(" ")}\n\nBefore.\n\n\`\`\`mermaid\nflowchart LR\n${nodes.slice(1).map((name, index) => `  ${nodes[index]} --> ${name}`).join("\n")}\n\`\`\`\n`;
+    await open(page, request, "wide.md", { extras: { ...EXTRAS, "wide.md": text } });
+    expect(await page.locator("#preview p > code").evaluateAll(codes => codes.filter(code => code.getClientRects().length > 1).length)).toBe(0);
+    const diagram = page.locator("#preview .mermaid");
+    await diagram.scrollIntoViewIfNeeded();
+    await expect(diagram.locator("svg .node").first()).toBeVisible();
+    const button = (await diagram.locator('[data-zoom-action="expand"]').boundingBox())!;
+    const highest = await diagram.locator("svg .node").evaluateAll(all => Math.min(...all.map(node => node.getBoundingClientRect().top)));
+    expect(button.y + button.height).toBeLessThanOrEqual(highest);
+    expect((await page.locator("#preview p", { hasText: "Before." }).evaluate(p => p.getBoundingClientRect().bottom))).toBeLessThanOrEqual(button.y);
+    expect(await page.locator("#view-rendered").evaluate(label => {
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().left - label.getBoundingClientRect().left;
+    })).toBeGreaterThanOrEqual(5.5);
+  });
+
   test("the metadata card's heading and a code block's Copy take a tap across 44px", async ({ page, request }) => {
     await onDisplay(page, PHONE);
     const extras = { ...EXTRAS, "facts.md": "---\ntitle: Facts\nauthor: Nobody\n---\n\n# Facts\n\n```sh\necho one\necho two\necho three\n```\n" };

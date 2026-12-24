@@ -4704,7 +4704,8 @@ html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control {
 }
 
 html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control:has(#view-both:not([hidden])) .view-segment {
-  padding-inline: 6px;
+  /* Larger text needs the room for the labels themselves: 3px from 19px text. */
+  padding-inline: clamp(3px, 22px - 1rem, 6px);
 }
 
 /* Here, and no narrower, the four views still share a row with a diff's
