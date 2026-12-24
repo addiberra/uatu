@@ -145,6 +145,9 @@ describe("panel state transitions", () => {
         setAttribute: (name: string, value: string) => {
           attributes[name] = value;
         },
+        getAttribute: (name: string) => attributes[name] ?? null,
+        hasAttribute: (name: string) => name in attributes,
+        toggleAttribute: (name: string, on: boolean) => { if (on) attributes[name] = ""; else delete attributes[name]; },
         removeAttribute: (name: string) => void delete attributes[name],
         style: {
           setProperty: (name: string, value: string) => {

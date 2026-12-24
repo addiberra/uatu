@@ -5,13 +5,13 @@ import path from "node:path";
 
 import { ConversationProjection, inHistory, LruProjectionStore } from "./conversation-projection";
 import { Dock, type DockContext, type DockDispatchInput } from "./dock";
-import { BackgroundTasksUnsupportedError, ChatQueueFullError, InvalidModeSelectionError, InvalidModelSelectionError, CommandAttachmentsError, CommandSteeringError, InteractionConflictError, InvalidVariantSelectionError, SendNowUnavailableError, SendNowUnsupportedError, SteerAlreadyDeliveredError, SteeringUnsupportedError, SteerRefusedError, SteerWithdrawalUnconfirmedError, UnknownAttachmentError } from "./errors";
+import { BackgroundTasksUnsupportedError, ChatQueueFullError, InvalidModeSelectionError, InvalidModelSelectionError, CommandAttachmentsError, CommandSteeringError, InteractionConflictError, QueuedMessageBeingEditedError, QueuedMessageEditEndedError, QueuedMessageNotHeldError, InvalidVariantSelectionError, SendNowUnavailableError, SendNowUnsupportedError, SteerAlreadyDeliveredError, SteeringUnsupportedError, SteerRefusedError, SteerWithdrawalUnconfirmedError, UnknownAttachmentError } from "./errors";
 import { ReversibleHistory } from "./reversible-history";
 import { OperationOutcomeUnknownError, UnsupportedVariantSelectionError, type ChatProvider, type InboxDelta, type ProviderAttachment, type ProviderHistoryPage, type SteerConfirmation } from "../provider";
 import { IdempotencyReceipts } from "../receipts";
 import { ConversationReplay } from "../replay";
 import { parsePromptSlashCommand } from "../slash-commands";
-import { isLiveConversationStatus, type ChatActionContext, type ChatEvent, type ConversationConfiguration, type ConversationItem, type ConversationSnapshot, type ConversationStatus, type MessageAttachment, type MessageDelivery, type ModelSelection, type ReversibleHistoryResult, type ReversibleHistoryState } from "../types";
+import { isLiveConversationStatus, type ChatActionContext, type ChatEvent, type ConversationConfiguration, type ConversationItem, type ConversationSnapshot, type ConversationStatus, type MessageAttachment, type MessageDelivery, type ModelSelection, type QueueEdit, type ReversibleHistoryResult, type ReversibleHistoryState } from "../types";
 import { ConversationNotFoundError } from "../workspace";
 import { createOpenCodeV2Provider } from "../opencode/v2/provider";
 import { addAcceptedDraft, applyChatEvent, projectionFromSnapshot } from "../projection";
@@ -256,6 +256,7 @@ function harness(provider: FakeProvider, options: HarnessOptions = {}) {
     changeDelivery: dock.changeDelivery.bind(dock),
     sendNow: dock.sendNow.bind(dock),
     removeQueued: dock.removeQueued.bind(dock),
+    edit: (messageId: string, requestId: string, edit: QueueEdit) => dock.edit("session", messageId, requestId, edit, async (_text, attachments) => attachments ?? []),
     discardUnconfirmedSteer: dock.discardUnconfirmedSteer.bind(dock),
     undo: (conversationId: string, requestId: string): Promise<ReversibleHistoryResult> => reversible.mutate("undo", conversationId, requestId),
     /** The coordinator's Stop: ahead of an unanswered immediate steer, otherwise in the lane. */
@@ -2711,6 +2712,70 @@ describe("steering (opencode-v2-steering)", () => {
       await waitUntil(() => provider.prompts.length === 2);
       expect(provider.prompts[1]).toMatchObject({ id: converted.messageId, text: "updated instruction", ...frozen, attachments: [expect.objectContaining({ id: stored.id })] });
     } finally { await fixture.stopEventPump(); await pump; await fixture.dispose(); }
+  });
+
+  test("an edited held message keeps its place: nothing goes out from it onwards until the edit is saved", async () => {
+    const provider = new FakeProvider();
+    provider.sessions = [fixtureSession("session")];
+    provider.agent = { ...provider.agent, capabilities: [...provider.agent.capabilities, "send-now"] };
+    const fixture = harness(provider);
+    await fixture.prompt("session", "r1", "first");
+    const second = await fixture.prompt("session", "r2", "second");
+    const third = await fixture.prompt("session", "r3", "third");
+    const { editId } = await fixture.edit(second.messageId, "e-1", { action: "begin" });
+    fixture.status("completed");
+    await Bun.sleep(5);
+    // Idle, and still neither the edited message nor the one behind it left.
+    expect(provider.prompts).toHaveLength(1);
+    expect(fixture.dock.queued("session").map(entry => [entry.id, entry.text, entry.editId, entry.paused])).toEqual([[second.messageId, "second", editId!, undefined], [third.messageId, "third", undefined, undefined]]);
+    await expect(fixture.sendNow("session", second.messageId, "s-1")).rejects.toBeInstanceOf(QueuedMessageBeingEditedError);
+    await expect(fixture.edit(second.messageId, "e-2", { action: "save", editId: "another", text: "stolen" })).rejects.toBeInstanceOf(QueuedMessageEditEndedError);
+    await fixture.edit(second.messageId, "e-3", { action: "save", editId: editId!, text: "second please" });
+    // A repeated save is the same save.
+    await expect(fixture.edit(second.messageId, "e-3", { action: "save", editId: editId!, text: "second please" })).resolves.toEqual({ messageId: second.messageId });
+    for (let attempt = 0; attempt < 200 && provider.prompts.length < 2; attempt += 1) await Bun.sleep(1);
+    expect(provider.prompts[1]).toMatchObject({ id: second.messageId, text: "second please" });
+    fixture.status("completed");
+    for (let attempt = 0; attempt < 200 && provider.prompts.length < 3; attempt += 1) await Bun.sleep(1);
+    expect(provider.prompts[2]).toMatchObject({ text: "third" });
+  });
+
+  test("Cancel after Stop leaves the message unchanged and the queue paused; another client takes an open edit over or removes it", async () => {
+    const provider = new FakeProvider();
+    provider.sessions = [fixtureSession("session")];
+    const fixture = harness(provider);
+    await fixture.prompt("session", "r1", "first");
+    const held = await fixture.prompt("session", "r2", "second");
+    const begun = await fixture.edit(held.messageId, "e-1", { action: "begin" });
+    await fixture.abort("session", "stop");
+    await fixture.edit(held.messageId, "e-2", { action: "cancel", editId: begun.editId! });
+    await Bun.sleep(5);
+    expect(provider.prompts).toHaveLength(1);
+    expect(fixture.dock.queued("session")).toMatchObject([{ id: held.messageId, text: "second", paused: true }]);
+    const mine = await fixture.edit(held.messageId, "e-3", { action: "begin" });
+    const theirs = await fixture.edit(held.messageId, "e-4", { action: "begin" });
+    expect(theirs).toMatchObject({ text: "second" });
+    await expect(fixture.edit(held.messageId, "e-5", { action: "save", editId: mine.editId!, text: "mine" })).rejects.toBeInstanceOf(QueuedMessageEditEndedError);
+    await fixture.removeQueued("session", held.messageId, "remove");
+    await expect(fixture.edit(held.messageId, "e-6", { action: "save", editId: theirs.editId!, text: "theirs" })).rejects.toBeInstanceOf(QueuedMessageNotHeldError);
+  });
+
+  test("a steer is held for its edit and handed back while the turn runs; after Stop it stays queued", async () => {
+    for (const stopped of [false, true]) {
+      const { fixture, provider, inbox, steer, queued } = steering();
+      const pump = fixture.startEventPump();
+      fixture.status("running");
+      const steered = await steer("s-1", "wrong word");
+      provider.cancelInbox = async (_s, id) => { setTimeout(() => inbox({ kind: "settled", id, outcome: "cancelled" }), 1); };
+      const begun = await fixture.edit(steered.messageId, "e-1", { action: "begin" });
+      expect(await queued()).toMatchObject([{ id: begun.messageId, delivery: "queue", text: "wrong word", editId: begun.editId }]);
+      if (stopped) await fixture.abort("session", "stop");
+      await fixture.edit(begun.messageId, "e-2", { action: "save", editId: begun.editId!, text: "right word" });
+      expect(await queued()).toMatchObject([{ delivery: stopped ? "queue" : "steer", text: "right word" }]);
+      expect(provider.prompts.map(prompt => prompt.text)).toEqual(stopped ? ["wrong word"] : ["wrong word", "right word"]);
+      await fixture.stopEventPump();
+      await pump;
+    }
   });
 
   test("a steer the agent delivers first cannot be withdrawn: already delivered, nothing held, nothing sent twice; retries apply once", async () => {

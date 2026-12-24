@@ -1,6 +1,7 @@
 import { TOKEN_USAGE_COMPONENTS } from "./usage";
 import { CHAT_VISUAL_ID_PATTERN, VISUAL_MAX_COUNT } from "./visual-types";
 import type { AutomaticBackgroundFeedback, AutomaticBackgroundOutcome } from "./types";
+import { QUEUE_CHANGE_KINDS } from "./types";
 import type {
   AgentChatStatus,
   BackgroundTaskOutput,
@@ -711,7 +712,7 @@ export function parseQueuedMessages(value: unknown): QueuedMessage[] {
   if (!Array.isArray(value)) throw new Error("queued messages must be an array");
   for (const entry of value) {
     const record = expectRecord(entry, "queued message");
-    expectKeys(record, ["id", "submissionId", "text", "queuedAt", "delivery", "paused", "unconfirmed", "admissionUncertaintyId", "requestId", "attachments"], "queued message");
+    expectKeys(record, ["id", "submissionId", "text", "queuedAt", "delivery", "paused", "unconfirmed", "admissionUncertaintyId", "editId", "requestId", "attachments"], "queued message");
     expectIdentity(record.id, "queued message id");
     if (record.submissionId !== undefined) expectIdentity(record.submissionId, "queued message submissionId");
     expectString(record.text, "queued message text");
@@ -723,6 +724,7 @@ export function parseQueuedMessages(value: unknown): QueuedMessage[] {
       expectIdentity(record.admissionUncertaintyId, "queued message admissionUncertaintyId");
       if (record.unconfirmed !== true) throw new Error("admission uncertainty requires an unconfirmed entry");
     }
+    if (record.editId !== undefined) expectIdentity(record.editId, "queued message editId");
     if (record.requestId !== undefined) expectIdentity(record.requestId, "queued message requestId");
     if (record.attachments !== undefined) parseMessageAttachments(record.attachments, "queued message attachment");
   }
@@ -785,7 +787,7 @@ export function parseChatEvent(value: unknown): ChatEvent {
       parseQueuedMessages(record.queued);
       const change = expectRecord(record.change, "queue change");
       expectKeys(change, ["kind", "messageId"], "queue change");
-      expectOneOf(change.kind, ["held", "steered", "removed", "switched", "paused", "resumed", "delivered"], "queue change kind");
+      expectOneOf(change.kind, QUEUE_CHANGE_KINDS, "queue change kind");
       expectIdentity(change.messageId, "queue change message id");
       break;
     }

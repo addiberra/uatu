@@ -258,9 +258,11 @@ function syncChatToggles(): void {
 function applyChatPanelDom(): void {
   document.dispatchEvent(new Event("uatu:before-surface-change"));
   const el = document.documentElement;
-  el.setAttribute("data-chat-panel", isChatPanelOpen() ? "open" : "collapsed");
-  if (layout.chat === "overlay") el.setAttribute("data-chat-overlay", "");
-  else el.removeAttribute("data-chat-overlay");
+  // Only what changed: observers answer each write by measuring the page.
+  const panel = isChatPanelOpen() ? "open" : "collapsed";
+  if (el.getAttribute("data-chat-panel") !== panel) el.setAttribute("data-chat-panel", panel);
+  const overlay = layout.chat === "overlay";
+  if (el.hasAttribute("data-chat-overlay") !== overlay) el.toggleAttribute("data-chat-overlay", overlay);
   el.style.setProperty("--chat-fraction", String(preference.fraction));
   syncChatToggles();
 }
@@ -346,6 +348,8 @@ function setFraction(fraction: number, workWidth: number): void {
 }
 
 function initDivider(divider: HTMLElement, workRow: HTMLElement): void {
+  const surface = document.getElementById("chat-surface");
+  if (!surface) return;
   divider.addEventListener("pointerdown", event => {
     if (layout.chat !== "split") return;
     event.preventDefault();
@@ -354,21 +358,45 @@ function initDivider(divider: HTMLElement, workRow: HTMLElement): void {
     // reapportions the row, it doesn't resize it), so measure once.
     const rect = workRow.getBoundingClientRect();
     document.body.classList.add("is-resizing-chat");
+    // One width a frame. The first move of a frame applies at once, so the
+    // reading position it queues is corrected in that same frame.
+    let waiting: number | null = null;
+    let frame = 0;
+    const apply = (clientX: number): void => {
+      preference = { ...preference, fraction: clampChatFraction((rect.right - clientX) / rect.width, rect.width) };
+      document.dispatchEvent(new Event("uatu:before-surface-change"));
+      // On the panel itself while it is dragged: --chat-fraction is inherited
+      // from the root, so each value restyles every row of a long diff and
+      // conversation.
+      surface.style.width = `${preference.fraction * 100}%`;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const next = waiting;
+        waiting = null;
+        if (next !== null) apply(next);
+      });
+    };
     const move = (moveEvent: PointerEvent): void => {
-      setFraction((rect.right - moveEvent.clientX) / rect.width, rect.width);
+      if (frame) waiting = moveEvent.clientX;
+      else apply(moveEvent.clientX);
     };
     const finish = (): void => {
       divider.removeEventListener("pointermove", move);
+      divider.removeEventListener("pointerup", finish);
+      divider.removeEventListener("pointercancel", finish);
+      if (frame) cancelAnimationFrame(frame);
+      if (waiting !== null) apply(waiting);
+      if (frame) cancelAnimationFrame(frame);
+      applyChatPanelDom();
+      surface.style.removeProperty("width");
       document.body.classList.remove("is-resizing-chat");
       persist();
     };
     divider.addEventListener("pointermove", move);
-    divider.addEventListener("pointerup", finish, { once: true });
-    divider.addEventListener("pointercancel", finish, { once: true });
+    divider.addEventListener("pointerup", finish);
+    divider.addEventListener("pointercancel", finish);
   });
 
-  const surface = document.getElementById("chat-surface");
-  if (!surface) return;
   const syncSeparator = initSeparator(divider, {
     panel: surface,
     orientation: () => "vertical",

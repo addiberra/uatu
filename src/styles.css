@@ -8304,7 +8304,12 @@ html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface {
   max-width: none;
 }
 
-html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface > :not(.chat-expand-strip),
+/* Whatever the open panel's own layouts say (a short window gives the composer
+   a grid of its own), collapsed shows the strip alone. */
+html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-surface > :not(.chat-expand-strip) {
+  display: none !important;
+}
+
 html[data-ui-mode="desktop"][data-chat-panel="collapsed"] .chat-resizer,
 html[data-ui-mode="touch"] .chat-resizer {
   display: none;
@@ -8588,6 +8593,12 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popov
   white-space: nowrap;
 }
 
+/* The workspace stands in the window's title and the address too; the agent
+   only here, so it is the workspace's name that gives way. */
+.chat-header .eyebrow:has(> .chat-context-agent) { display: flex; }
+.chat-context-workspace { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-context-agent { flex: 0 0 auto; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+
 /* The picker names the conversation, so it gets the slack — and gives it
    back (shrinking, not pushing the surface switch out of the header) when
    the title is long. */
@@ -8654,6 +8665,29 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
 }
 html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"] :is(input, .chat-question-option) {
   scroll-margin-bottom: min(4.5rem, 20vh);
+}
+
+/* Standing over the end of the choices, the row says that more follow: they
+   fade into it under an arrow (chat/choices-below.ts). */
+html:not([data-chat-answering]) .chat-request-actions[data-more-below]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 1.75rem;
+  background: linear-gradient(transparent, var(--surface-raised) 85%);
+  pointer-events: none;
+}
+html:not([data-chat-answering]) .chat-request-actions[data-more-below]::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 0.2rem);
+  left: 50%;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: solid var(--text-strong);
+  border-width: 0 2px 2px 0;
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
 }
 
 /* A standing permission stands apart from answering this one request. */
@@ -8744,7 +8778,7 @@ html:not([data-chat-answering]) .chat-request[data-request-state="needs-answer"]
 /* Inactive, not hidden: the selected model cannot see images, and the title/
    aria-label name it as the reason. */
 .chat-attach-button:disabled {
-  opacity: 0.45;
+  opacity: 0.65;
   cursor: not-allowed;
 }
 
@@ -10098,6 +10132,10 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
 /* A pinned date remains useful history chrome, never a veil over a choice.
    Paint-only: keep the date's reserved space and all scroll anchors intact. */
 .chat-request:has(.chat-question-option) { position: relative; z-index: 3; }
+/* That order ends with the transcript: the strip that Latest stands in covers
+   the card. Not while an answer is typed, when the card's own row is placed at
+   the lower edge and stays in front. */
+html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
 
 .chat-request,
 .chat-file-change,
@@ -10600,6 +10638,7 @@ html[data-ui-mode="touch"] .chat-surface:has(.chat-work-dock[data-work-content-e
   }
 }
 
+#chat-send:disabled { opacity: 0.65; }
 .chat-primary-button:disabled,
 .chat-secondary-button:disabled,
 .chat-request button:disabled {
@@ -11185,9 +11224,21 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
   display: block;
 }
 
-/* A narrow trigger drops the reasoning, never the mode: whether the agent
-   plans or builds decides what the next message does. */
-@container (max-width: 13.99rem) {
+/* In a narrow trigger the model's name gives way first, then the reasoning:
+   to its word, to its symbol, which still says that a level is set, and to
+   nothing. Never the mode: whether the agent plans or builds decides what the
+   next message does. */
+@container (min-width: 10rem) and (max-width: 13.99rem) {
+  .chat-configuration-reasoning svg {
+    display: none;
+  }
+}
+@container (max-width: 9.99rem) {
+  .chat-configuration-reasoning > span {
+    display: none;
+  }
+}
+@container (max-width: 6.99rem) {
   .chat-configuration-reasoning {
     display: none;
   }
@@ -12038,25 +12089,36 @@ html[data-ui-mode="touch"] .chat-surface .markdown-body li + li {
   margin-top: max(0.25em, calc(28px / var(--rest-scale, 1) - 1lh));
 }
 
-html[data-ui-mode="touch"] .chat-inline-file-ref {
+.chat-inline-file-ref {
   position: relative;
+}
+
+.chat-inline-file-ref::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: max(100%, 24px);
+  transform: translateY(-50%);
+}
+
+html[data-ui-mode="touch"] .chat-inline-file-ref {
   line-height: inherit;
   vertical-align: baseline;
 }
 
 html[data-ui-mode="touch"] .chat-inline-file-ref::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
   height: max(100%, calc(28px / var(--rest-scale, 1)));
-  transform: translateY(-50%);
 }
 
 html[data-ui-mode="touch"] .chat-file-change button {
   min-height: calc(30px / var(--rest-scale, 1));
   margin-block: -8px;
   line-height: inherit;
+}
+
+html[data-ui-mode="desktop"] .chat-surface a[data-file-ref] {
+  padding-block: 3px;
 }
 
 html[data-ui-mode="touch"] .chat-surface a[data-file-ref] {
@@ -12758,6 +12820,23 @@ html[data-ui-mode="touch"] .chat-conversation-controls select {
      budget also grows with enlarged text instead of fixing it at 44px. */
   block-size: max(var(--touch-target), calc(1lh + 0.7rem + 2px));
   padding-block: 0.35rem;
+  /* The engines draw their own caret against the border. */
+  appearance: none;
+  padding-right: 1.9rem;
+}
+
+html[data-ui-mode="touch"] .chat-conversation-picker { position: relative; }
+html[data-ui-mode="touch"] .chat-conversation-picker::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0.85rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid var(--text-subtle);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
 }
 
 html[data-ui-mode="touch"] .chat-conversation-controls > button {
@@ -13584,6 +13663,15 @@ html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-colu
   html[data-ui-mode="desktop"] .chat-queued-message > .chat-queued-row { grid-column: 1; grid-row: auto; margin-top: 0.25rem; }
 }
 
+.chat-queued-tag:empty {
+  display: none;
+}
+
+/* The message the composer is editing holds its place in the list. */
+.chat-queued-message[data-editing] > p {
+  color: var(--text-subtle);
+}
+
 .chat-queued-tag {
   display: block;
   color: var(--text-subtle);
@@ -13672,7 +13760,16 @@ html[data-ui-mode="touch"] .chat-queued-action {
 .chat-question-custom-editor input {
   box-sizing: border-box;
   width: 100%;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.55rem;
 }
+html[data-ui-mode="touch"] .chat-question-custom-editor input { min-height: var(--touch-target); }
+
+/* A question behind another request: read, not answered yet. */
+.chat-question-upcoming { margin-top: 0.4rem; }
+.chat-question-upcoming > p { margin: 0; color: var(--text-strong); }
+.chat-question-upcoming > ul { margin: 0.25rem 0 0; padding-left: 1.1rem; list-style: disc; }
+.chat-question-upcoming small { color: var(--text-subtle); }
 
 .chat-request fieldset {
   min-width: 0;
@@ -15176,7 +15273,7 @@ html[data-ui-mode="touch"] #chat-configuration-trigger { display: none; }
   text-align: left;
   cursor: pointer;
 }
-/* A closed list that is paused still says what the next message does. */
+/* The heading of a paused list says what the next message does. */
 .chat-pending-toggle:has(.chat-pending-paused) { flex-wrap: wrap; column-gap: 8px; row-gap: 4px; }
 .chat-pending-toggle .chat-queued-paused { color: var(--text-strong); font-size: inherit; }
 .chat-pending-toggle::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
@@ -15311,8 +15408,9 @@ html[data-ui-mode="touch"] .chat-surface[data-work-overflow] .chat-transcript-ar
 .chat-hold-origin { position: fixed; left: 0; top: 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; visibility: hidden; pointer-events: none; }
 .chat-hold-upward::before { content: ""; position: absolute; inset: 0; background: #167c62; transform: scaleY(var(--hold-progress, 0)); transform-origin: bottom; }
 .chat-hold-cap { position: absolute; top: 8px; inset-inline: 0; text-align: center; white-space: pre-line; font-size: 12px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* Pending inspection/mutations use the explicitly approved 32px density
-   tradeoff. Send/Stop remain 44px; Remove keeps an independent 8px gap. */
+/* Pending inspection/mutations use the explicitly approved density tradeoff:
+   36 points on every device. Send/Stop remain 44px; Remove keeps an
+   independent 12px gap. */
 html[data-ui-mode="touch"] .chat-queue { container: chat-pending / inline-size; gap: 4px; padding-top: 0; }
 html[data-ui-mode="touch"] .chat-queue-header { top: 0; gap: 8px; padding-block: 0; min-height: calc(32px / var(--rest-scale, 1)); }
 html[data-ui-mode="touch"] .chat-pending-toggle { min-height: calc(32px / var(--rest-scale, 1)); }
@@ -15326,8 +15424,8 @@ html[data-ui-mode="touch"] .chat-queued-message .chat-message-attachment { min-w
 html[data-ui-mode="touch"] .chat-queued-message .chat-attachment-view { min-width: 0; max-width: 100%; }
 html[data-ui-mode="touch"] .chat-queued-message .chat-message-attachment-thumb { max-width: min(8rem, 100%); box-sizing: border-box; }
 html[data-ui-mode="touch"] .chat-queued-message > .chat-queued-row { flex: 1 1 100%; min-width: 0; max-width: 100%; margin-top: 0; }
-html[data-ui-mode="touch"] .chat-queued-actions { min-width: 0; max-width: 100%; gap: 8px; }
-html[data-ui-mode="touch"] .chat-queued-message .chat-queued-action { min-width: 32px; min-height: 32px; max-width: 100%; box-sizing: border-box; padding: 2px 6px; font-size: 0.75rem; white-space: normal; overflow-wrap: anywhere; }
+html[data-ui-mode="touch"] .chat-queued-actions { min-width: 0; max-width: 100%; gap: 12px; }
+html[data-ui-mode="touch"] .chat-queued-message .chat-queued-action { min-width: 36px; min-height: calc(36px / var(--rest-scale, 1)); max-width: 100%; box-sizing: border-box; padding: 2px 6px; font-size: 0.75rem; white-space: normal; overflow-wrap: anywhere; }
 /* Enlarged batch chrome must scroll away to expose a whole wrapped action.
    A text-relative threshold preserves normal-size sticky count behavior. */
 @container chat-pending (max-width: 13rem) {
@@ -15361,13 +15459,17 @@ html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context)
 /* The model gives way first; what then does not fit, the reasoning before the
    mode, wraps to a second line the box does not show. */
 html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap: wrap; align-content: flex-start; height: max(16px, 1.2em); }
-.chat-inline-lead { display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+/* A short basis it grows from: the line breaks by what the model's name needs
+   at least, not by all of it. */
+.chat-inline-lead { display: flex; flex: 1 1 7em; min-width: 0; max-width: max-content; }
 .chat-inline-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-inline-part { flex: 0 0 auto; white-space: pre; }
 html[data-ui-mode="touch"] .chat-inline-context { color: var(--accent); }
 html[data-ui-mode="touch"] .chat-composer-status { display: none; }
 html[data-ui-mode="touch"] .chat-send-group { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-height: var(--touch-target); height: var(--touch-target); }
 html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 auto; width: max(var(--touch-target), 3.9em); height: var(--touch-target); min-width: var(--touch-target); min-height: var(--touch-target); padding-inline: 2px; box-sizing: border-box; font-size: var(--touch-label); }
+/* "Queue" is the widest of Send's words. */
+html[data-ui-mode="touch"] #chat-send { width: max(var(--touch-target), 4.7em); }
 /* The keys, while a hardware keyboard types: a line of its own below. */
 html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-keyboard-hint:not([hidden])) { flex-wrap: wrap; row-gap: 2px; }
 html[data-ui-mode="touch"] .chat-keyboard-hint { order: 2; font-size: max(0.75rem, var(--touch-label)); line-height: 1.35; }

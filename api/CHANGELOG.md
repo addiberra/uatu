@@ -2,6 +2,20 @@
 
 Entries are ordered newest first. Every entry has Hub and workspace revisions, a compatibility classification, and migration guidance. Use `None` when no migration is required. An entry is headed `Unreleased` until the release that ships it; the release-prep step replaces that with the version tag (`v0.7.0`), so a consumer can tell which revision pair a given uatu version speaks. An additive change that lands after a pair has shipped gets its own entry under the same pair, stamped with its own release, rather than being appended to the shipped entry.
 
+## Hub 16 / Workspace 40 - Unreleased (queued messages edited in place)
+
+Compatibility: breaking (workspace)
+
+### Changes
+
+- `QueuedMessage` gains optional `editId`, present while someone edits that queued message. The entry keeps its place in `queued`, and neither it nor any later queued message is delivered until the edit is saved or cancelled. An open edit alone does not set `paused`.
+- `conversation.queue` changes gain the kinds `editing` (an edit began) and `edited` (it was saved or cancelled).
+- The Hub API and stored data are unchanged.
+
+### Migration
+
+Regenerate strict workspace validators for revision 40: revision 39's closed `QueuedMessage` and change kinds reject the new values. Show an entry with `editId` as being edited rather than as the next delivery. No stored-data migration is required. Bundled-web revision 7 refreshes cached web assets whose validators would reject the new field.
+
 ## Hub 16 / Workspace 39 - Unreleased (workspace agent state)
 
 Compatibility: breaking (Hub)

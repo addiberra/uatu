@@ -4799,7 +4799,7 @@ describe("chat reversible-history composer", () => {
           if (retry && mutations === 1) return { ...snapshot(id), queued: [] };
           return mutations ? recovery.promise : { ...snapshot(id), conversation: { ...conversation(id), status: scenario === "steer" ? "running" : "idle" }, queued: [entry] };
         },
-        sendNow: transport.sendNow.bind(transport), removeQueued: transport.removeQueued.bind(transport), changeDelivery: transport.changeDelivery.bind(transport),
+        sendNow: transport.sendNow.bind(transport), removeQueued: transport.removeQueued.bind(transport), editQueued: transport.editQueued.bind(transport), changeDelivery: transport.changeDelivery.bind(transport),
         stream: (_id: string, _cursor: string, handlers: typeof events) => { events = handlers; return { close() {} }; }, inventoryStream: () => ({ close() {} }), attachmentUrl: () => "",
       } as unknown as ChatApiClient;
       const { initChat } = await import(`./ui.ts?pending-refusal=${scenario}-${Date.now()}`);
@@ -4910,7 +4910,7 @@ describe("chat reversible-history composer", () => {
       status: async () => [{ agent: { id: "test", name: "Test", login: TEST_LOGIN }, availability: { state: "ready", version: "test", agent: { id: "test", name: "Test", capabilities: ["steering", "send-now"] } } }],
       conversations: async () => [conversation("one"), conversation("two")], commands: async () => [], models: async () => [], modes: async () => [],
       snapshot: async (id: string) => { reads++; return { ...snapshot(id), queued: mutations === 1 && id === "one" ? [] : [{ id: "pending", text: id === "one" ? "Original pending input" : "Other conversation input", queuedAt: 1, delivery: "steer" }] }; },
-      removeQueued: transport.removeQueued.bind(transport), changeDelivery: transport.changeDelivery.bind(transport),
+      removeQueued: transport.removeQueued.bind(transport), editQueued: transport.editQueued.bind(transport), changeDelivery: transport.changeDelivery.bind(transport),
       stream: (_id: string, _cursor: string, handlers: Parameters<ChatApiClient["stream"]>[2]) => { parent = handlers; return { close() {} }; }, inventoryStream: () => ({ close() {} }), attachmentUrl: () => "",
     } as unknown as ChatApiClient;
     const { initChat } = await import(`./ui.ts?withdrawal=${action}-${switched}-${Date.now()}`);
@@ -4985,8 +4985,8 @@ describe("chat reversible-history composer", () => {
       retry.dispatchEvent(new window.Event("click", { bubbles: true }));
       retry.dispatchEvent(new window.Event("click", { bubbles: true }));
       await waitUntil(() => mutations === 2);
-      expect(requests.map(request => request.method)).toEqual([action === "queue" ? "PATCH" : "DELETE", "DELETE"]);
-      expect(requests[1]!.url).toBe(requests[0]!.url);
+      expect(requests.map(request => request.method)).toEqual([action === "queue" ? "PATCH" : action === "edit" ? "POST" : "DELETE", "DELETE"]);
+      expect(requests[1]!.url).toBe(requests[0]!.url.replace(/\/edit$/, ""));
       expect(input.value).toBe("Draft typed meanwhile");
       if (action === "queue") {
         retryResponse.resolve(Response.json({ error: "the message was already delivered", code: "steer-already-delivered" }, { status: 409 }));
