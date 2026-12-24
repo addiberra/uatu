@@ -3,6 +3,7 @@
 // beyond an edge says so.
 
 import type { APIRequestContext, Page } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 
@@ -121,7 +122,6 @@ test.describe("a diff", () => {
     const lines = Array.from({ length: 90 }, (_, i) => `line ${i + 1}`);
     await gitWorkspace(page, request, {});
     await fs.writeFile(workspacePath("feature.md"), `${lines.join("\n")}\n`);
-    const { execFileSync } = await import("node:child_process");
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Uatu Test", "-c", "user.email=uatu@example.test", ...args], { cwd: workspacePath("."), stdio: "ignore" });
     git("add", "feature.md");
     git("commit", "-m", "lines");
@@ -311,7 +311,6 @@ test("an empty workspace says what happens next, and opens the file that arrives
 
 test("a repository without a commit says so instead of a failure", async ({ page, request }, testInfo) => {
   await gitWorkspace(page, request, {});
-  const { execFileSync } = await import("node:child_process");
   execFileSync("git", ["checkout", "--orphan", "fresh"], { cwd: workspacePath("."), stdio: "ignore" });
   await page.goto("/README.md");
   await expect(page.locator("#change-overview")).toContainText("No commits yet.");
@@ -319,6 +318,34 @@ test("a repository without a commit says so instead of a failure", async ({ page
   await expect(page.locator("#file-facts-strip")).toContainText("lines");
   await expect(page.locator(".file-facts-git-status")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "no-commits");
+});
+
+test("the header's commit is read again when Git moved while the connection was lost", async ({ page, request, context }) => {
+  await gitWorkspace(page, request, {});
+  const commit = (author: string, ...options: string[]) => execFileSync("git", [
+    "-c", `user.name=${author}`, "-c", "user.email=author@example.invalid", "commit", "-a", "-m", "Edit the readme", ...options,
+  ], { cwd: workspacePath("."), stdio: "ignore" });
+  await fs.writeFile(workspacePath("README.md"), "# Committed\n\nText.\n");
+  commit("Robin Vale");
+  await page.goto("/README.md");
+  const facts = page.locator("#file-facts-strip");
+  await expect(facts).toContainText("Robin Vale");
+  // Another page keeps the server reading Git, so this one finds the new commit
+  // in the state it comes back to rather than in an update after it.
+  const other = await context.newPage();
+  await other.goto("/README.md");
+  await expect(other.locator("#file-facts-strip")).toContainText("Robin Vale");
+  await page.route("**/api/hub/live*", route => route.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator("#preview-stale")).toHaveText("May be out of date", { timeout: 15_000 });
+  // The file itself stays as it is: only its commit changes.
+  commit("Alex Marsh", "--amend", "--reset-author");
+  await expect(other.locator("#file-facts-strip")).toContainText("Alex Marsh");
+  await page.unroute("**/api/hub/live*");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator("#preview-stale")).toBeHidden({ timeout: 15_000 });
+  await expect(facts).toContainText("Alex Marsh");
+  await expect(page.locator(".file-facts-git-status")).toHaveCount(0);
 });
 
 test("a document kept on screen through a lost connection says it may be out of date", async ({ page, request }, testInfo) => {
