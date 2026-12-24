@@ -199,6 +199,29 @@ test.describe("desktop", () => {
       return left.x + left.width <= right.x && Math.abs(left.y - right.y) < 1 && right.width > 200;
     };
     await expect.poll(beside).toBe(true);
+    // The columns keep their width: the outline lies over Rendered instead, and
+    // goes once it has taken the reader to a section, or on Escape.
+    const outline = page.locator("#document-outline");
+    const width = async () => Math.round((await rendered.boundingBox())!.width);
+    const under = await width();
+    const [panel, pane] = [(await outline.boundingBox())!, (await rendered.boundingBox())!];
+    expect(panel.x + panel.width).toBeLessThanOrEqual(pane.x + pane.width + 40);
+    expect(panel.x).toBeLessThan(pane.x + pane.width - 100);
+    await page.locator(".uatu-outline-link", { hasText: "Section 7" }).click();
+    await expect(outline).toBeHidden();
+    await expect.poll(async () => Math.abs(await offset(rendered, "Section 7", "h2"))).toBeLessThan(80);
+    expect(await width()).toBe(under);
+    await page.locator("#outline-toggle").click();
+    await expect(outline).toBeVisible();
+    expect(await width()).toBe(under);
+    // Stacked, it is beside Source again and stays; and back over two columns.
+    await page.locator('[data-layout-value="split-v"]').click();
+    await expect(page.locator(".preview-shell.is-outline-docked[data-outline-beside-source]")).toHaveCount(1);
+    await page.locator('[data-layout-value="split-h"]').click();
+    await expect(page.locator(".preview-shell.is-outline-docked")).toHaveCount(0);
+    await expect.poll(width).toBe(under);
+    await page.keyboard.press("Escape");
+    await expect(outline).toBeHidden();
     // Also where the page opens in a narrow preview.
     await page.setViewportSize({ width: 800, height: 900 });
     await page.reload();
