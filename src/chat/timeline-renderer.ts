@@ -2017,7 +2017,7 @@ function renderPermission(item: Extract<ConversationItem, { type: "permission" }
   // intents has no generic pair and so no stage.
   const body = pending && active
     ? renderPermissionActions(item, permissionScopeNote, confirming)
-    : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the first pending permission.</p>` : "";
+    : pending ? `<p class="chat-request-outcome">Answer the first request before this one.</p>` : "";
   const state = requestState(item.status, active);
   // Answered, the row still says what was decided about: the command or the
   // first resource, cut to the row, and how many more there are.
@@ -2239,7 +2239,13 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
   const answers = item.outcome?.kind === "answered" ? item.outcome.answers : [];
   const answerText = (index: number) => answers[index]?.length ? answers[index]!.join(", ") : "No answer";
   const resolvedBody = item.questions.map((question, index) => `<p class="chat-request-asked">${escapeHtml(question.prompt)}${answers.length ? `<span class="chat-request-answer">${escapeHtml(answerText(index))}</span>` : ""}</p>`).join("");
-  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `<p class="chat-request-outcome">Waiting its turn. Answer the active request first.</p>` : resolvedBody;
+  // What it will ask is read before its turn comes: the answer to the request
+  // in front of it can depend on it.
+  const upcoming = pending && !active ? item.questions.map(question => {
+    const choices = [...question.options.map(option => `${escapeHtml(option.label)}${option.description ? ` <small>${escapeHtml(option.description)}</small>` : ""}`), ...question.allowFreeForm ? ["Your own answer"] : []];
+    return `<div class="chat-question-upcoming"><p>${escapeHtml(question.prompt || question.header)}</p>${choices.length ? `<ul>${choices.map(choice => `<li>${choice}</li>`).join("")}</ul>` : ""}</div>`;
+  }).join("") : "";
+  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `${upcoming}<p class="chat-request-outcome">Answer the first request before this one.</p>` : resolvedBody;
   const state = requestState(item.status, active);
   // What was chosen, not only that something was; a set of questions names each.
   const answered = answers.length === 0 ? "Answered"

@@ -70,6 +70,7 @@ import { promptSnippet } from "./prompt-snippet";
 import { markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
 import { AUTO_MODEL_LABEL, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController, renderInlineConfiguration } from "./configuration-picker";
 import { loginActionElement, loginActionFor, type LoginAction } from "./login-action";
+import { markChoicesBelow } from "./choices-below";
 import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
 import { StoppedTurns, turnInProgress } from "./stopped-turns";
@@ -612,7 +613,19 @@ export function initChat(api = new ChatApiClient()): void {
     // and the agent name answers "who am I talking to". A nullish chain would
     // have hidden the agent on every workspace that has a root — which is all
     // of them — leaving the composer as the only place it was named.
-    if (chatContext) chatContext.textContent = [appState.roots[0]?.label, name].filter(Boolean).join(" · ") || "Chat";
+    // Apart, so the workspace's name is the one a narrow header shortens.
+    const workspace = appState.roots[0]?.label;
+    const context = [workspace, name].filter(Boolean).join(" · ") || "Chat";
+    if (chatContext && chatContext.textContent !== context) {
+      const part = (className: string, text: string) => {
+        const span = document.createElement("span");
+        span.className = className;
+        span.textContent = text;
+        return span;
+      };
+      if (workspace && name) chatContext.replaceChildren(part("chat-context-workspace", `${workspace} ·`), part("chat-context-agent", ` ${name}`));
+      else chatContext.textContent = context;
+    }
     if (inputLabel) inputLabel.textContent = name ? `Message ${name}` : "Send a message";
     if (input) input.placeholder = name ? `Ask ${name}…` : "Send a message…";
   };
@@ -1705,6 +1718,8 @@ export function initChat(api = new ChatApiClient()): void {
     }, { root: timeline, threshold: Array.from({ length: 21 }, (_, index) => index / 20) });
     requestObserver.observe(card);
   };
+  const markParentChoicesBelow = markChoicesBelow(timeline);
+  const markChildChoicesBelow = drilldownTimeline && markChoicesBelow(drilldownTimeline);
   const syncOutstandingRequests = () => {
     if (!requestsJump) return;
     const outstanding = projection
@@ -1731,6 +1746,7 @@ export function initChat(api = new ChatApiClient()): void {
     outstandingCount = outstanding.length;
     observeRequestTarget(target?.id);
     syncRequestsJumpVisibility();
+    markParentChoicesBelow();
   };
 
   // A jump parked while the drill-down closes. Closing can be asynchronous —
@@ -4234,9 +4250,17 @@ export function initChat(api = new ChatApiClient()): void {
     renameInput.focus();
     renameInput.select();
   });
-  renameCancel?.addEventListener("click", () => {
+  const cancelRename = (): void => {
     if (renameForm) renameForm.hidden = true;
     renameButton?.focus();
+  };
+  renameCancel?.addEventListener("click", cancelRename);
+  renameForm?.addEventListener("keydown", event => {
+    // The Escape that ends an input method's composition is not a Cancel.
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancelRename();
   });
   renameForm?.addEventListener("submit", async event => {
     event.preventDefault();
@@ -5108,6 +5132,7 @@ export function initChat(api = new ChatApiClient()): void {
     childRenderer.setAuthors(displayAgentName() ?? "Agent", "Subagent");
     childRenderer.conversationTitle = child?.label;
     const dirty = childRenderer.render(drilldownItems, presentedProjection(child?.projection ?? null, childStoppedTurns), expanded, declares("subagents"), false, turnStartedAt(child?.projection));
+    markChildChoicesBelow?.();
     childRenderer.setShellOutputsHidden(false);
     syncWorkingTimer();
     if (drilldownOlder) drilldownOlder.hidden = !child?.projection?.olderCursor;

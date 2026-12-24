@@ -2900,7 +2900,8 @@ describe("a request's state is visible without reading it", () => {
   test("a queued request is never described as obsolete", () => {
     const queued = stack().querySelector('[data-chat-item-id="permission:queued"]')!;
     const text = queued.textContent ?? "";
-    expect(text).toContain("Waiting its turn");
+    // Said once, by the badge.
+    expect(text.split("Waiting its turn")).toHaveLength(2);
     for (const lie of ["Superseded", "superseded", "obsolete", "Resolved"]) {
       expect(text).not.toContain(lie);
     }
@@ -2916,7 +2917,13 @@ describe("a request's state is visible without reading it", () => {
     const states = [...host.querySelectorAll("[data-request-state]")]
       .map(node => (node as HTMLElement).dataset.requestState);
     expect(states).toEqual(["queued", "needs-answer"]);
-    expect(host.querySelector('[data-chat-item-id="question:older"]')?.textContent).toContain("Waiting its turn");
+    const waiting = host.querySelector('[data-chat-item-id="question:older"]')!;
+    expect(waiting.textContent!.split("Waiting its turn")).toHaveLength(2);
+    // What it asks is readable before its turn, and nothing in it answers.
+    const asked = question.questions[0]!;
+    expect(waiting.querySelector(".chat-question-upcoming > p")!.textContent).toBe(asked.prompt);
+    expect(waiting.querySelectorAll(".chat-question-upcoming li")).toHaveLength(asked.options.length + (asked.allowFreeForm ? 1 : 0));
+    expect(waiting.querySelector("input, button, form")).toBeNull();
   });
 });
 
