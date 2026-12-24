@@ -63,7 +63,15 @@ export function chatMinimumHeight(fixed: number, rootFontSize = 16): number {
 // in: the header, the one-row composer and the folded work rows grow with the
 // text, the transcript does not.
 const CHAT_USEFUL_TRANSCRIPT_HEIGHT = 180;
-const CHAT_TIGHT_CHROME_REM = 12;
+const CHAT_TIGHT_CHROME_REM = 15;
+
+// Under this Chat gives the transcript the room: see `data-chat-tight`.
+const CHAT_TIGHT_BELOW_REM = 36;
+
+/** Whether a desktop panel this high folds its work rows and keeps its composer to one row. */
+export function chatIsTight(height: number, rootFontSize = 16): boolean {
+  return height > 0 && height < CHAT_TIGHT_BELOW_REM * rootFontSize;
+}
 
 /** The smallest panel in which Chat still works: a useful transcript, with the
  *  composer in one row and the work folded. On the page as `--chat-min-height`.

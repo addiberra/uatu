@@ -8278,6 +8278,11 @@ html[data-ui-mode="desktop"] .chat-transcript-area {
   min-height: min(12rem, calc(var(--chat-panel-height, 0px) * 0.35), max(0px, calc(var(--chat-panel-height, 0px) - var(--chat-fixed-height, 0px) - 0.5rem)));
 }
 
+/* A short panel gives work way for a transcript one can read in (chat/surface.ts). */
+html[data-ui-mode="desktop"][data-chat-tight] .chat-transcript-area {
+  min-height: min(180px, max(0px, calc(var(--chat-panel-height, 0px) - var(--chat-fixed-height, 0px) - 0.5rem)));
+}
+
 /* Assistant messages render into `.markdown-body`, which github-markdown-css
    pins at an absolute `font-size: 16px` — no scale on the surface can reach
    it. Scoped to the chat surface (0,2,0 beats the vendored 0,1,0, and we sit
@@ -8358,6 +8363,16 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   min-width: 0;
 }
 
+/* In a short panel context use stands on the workspace's line, clear of the
+   composer's one row, and its breakdown opens below it. */
+html[data-ui-mode="desktop"][data-chat-tight] .chat-header {
+  gap: 0.15rem 0.5rem;
+  padding: 0.3rem 1rem;
+}
+html[data-ui-mode="desktop"][data-chat-tight] .chat-identity { display: flex; align-items: center; gap: 0.5rem; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-identity > .eyebrow { flex: 0 1 auto; min-width: 0; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popover { top: calc(100% - 0.25rem); bottom: auto; }
+
 .chat-new-conversation-icon {
   display: none;
 }
@@ -8370,13 +8385,18 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   #chat-new-conversation { display: grid; place-items: center; }
 }
 
-/* Narrower, the count of waiting conversations moves up beside the workspace's
-   name; on touch, where other things stand there, its word goes under its
-   number. */
-@container chat-header (max-width: 22rem) {
-  html[data-ui-mode="desktop"] .chat-conversation-waiting { position: absolute; top: 0.7rem; right: 1.5rem; height: 1.5rem; }
-  html[data-ui-mode="desktop"] .chat-identity:has(~ .chat-conversation-controls > .chat-conversation-waiting:not([hidden])) { padding-right: 6rem; }
-  html[data-ui-mode="touch"] .chat-conversation-waiting { gap: 2px; flex-direction: column; padding-inline: 0.2rem; }
+/* And there the title has a row to itself: the actions stand beside the
+   workspace's name. */
+@container chat-header (max-width: 36rem) {
+  html[data-ui-mode="desktop"] .chat-conversation-controls { display: contents; }
+  html[data-ui-mode="desktop"] .chat-header .chat-identity { flex: 1 1 0; }
+  html[data-ui-mode="desktop"] .chat-conversation-controls > * { order: 1; }
+  html[data-ui-mode="desktop"] .chat-conversation-controls > .chat-conversation-picker { order: 2; flex: 1 0 100%; }
+}
+/* Enlarged text: the number alone, its words in the tooltip. */
+@container chat-header (max-width: 14rem) {
+  html[data-ui-mode="desktop"] .chat-conversation-waiting-text { display: none; }
+  html[data-ui-mode="desktop"] .chat-header :is(.chat-identity, .chat-conversation-controls > button) { margin-right: -0.5rem; }
 }
 
 .chat-header .eyebrow {
@@ -10529,6 +10549,42 @@ html[data-ui-mode="desktop"]:not(.uatu-desktop-host) .chat-composer {
   padding-bottom: 0.5rem;
 }
 
+/* A short panel (data-chat-tight, chat/viewport.ts) keeps the composer to one
+   row, the actions beside the field, while both have room; the field's lines
+   and any notice take rows of their own. The keys are left to the tooltip and
+   the plan's chip to when it has a warning. */
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+  padding-block: 0.3rem;
+}
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > textarea {
+  flex: 1000 1 10rem;
+  width: 0;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding-block: 0.4rem;
+}
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > textarea:placeholder-shown {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer[data-draft-wraps] > textarea { flex-basis: 100%; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > :is(.chat-attachments, .chat-composer-notices) { flex: 1 0 100%; min-width: 0; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > .chat-composer-notices { order: 1; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > .chat-composer-actions { flex: 1 1 auto; flex-wrap: nowrap; margin: 0; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions::before,
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-keyboard-hint,
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions:has(#chat-stop:not([hidden])) > .chat-composer-status,
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-chips:not(:has(> .chat-plan-usage:is([data-level="warning"], [data-level="rejected"]))) { display: none; }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-configuration-trigger { min-width: clamp(7rem, 28cqi, 16rem); }
+@container chat-composer (max-width: min(19rem, 600px)) {
+  html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > .chat-composer-actions { flex-wrap: wrap; }
+}
+
 /* Context usage. The collapsed form has to answer "how full is this" on its
    own — that is the whole point, since a conversation gave no sign until it
    overflowed — so the meter and the figure both live in the summary, and
@@ -12655,12 +12711,9 @@ html[data-ui-mode="touch"][data-chat-short] :is(.chat-configuration-models-secti
   min-height: var(--touch-target-tight);
 }
 
+/* The bar goes while a software keyboard covers it, not for focus alone: with a
+   hardware keyboard, or before the keyboard is up, its room would stay empty. */
 html[data-ui-mode="touch"][data-chat-keyboard] .touch-tab-bar {
-  display: none;
-}
-
-html[data-ui-mode="touch"][data-chat-input-focused] .touch-tab-bar,
-html[data-ui-mode="touch"][data-chat-editing] .touch-tab-bar {
   display: none;
 }
 
@@ -14781,9 +14834,6 @@ html[data-ui-mode="touch"][data-active-tab="terminal"] .attention-notices {
 }
 
 /* One shared chrome budget; the transcript owns the remaining visual band. */
-html[data-ui-mode="touch"][data-chat-editing]:not([data-chat-keyboard]) .chat-composer {
-  margin-bottom: var(--usable-bottom);
-}
 html[data-ui-mode="touch"][data-chat-editing]:not([data-chat-keyboard]) .chat-work-dock:not([data-work-content-expanded]) {
   --chat-work-budget: min(calc(var(--chat-pane-height, var(--chat-visual-height)) * 0.24), var(--chat-work-available, 100vh));
   max-height: var(--chat-work-budget);
@@ -14904,7 +14954,7 @@ html[data-ui-mode="touch"] #chat-configuration-trigger { display: none; }
   cursor: pointer;
 }
 /* A closed list that is paused still says what the next message does. */
-.chat-pending-toggle:has(.chat-pending-paused) { flex-wrap: wrap; column-gap: 8px; }
+.chat-pending-toggle:has(.chat-pending-paused) { flex-wrap: wrap; column-gap: 8px; row-gap: 4px; }
 .chat-pending-toggle .chat-queued-paused { color: var(--text-strong); font-size: inherit; }
 .chat-pending-toggle::before { content: ""; width: 5px; height: 5px; flex: 0 0 5px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); opacity: 0.65; margin-right: 3px; }
 .chat-pending-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
@@ -14937,6 +14987,7 @@ html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-
 .chat-work-dock .chat-queue[data-expanded="false"]:not(:has(.is-replacement:not([hidden]))) { gap: 0; }
 html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock { min-height: min(var(--chat-work-floor, 0px), var(--chat-work-hard-available, 100vh)); }
 html[data-ui-mode="desktop"][data-chat-has-work] .chat-work-dock { min-height: var(--chat-work-floor, 52px); }
+html[data-ui-mode="desktop"][data-chat-tight] .chat-work-dock { --chat-work-gap-base: 4px; padding-block: 4px; }
 .chat-work-dock {
   --chat-card-space: calc(max(var(--chat-work-budget), var(--chat-work-floor, 0px)) - var(--chat-work-extras, 0px) - var(--chat-work-spacing, 4px));
   --chat-worker-share: var(--chat-worker-natural, var(--chat-worker-heading, 0px));
@@ -14952,8 +15003,8 @@ html[data-ui-mode="desktop"][data-chat-has-work] .chat-work-dock { min-height: v
 .chat-work-dock:has(> .chat-queue[data-expanded="false"]):not(:has(> .chat-queue .is-replacement:not([hidden]))) { --chat-queue-share: var(--chat-queue-heading, 0px); }
 .chat-work-dock .chat-compact-workers { min-height: var(--chat-worker-floor, 30px); max-height: max(calc(var(--chat-card-space) / 2), calc(var(--chat-card-space) - var(--chat-queue-share, 0px))); }
 html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queue { max-height: max(calc(var(--chat-card-space) / 2), calc(var(--chat-card-space) - var(--chat-worker-share))); }
-html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queue-header { display: flex; position: static; flex: 0 0 auto; padding: 0 8px; min-height: calc(28px / var(--rest-scale, 1)); border-radius: inherit; background: var(--surface-muted); color: var(--text-subtle); font-size: 0.8125rem; line-height: 1.25rem; }
-html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-pending-toggle { display: flex; align-items: center; gap: 6px; min-height: calc(28px / var(--rest-scale, 1)); font-weight: 400; }
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-queue-header { display: flex; position: static; flex: 0 0 auto; padding: 0 8px; min-height: calc(1.75rem / var(--rest-scale, 1)); border-radius: inherit; background: var(--surface-muted); color: var(--text-subtle); font-size: 0.8125rem; line-height: 1.25rem; }
+html:is([data-ui-mode="touch"], [data-ui-mode="desktop"]) .chat-work-dock .chat-pending-toggle { display: flex; align-items: center; gap: 6px; min-height: calc(1.75rem / var(--rest-scale, 1)); font-weight: 400; }
 .chat-queue-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; overflow-anchor: none; padding: 0 8px; scroll-padding-block: 4px; }
 .chat-queue-content[hidden] { display: none; }
 /* Batch actions live outside message cards, but need the same wrapping:
@@ -15403,7 +15454,7 @@ html[data-ui-mode="touch"][data-chat-keyboard] .chat-surface:has(.chat-rename-fo
   html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop, #chat-attach, #chat-configuration-trigger) {
     box-sizing: border-box; min-height: 2rem; height: 2rem; padding-block: 4px;
   }
-  html[data-ui-mode="desktop"] #chat-attach { width: 32px; min-width: 32px; border-radius: 6px; }
+  html[data-ui-mode="desktop"] #chat-attach { width: 2rem; min-width: 2rem; border-radius: 6px; }
   html[data-ui-mode="desktop"] .chat-send-group { height: 2rem; gap: 8px; flex-wrap: nowrap; }
   html[data-ui-mode="desktop"] :is(#chat-send, #chat-stop) { min-width: 48px; font-size: 0.8125rem; white-space: nowrap; }
   html[data-ui-mode="desktop"] .chat-composer-status { width: 24px; height: 24px; }

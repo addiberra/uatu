@@ -154,7 +154,7 @@ test.describe("a keyboard, however the platform reports it", () => {
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
   });
 
-  test("a hardware keyboard is not a keyboard: the composer keeps its one inset", async ({ page, request }) => {
+  test("a hardware keyboard is not a keyboard: the tab bar stays and holds the one inset", async ({ page, request }) => {
     const display = DUO.unfoldedPortrait;
     await boot(page, request, display);
     await openChat(page);
@@ -164,8 +164,11 @@ test.describe("a keyboard, however the platform reports it", () => {
     await page.evaluate(() => window.visualViewport!.dispatchEvent(new Event("resize")));
     await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
-    // The inset lies under the composer, or within it: its controls stay clear of the home indicator, once.
-    const clearance = await page.evaluate(() => window.innerHeight - document.querySelector(".chat-composer-actions")!.getBoundingClientRect().bottom);
+    // The composer stands on the bar, whose labels stay clear of the home indicator, once.
+    await expect(page.locator("#touch-tab-bar")).toBeVisible();
+    const bar = await box(page, "#touch-tab-bar");
+    expect((await box(page, "#chat-composer")).bottom).toBeCloseTo(bar.top, 0);
+    const clearance = await page.evaluate(() => window.innerHeight - document.querySelector("#touch-tab-chat .touch-tab-label")!.getBoundingClientRect().bottom);
     expect(clearance).toBeGreaterThanOrEqual(cssInsets(display).bottom);
     expect(clearance).toBeLessThan(2 * cssInsets(display).bottom);
   });

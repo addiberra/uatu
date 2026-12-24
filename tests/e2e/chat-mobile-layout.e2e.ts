@@ -1247,16 +1247,18 @@ for (const engine of ["chromium", "webkit"] as const) test.describe(`touch compo
     expect(measured.gap, JSON.stringify(measured)).toBeLessThanOrEqual(measured.paddingBottom + 1);
     if (variant !== "keyboard closed") expect(Math.abs(measured.bottom - band), JSON.stringify(measured)).toBeLessThanOrEqual(1);
   });
-  test("hardware-keyboard editing adds the bottom safe-area inset exactly once", async ({ page, request }) => {
+  test("hardware-keyboard editing keeps the tab bar, the composer on its edge", async ({ page, request }) => {
     await safeAreas(page, { top: 47, bottom: 34, left: 0, right: 0 });
     await bootComposer(page, request);
     await page.locator("#chat-input").focus();
     await expect(page.locator("html")).toHaveAttribute("data-chat-editing", "");
     await expect(page.locator("html")).not.toHaveAttribute("data-chat-keyboard");
-    await expect(page.locator("#touch-tab-bar")).toBeHidden();
+    await expect(page.locator("#touch-tab-bar")).toBeVisible();
     const measured = await composerGap(page);
     expect(Math.abs(measured.gap - measured.padding), JSON.stringify(measured)).toBeLessThanOrEqual(1);
-    expect(Math.abs(measured.bottom - (844 - 34)), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+    const bar = (await page.locator("#touch-tab-bar").boundingBox())!;
+    expect(Math.abs(measured.bottom - bar.y), JSON.stringify(measured)).toBeLessThanOrEqual(1);
+    expect(bar.y + bar.height).toBeCloseTo(844, 0);
   });
 
   for (const size of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) test(`an empty draft shows two lines at ${size.width}x${size.height}`, async ({ page, request }, testInfo) => {

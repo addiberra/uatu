@@ -180,7 +180,8 @@ test("four tabs preserve chat state and keyboard navigation", async ({ page, req
   await expect(page.locator("#touch-tab-bar [role=tab]")).toHaveCount(4);
   await expect(page.locator("#touch-tab-bar .touch-tab-label")).toHaveText(["Files", "Preview", "Chat", "Terminal"]);
   await page.locator("#chat-input").fill("persistent touch draft");
-  await expect(page.locator("#touch-tab-bar")).toBeHidden();
+  // Typing without a software keyboard keeps the way to the other surfaces.
+  await expect(page.locator("#touch-tab-bar")).toBeVisible();
   await page.locator("#chat-input").blur();
   await expect(page.locator("#touch-tab-bar")).toBeVisible();
   for (const tab of ["files", "preview", "chat"] as const) {

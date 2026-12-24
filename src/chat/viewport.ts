@@ -3,6 +3,7 @@ import { onUiModeChange } from "../shell/ui-mode";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
 import { isPageZoomed, screenViewport } from "../shared/visual-viewport";
 import { EMERGENCY_READING } from "./work-budget";
+import { chatIsTight } from "./surface";
 
 /** A restored page reports its final metrics a moment after the transition. */
 const RESYNC_SETTLE_MS = 250;
@@ -36,6 +37,10 @@ export function chatPaneTopCut(root: HTMLElement, top: number): number {
   return Number.isFinite(paneTop) ? Math.max(0, paneTop - top) : 0;
 }
 
+function rootFontSize(root: HTMLElement): number {
+  return typeof getComputedStyle === "function" ? Number.parseFloat(getComputedStyle(root).fontSize) || 16 : 16;
+}
+
 export class ChatViewportController {
   private frame: number | null = null;
   private resyncFrame: number | null = null;
@@ -60,6 +65,8 @@ export class ChatViewportController {
   /** What hiding the header gave the transcript, while it is hidden. */
   private typingRoomGained = 0;
   private lastInputMax: number | null = null;
+  /** The field's width in a short desktop panel, where the actions stand beside it. */
+  private lastTightWidth: number | null = null;
 
   /** Every listener shares one frame: a pan must cost one write, not one per event. */
   private readonly schedule = () => {
@@ -179,10 +186,10 @@ export class ChatViewportController {
     // While a request is being answered the keyboard covers the chrome rather
     // than removing it: the surface keeps its LAYOUT height, so the composer
     // and the pinned tracks slide down underneath the keyboard, still there
-    // and back the moment it is dismissed. No tab-bar inset is netted off —
-    // the bar is already hidden while a text control has focus.
+    // and back the moment it is dismissed. The tab bar's inset is netted off
+    // only where no keyboard covers the bar, as with a hardware keyboard.
     const answering = touch && root.hasAttribute("data-chat-answering");
-    const surfaceHeight = answering ? Math.max(0, layoutHeight - mediaDockHeight()) : metrics.height;
+    const surfaceHeight = answering ? Math.max(0, layoutHeight - metrics.tabInset - mediaDockHeight()) : metrics.height;
     // What the keyboard covers, so the transcript can reserve it: the part of
     // the surface that lies below the visible band. Independent of the pan,
     // because the surface's top tracks it.
@@ -192,6 +199,8 @@ export class ChatViewportController {
     const pannedOnly = touch && this.lastTop !== null && this.lastTop !== top
       && this.lastHeight === surfaceHeight && this.lastVisualHeight === height;
     if (touch) {
+      root.removeAttribute("data-chat-tight");
+      this.lastTightWidth = null;
       this.surface.style.removeProperty("--chat-panel-height");
       // Normally only transcript/dock bodies scroll: caret reveal must not pan
       // fixed chrome outside its hard band. The measured physical-minimum
@@ -218,6 +227,14 @@ export class ChatViewportController {
       // Desktop's available band is the panel, not a guessed rem fallback
       // or the window: other shell surfaces can consume part of that height.
       const panelHeight = `${this.surface.clientHeight}px`;
+      // A collapsed panel has no height, and keeps what it was.
+      if (this.surface.clientHeight > 0) {
+        const tight = chatIsTight(this.surface.clientHeight, rootFontSize(root));
+        if (tight !== root.hasAttribute("data-chat-tight")) {
+          root.toggleAttribute("data-chat-tight", tight);
+          this.refitPending = true;
+        }
+      }
       if (this.surface.style.getPropertyValue("--chat-panel-height") !== panelHeight) this.surface.style.setProperty("--chat-panel-height", panelHeight);
       // As in touch, only the transcript and dock bodies scroll. A pass that
       // runs before the shell adopts a keyboard's viewport measures the old
@@ -238,6 +255,11 @@ export class ChatViewportController {
       // when the input is next rendered.
       if (this.lastInputMax !== null) this.refitPending = true;
       const input = this.composer.querySelector("textarea");
+      // Beside the actions the field is as wide as they leave it: a draft
+      // rewraps with it. The height is autosize's own and never counts.
+      const width = root.hasAttribute("data-chat-tight") && input && typeof input.getBoundingClientRect === "function" ? input.getBoundingClientRect().width : null;
+      if (width !== this.lastTightWidth) this.refitPending = true;
+      this.lastTightWidth = width;
       if (this.refitPending && !(input && typeof input.getClientRects === "function" && input.getClientRects().length === 0)) {
         this.refitPending = false;
         this.inputChanged({ widthChanged: false });

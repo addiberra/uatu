@@ -33,10 +33,10 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 - **WHEN** the user taps the Chat tab, then the Terminal tab, and then the Preview tab
 - **THEN** each tap makes that tab active (`aria-selected`) and its surface fills the viewport
 
-#### Scenario: The bar returns when typing ends
-- **WHEN** the user sends a message, closes the chat configuration, or dismisses the software keyboard, and no software keyboard is showing
-- **THEN** the bar is visible, even though the composer may keep the focus
-- **AND** it hides again when the user types or taps in the composer
+#### Scenario: The bar follows the software keyboard, not the focus
+- **WHEN** a text field in Chat has the focus and no software keyboard is showing, for example with a hardware keyboard, after a message is sent, or once the keyboard is dismissed
+- **THEN** the bar or side rail is visible, and the composer stands clear of it
+- **AND** it hides only while a software keyboard covers part of the page
 
 #### Scenario: Tab labels are legible
 - **WHEN** the bar shows its labels on a phone

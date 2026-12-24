@@ -203,7 +203,7 @@ describe("chatMinimumHeight", () => {
 
 describe("chatUsefulHeight", () => {
   test("holds a 180px transcript beside chrome that grows with the text", () => {
-    expect(chatUsefulHeight()).toBe(372);
-    expect(chatUsefulHeight(32)).toBe(564);
+    expect(chatUsefulHeight()).toBe(420);
+    expect(chatUsefulHeight(32)).toBe(660);
   });
 });

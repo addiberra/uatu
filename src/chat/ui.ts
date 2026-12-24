@@ -1060,7 +1060,23 @@ export function initChat(api = new ChatApiClient()): void {
     afterMutation: () => childScroll?.request(),
     inspected: () => save(),
   };
+  // A short panel (chat/viewport.ts) folds the work rows the reader did not
+  // open and keeps the composer to one row.
+  const workFolds = () => document.documentElement.hasAttribute("data-chat-tight");
   let endTyping = () => {};
+  // In a short panel the actions stand beside the field. A draft that needs
+  // more than one line there gets a row of its own, and keeps it until it is
+  // empty: the row never comes and goes while typing.
+  const fitDraft = (widthChanged = false) => {
+    if (!input.value || !workFolds()) form.removeAttribute("data-draft-wraps");
+    autosize(input, widthChanged);
+    if (!input.value || !workFolds() || form.hasAttribute("data-draft-wraps")) return;
+    const css = getComputedStyle(input);
+    const oneLine = parseFloat(css.lineHeight) + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+    if (!(parseFloat(input.style.height) > oneLine * 1.4)) return;
+    form.setAttribute("data-draft-wraps", "");
+    autosize(input, true);
+  };
   const viewport = new ChatViewportController(surface, form, () => {
     parentScroll.request();
     childScroll?.request();
@@ -1073,7 +1089,7 @@ export function initChat(api = new ChatApiClient()): void {
     if (focused) revealInOwningTimeline(focused);
   // The touch input's cap and line floor follow the visible band; a draft
   // sized under the old ones re-fits without an input event.
-  }, change => autosize(input, change.widthChanged), () => endTyping());
+  }, change => fitDraft(change.widthChanged), () => endTyping());
 
   const flushSave = () => {
     if (saveTimer !== null) {
@@ -1262,7 +1278,7 @@ export function initChat(api = new ChatApiClient()): void {
     compactWorkersList.hidden = workers.length === 0;
     const open = compactWorkerState.paint(projection?.conversationId ?? null,
       workers.filter(worker => worker.state === "working" || worker.state === "unknown").length,
-      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", compactWorkersList.open);
+      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", compactWorkersList.open, workFolds());
     if (compactWorkersList.open !== open) compactWorkersList.open = open;
     compactWorkersList.querySelector("summary")?.setAttribute("aria-expanded", String(compactWorkersList.open));
     compactView?.paint(projection?.conversationId ?? null, workers, stoppingTasks, declares("background-tasks"));
@@ -2170,7 +2186,7 @@ export function initChat(api = new ChatApiClient()): void {
     }
     const pendingConversation = projection?.conversationId ?? null;
     const pendingOpen = compactPendingState.paint(pendingConversation, projection?.queued.length ?? 0,
-      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop");
+      document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", undefined, workFolds());
     const restorePending = pendingOpen && (pendingConversation !== pendingPaintedConversation || !pendingPaintedOpen);
     queueDock.render(queueDockElement, projection?.queued ?? [], {
       conversationId: pendingConversation,
@@ -2383,7 +2399,7 @@ export function initChat(api = new ChatApiClient()): void {
     read: id => activeConversationId() === id ? input.value : presentation.drafts[id] ?? "",
     write: (id, text) => {
       presentation.drafts[id] = text;
-      if (activeConversationId() === id && input.value !== text) { input.value = text; slashQueryActive = false; autosize(input); }
+      if (activeConversationId() === id && input.value !== text) { input.value = text; slashQueryActive = false; fitDraft(); }
       save();
     },
     readKept: id => presentation.keptDrafts[id] ?? "",
@@ -2778,14 +2794,32 @@ export function initChat(api = new ChatApiClient()): void {
   // action row instead (and a standing in the composer summary).
   const usageHome = composerChips ? { parent: composerChips.parentElement, next: composerChips.nextSibling } : null;
   const identityLine = document.querySelector<HTMLElement>(".chat-header .chat-identity");
+  // What waits stands on that line too, so that the picker's row is the
+  // title's, and in a short desktop panel so does context use.
+  const waitingButton = document.querySelector<HTMLElement>("#chat-conversation-waiting");
+  const place = (element: HTMLElement | null, away: boolean) => {
+    if (!element || !identityLine) return;
+    const home = homes.get(element) ?? { parent: element.parentElement!, next: element.nextElementSibling };
+    homes.set(element, home);
+    if (away ? element.parentElement === identityLine : element.parentElement === home.parent) return;
+    if (away) identityLine.append(element);
+    else home.parent.insertBefore(element, home.next?.parentElement === home.parent ? home.next : null);
+  };
+  const homes = new Map<HTMLElement, { parent: HTMLElement; next: Element | null }>();
   const placeUsageIndicator = () => {
     if (!composerChips || !usageHome?.parent || !identityLine) return;
     const root = document.documentElement;
-    const header = root.dataset.uiMode === "touch" && !root.hasAttribute("data-chat-short");
+    const touch = root.dataset.uiMode === "touch";
+    const header = touch && !root.hasAttribute("data-chat-short");
+    place(contextUsage, !touch && root.hasAttribute("data-chat-tight"));
+    place(waitingButton, header && !root.hasAttribute("data-chat-low"));
     if (header && composerChips.parentElement !== identityLine) identityLine.append(composerChips);
     else if (!header && composerChips.parentElement !== usageHome.parent) usageHome.parent.insertBefore(composerChips, usageHome.next?.parentNode === usageHome.parent ? usageHome.next : null);
   };
-  new MutationObserver(placeUsageIndicator).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-mode", "data-chat-short"] });
+  new MutationObserver(records => {
+    placeUsageIndicator();
+    if (records.some(record => record.attributeName === "data-chat-tight")) { fitDraft(); scheduleRender(); }
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-ui-mode", "data-chat-short", "data-chat-low", "data-chat-tight"] });
   placeUsageIndicator();
   // The accessible name follows the layout the reader sees.
   const applyPlanUsageLabel = () => {
@@ -3690,7 +3724,8 @@ export function initChat(api = new ChatApiClient()): void {
     syncContextIndicator();
     input.value = presentation.drafts[id] ?? "";
     slashQueryActive = false;
-    autosize(input);
+    form.removeAttribute("data-draft-wraps");
+    fitDraft();
     renderAttachments();
     announce("");
     syncControls();
@@ -4170,7 +4205,7 @@ export function initChat(api = new ChatApiClient()): void {
     if ((event.target as Element).closest("[data-pending-toggle]")) {
       const pane = queueDockElement.querySelector<HTMLElement>(".chat-queue-content");
       const open = compactPendingState.paint(projection?.conversationId ?? null, projection?.queued.length ?? 0,
-        document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop");
+        document.documentElement.dataset.uiMode === "touch" ? "touch" : "desktop", undefined, workFolds());
       if (projection && open && pane?.clientHeight) {
         boundedSet(pendingScrollPositions, projection.conversationId, pane.scrollTop, 200);
       }
@@ -5378,7 +5413,7 @@ export function initChat(api = new ChatApiClient()): void {
   };
 
   input.addEventListener("input", () => {
-    autosize(input);
+    fitDraft();
     const id = activeConversationId();
     if (id) composer.edit(input.value);
     syncControls();
@@ -5432,8 +5467,8 @@ export function initChat(api = new ChatApiClient()): void {
   };
   // The composer keeps focus after a send and gets it back from the chat
   // configuration, so the next message can be typed at once. That is not
-  // typing: until a key or a tap in the field says so, the touch tab bar is
-  // back. A software keyboard that is still up counts as typing.
+  // typing, until a key or a tap in the field says so. A software keyboard
+  // that is still up counts as typing.
   let typingEndedIn: Element | null = null;
   const syncEditingFocus = () => {
     const active = document.activeElement;
@@ -5441,6 +5476,7 @@ export function initChat(api = new ChatApiClient()): void {
     const editing = surface.contains(active) && isTextEditingControl(active);
     const typing = editing && (!typingEndedIn || document.documentElement.hasAttribute("data-chat-keyboard"));
     document.documentElement.toggleAttribute("data-chat-editing", typing);
+    const wasTyping = document.documentElement.hasAttribute("data-chat-input-focused");
     document.documentElement.toggleAttribute("data-chat-input-focused", typing && active === input);
     const answering = editing && Boolean((active as Element).closest?.(".chat-request, [data-question-form]"));
     document.documentElement.toggleAttribute("data-chat-answering", answering);
@@ -5455,6 +5491,8 @@ export function initChat(api = new ChatApiClient()): void {
       if (next) holdInOwningTimeline(next);
     }
     viewport.apply();
+    // At rest a low screen shows one line of the draft, which gets its lines back.
+    if (!wasTyping && typing && active === input && document.documentElement.hasAttribute("data-chat-composer-row")) fitDraft();
   };
   reconcileAnswerAfterPaint = () => {
     if (heldAnswerField && !surface.contains(heldAnswerField)) syncEditingFocus();
@@ -5464,8 +5502,8 @@ export function initChat(api = new ChatApiClient()): void {
     typingEndedIn = input;
     syncEditingFocus();
   };
-  // The tap counts once it is over: hiding the tab bar on the press would move
-  // the field from under the finger, and the tap would land beside it.
+  // The tap counts once it is over: a field that grew on the press would move
+  // from under the finger, and the tap would land beside it.
   for (const resumed of ["input", "click"]) input.addEventListener(resumed, () => {
     if (!typingEndedIn) return;
     typingEndedIn = null;
@@ -5838,10 +5876,9 @@ export function initChat(api = new ChatApiClient()): void {
     }
     const css = getComputedStyle(surface);
     const fixed = measureSurfaceChromeHeight(surface, dock, (parseFloat(css.paddingTop) || 0) + (parseFloat(css.paddingBottom) || 0));
-    const compactDesktop = document.documentElement.dataset.uiMode === "desktop" && window.matchMedia("(pointer: fine) and (hover: hover)").matches;
     const available = Math.max(0, surface.clientHeight - fixed);
     const actionReading = document.documentElement.dataset.uiMode === "desktop" && !overlay ? transcriptActionReading() : 0;
-    const { reading, capacity: inlineCapacity } = expandedWorkBudget(available, minimumWork, compactDesktop ? "desktop" : "comfortable", actionReading);
+    const { reading, capacity: inlineCapacity } = expandedWorkBudget(available, minimumWork, document.documentElement.dataset.uiMode === "desktop" ? "desktop" : "comfortable", actionReading);
     const capacity = overlay && form
       ? Math.max(0, form.getBoundingClientRect().top - surface.getBoundingClientRect().top)
       : inlineCapacity;
