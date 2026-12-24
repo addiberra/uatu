@@ -4,7 +4,7 @@
 // owns the closure that mutates panel state — every UI handler funnels
 // through its named methods so persistence and refit happen consistently.
 
-import { CHAT_PREVIEW_MIN_WIDTH, chatPanelFixedHeight, chatPanelMinimumHeight, onChatPanelMinimumChange } from "../chat/surface";
+import { CHAT_PREVIEW_MIN_WIDTH, chatPanelFixedHeight, chatPanelComfortableHeight, chatPanelMinimumHeight, onChatPanelMinimumChange, setWorkCover } from "../chat/surface";
 import { initSeparator } from "../shared/separator";
 import { appUrl } from "../shared/app-url";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
@@ -107,14 +107,16 @@ const PREVIEW_MIN_HEIGHT = 200;
 // of the transcript with the jump button over it.
 const CHAT_LINE_HEIGHT = 48;
 
-function bottomDockRoom(): number {
+function bottomDockRoom(work: number): number {
   const stack = document.querySelector<HTMLElement>(".main-stack");
   if (!stack || !(stack.clientHeight > 0)) return Infinity;
-  return stack.clientHeight - RESIZER_THICKNESS - Math.max(PREVIEW_MIN_HEIGHT, chatPanelMinimumHeight());
+  return stack.clientHeight - RESIZER_THICKNESS - Math.max(PREVIEW_MIN_HEIGHT, work);
 }
 
+// The terminal ends where Chat still has a transcript to read. A window short
+// of that takes the terminal down to its smallest height first.
 function clampTerminalHeight(value: number): number {
-  return clampTerminalHeightShared(value, window.innerHeight, bottomDockRoom());
+  return clampTerminalHeightShared(value, window.innerHeight, bottomDockRoom(chatPanelComfortableHeight()));
 }
 
 function clampTerminalWidth(value: number): number {
@@ -456,15 +458,26 @@ export function setupTerminalPanel(
   // Runtime font size: per-device override (touch stepper) → built-in 13.
   // The override is cleared when stepping back onto the default.
   let fontOverride = readTerminalFontSizeOverride(localStorageRef);
-  let currentFontSize = resolveTerminalFontSize(fontOverride);
+  const restScale = () => Number.parseFloat(document.documentElement.style.getPropertyValue("--rest-scale")) || 1;
+  let currentFontSize = resolveTerminalFontSize(fontOverride, restScale());
 
   function stepFontSize(delta: number): void {
     const next = clampTerminalFontSize(currentFontSize + delta);
     if (next === currentFontSize) return;
-    currentFontSize = next;
-    const defaultSize = resolveTerminalFontSize(null);
+    const defaultSize = resolveTerminalFontSize(null, restScale());
     fontOverride = next === defaultSize ? null : next;
     writeTerminalFontSizeOverride(localStorageRef, fontOverride);
+    applyFontSize(next);
+  }
+
+  // The device may report its resting scale only after the first script ran.
+  function syncDefaultFontSize(): void {
+    const next = resolveTerminalFontSize(fontOverride, restScale());
+    if (next !== currentFontSize) applyFontSize(next);
+  }
+
+  function applyFontSize(next: number): void {
+    currentFontSize = next;
     for (const entry of panes.values()) {
       try {
         entry.handle.setFontSize(next);
@@ -505,9 +518,27 @@ export function setupTerminalPanel(
   let crowdedFront: "terminal" | "work" | null = null;
   function syncCrowded(): void {
     const crowded = !touchModeNow() && !panel!.hasAttribute("hidden") && effectiveDock() === "bottom"
-      && chatPanelMinimumHeight() > 0 && bottomDockRoom() < TERMINAL_HEIGHT_MIN;
+      && chatPanelMinimumHeight() > 0 && bottomDockRoom(chatPanelMinimumHeight()) < TERMINAL_HEIGHT_MIN;
     if (!crowded) crowdedFront = null;
     else crowdedFront ??= panel!.contains(document.activeElement) ? "terminal" : "work";
+  }
+
+  // Filling the work area, the terminal covers Preview and Chat: their own
+  // controls bring them back, at the normal size or above the header row.
+  function showWork(): void {
+    syncCrowded();
+    if (crowdedFront) crowdedFront = "work";
+    if (state.displayMode === "fullscreen") {
+      state = { ...state, displayMode: "normal" };
+      persistState();
+    }
+    applyDisplayModeToDom();
+    if (effectiveDisplayMode() === "minimized") dismissSwitcher();
+    requestAnimationFrame(() => fitAll());
+  }
+  function syncWorkCover(): void {
+    const covers = !touchModeNow() && !panel!.hasAttribute("hidden") && effectiveDisplayMode() === "fullscreen";
+    setWorkCover(covers ? showWork : null, state.displayMode === "fullscreen");
   }
 
   // The minimized header strip leaves the window when Chat's header and
@@ -677,7 +708,7 @@ export function setupTerminalPanel(
     }
     if (display === "fullscreen") {
       fullscreenButton!.setAttribute("aria-label", "Exit fullscreen");
-      fullscreenButton!.setAttribute("title", "Exit fullscreen");
+      fullscreenButton!.setAttribute("title", "Exit fullscreen (Esc)");
     } else {
       fullscreenButton!.setAttribute("aria-label", "Enter fullscreen");
       fullscreenButton!.setAttribute("title", "Enter fullscreen");
@@ -686,6 +717,7 @@ export function setupTerminalPanel(
     resizer!.tabIndex = display === "normal" ? 0 : -1;
     syncViewportSizer();
     syncStripRoom();
+    syncWorkCover();
   }
 
   function fitAll() {
@@ -1834,6 +1866,7 @@ export function setupTerminalPanel(
   // panes this show creates or attaches do not take it either.
   function setVisible(visible: boolean, persist = true, focusOnShow = false, holdFocus = false) {
     if (visible) {
+      syncDefaultFontSize();
       if (focusOnShow) rememberFocusOrigin();
       panel!.removeAttribute("hidden");
       resizer!.removeAttribute("hidden");
@@ -1881,6 +1914,7 @@ export function setupTerminalPanel(
       toggle!.setAttribute("aria-pressed", "false");
       railTerminalToggle?.setAttribute("aria-pressed", "false");
       syncViewportSizer();
+      syncWorkCover();
       // Detach every pane on hide. The PTYs keep running server-side, so a
       // re-show reattaches to the same sessions — hiding is never destructive.
       for (const entry of panes.values()) {
@@ -2283,6 +2317,7 @@ export function setupTerminalPanel(
   // crosses the width breakpoint), so users who resize mid-session don't
   // get stuck with an unusable layout.
   window.addEventListener("resize", () => {
+    syncDefaultFontSize();
     applyDockToDom();
     syncPanelLayout();
     applyDisplayModeToDom();
@@ -2422,6 +2457,7 @@ export function setupTerminalPanel(
     stopTabChanges();
     stopModeChanges();
     registerTerminalFind(null);
+    setWorkCover(null);
     lifecycle?.dispose();
     terminalSetupRan = false;
   };

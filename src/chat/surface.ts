@@ -177,6 +177,22 @@ export function chatPanelMinimumHeight(): number {
   return fixed === 0 ? 0 : chatMinimumHeight(fixed, parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 }
 
+// What Chat asks of a panel that shares the window's height with it, where
+// styles.css names no `--chat-min-height`.
+const CHAT_COMFORTABLE_HEIGHT = 380;
+
+/** The height at which the desktop panel also has a transcript to read: the
+ *  `--chat-min-height` Chat names (px or rem), and never less than what it
+ *  needs. 0 while it is collapsed. */
+export function chatPanelComfortableHeight(): number {
+  const minimum = chatPanelMinimumHeight();
+  if (minimum === 0) return 0;
+  const named = getComputedStyle(document.getElementById("chat-surface")!).getPropertyValue("--chat-min-height").trim();
+  const amount = parseFloat(named);
+  const rem = named.endsWith("rem") ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 16 : 1;
+  return Math.max(minimum, amount > 0 ? amount * rem : CHAT_COMFORTABLE_HEIGHT);
+}
+
 /** Calls back whenever chatPanelMinimumHeight may have changed. */
 export function onChatPanelMinimumChange(listener: () => void): () => void {
   const surface = document.getElementById("chat-surface");
@@ -188,6 +204,33 @@ export function onChatPanelMinimumChange(listener: () => void): () => void {
   return () => observer.disconnect();
 }
 
+// The terminal filling the work area lies over Preview and Chat. It registers
+// the way back here, because it imports this module.
+let uncoverWork: (() => void) | null = null;
+// Whether the user chose that size, rather than a window too short for both.
+let coverChosen = false;
+
+export function setWorkCover(uncover: (() => void) | null, chosen = false): void {
+  coverChosen = chosen;
+  if (uncoverWork === uncover) return;
+  uncoverWork = uncover;
+  syncChatToggles();
+}
+
+/** Brings Preview and Chat out from under a terminal that fills the window. */
+export function showWork(): void {
+  uncoverWork?.();
+}
+
+/** The user can see Chat: open, and nothing over it. */
+const isChatPanelShowing = () => isChatPanelOpen() && !uncoverWork;
+
+function syncChatToggles(): void {
+  for (const button of chatToggles()) button.setAttribute("aria-pressed", String(isChatPanelShowing()));
+  // Their tooltip says what a press does, and what waits behind it.
+  syncChatEntryNames(document);
+}
+
 function applyChatPanelDom(): void {
   document.dispatchEvent(new Event("uatu:before-surface-change"));
   const el = document.documentElement;
@@ -195,9 +238,7 @@ function applyChatPanelDom(): void {
   if (layout.chat === "overlay") el.setAttribute("data-chat-overlay", "");
   else el.removeAttribute("data-chat-overlay");
   el.style.setProperty("--chat-fraction", String(preference.fraction));
-  for (const button of chatToggles()) button.setAttribute("aria-pressed", String(isChatPanelOpen()));
-  // Their tooltip says what a press does, and what waits behind it.
-  syncChatEntryNames(document);
+  syncChatToggles();
 }
 
 const chatToggles = () => document.querySelectorAll<HTMLButtonElement>(".chat-panel-toggle");
@@ -254,12 +295,14 @@ export function setChatPanelOpen(open: boolean): void {
 // notification, a programmatic reveal. A no-op when it shows already.
 export function expandChatPanel(): void {
   if (!isChatPanelOpen()) setChatPanelOpen(true);
+  showWork();
 }
 
 /** Something in Preview is about to be shown to the user, so Chat stops
  *  covering it. The split leaves both in view and is not touched, and one that
  *  the sidebar displaced returns: the sidebar was opened to pick this. */
 export function uncoverPreview(): void {
+  if (!coverChosen) showWork();
   if (sidebarDisplacedChat) {
     sidebarDisplacedChat = false;
     sidebarRequested = false;
@@ -345,9 +388,11 @@ export function initChatPanel(): void {
 
   for (const button of chatToggles()) {
     button.addEventListener("click", () => {
-      const open = !isChatPanelOpen();
-      setChatPanelOpen(open);
-      if (!open) return;
+      if (isChatPanelShowing()) {
+        setChatPanelOpen(false);
+        return;
+      }
+      expandChatPanel();
       closeSidebarDrawer();
       document.getElementById("chat-surface")?.focus({ preventScroll: true });
     });

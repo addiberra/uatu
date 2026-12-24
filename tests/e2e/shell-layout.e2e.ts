@@ -245,6 +245,59 @@ test.describe("desktop", () => {
     expect(JSON.parse((await stored(page, "uatu:terminal-state"))!).displayMode).toBe("normal");
   });
 
+  for (const [width, height] of [[1024, 768], [800, 700]] as const) {
+    test(`at ${width}x${height} a docked terminal leaves Chat 380px, and a size kept from a larger window is not changed`, async ({ page, request }) => {
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await openConversation(page, request);
+      await page.locator("#terminal-toggle, #rail-terminal-toggle").filter({ visible: true }).click();
+      await waitForTerminalReady(page);
+      const panel = page.locator("#terminal-panel");
+      const chatHeight = async () => (await box(page.locator("#chat-surface"))).height;
+      const storedHeight = async () => JSON.parse((await stored(page, "uatu:terminal-state"))!).bottomHeight as number;
+      await page.locator("#terminal-resizer").focus();
+      await page.keyboard.press("End");
+      const chosen = await storedHeight();
+      expect(chosen).toBeGreaterThan(500);
+      expect(await chatHeight()).toBeGreaterThanOrEqual(379);
+
+      await page.setViewportSize({ width, height });
+      await expect.poll(async () => (await box(panel)).height).toBeLessThan(chosen);
+      expect(await chatHeight()).toBeGreaterThanOrEqual(379);
+      expect((await box(page.locator(".chat-transcript-area"))).height).toBeGreaterThan(120);
+      expect(await storedHeight()).toBe(chosen);
+
+      // Room again: the size is back.
+      await page.setViewportSize({ width: 1440, height: 1100 });
+      await expect.poll(async () => Math.abs((await box(panel)).height - chosen)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test("a Chat covered by the terminal does not look open, and one press shows it with focus", async ({ page, request }) => {
+    await page.setViewportSize({ width: 640, height: 700 });
+    await openConversation(page, request);
+    await page.locator("#rail-terminal-toggle").click();
+    await waitForTerminalReady(page);
+    await page.setViewportSize({ width: 640, height: 430 });
+    const panel = page.locator("#terminal-panel");
+    const terminalToggle = page.locator("#rail-terminal-toggle");
+    const chatToggle = page.locator("#rail-chat-toggle");
+    if (await panel.getAttribute("data-display") !== "fullscreen") await terminalToggle.click();
+    await expect(panel).toHaveAttribute("data-display", "fullscreen");
+    await expect(terminalToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(chatToggle).toHaveAttribute("aria-pressed", "false");
+
+    await chatToggle.click();
+    await expect(page.locator("#chat-composer")).toBeVisible();
+    await expect(chatToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "open");
+    await expect.poll(() => page.evaluate(() => document.querySelector("#chat-surface")!.contains(document.activeElement))).toBe(true);
+    await page.locator("#chat-send").click({ trial: true, force: true });
+
+    // A second press closes the Chat that is shown, as ever.
+    await chatToggle.click();
+    await expect(html(page)).toHaveAttribute("data-chat-panel", "collapsed");
+  });
+
   test("a minimized terminal leaves a window too short for it and Chat's composer, and its buttons bring it back", async ({ page, request }) => {
     await page.setViewportSize({ width: 640, height: 700 });
     await openConversation(page, request);
