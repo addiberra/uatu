@@ -794,6 +794,8 @@ test("the transcript holds still while an answer is typed", async ({ page, reque
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await expect(page.locator("html")).not.toHaveAttribute("data-chat-answering", "");
   await expect(page.locator("#chat-composer")).toBeVisible();
+  // The composer takes its height back first: a scroll without input in that same frame is the layout's.
+  await expect.poll(stillScrollTop(timeline)).toBe(true);
   await timeline.evaluate(element => { element.scrollTop = 0; element.dispatchEvent(new Event("scroll")); });
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null)))));
   expect(await timeline.evaluate(element => element.scrollTop)).toBe(0);
