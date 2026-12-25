@@ -94,7 +94,7 @@ test("Changed counts changed files only, and an empty filter says so and offers 
   await expect(page.locator("#files-query")).toBeFocused();
   await expect(treeRow(page, "README.md")).toBeVisible();
   await page.locator("#files-query").fill("no such file");
-  await expect(page.locator("#tree-empty-message")).toHaveText("No files match “no such file”.");
+  await expect(page.locator("#tree-empty-message")).toHaveText("No files match “no such file”. Search in files instead");
 });
 
 for (const view of ["all", "recent"] as const) {

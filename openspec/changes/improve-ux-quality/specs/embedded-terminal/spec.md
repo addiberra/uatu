@@ -363,7 +363,7 @@ Touch mode SHALL show exactly the active pane, filling the terminal surface, hid
 - **THEN** desktop mode renders all three panes with their stored split geometry
 
 #### Scenario: History is no new output
-- **WHEN** an attached terminal's history is replayed after a reload, or a shell redraws within a second of an attach or a change of size
+- **WHEN** an attached terminal's history is replayed after a reload, or a shell nobody has typed into since redraws within a second of an attach or a change of size
 - **THEN** the Terminal tab's badge does not show
 
 ### Requirement: Touch devices switch terminals from a switcher sheet

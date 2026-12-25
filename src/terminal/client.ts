@@ -321,7 +321,8 @@ export type MountTerminalOptions = {
 };
 
 // How long after an attach or a resize output is taken for the redraw a shell
-// answers it with (its prompt again, a full-screen program's screen).
+// answers it with (its prompt again, a full-screen program's screen). Input
+// ends it: what the terminal prints after that is an answer to the user.
 const REDRAW_MS = 1000;
 
 export function pasteTerminalInput(
@@ -810,6 +811,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
       if (!live) return;
       const output = applyTerminalInputTransform(data, options.transformInput, semanticPasteActive);
       live.send(encoder.encode(output));
+      redrawUntil = 0;
     });
 
     touchScrollAbort?.abort();
@@ -1633,6 +1635,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
     },
     sendInput(data: string) {
       liveSocket()?.send(new TextEncoder().encode(data));
+      redrawUntil = 0;
     },
     paste(text: string) {
       pasteTerminalInput(

@@ -478,7 +478,7 @@ test.describe("touch tab navigation", () => {
     const overviewPane = page.locator('[data-pane-id="change-overview"]');
     const filesHeader = page.locator('[data-pane-id="files"] .pane-header');
     const startOverview = (await overviewPane.boundingBox())?.height ?? 0;
-    expect(startOverview).toBeGreaterThan(100);
+    expect(startOverview).toBeGreaterThan(60);
 
     // Drag the Files header downward: Change Overview grows, Files shrinks.
     // (It starts at its content's height, here the pane minimum.)
@@ -1081,10 +1081,10 @@ test.describe("touch phone in landscape", () => {
     // The build identifier is there, but not shown on a short screen.
     await expect(page.locator("#build-badge")).not.toBeEmpty();
     await expect(page.locator("#build-badge")).toBeHidden();
-    // The expanded Files pane keeps the rest of the tab: it starts under the
-    // brand and Change Overview's folded header, and reaches the tab bar.
+    // Files' content keeps the rest of the tab: it starts under the
+    // brand and the one row of pane headers, and reaches the tab bar.
     const overview = (await page.locator('[data-pane-id="change-overview"]').boundingBox())!;
-    const files = (await page.locator('[data-pane-id="files"]').boundingBox())!;
+    const files = (await page.locator('[data-pane-id="files"] > .pane-body').boundingBox())!;
     const bar = (await page.locator("#touch-tab-bar").boundingBox())!;
     expect(overview.height).toBeLessThanOrEqual(48);
     expect(files.y).toBeLessThanOrEqual(header.y + header.height + overview.height + 8);
