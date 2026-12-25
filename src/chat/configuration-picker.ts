@@ -64,24 +64,22 @@ export function agentControlledModelLabel(agentName?: string): string {
 export const AUTO_MODEL_LABEL = "Auto";
 
 /**
- * Touch's one-line summary of [model, mode, reasoning, scope]. The model and
- * mode lead and stay together; the parts after them drop out, last first, when
- * the line is too narrow (styles.css, .chat-inline-configuration).
+ * Touch's one-line summary of [model, mode, reasoning, scope]. The parts after
+ * the model drop out, last first, where the line is too narrow, and only then
+ * is the model's name shortened (styles.css, .chat-inline-configuration).
  */
-export function renderInlineConfiguration(element: HTMLElement, [model = "", mode = "", ...rest]: string[]): void {
-  const text = [model, mode, ...rest].filter(Boolean).join(" · ");
+export function renderInlineConfiguration(element: HTMLElement, [model = "", ...rest]: string[]): void {
+  const parts = rest.filter(Boolean);
+  const text = [model, ...parts].filter(Boolean).join(" · ");
   if (element.textContent === text) return;
-  const doc = element.ownerDocument;
   const part = (className: string, content: string) => {
-    const span = doc.createElement("span");
+    const span = element.ownerDocument.createElement("span");
     span.className = className;
     span.textContent = content;
     return span;
   };
-  const lead = part("chat-inline-lead", "");
-  if (model) lead.append(part("chat-inline-model", model));
-  if (mode) lead.append(part("chat-inline-part", model ? ` · ${mode}` : mode));
-  element.replaceChildren(lead, ...rest.filter(Boolean).map((value, index) => part("chat-inline-part", model || mode || index ? ` · ${value}` : value)));
+  element.replaceChildren(...model ? [part("chat-inline-model", model)] : [],
+    ...parts.map((value, index) => part("chat-inline-part", model || index ? ` · ${value}` : value)));
 }
 
 export function modelResultCountLabel(count: number): string {
@@ -383,10 +381,8 @@ export function createChatConfigurationPicker(
       input.removeAttribute("aria-invalid");
       const selection: ModelSelection = { providerId: typedProviderId(), modelId };
       const changed = !sameModel(state.configuration.model, selection);
-      const hadVariant = changed && state.configuration.variant !== undefined;
       state = { ...state, configuration: { ...state.configuration, model: selection, variant: changed ? undefined : state.configuration.variant } };
       callbacks.onModel(selection);
-      if (hadVariant) callbacks.onVariant(undefined);
       input.value = "";
       renderModels();
     });
@@ -491,10 +487,8 @@ export function createChatConfigurationPicker(
           !selected,
           false,
           () => {
-            const hadVariant = state.configuration.variant !== undefined;
             state = { ...state, configuration: { ...state.configuration, model: undefined, variant: undefined } };
             callbacks.onModel(undefined);
-            if (hadVariant) callbacks.onVariant(undefined);
             renderModels();
           },
         ));
@@ -538,8 +532,7 @@ export function createChatConfigurationPicker(
           false,
           () => {
             const changed = !sameModel(state.configuration.model, model.selection);
-            const hadVariant = changed && state.configuration.variant !== undefined;
-            state = {
+                  state = {
               ...state,
               configuration: {
                 ...state.configuration,
@@ -548,7 +541,6 @@ export function createChatConfigurationPicker(
               },
             };
             callbacks.onModel(model.selection);
-            if (hadVariant) callbacks.onVariant(undefined);
             renderModels();
           },
           model.resolvesTo ? `${model.selection.providerId}/${model.selection.modelId} → ${model.resolvesTo.modelId}` : `${model.selection.providerId}/${model.selection.modelId}`,

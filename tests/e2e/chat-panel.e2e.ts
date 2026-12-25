@@ -181,7 +181,7 @@ test.describe("desktop chat panel layout", () => {
     await expect(page.locator("#chat-rename-title")).toHaveValue("Kept title");
   });
 
-  test("a narrow panel keeps the agent's name and the reasoning level, and shortens the rest", async ({ page, request }) => {
+  test("a narrow panel keeps the agent's and the model's names, and leaves out the level before the mode", async ({ page, request }) => {
     await request.post("/__e2e/chat", { data: {
       action: "seed", title: "Narrow", items: [],
       configuration: { model: { providerId: "anthropic", modelId: "claude-sonnet" }, mode: "build", variant: "high" },
@@ -193,16 +193,21 @@ test.describe("desktop chat panel layout", () => {
     await page.keyboard.press("Enter");
     await expect(page.locator("#chat-stop")).toBeVisible();
     const seen = await page.evaluate(() => {
-      const whole = (selector: string) => { const element = document.querySelector<HTMLElement>(selector)!; return element.getClientRects().length > 0 && element.scrollWidth <= element.clientWidth + 1; };
-      return { agent: whole(".chat-context-agent"), mode: whole("#chat-configuration-mode-summary"), reasoning: whole("#chat-configuration-variant-summary") };
+      // What does not fit wraps to a line below the control's one, which it cuts off.
+      const line = document.querySelector(".chat-configuration-line")!.getBoundingClientRect();
+      const whole = (selector: string, within?: DOMRect) => {
+        const element = document.querySelector<HTMLElement>(selector)!, box = element.getBoundingClientRect();
+        return box.width > 0 && element.scrollWidth <= element.clientWidth + 1 && (!within || box.top < within.bottom - 1);
+      };
+      return { agent: whole(".chat-context-agent"), model: whole("#chat-configuration-summary", line), reasoning: whole("#chat-configuration-variant-summary", line) };
     });
     // The level goes whole or not at all: never its icon alone, nor its word cut.
-    expect(seen).toEqual({ agent: true, mode: true, reasoning: false });
+    expect(seen).toEqual({ agent: true, model: true, reasoning: false });
     for (const busy of [true, false]) {
       for (const width of [1440, 1200, 1024, 960, 900, 850, 800]) {
         await page.setViewportSize({ width, height: 700 });
         const shown = await page.locator("#chat-configuration-variant-summary").evaluate(level => {
-          const clip = level.closest(".chat-configuration-summary-reasoning, #chat-configuration-trigger")!.getBoundingClientRect();
+          const clip = level.closest(".chat-configuration-line")!.getBoundingClientRect();
           const visible = (element: Element | null) => {
             const box = element?.getBoundingClientRect();
             return !!box && box.width > 0 && box.bottom <= clip.bottom + 1 && box.top >= clip.top - 1;

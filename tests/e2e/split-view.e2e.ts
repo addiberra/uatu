@@ -215,6 +215,24 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await expect.poll(() => reading(page)).toBe(section);
   });
 
+  test("Chat at its smallest split width shows the whole model name while a reply runs, and Send stays", async ({ page, request }) => {
+    await boot(page, request, DUO.unfoldedLandscape);
+    const { conversation } = await request.post("/__e2e/chat", { data: { action: "seed", title: "Narrow", items: [], configuration: { model: { providerId: "anthropic", modelId: "claude-sonnet" }, mode: "build", variant: "high" } } }).then(response => response.json());
+    await page.reload();
+    await page.locator("#touch-tab-chat").click();
+    await page.locator("#chat-conversation-select").selectOption(conversation.id);
+    await page.locator("#split-divider").focus();
+    await page.keyboard.press("Home");
+    const name = page.locator(".chat-inline-model");
+    await expect(name).toHaveText("Claude Sonnet");
+    const send = await box(page, "#chat-send");
+    await request.post("/__e2e/chat", { data: { action: "status", conversationId: conversation.id, status: "running" } });
+    await expect(page.locator("#chat-stop")).toBeVisible();
+    expect(await name.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    expect((await box(page, "#chat-send")).bottom).toBeCloseTo(send.bottom, 0);
+    expect((await box(page, "#chat-stop")).right).toBeLessThan((await box(page, "#chat-send")).left);
+  });
+
   test("with no other tab used yet, Split on the Preview tab opens Chat beside it, and off again leaves Chat", async ({ page, request }) => {
     await boot(page, request, DUO.unfoldedPortrait);
     await page.locator("#touch-tab-preview").click();
