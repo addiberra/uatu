@@ -638,3 +638,22 @@ test("arrow keys choose the diff style and the focus stays on the toggle", async
   await expect(page.locator('[data-style-value="split"]')).toBeFocused();
   await expect(page.locator('.uatu-diff-toolbar [tabindex="0"]')).toHaveCount(1);
 });
+
+test("changed words are marked only between lines that are versions of each other", async ({ page, request }) => {
+  await request.post("/__e2e/reset", {
+    data: {
+      git: true,
+      extras: { "words.ts": "const limit = loadLimit(4810);\nkeep();\n// request handling step one\n" },
+      dirty: { "words.ts": "const limit = loadLimit(4820);\nkeep();\nexport const DEFAULT = 9;\n" },
+    },
+  });
+  await page.goto("/words.ts");
+  await page.locator("#view-diff").click();
+  const marks = () => page.locator("diffs-container").evaluate(host => [...host.shadowRoot!.querySelectorAll<HTMLElement>("[data-line][data-line-type^=change]")]
+    .map(row => [row.textContent!.trim(), [...row.querySelectorAll("[data-diff-span]")].some(span => getComputedStyle(span).backgroundColor !== "rgba(0, 0, 0, 0)")]));
+  const expected = [["// request handling step one", false], ["const limit = loadLimit(4810);", true], ["const limit = loadLimit(4820);", true], ["export const DEFAULT = 9;", false]];
+  for (const style of ["unified", "split"]) {
+    await page.locator(`.uatu-diff-toolbar [data-style-value="${style}"]`).click();
+    await expect.poll(async () => (await marks()).sort()).toEqual(expected);
+  }
+});
