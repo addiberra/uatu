@@ -9,6 +9,7 @@
 import { leadToMatch } from "../preview/both-panes";
 import { clearHighlights, ensureShadowHighlightStyles, onHighlightsPainted, paintMatches, revealRange } from "./highlight";
 import { previewScrollRootOf } from "../shell/preview-scroll-root";
+import { keepInView, readingPlaced } from "../shell/reading-anchor";
 import { buildTextIndex, locateSpan, toRange } from "./text-index";
 
 const previewElementMaybe = document.querySelector<HTMLElement>("#preview");
@@ -136,6 +137,7 @@ function markDiagram(diagram: HTMLElement | null): void {
   markedDiagram?.classList.remove("is-search-match");
   markedDiagram = diagram;
   diagram?.classList.add("is-search-match");
+  if (diagram) keepInView(diagram);
 }
 
 // Whether what is painted now is a match revealed from here: any other paint,
@@ -188,7 +190,10 @@ export function revealDiagram(diagram: HTMLElement, withText = false, markOnly =
   externalMatchShown = true;
   if (markOnly) return;
   previewShellElement.focus({ preventScroll: true });
-  const show = (): void => diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
+  const show = (): void => {
+    diagram.scrollIntoView({ behavior: "instant", block: diagram.offsetHeight > window.innerHeight * 0.7 ? "start" : "center" });
+    readingPlaced();
+  };
   // Its own height is still to come where it is not drawn yet, so once it is
   // the diagram is shown again whether or not part of it shows.
   let height = diagram.offsetHeight;

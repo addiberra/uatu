@@ -17,15 +17,14 @@
 // <html> and to the boxes they place, so moving the divider restyles those and
 // not every element of a long document or diff.
 //
-// It also owns the split control in the tab bar, the divider between the
-// panes, and carrying Preview's reading position when Preview moves between
-// scrolling the page (alone) and scrolling inside its pane (in a split).
+// It also owns the split control in the tab bar and the divider between the
+// panes. Preview scrolls the page when it is alone and its own pane in a split:
+// shell/reading-anchor.ts keeps the reader's place from the one to the other.
 
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
 import { screenViewport, takesText } from "../shared/visual-viewport";
 import { syncPreviewHeaderWidth } from "./preview-header-width";
-import { previewScrollRoot, scrollportRect } from "./preview-scroll-root";
-import { getSelectionGeneration } from "./selection";
+import { settleReading } from "./reading-anchor";
 import {
   ratioForDivider,
   segmentsFromVisibleTop,
@@ -233,185 +232,6 @@ function measure(): SplitInput & { windowHeight: number; visualTop: number } {
   };
 }
 
-// --- Preview's reading position ---------------------------------------------
-//
-// Preview scrolls the page when it is alone and its own pane in a split, and
-// a hidden pane forgets its scroll position. So the block the reader is on is
-// noted whenever Preview comes to rest, and put back under the header after
-// any change of scroller. It cannot be read at the moment of the change: a
-// fold has already resized the window by then, and the pane's old box no
-// longer holds the document.
-
-type ReadingPosition = { block: Element; offset: number };
-let reading: ReadingPosition | null = null;
-// A taller Preview can clamp scrollTop before the keyboard closes. Keep
-// the original offset only while the reader stays at that clamped end.
-let clippedReading: { root: HTMLElement; top: number; generation: number } | null = null;
-let readingTimer: ReturnType<typeof setTimeout> | null = null;
-/** When the position was last noted during a scroll that has not come to rest. */
-let readingNotedAt = 0;
-/** A scroll that goes on is noted this often, so a fold in the middle of one finds a position this fresh. */
-const READING_NOTE_INTERVAL_MS = 100;
-/** Preview has come to rest when nothing has moved it for this long. */
-const READING_REST_MS = 120;
-/** The scroller changed while Preview was hidden: the position is put back when Preview next shows. */
-let readingOwed = false;
-
-const READING_BLOCKS = "h1, h2, h3, h4, h5, h6, p, li, pre, tr, blockquote, figure, img, svg, hr, [data-line], .diff-line";
-
-function previewElement(): HTMLElement | null {
-  const preview = document.getElementById("preview");
-  return preview && preview.getClientRects().length > 0 ? preview : null;
-}
-
-/** The line the reader reads from: under the sticky header, or the top of the scrollport. */
-function readingLine(root: HTMLElement): number {
-  const header = document.querySelector<HTMLElement>(".preview-header");
-  return Math.max(scrollportRect(root).top, header?.getBoundingClientRect().bottom ?? 0);
-}
-
-/**
- * What of `within` is at a point, under anything that floats over it there: the
- * find bar and the outline's sheet lie over the document and are not part of
- * it. Through shadow roots, since a rendered diff keeps its lines in one.
- */
-function elementUnder(within: Element, x: number, y: number): Element | null {
-  let hit = document.elementsFromPoint(x, y).find(candidate => within.contains(candidate)) ?? null;
-  for (let depth = 0; hit?.shadowRoot && depth < 8; depth += 1) {
-    const root = hit.shadowRoot;
-    const inner = root.elementsFromPoint(x, y).find(candidate => candidate.getRootNode() === root);
-    if (!inner) break;
-    hit = inner;
-  }
-  return hit;
-}
-
-/** Whether `node` is in `ancestor`'s tree or in a shadow tree rendered under it. */
-function holds(ancestor: Element, node: Node): boolean {
-  for (let current: Node | null = node; current !== null;) {
-    if (ancestor.contains(current)) return true;
-    const root = current.getRootNode();
-    current = typeof ShadowRoot === "function" && root instanceof ShadowRoot ? root.host : null;
-  }
-  return false;
-}
-
-/**
- * Note the first block of the document below the reading line, and how far
- * below. Not while the window has a size the layout has not been written for,
- * as between a fold and its resize event: the pane's box is not the document's
- * then, and the last note stands.
- */
-function captureReading(): void {
-  if (uiMode() !== "touch" || !viewportAsWritten()) return;
-  const preview = previewElement();
-  if (!preview) return;
-  const root = previewScrollRoot();
-  if (root.scrollTop <= 0) {
-    reading = null;
-    return;
-  }
-  reading = findReading(preview, root) ?? reading;
-}
-
-/** The first block of the document below the reading line, and how far below; null when nothing there is the document's. */
-function findReading(preview: HTMLElement, root: HTMLElement): ReadingPosition | null {
-  const line = readingLine(root);
-  // With Source and Rendered side by side the Rendered pane is what scrolls,
-  // and the place is taken from it: a line of Source beside it moves by its
-  // own pane's scroll, which is not the reader's place in the document.
-  const within = root !== preview && preview.contains(root) ? root : preview;
-  const bounds = within.getBoundingClientRect();
-  const x = bounds.left + Math.min(bounds.width / 2, 120);
-  // A few probes down from the line find the block there without walking the document.
-  let inside: Element | null = null;
-  for (const below of [6, 28, 60, 120, 240]) {
-    const hit = elementUnder(within, x, line + below);
-    const block = hit?.closest(READING_BLOCKS);
-    if (!block || !holds(within, block)) {
-      // Not one of the blocks: the box of a diagram drawn in its middle, say.
-      if (inside === null && hit && hit !== within && holds(within, hit)) inside = hit;
-      continue;
-    }
-    return { block, offset: block.getBoundingClientRect().top - line };
-  }
-  // No block at any probe, as inside a tall diagram narrower than its box:
-  // what the first probe was in is the place, and the last one noted is not.
-  return inside === null ? null : { block: inside, offset: inside.getBoundingClientRect().top - line };
-}
-
-/** Run a change that reflows the document, and keep the block at the reading line where it was. */
-export function keepReading(change: () => void): void {
-  const preview = previewElement();
-  const root = previewScrollRoot();
-  const kept = preview && root.scrollTop > 0 ? findReading(preview, root) : null;
-  change();
-  if (!kept?.block.isConnected) return;
-  scrollToReading(root, kept);
-}
-
-/** The same for a diff drawn anew, whose rows are other elements: the line at the reading line is found again by its number. */
-export async function keepDiffReading(redraw: () => Promise<void>): Promise<void> {
-  const preview = previewElement();
-  const root = previewScrollRoot();
-  const kept = preview && root.scrollTop > 0 ? findReading(preview, root) : null;
-  const row = kept?.block.closest("[data-line]");
-  await redraw();
-  if (!kept || !row) return;
-  const { line, lineType } = (row as HTMLElement).dataset;
-  const again = preview?.querySelector("diffs-container")?.shadowRoot?.querySelector(`[data-line="${line}"][data-line-type="${lineType}"]`);
-  if (again) scrollToReading(previewScrollRoot(), { block: again, offset: kept.offset });
-}
-
-/** Scroll the block to where it was from the reading line. A stacked header is
- *  shorter once scrolled, which moves the line, so a move from the top of the
- *  document is measured again. */
-function scrollToReading(root: HTMLElement, { block, offset }: ReadingPosition): void {
-  for (let pass = 0; pass < 2; pass += 1) {
-    const moved = block.getBoundingClientRect().top - readingLine(root) - offset;
-    if (Math.abs(moved) < 1) return;
-    root.scrollTop += moved;
-  }
-}
-
-/** Put the noted block back where it was, in whichever element scrolls Preview now. */
-function restoreReading(): void {
-  // Hidden, as after the split is turned off beside another tab: nothing can
-  // be scrolled now, so it waits for Preview's tab.
-  readingOwed = !previewElement();
-  if (readingOwed) return;
-  const root = previewScrollRoot();
-  if (!reading) {
-    root.scrollTop = 0;
-    return;
-  }
-  // A re-render replaced the document and nothing has noted the new one yet,
-  // as while Preview is hidden: leave it where it is.
-  if (!reading.block.isConnected) return;
-  // The header's height follows its width, which the move may have changed.
-  syncPreviewHeaderWidth();
-  scrollToReading(root, reading);
-}
-
-function onPreviewScroll(event: Event): void {
-  const root = previewScrollRoot();
-  const target = event.target;
-  if (target !== root && !(target === document && root === (document.scrollingElement ?? document.documentElement))) return;
-  // A scroll with momentum reports for a second or more and never rests in
-  // that time. Noted only at rest, a fold in the middle of one put the
-  // reader back where the scroll began.
-  const now = performance.now();
-  if (now - readingNotedAt >= READING_NOTE_INTERVAL_MS) {
-    readingNotedAt = now;
-    captureReading();
-  }
-  if (readingTimer !== null) clearTimeout(readingTimer);
-  readingTimer = setTimeout(() => {
-    readingTimer = null;
-    captureReading();
-  }, READING_REST_MS);
-}
-
 // --- Writing the layout ------------------------------------------------------
 
 function describe(layout: SplitLayout, viewport: { width: number; height: number }, windowHeight: number, visualTop: number, typing: boolean): { attributes: Record<string, string | null>; properties: Record<string, string | null> } {
@@ -480,13 +300,6 @@ function syncControls(layout: SplitLayout, viewport: { width: number; height: nu
 
 /** How far down the page the visible area starts in the layout as last measured: 0 with no keyboard. */
 let writtenVisualTop = 0;
-let lastViewport: { width: number; height: number } | null = null;
-const sameViewport = (viewport: { width: number; height: number }) => lastViewport !== null && lastViewport.width === viewport.width && lastViewport.height === viewport.height;
-/** Whether the window still has the size the layout was last written for. */
-function viewportAsWritten(): boolean {
-  const screen = screenViewport();
-  return sameViewport({ width: screen.layoutWidth, height: screen.restLayoutHeight });
-}
 
 /** Measure, lay out and write. Cheap when nothing changed: one string compare. */
 export function updateSplit(): void {
@@ -506,36 +319,15 @@ export function updateSplit(): void {
   const key = JSON.stringify([attributes, properties, layout.on, activeTab(), layout.divider, currentScreenEdges()]);
   current = layout;
   if (key === written && !announceOwed) {
-    // Nothing to write, but the window may have a new size all the same: a
-    // stack made wider keeps every value. What is written is for this size.
-    lastViewport = input.viewport;
-    // And a tab change may have just shown Preview.
-    if (readingOwed) restoreReading();
+    // Nothing to write, but a tab change may have just shown Preview.
+    settleReading();
     return;
   }
+  // A scroll the reader has only just made may not be noted yet.
+  if (dragArrangement === null) settleReading();
   const root = document.documentElement;
-  // Preview scrolls the page alone and its own pane in a split: when the
-  // arrangement changes, the reader stays on the same block.
+  // The header's height follows its width, which a move between the page and a pane may change.
   const moves = root.getAttribute("data-split") !== layout.arrangement;
-  if (layout.primaryHidden && !root.hasAttribute("data-split-primary")) {
-    const pane = previewScrollRoot();
-    clippedReading = { root: pane, top: pane.scrollTop, generation: getSelectionGeneration() };
-  } else if (!layout.primaryHidden && clippedReading) {
-    // Follow can replace the document without replacing the scroll pane.
-    // Find or the reader may also have scrolled elsewhere while typing.
-    const { root: pane, generation } = clippedReading;
-    if (moves || generation !== getSelectionGeneration() || pane.scrollTop + pane.clientHeight < pane.scrollHeight - 1) clippedReading = null;
-  }
-  // A scroll the reader has only just made may not be noted yet. It can
-  // still be read unless the window itself changed size under the pane, and
-  // then the note made during the scroll stands.
-  // A change that leaves the arrangement alone leaves the pending note alone.
-  if (moves && readingTimer !== null) {
-    clearTimeout(readingTimer);
-    readingTimer = null;
-    captureReading();
-  }
-  lastViewport = input.viewport;
   written = key;
   for (const [name, value] of Object.entries(attributes)) {
     if (value === null) root.removeAttribute(name);
@@ -550,12 +342,9 @@ export function updateSplit(): void {
     }
   }
   syncControls(layout, input.viewport);
-  if (moves || readingOwed) restoreReading();
-  if (!layout.primaryHidden && clippedReading) {
-    const { root: pane, top } = clippedReading;
-    clippedReading = null;
-    if (pane === previewScrollRoot() && pane.scrollTop < top) pane.scrollTop = top;
-  }
+  if (moves) syncPreviewHeaderWidth();
+  // A drag leaves it to its next frame, laid out once.
+  if (dragArrangement === null) settleReading();
   for (const listener of listeners) listener(layout);
   announceResize();
 }
@@ -732,33 +521,6 @@ export function initSplit(): () => void {
   listen(document, "focusin", update);
   listen(document, "focusout", update);
   listen((navigator as Navigator & { devicePosture?: EventTarget }).devicePosture, "change", update);
-  // A tab change is about to restyle the surfaces: a scroll not yet noted is
-  // read now, while Preview still has its old scroller.
-  listen(document, "uatu:before-surface-change", () => {
-    if (readingTimer === null) return;
-    clearTimeout(readingTimer);
-    readingTimer = null;
-    captureReading();
-  });
-  // A live reload of the shown document replaces its blocks and leaves the
-  // scroll offset alone. The noted block is no longer in the document, so the
-  // position is noted again from the new one, once the reload has settled.
-  const shown = document.getElementById("preview");
-  if (shown && typeof MutationObserver === "function") {
-    const observer = new MutationObserver(() => {
-      if (reading === null || reading.block.isConnected || readingTimer !== null) return;
-      readingTimer = setTimeout(() => {
-        readingTimer = null;
-        captureReading();
-      }, READING_REST_MS);
-    });
-    observer.observe(shown, { childList: true, subtree: true });
-    cleanups.push(() => observer.disconnect());
-  }
-  // Scroll events do not bubble, but a capturing listener on the document
-  // hears the pane's as well as the page's.
-  document.addEventListener("scroll", onPreviewScroll, { capture: true, passive: true });
-  cleanups.push(() => document.removeEventListener("scroll", onPreviewScroll, { capture: true }));
   const boot = activeTab();
   if (boot !== "preview") lastCompanion = boot;
   cleanups.push(onActiveTabChange(tab => {

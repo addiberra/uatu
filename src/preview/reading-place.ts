@@ -6,7 +6,8 @@
 // a scroller where it is; Both's panes are new elements, so theirs is put back.
 
 import type { DocumentMeta } from "../shared/types";
-import { previewScrollRoot, scrollportRect } from "../shell/preview-scroll-root";
+import { previewScrollRoot } from "../shell/preview-scroll-root";
+import { readingLine, readingPlaced } from "../shell/reading-anchor";
 import { findDocumentById } from "../shell/storage";
 import { leadingPane } from "./link-scroll";
 import { documentDiffCache, documentSource } from "./mount";
@@ -45,12 +46,6 @@ function shownView(): Shown {
   if (preview.classList.contains("is-split")) return "both";
   if (preview.querySelector(":scope > .uatu-diff-host")) return "diff";
   return preview.querySelector(":scope > pre.uatu-source-pre") ? "source" : "rendered";
-}
-
-/** Below the sticky header, or the top of the pane. */
-function readingLine(scroller: HTMLElement): number {
-  const header = document.querySelector<HTMLElement>(".preview-header");
-  return Math.max(scrollportRect(scroller).top, header?.getBoundingClientRect().bottom ?? 0);
 }
 
 const onScreen = (element: Element): boolean => element.getClientRects().length > 0;
@@ -181,6 +176,7 @@ export function arriveInView(documentId: string, left: LeftView | null): void {
     if (preview.classList.contains(`is-${left.layout}`)) {
       pane("source")!.scrollTop = left.tops.source;
       pane("rendered")!.scrollTop = left.tops.rendered;
+      readingPlaced();
       return;
     }
   }
@@ -245,10 +241,12 @@ function putReader(left: LeftView, view: Shown, kind: DocumentMeta["kind"], line
     const [source, rendered] = [pane("source")!, pane("rendered")!];
     if (onScreen(source)) go(source, source, sourceStopsOf(source), left.source(lines));
     if (onScreen(rendered)) go(rendered, rendered, sourceStops(kind, lines, renderedBlocks(rendered)), left.rendered(lines));
+    readingPlaced();
     return;
   }
   // From Both, a pane's own place where it is the view chosen; for Diff, the
   // pane read last.
   const line = view === "rendered" || (view === "diff" && left.leading === "rendered") ? left.rendered(lines) : left.source(lines);
   go(previewScrollRoot(), preview, view === "rendered" ? sourceStops(kind, lines, renderedBlocks(preview)) : view === "source" ? sourceStopsOf(preview) : diffStopsOf(preview), line);
+  readingPlaced();
 }

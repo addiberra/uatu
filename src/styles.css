@@ -3092,6 +3092,10 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
   overflow: auto;
   min-height: 0;
   min-width: 0;
+  /* The app keeps the reader's place itself (shell/reading-anchor.ts). The
+     browser's anchoring answers a header that grows for one frame and not its
+     return, so opening Chat moved the text each time. */
+  overflow-anchor: none;
   /* Reserve enough top inset on the scroll container to clear the sticky
      preview header, plus a little breathing room. `scrollIntoView` honors the scroll container's `scroll-padding`, so
      this applies uniformly to EVERY anchored target the container can reveal —
@@ -4782,13 +4786,22 @@ html[data-ui-mode="touch"] .preview-header[data-toolbar] #view-control:has(#view
    chooser shares its row with the view options while they fit: two rows are all
    that stays when the document scrolls. The actions are a line of no height
    above the title, which leaves them their width (preview-header-width.ts). */
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] {
+.preview-header[data-width="narrow"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem 0.125rem;
+  gap: 0.45rem 0.35rem;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] {
+  column-gap: 0.125rem;
   --preview-header-pad: 0.45rem;
   padding-block: 0.45rem;
+}
+
+/* The labels give up some room for the row to hold both. */
+.preview-header[data-width="narrow"] .view-segment {
+  padding-inline: 0.42rem;
 }
 
 html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .view-options {
@@ -4812,38 +4825,44 @@ html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #diff-navigation
   inset-inline: 2px;
 }
 
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .preview-toolbar {
+.preview-header[data-width="narrow"] .preview-toolbar {
   display: contents;
 }
 
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .preview-heading {
+.preview-header[data-width="narrow"] .preview-heading {
   flex: 0 0 100%;
   min-width: 0;
 }
 
 /* No gap under a line of no height. */
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"]:has(#preview-action-bar > .action-icon:not([hidden])) .preview-heading {
+.preview-header[data-width="narrow"]:has(#preview-action-bar > .action-icon:not([hidden])) .preview-heading {
   margin-top: -0.45rem;
 }
 
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-title {
+.preview-header[data-width="narrow"] #preview-title {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  min-height: calc(var(--preview-control) - 6px);
+  /* As high as the buttons beside it. */
+  min-height: calc(var(--preview-control, 36px) - 6px);
   padding-right: var(--preview-actions-width, 0px);
 }
 
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-action-bar {
+.preview-header[data-width="narrow"] #preview-action-bar {
   order: -1;
   flex: 0 0 100%;
   align-items: flex-start;
   justify-content: flex-end;
   height: 0;
   margin: 0;
+  /* Over the title's box, whose end is empty for them. */
+  position: relative;
+  z-index: 2;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-action-bar {
   position: sticky;
   top: calc(var(--pin-top, var(--surface-top)) + var(--preview-header-pad));
-  z-index: 2;
 }
 
 html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #preview-action-bar > .action-icon {
@@ -5779,7 +5798,7 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 }
 
 :is(.preview:not(.is-split), .preview-pane-rendered, .preview :where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble))
-  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .image-preview, .media-preview, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .new-workspace) {
+  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .image-preview, .media-preview, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .empty-message) {
   box-sizing: border-box;
   max-width: var(--prose-measure);
   margin-inline: auto;
@@ -5804,23 +5823,29 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   min-height: 40vh;
 }
 
-.new-workspace {
+.empty-message {
   display: grid;
   justify-items: center;
   gap: 1rem;
   text-align: center;
 }
 
-.new-workspace p {
+.empty-message p {
   margin: 0;
   max-width: 28rem;
 }
 
-.new-workspace-actions {
+.empty-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.6rem;
+}
+
+/* It may carry a long file name. */
+.empty-actions button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Inline image preview. Centered, fits within the preview pane, retains its */
@@ -7504,6 +7529,17 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   border-color: var(--danger);
 }
 
+/* Not by its colour alone: the drawing says the result too. */
+.action-icon .copy-result,
+.action-icon:is(.is-copied, .is-failed) > svg {
+  display: none;
+}
+
+.action-icon.is-copied > .copy-result-copied,
+.action-icon.is-failed > .copy-result-failed {
+  display: block;
+}
+
 /* Outline panel — a non-modal rail docked on the right of the
    preview area. The document reflows beside it (see the gutter rule below) so
    it never covers text, and it never traps focus. Closed by default via the
@@ -7714,11 +7750,11 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   padding: max(0px, calc(var(--usable-top) - var(--outline-surface-top, 0px))) 0 0;
 }
 
-/* No resize handle in the sheet: it is sized to the surface rather than to the
-   stored width, and a 6px `touch-action: none` strip is both unhittable by a
+/* No resize handle in the popover, which has one width, nor in the sheet: that
+   is sized to the surface rather than to the stored width, and a 6px `touch-action: none` strip is both unhittable by a
    finger and sitting exactly where a dismissal swipe would land. The stored
    width is untouched, so returning to the rail restores it. */
-.uatu-outline[data-presentation="sheet"] .uatu-outline-resizer {
+.uatu-outline:is([data-presentation="sheet"], [data-presentation="popover"]) .uatu-outline-resizer {
   display: none;
 }
 
@@ -7799,6 +7835,7 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
   padding: 1.5rem 2rem;
   box-sizing: border-box;
 }
@@ -8090,7 +8127,7 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon):focu
   margin: 0;
 }
 
-:is(.uatu-diff-show-document, .new-workspace-actions button) {
+:is(.uatu-diff-show-document, .empty-actions button) {
   min-height: 32px;
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--border-medium);
@@ -8103,16 +8140,16 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon):focu
   cursor: pointer;
 }
 
-:is(.uatu-diff-show-document, .new-workspace-actions button):hover {
+:is(.uatu-diff-show-document, .empty-actions button):hover {
   border-color: var(--accent);
 }
 
-:is(.uatu-diff-show-document, .new-workspace-actions button):focus-visible {
+:is(.uatu-diff-show-document, .empty-actions button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions button) {
+html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .empty-actions button) {
   min-height: var(--touch-target);
   font-size: max(0.82rem, var(--touch-label));
 }

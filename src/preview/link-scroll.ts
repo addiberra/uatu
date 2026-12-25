@@ -3,6 +3,7 @@
 // along, in proportion between one block of text and the next.
 
 import { readLinkScrollPreference, writeLinkScrollPreference, type DocumentMeta } from "../shared/types";
+import { heldInPlace } from "../shell/reading-anchor";
 import { safeLocalStorage } from "../shell/state";
 import { carryShare, lastAt, renderedBlocks, sourceStops } from "./source-stops";
 
@@ -22,12 +23,13 @@ export function attachLinkScroll(source: HTMLElement, rendered: HTMLElement, kin
   panes = current;
   for (const pane of [source, rendered]) {
     // Only a scroll the reader makes leads. The other pane's own scroll events,
-    // and a scroll the app makes there, follow nothing.
+    // and a scroll the app makes there, follow nothing. Nor does the leading
+    // pane's after a reflow: each pane keeps its own place then.
     const lead = (): void => { current.leader = pane; };
     for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) pane.addEventListener(type, lead, { passive: true, capture: true });
     let frame = 0;
     pane.addEventListener("scroll", () => {
-      if (!linked || current.leader !== pane || frame) return;
+      if (!linked || current.leader !== pane || frame || heldInPlace(pane)) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         if (linked && current.leader === pane) follow(current, pane);

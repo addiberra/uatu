@@ -12,6 +12,8 @@ const NAMES: Record<Side, string> = { source: "Source", rendered: "Rendered" };
 const preview = document.querySelector<HTMLElement>("#preview");
 const control = document.querySelector<HTMLElement>("#other-pane-control");
 const button = document.querySelector<HTMLButtonElement>("#other-pane-toggle");
+const both = document.querySelector<HTMLButtonElement>("#view-both");
+const [bothName, bothTitle] = [both?.getAttribute("aria-label") ?? "", both?.title ?? ""];
 
 const other = (side: Side): Side => side === "source" ? "rendered" : "source";
 const shownPane = (): Side | null => (preview?.dataset.onePane as Side | undefined) ?? null;
@@ -29,6 +31,10 @@ function syncControl(): void {
   const side = shownPane();
   if (control) control.hidden = side === null;
   if (button && side) button.textContent = `Show ${NAMES[other(side)]}`;
+  // The view chooser says what Both shows here.
+  if (!both) return;
+  both.setAttribute("aria-label", side ? `${bothName}, one at a time` : bothName);
+  both.title = side ? "Source and Rendered, one at a time: this Preview is too short for both" : bothTitle;
 }
 
 /** Whether both panes have a useful height, told after each layout. */

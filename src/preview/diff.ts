@@ -21,7 +21,7 @@ import {
 } from "./header";
 import { syncFileFactsStrip } from "./file-facts-strip";
 import { mountLayoutToolbar, sideBySideFits, syncLayoutChooser } from "./layout";
-import { keepDiffReading } from "../shell/split";
+import { keepDiffReading } from "../shell/reading-anchor";
 import { documentDiffCache, documentViewCache, type RenderedDocument } from "./mount";
 import { previewBusy } from "./busy";
 import { shownDiff } from "./diff-navigation";

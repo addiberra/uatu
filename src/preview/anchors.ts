@@ -8,10 +8,11 @@ import { hasLinkModifier } from "../shared/link-click";
 import { findDocumentById, findDocumentByRelativePath } from "../shell/storage";
 import { buildInPageAnchorUrl, clickedAnchor } from "./anchor-url";
 import { loadDocument } from "./mount";
-import { renderEmptyPreview } from "./empty";
+import { renderDocumentNotFound, renderEmptyPreview } from "./empty";
 import { renderSidebar } from "../sidebar/shell";
 import { syncFollowToggle } from "../shell/follow";
 import { pushSelection, scrollToFragment } from "../shell/history";
+import { goTo } from "../shell/reading-anchor";
 import { setSessionUrl } from "../shell/hub-return";
 import { appState } from "../shell/state";
 import { setPreviewMode, setSelectedId } from "../shell/selection";
@@ -64,7 +65,7 @@ export function initInPageAnchorHandler() {
       return;
     }
     event.preventDefault();
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
+    goTo(element);
 
     // Push a history entry so the browser back button returns the user to
     // the previous scroll state of the *same* document (fragment-less URL
@@ -187,7 +188,7 @@ export function initCrossDocAnchorHandler() {
       setSessionUrl("push", null, resolved.pathname);
       syncFollowToggle();
       renderSidebar();
-      renderEmptyPreview("Document not found", `Document not found at ${relativePath}.`);
+      renderDocumentNotFound(relativePath);
       return;
     }
 

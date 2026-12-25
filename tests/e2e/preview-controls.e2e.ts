@@ -449,6 +449,8 @@ test.describe("desktop", () => {
     expect((await rendered.boundingBox())!.height).toBeGreaterThan(200);
     await expect.poll(async () => Math.abs(await offset(rendered, "Section 4", "h2"))).toBeLessThan(60);
     await expect(other).toHaveText("Show Source");
+    await expect(page.getByRole("radio", { name: "Both, Source and Rendered, one at a time" })).toBeChecked();
+    await expect(page.locator("#view-both")).toHaveAttribute("title", /one at a time/);
     await expect(page.locator("#link-scroll-toggle")).toBeHidden();
     await other.click();
     await expect(source).toBeVisible();
@@ -459,6 +461,24 @@ test.describe("desktop", () => {
     await expect(source).toBeVisible();
     await expect(rendered).toBeVisible();
     await expect(other).toBeHidden();
+    await expect(page.getByRole("radio", { name: "Both, Source and Rendered", exact: true })).toBeChecked();
+  });
+
+  test("a header made narrow by a neighbour keeps to a title row, the path and facts, and one row of controls", async ({ page, request }) => {
+    await open(page, request, "long.md");
+    await chooseLayout(page, "split-v");
+    await page.setViewportSize({ width: 800, height: 700 });
+    if (await page.locator("#chat-expand").isVisible()) await page.locator("#chat-expand").click();
+    await expect(page.locator(".preview-header")).toHaveAttribute("data-width", "narrow");
+    const middle = (selector: string) => page.locator(selector).evaluate(element => { const { top, bottom } = element.getBoundingClientRect(); return Math.round((top + bottom) / 2); });
+    expect(Math.abs(await middle("#copy-source-action") - await middle("#preview-title"))).toBeLessThanOrEqual(2);
+    expect(Math.abs(await middle("#wrap-toggle") - await middle("#view-both"))).toBeLessThanOrEqual(2);
+    expect((await page.locator(".preview-header").boundingBox())!.height).toBeLessThan(135);
+    // Nothing lies over the title or another control.
+    expect(await page.locator(".preview-header").evaluate(header => [...header.querySelectorAll<HTMLElement>("button, #preview-title")].filter(element => element.checkVisibility()).filter(element => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return !element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2)) || right > header.getBoundingClientRect().right;
+    }).map(element => element.id))).toEqual([]);
   });
 
   test("the outline takes the focus from the reader who opens it, not from a file that opens", async ({ page, request }) => {

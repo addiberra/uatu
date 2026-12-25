@@ -1,5 +1,16 @@
 ## ADDED Requirements
 
+### Requirement: A missing document is said once, with ways to find it
+An address without a document SHALL show `Document not found` with the path under it, one sentence that the file may have been moved, renamed or deleted, and two actions: one filters Files by the file's name, the other searches the workspace's text for it. The preview's other messages without a document SHALL also stand in one place only.
+
+#### Scenario: A stale link
+- **WHEN** the reader opens `docs/moved.md`, which is now `notes/moved.md`
+- **THEN** the path is shown once, and **Find moved.md in Files** lists `notes/moved.md`
+
+#### Scenario: On a touch screen
+- **WHEN** the reader presses the same button on a phone
+- **THEN** the Files tab shows the filtered list, without the software keyboard over it
+
 ### Requirement: Back and Forward restore the scroll position
 Back and Forward SHALL return a document to the scroll position it had when the reader left it, in preference to its address's fragment. That position SHALL last for the page's lifetime. Opening a document any other way SHALL start at its top or its fragment, except the first one of a new page (see "A new page opens at the place its tab left").
 

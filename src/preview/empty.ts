@@ -30,13 +30,14 @@ if (!previewElementMaybe) {
 // scope), so we re-alias to `T` here.
 const previewElement: HTMLElement = previewElementMaybe;
 
-export function renderEmptyPreview(title: string, body: string) {
+/** `detail` is the header's line under the title, for what the body does not say already. */
+export function renderEmptyPreview(title: string, body: string, detail = "\u00a0") {
   leaveShownDocument();
   releaseMediaPreview();
   cancelDiffPresentation();
   releasePreviewZoom();
   previewSettled();
-  setPreviewHeading(title, body);
+  setPreviewHeading(title, detail);
   clearPreviewType();
   hideViewToggle();
   clearUpdateSignal();
@@ -54,6 +55,20 @@ export function renderEmptyPreview(title: string, body: string) {
   // preview is no longer in document mode — clear the inspector pane.
 }
 
+// An address with no file behind it: a stale link, or a file since moved. The
+// buttons are wired in shell/skip-links.ts.
+export function renderDocumentNotFound(path: string): void {
+  renderEmptyPreview("Document not found", "", path);
+  const name = escapeHtml(path.split("/").filter(Boolean).pop() ?? path);
+  previewElement.innerHTML = `<div class="empty-message">
+    <p>There is no document at this path. It may have been moved, renamed or deleted.</p>
+    <div class="empty-actions">
+      <button type="button" data-find-file="${name}">Find ${name} in Files</button>
+      <button type="button" data-search-text="${name}">Search in files</button>
+    </div>
+  </div>`;
+}
+
 // Nothing is selected: because nothing is there yet, which is no fault, or
 // because the reader has not chosen, or the list is still being read.
 export function renderNoDocumentPreview(): void {
@@ -66,13 +81,13 @@ export function renderNoDocumentPreview(): void {
     renderEmptyPreview("No document selected", "Choose a file to open it here.");
     return;
   }
-  renderEmptyPreview("No files yet", "This workspace is ready");
+  renderEmptyPreview("No files yet", "", "This workspace is ready");
   previewElement.classList.add("is-new-workspace");
   // The buttons are the skip links' own actions (shell/skip-links.ts).
   const terminal = document.querySelector<HTMLElement>('.skip-links [data-skip-to="terminal"]')?.hidden === false;
-  previewElement.innerHTML = `<div class="new-workspace">
+  previewElement.innerHTML = `<div class="empty-message">
     <p>New files appear here by themselves. Ask for one in Chat${terminal ? ", or create one in the terminal" : ""}.</p>
-    <div class="new-workspace-actions">
+    <div class="empty-actions">
       <button type="button" data-skip-to="chat">Open Chat</button>
       ${terminal ? `<button type="button" data-skip-to="terminal">Open Terminal</button>` : ""}
     </div>

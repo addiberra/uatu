@@ -24,6 +24,96 @@ The outline panel SHALL come directly after the Preview in the document's order,
 
 ## MODIFIED Requirements
 
+### Requirement: Outline presentation follows the available width
+The outline SHALL choose its presentation from the preview area, not from the UI mode: the docked rail where a readable text column fits beside it, else a popover over the document's corner in an area of at least 520 by 400 px, else a sheet over the whole preview. When an open outline would cover more of the document because the area shrank, it SHALL close into its button, and SHALL return once there is room again. Only the reader's opening it SHALL show the popover or the sheet.
+
+#### Scenario: Layout changes re-evaluate an open outline's presentation
+- **WHEN** the area changes, such as by a window resize, a device rotation, a UI-mode switch, the terminal, the sidebar or Chat
+- **THEN** the resolution SHALL be re-evaluated
+- **AND** an open panel with room for more SHALL adopt the presentation the new area calls for
+
+#### Scenario: Phone-width preview renders the sheet
+- **WHEN** the user opens the outline in a preview area with room for neither the rail nor the popover
+- **THEN** the outline renders as a fullscreen sheet
+- **AND** the document's text column keeps its full width
+
+#### Scenario: Tablet-width preview keeps the rail
+- **WHEN** the user opens the outline on a viewport whose preview area can host the rail beside a readable text column
+- **THEN** the outline renders as the docked rail with its reserved gutter
+
+#### Scenario: A middling preview has the popover
+- **WHEN** the reader opens the outline beside Chat in a 1440 px window, where the preview is about 660 px wide
+- **THEN** it lies over the text's right side, as wide as a new rail and without a resize handle
+- **AND** the preview's header stays in view and the document keeps its width
+
+#### Scenario: Chat opens beside a docked outline
+- **WHEN** the outline is docked and opening Chat leaves no room for the rail
+- **THEN** the outline closes into its button, and neither the header nor the document is covered
+- **WHEN** Chat is closed again
+- **THEN** the outline is docked as before and does not take the focus
+
+#### Scenario: Rotation crosses the threshold with the outline open
+- **WHEN** a docked outline is open and the device is rotated to a preview area without room for it
+- **THEN** it closes into its button, and rotating back brings it back
+
+#### Scenario: Closed by the reader
+- **WHEN** the reader closes the outline, or opens it themselves in the smaller area and closes it there
+- **THEN** no later change of the area opens it
+
+#### Scenario: The keyboard comes up
+- **WHEN** a finger opens the outline's filter and the software keyboard makes the preview less high
+- **THEN** the outline stays open
+
+#### Scenario: Resolution is independent of UI mode
+- **WHEN** the same preview width is reached in touch mode and in desktop mode
+- **THEN** the outline resolves to the same presentation in both
+
+### Requirement: Outline is a non-modal panel
+The outline SHALL NOT trap focus in any presentation. As the rail or the popover it SHALL be non-modal, so the user can continue reading and interacting with the document while it is open. The sheet covers the preview by design and is therefore modal over the document, but SHALL always offer a reachable dismissal.
+
+#### Scenario: Opening the outline
+- **WHEN** the user activates the outline toggle
+- **THEN** the outline panel appears in whichever presentation the available area resolves to
+- **AND** focus is not trapped inside it
+
+#### Scenario: Opening the rail
+- **WHEN** the user activates the outline toggle and the rail or the popover is resolved
+- **THEN** the outline appears
+- **AND** the document content remains scrollable and clickable
+
+#### Scenario: Opening the sheet
+- **WHEN** the user activates the outline toggle and the sheet presentation is resolved
+- **THEN** the outline sheet appears over the preview
+- **AND** focus is not trapped inside it
+
+#### Scenario: Closing the outline
+- **WHEN** the user activates the close control or presses Escape while the outline is open
+- **THEN** the outline panel is dismissed
+
+#### Scenario: A dismissal is always reachable
+- **WHEN** the outline is open in any presentation and the user has scrolled the document to any position
+- **THEN** a dismissal control is visible and activatable without first scrolling the document
+
+#### Scenario: Closed by default
+- **WHEN** a document is first loaded
+- **THEN** the outline panel is closed and does not cover the content
+
+### Requirement: Sheet presentation dismisses on selection and on document change
+The sheet and the popover SHALL dismiss themselves when the user selects a heading and when the previewed document changes, because they cover the document they navigate. The rail presentation SHALL stay open across both.
+
+#### Scenario: Selecting a heading closes the sheet
+- **WHEN** the user selects a heading entry while the sheet or the popover is showing
+- **THEN** the document scrolls to that heading
+- **AND** the outline is dismissed so the heading is visible
+
+#### Scenario: Opening another document closes the sheet
+- **WHEN** the previewed document changes while the sheet or the popover is showing
+- **THEN** it is dismissed rather than left covering the new document
+
+#### Scenario: The rail stays open across a document change
+- **WHEN** the previewed document changes while the rail is showing
+- **THEN** the rail stays open and is rebuilt for the new document
+
 ### Requirement: Opening the outline does not summon the software keyboard
 
 The outline SHALL NOT move focus into its filter input on coarse-pointer
@@ -72,7 +162,7 @@ AsciiDoc documents without renderer-specific logic.
 
 ### Requirement: Outline is docked beside the content
 
-As a rail the outline SHALL be docked at the right of the preview, as tall as its headings need and no taller than the visible preview. The document SHALL reflow beside it; closing it SHALL release that space. Over columns the reader chose although narrow, it SHALL lie on the document and reserve nothing. Over two stacked panes it SHALL stand beside Source alone, no lower than it, while Source is at least 200 px high. The sheet SHALL reserve no space and SHALL NOT reflow the document.
+As a rail the outline SHALL be docked at the right of the preview, as tall as its headings need and no taller than the visible preview. The document SHALL reflow beside it; closing it SHALL release that space. Over columns the reader chose although narrow, it SHALL lie on the document and reserve nothing. Over two stacked panes it SHALL stand beside Source alone, no lower than it, while Source is at least 200 px high. Popover and sheet SHALL reserve no space and SHALL NOT reflow it.
 
 #### Scenario: Docking reflows the document
 - **WHEN** the outline is open in the rail presentation
@@ -88,9 +178,8 @@ As a rail the outline SHALL be docked at the right of the preview, as tall as it
   from when the outline was closed
 
 #### Scenario: Crossing the threshold releases the gutter
-- **WHEN** an open rail becomes a sheet because the available width shrank
-- **THEN** the reserved gutter is released and the document returns to full
-  width
+- **WHEN** an open rail no longer fits because the available width shrank
+- **THEN** it closes, the reserved gutter is released and the document has the full width
 
 #### Scenario: Two columns too narrow to give up room
 - **WHEN** the reader chose Side by side where columns are narrow, and opens the outline in a 1080 px wide preview
