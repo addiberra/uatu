@@ -51,10 +51,9 @@ export async function navigateWorkspaceFileReference(reference: WorkspaceFileRef
     import("../preview/view-mode"),
     import("../shell/chat-return"),
   ]);
-  // Desktop needs no surface change — Preview is co-visible beside the chat
-  // panel, so navigation happens in place while the conversation stays put.
-  // Touch presents one surface at a time, so there the Preview tab comes
-  // forward (revealPreviewSurface is a desktop no-op), and Back returns to
+  // Beside the chat panel, navigation happens in place while the conversation
+  // stays put. Where one surface shows at a time (touch, or a desktop window
+  // in which Chat covers Preview), Preview comes forward and Back returns to
   // the conversation.
   // A load that did not land may leave an older render on screen, whose line
   // numbers may no longer match the reference. Mark nothing then.

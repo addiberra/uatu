@@ -246,6 +246,9 @@ export function showWork(): void {
   uncoverWork?.();
 }
 
+/** Chat lies over Preview, in a row too narrow for both. */
+export const chatCoversPreview = () => uiMode() !== "touch" && layout.chat === "overlay";
+
 /** The user can see Chat: open, and nothing over it. */
 const isChatPanelShowing = () => isChatPanelOpen() && !uncoverWork;
 
