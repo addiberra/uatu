@@ -8747,7 +8747,7 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popov
   html[data-ui-mode="desktop"] .chat-conversation-controls > .chat-conversation-picker { order: 2; flex: 1 0 100%; }
 }
 /* The number alone, its words in the tooltip: the agent's name needs the room. */
-@container chat-header (max-width: 19rem) {
+@container chat-header (max-width: 20rem) {
   html[data-ui-mode="desktop"] .chat-conversation-waiting-text { display: none; }
 }
 /* Enlarged text. */
@@ -11515,7 +11515,7 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none
 
 /* "Auto" alone could be a mode: where there is room it says of what. */
 @container (min-width: 9rem) {
-  [data-auto-model] > .chat-configuration-summary::before,
+  [data-auto-model] .chat-configuration-summary::before,
   [data-auto-model] .chat-inline-model::before {
     content: "Model: ";
   }
