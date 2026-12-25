@@ -6346,7 +6346,9 @@ export function initChat(api = new ChatApiClient()): void {
     commands = catalogs.commands;
     commandInventoryAvailable = catalogs.commandInventoryAvailable;
     catalogLoading = false;
-    form.hidden = false;
+    // The lists can arrive after startup found no conversation to open; there
+    // is then still nothing to write in.
+    form.hidden = bootstrapped && !hasSelectedConversation;
     renderConfiguration();
     syncContextIndicator();
     syncControls();

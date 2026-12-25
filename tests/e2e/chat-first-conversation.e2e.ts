@@ -9,10 +9,19 @@ const url = async (request: import("@playwright/test").APIRequestContext) => {
 };
 
 test("without a conversation Chat offers to start one, and nothing that needs one", async ({ page, request }, testInfo) => {
+  // The agent's lists come last: they fill the controls, and bring back no field.
+  let release = () => {};
+  const held = new Promise<void>(resolve => { release = resolve; });
+  await page.route(/\/api\/chat\/.*models/, async route => { await held; await route.continue(); });
   await page.goto(await url(request));
   await openChatPanel(page);
   const start = page.getByRole("button", { name: "Start a conversation" });
   await expect(page.locator("#chat-start")).toContainText("No conversations yet");
+  const models = page.waitForResponse(/\/api\/chat\/.*models/);
+  release();
+  await models;
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)));
+  await expect(page.locator("#chat-composer")).toBeHidden();
   await expect(start).toBeVisible();
   await expect(page.locator("#chat-rename-conversation")).toBeHidden();
   await expect(page.locator('[data-chat-skip="message"]')).toHaveCount(1);
@@ -32,6 +41,7 @@ test.describe("touch", () => {
     await page.goto(await url(request));
     await page.locator("#touch-tab-chat").tap();
     const start = page.locator("#chat-start-conversation");
+    await expect(start).toBeVisible();
     expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await captureScreenshot(page, testInfo, "chat-start-touch");
     await start.tap();
