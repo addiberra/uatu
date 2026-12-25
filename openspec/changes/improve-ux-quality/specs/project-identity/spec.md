@@ -36,12 +36,13 @@ The client SHALL set `document.title` to `<open-file-name> · <project-label> �
 
 ### Requirement: Change Overview names each repository with an identity badge
 
-Change Overview SHALL identify each repository, in its details, with a path-derived hue badge matching the favicon derivation and a full-root-path tooltip. The sidebar brand block MUST NOT duplicate the project label.
+Change Overview SHALL identify each Git repository, in its details, with a path-derived hue badge matching the favicon derivation and a full-root-path tooltip. The sidebar brand block MUST NOT duplicate the project label.
 
 #### Scenario: Change Overview renders repository identity badges alongside the sidebar brand block
 - **WHEN** Change Overview renders repository identity badges alongside the sidebar brand block
 - **THEN** The client SHALL render each repository's name in the Change Overview pane's details as a badge tinted with an identity hue derived from that repository's watched roots' paths — the same derivation the favicon uses, so a single-repository session's badge color matches the favicon exactly.
 - **AND** The badge SHALL carry a tooltip (`title` attribute) listing the full path of every watched root belonging to that repository.
+- **AND** A folder outside any Git repository SHALL carry the badge only beside other repositories, where it tells them apart.
 - **AND** The sidebar brand block SHALL NOT carry a separate project label — the Change Overview badge is the in-app marker.
 
 #### Scenario: Badge shows the repository name with hue and paths tooltip

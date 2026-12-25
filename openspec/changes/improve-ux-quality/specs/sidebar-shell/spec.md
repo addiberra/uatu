@@ -65,7 +65,7 @@ Hiding a pane with its own control SHALL show a notice in the sidebar for about 
 - **THEN** focus moves to `Undo`, not to the page body
 
 ### Requirement: The filename filter leads to its matches
-From the Files filename filter, ArrowDown SHALL move focus into the list: to the first match of a query, or to the open file (else the first row) without one. Enter SHALL open the first match. A query with no counted match SHALL say what was searched, naming the query, and under Changed SHALL say only changed files were searched and offer to search all files.
+From the Files filename filter, ArrowDown SHALL move focus into the list: to the first match of a query, or to the open file (else the first row) without one. Enter SHALL open the first match. A query with no counted match SHALL say what was searched, naming the query, and under Changed SHALL say only changed files were searched and offer to search all files, elsewhere to search in the files for the same text.
 
 #### Scenario: Seeing why a file matches
 - **WHEN** the query `telltale` matches the middle or the end of a name too long for its row
@@ -91,6 +91,10 @@ From the Files filename filter, ArrowDown SHALL move focus into the list: to the
 #### Scenario: Escape in the filtered list
 - **WHEN** a query filters the tree or Recent and the user presses Escape in the list
 - **THEN** the query is empty, the count is of all files and the list shows all files
+
+#### Scenario: The panes stay put while filtering
+- **WHEN** Search shows results, the user types in the filename filter, and Files lists fewer rows
+- **THEN** no pane changes height and the field stays where it is, until the filter is empty and has lost focus
 
 #### Scenario: Escape in the field
 - **WHEN** the filter field holds a query and the user presses Escape in it
@@ -153,6 +157,10 @@ In desktop mode at 900 CSS pixels and below, Preview SHALL be visible and fill t
 - **WHEN** the drawer is open
 - **THEN** the work area behind it is dimmed and takes no focus or input
 
+#### Scenario: The drawer and the layout suggestion
+- **WHEN** the drawer is open in a window narrow enough for the `Narrow window: switch to touch layout?` bar
+- **THEN** the drawer ends above the bar, so no row with focus is under it
+
 #### Scenario: A short or zoomed window
 - **WHEN** the open panes need more height than the drawer has
 - **THEN** the panes scroll under the drawer's header, which stays whole with its logo and title, and every open pane keeps its minimum
@@ -161,6 +169,17 @@ In desktop mode at 900 CSS pixels and below, Preview SHALL be visible and fill t
 #### Scenario: Widening the window
 - **WHEN** the window grows past 900 pixels
 - **THEN** the sidebar is a column again, expanded or collapsed as last chosen there
+
+### Requirement: An empty pane says what it is for
+A sidebar pane with nothing to show SHALL say so in words a newcomer understands. A header control that is hidden SHALL take no room and no focus.
+
+#### Scenario: Usage without a report
+- **WHEN** no plan usage has been read
+- **THEN** Usage says that it shows how much of the plan's limits is used, and either that nothing was read yet, with the read control, or, where no agent can be asked, that it waits for an agent to report it, without the control
+
+#### Scenario: A workspace without files
+- **WHEN** Files has no file to list and no filename query
+- **THEN** it says `No files in this workspace yet.`, or that the Files options hide every file
 
 ## MODIFIED Requirements
 
@@ -330,7 +349,7 @@ The browser UI SHALL provide a control to collapse the sidebar to a narrow rail 
 
 #### Scenario: Watch root has no git repository
 - **WHEN** the browser receives a non-git repository state for the watched root
-- **THEN** the `Change Overview` pane states that no git repository is available
+- **THEN** the `Change Overview` pane says that the folder is not in a Git repository and so has no changes to show, without repeating the only workspace's name
 - **AND** the document preview and `Files` pane remain usable
 
 #### Scenario: Configuration warnings are surfaced

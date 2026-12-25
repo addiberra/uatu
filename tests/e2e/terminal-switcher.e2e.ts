@@ -115,6 +115,43 @@ test.describe("touch terminal switcher", () => {
     await expect(page.locator(".terminal-pane")).toHaveCount(3);
   });
 
+  test("a reload keeps the terminal selected last, and replayed history is no new output", async ({ page, request }) => {
+    await bootTouchTerminal(page, request);
+    const staged = await stageSessions(page, 2);
+    await page.locator("#touch-tab-terminal").click();
+    await expect(page.locator(".terminal-pane")).toHaveCount(2, { timeout: 10000 });
+    await page.locator(switchKey).click();
+    // Focus starts on a terminal to switch to, never on Kill.
+    await expect(page.locator(".terminal-switcher-select:not(:disabled)").first()).toBeFocused();
+    await page.locator(`.terminal-switcher-row[data-session-id="${staged[0]!}"] .terminal-switcher-select`).click();
+    await expect(page.locator(".terminal-panel-title")).toHaveText("Terminal 1 of 2");
+
+    await page.reload();
+    await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+    await page.locator("#touch-tab-terminal").click();
+    await expect(page.locator(".terminal-pane")).toHaveCount(2, { timeout: 10000 });
+    await expect(page.locator(".terminal-pane[data-active]")).toHaveAttribute("data-session-id", staged[0]!);
+    await expect(page.locator(".terminal-panel-title")).toHaveText("Terminal 1 of 2");
+    await page.locator("#touch-tab-preview").click();
+    await page.waitForTimeout(1500);
+    await expect(page.locator("#touch-tab-terminal")).not.toHaveAttribute("data-badge", "");
+    await page.locator("#touch-tab-terminal").click();
+    await page.locator(switchKey).click();
+    await expect(page.locator(".terminal-switcher-row")).toHaveCount(2);
+    await expect(page.locator('.terminal-switcher-row[data-state="visible"]')).toHaveAttribute("data-session-id", staged[0]!);
+  });
+
+  test("with one terminal the switcher starts on New terminal, not on Kill", async ({ page, request }) => {
+    await bootTouchTerminal(page, request);
+    await stageSessions(page, 1);
+    await page.locator("#touch-tab-terminal").click();
+    await expect(page.locator(".terminal-pane")).toHaveCount(1, { timeout: 10000 });
+    await page.locator(switchKey).click();
+    await expect(page.locator(".terminal-switcher-row")).toHaveCount(1);
+    await expect(page.locator(".terminal-switcher-kill")).toBeVisible();
+    await expect(page.locator(".terminal-switcher-new")).toBeFocused();
+  });
+
   test("every auto-attached terminal is genuinely attached, not just the visible one", async ({
     page,
     request,

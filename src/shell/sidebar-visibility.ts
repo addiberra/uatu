@@ -16,7 +16,7 @@ const SIDEBAR_COLLAPSED_KEY = "uatu:sidebar-collapsed";
 // Mirrored by styles.css's drawer layout; change both together.
 export const DRAWER_QUERY = "(max-width: 900px)";
 const RESIZER_WIDTH = 6;
-const RAIL_WIDTH = 56;
+const RAIL_WIDTH = 64;
 
 let collapsed = false;
 let yielded = false;

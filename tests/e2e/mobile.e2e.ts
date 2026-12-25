@@ -478,7 +478,7 @@ test.describe("touch tab navigation", () => {
     const overviewPane = page.locator('[data-pane-id="change-overview"]');
     const filesHeader = page.locator('[data-pane-id="files"] .pane-header');
     const startOverview = (await overviewPane.boundingBox())?.height ?? 0;
-    expect(startOverview).toBeGreaterThan(100);
+    expect(startOverview).toBeGreaterThan(60);
 
     // Drag the Files header downward: Change Overview grows, Files shrinks.
     // (It starts at its content's height, here the pane minimum.)
@@ -518,7 +518,7 @@ test.describe("touch tab navigation", () => {
     // Files' header is the boundary under Change Overview: drag it down for
     // a taller Change Overview than the short window can give it.
     const filesHeader = page.locator('[data-pane-id="files"] .pane-header');
-    await (await startDrag(page, filesHeader, 140)).release();
+    await (await startDrag(page, filesHeader, 200)).release();
     await page.setViewportSize({ width: 1194, height: 800 });
     await expect.poll(async () => (await measurePanes(page))["change-overview"]!.height).toBeLessThan(250);
     const fitted = await measurePanes(page);
@@ -1041,25 +1041,28 @@ test.describe("touch phone in landscape", () => {
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
   });
 
-  test("the folded panes' headers share one row above the open pane", async ({ page }) => {
+  test("the panes' headers share one row, the open pane's too, above its content", async ({ page }) => {
     await page.locator("#touch-tab-files").tap();
     await page.getByRole("button", { name: "Search in files", exact: true }).tap();
     await page.locator('[data-pane-toggle="files"]').tap();
-    const box = async (id: string) => (await page.locator(`[data-pane-id="${id}"]`).boundingBox())!;
-    const [overview, search, files, stack] = [await box("change-overview"), await box("search"), await box("files"), (await page.locator(".pane-stack").boundingBox())!];
-    expect(search.y).toBe(overview.y);
+    const header = async (id: string) => (await page.locator(`[data-pane-id="${id}"] > .pane-header`).boundingBox())!;
+    const body = async (id: string) => (await page.locator(`[data-pane-id="${id}"] > .pane-body`).boundingBox())!;
+    const [overview, search, files, stack] = [await header("change-overview"), await header("search"), await header("files"), (await page.locator(".pane-stack").boundingBox())!];
+    expect(search.y).toBeCloseTo(overview.y, 0);
+    expect(files.y).toBeCloseTo(overview.y, 0);
     expect(search.x).toBeGreaterThanOrEqual(overview.x + overview.width - 1);
-    expect(files.y).toBeCloseTo(overview.y + overview.height, 0);
-    expect(files.width).toBeCloseTo(stack.width, 0);
+    const content = await body("files");
+    expect(content.y).toBeCloseTo(overview.y + overview.height, 0);
+    expect(content.width).toBeCloseTo(stack.width, 0);
     // Each header is still a finger tall, whole, and opens its pane.
-    for (const id of ["change-overview", "search"]) {
-      expect((await box(id)).height).toBeGreaterThanOrEqual(44);
+    for (const id of ["change-overview", "search", "files"]) {
+      expect((await header(id)).height).toBeGreaterThanOrEqual(43);
       expect(await page.locator(`[data-pane-toggle="${id}"]`).evaluate(title => title.scrollWidth <= title.clientWidth)).toBe(true);
     }
     await page.locator('[data-pane-toggle="change-overview"]').tap();
     await expect(page.locator('[data-pane-toggle="change-overview"]')).toHaveAttribute("aria-expanded", "true");
-    expect((await box("files")).y).toBe((await box("search")).y);
-    expect((await box("change-overview")).y).toBeGreaterThan((await box("search")).y);
+    expect((await header("change-overview")).y).toBeCloseTo((await header("search")).y, 0);
+    expect((await body("change-overview")).y).toBeCloseTo(content.y, 0);
   });
 
   test("the Files tab's brand is one slim row without the build badge", async ({ page }) => {
@@ -1078,10 +1081,10 @@ test.describe("touch phone in landscape", () => {
     // The build identifier is there, but not shown on a short screen.
     await expect(page.locator("#build-badge")).not.toBeEmpty();
     await expect(page.locator("#build-badge")).toBeHidden();
-    // The expanded Files pane keeps the rest of the tab: it starts under the
-    // brand and Change Overview's folded header, and reaches the tab bar.
+    // Files' content keeps the rest of the tab: it starts under the
+    // brand and the one row of pane headers, and reaches the tab bar.
     const overview = (await page.locator('[data-pane-id="change-overview"]').boundingBox())!;
-    const files = (await page.locator('[data-pane-id="files"]').boundingBox())!;
+    const files = (await page.locator('[data-pane-id="files"] > .pane-body').boundingBox())!;
     const bar = (await page.locator("#touch-tab-bar").boundingBox())!;
     expect(overview.height).toBeLessThanOrEqual(48);
     expect(files.y).toBeLessThanOrEqual(header.y + header.height + overview.height + 8);

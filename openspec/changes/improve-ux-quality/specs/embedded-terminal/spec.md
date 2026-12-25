@@ -2,7 +2,7 @@
 
 ### Requirement: Panel supports minimize and fullscreen display modes
 
-The desktop panel header SHALL provide minimize, fullscreen, and Close controls. Minimize SHALL collapse to a header bar while keeping every PTY attached. Desktop fullscreen SHALL fill main content, retaining sidebar and topbar; touch fullscreen SHALL fill the visual viewport with the bottom tab bar as navigation chrome. Both changes SHALL be reversible without PTY-state loss, and active display mode SHALL persist across reloads.
+The desktop panel header SHALL provide minimize, fullscreen, and End controls. Minimize SHALL collapse to a header bar while keeping every PTY attached. Desktop fullscreen SHALL fill main content, retaining sidebar and topbar; touch fullscreen SHALL fill the visual viewport with the bottom tab bar as navigation chrome. Both changes SHALL be reversible without PTY-state loss, and active display mode SHALL persist across reloads.
 
 #### Scenario: Touch fullscreen follows collapsing browser chrome
 - **WHEN** touch fullscreen is active, including while the browser URL bar collapses or expands
@@ -52,12 +52,12 @@ The desktop panel header SHALL provide minimize, fullscreen, and Close controls.
 
 ### Requirement: Panel supports splitting into multiple terminal panes
 
-The panel SHALL provide a split control creating concurrent panes within it, each with its own PTY, `sessionId`, focus, Close (×) while there are several in desktop mode, and resizer between siblings. Panes SHALL be side-by-side when bottom-docked and stacked when right-docked. Pane count is bounded by the soft cap (8) and per-pane minimum drag size, preventing unusable widths; splitting SHALL be disabled at the cap. Closing the last pane SHALL hide the panel.
+The panel SHALL provide a split control creating concurrent panes within it, each with its own PTY, `sessionId`, focus, End control while there are several in desktop mode, and resizer between siblings. Panes SHALL be side-by-side when bottom-docked and stacked when right-docked. Pane count is bounded by the soft cap (8) and per-pane minimum drag size, preventing unusable widths; splitting SHALL be disabled at the cap. Closing the last pane SHALL hide the panel.
 
 #### Scenario: Split dragging cannot collapse a pane below usable size
 - **WHEN** the user drags a resizer between sibling panes
 - **THEN** the per-pane minimum drag size bounds the layout so no pane collapses below usable width
-- **AND** each pane retains independent focus, a close control, and a resizer between it and its sibling
+- **AND** each pane retains independent focus, an End control, and a resizer between it and its sibling
 
 #### Scenario: Split spawns a second pane with a fresh PTY
 - **WHEN** a single-pane panel is open and the user activates split
@@ -83,7 +83,7 @@ The panel SHALL provide a split control creating concurrent panes within it, eac
 
 #### Scenario: Closing the last pane hides the panel
 - **WHEN** the panel has one pane (the user has previously closed the other or never split)
-- **AND** the user closes it with the panel's Close control (after confirmation, if it has an attached PTY)
+- **AND** the user ends it with the panel's `End terminal` control (after confirmation, if it has an attached PTY)
 - **THEN** the panel is removed from layout
 - **AND** the persisted visibility flag becomes hidden
 
@@ -96,23 +96,23 @@ The panel SHALL provide a split control creating concurrent panes within it, eac
 
 #### Scenario: One pane has one close control
 - **WHEN** the panel shows a single pane
-- **THEN** the pane has no close control of its own, since the panel's Close control does the same
+- **THEN** the pane has no End control of its own, since the panel's does the same
 
 #### Scenario: Close covers no text
 - **WHEN** the panel shows several panes in desktop mode and a line fills a pane's width
-- **THEN** the line wraps before the pane's Close control
+- **THEN** the line wraps before the pane's End control
 
 #### Scenario: One close control in touch mode
 - **WHEN** several panes are attached in touch mode, which shows one of them
-- **THEN** the panel's Close control is the only one on the surface, and the terminal switcher ends a single terminal
+- **THEN** the panel's `End all terminals` is the only End control on the surface, and the terminal switcher ends a single terminal
 
 ### Requirement: Phone-class viewports hide panel geometry controls
-In touch mode the panel header SHALL hide the split, dock-toggle, minimize and fullscreen controls and the panel resizer, keeping the title, font-size and close controls: the tab bar is the way out of the terminal. Hiding SHALL be presentation-only: stored dock, size, and split state remain intact and reappear in desktop mode.
+In touch mode the panel header SHALL hide the split, dock-toggle, minimize and fullscreen controls and the panel resizer, keeping the title, font-size and End controls: the tab bar is the way out of the terminal. Hiding SHALL be presentation-only: stored dock, size, and split state remain intact and reappear in desktop mode.
 
 #### Scenario: Touch header is slim
 - **WHEN** the terminal panel renders in touch mode
 - **THEN** the split, dock-toggle, minimize and fullscreen buttons and the resizer are not visible
-- **AND** the font-size and close controls remain available
+- **AND** the font-size and End controls remain available
 
 #### Scenario: Geometry state survives touch mode
 - **WHEN** a session whose panel is right-docked and split is viewed in touch mode and later in desktop mode
@@ -303,6 +303,158 @@ Panel headers SHALL, in touch mode and on coarse-pointer devices, offer decrease
 #### Scenario: Desktop header is unchanged
 - **WHEN** the terminal panel renders in desktop mode on a fine-pointer device
 - **THEN** no font-size controls are shown
+
+### Requirement: Closing the terminal pane confirms loss of session
+
+Ending a pane with at least one attached PTY SHALL show a shell-session-loss confirmation modal, focus Cancel by default, and dismiss on `Esc`. Teardown SHALL require explicit confirmation and send the explicit terminate signal to the server before closing the WebSocket. The controls that end shells SHALL carry a bin and a name that says so, never the × that only hides. Confirmation SHALL NOT appear for keyboard panel toggle, minimize, fullscreen toggle, or closing an already-exited shell.
+
+#### Scenario: Close button on attached pane prompts confirmation
+- **WHEN** a pane has an attached PTY
+- **AND** the user clicks its `End this terminal` button
+- **THEN** a confirmation modal appears with text describing that the session will be lost
+- **AND** focus is on the cancel action
+- **WHEN** the panel shows several terminals and the user activates `End all terminals` in its header
+- **THEN** the modal and its confirming action say that all of them end
+
+#### Scenario: Cancel keeps the PTY alive
+- **WHEN** the confirmation modal is open
+- **AND** the user activates Cancel or presses `Esc`
+- **THEN** the modal closes
+- **AND** the pane remains visible
+- **AND** the PTY remains attached and running
+
+#### Scenario: Confirm tears down the pane
+- **WHEN** the confirmation modal is open
+- **AND** the user activates "End terminal"
+- **THEN** the client sends the explicit terminate signal and the pane's WebSocket closes
+- **AND** the underlying PTY is killed by the server
+- **AND** the pane is removed from the panel; if it was the last pane, the panel hides
+
+#### Scenario: Keyboard toggle does not prompt
+- **WHEN** the user presses the panel toggle keyboard shortcut while the panel is visible
+- **THEN** the panel hides without showing a confirmation modal
+- **AND** no PTY is terminated
+
+#### Scenario: Exited pane closes without prompting
+- **WHEN** a pane's shell process has already exited
+- **AND** the user clicks the pane's `End this terminal` button
+- **THEN** the pane is removed immediately with no confirmation modal
+
+### Requirement: Touch mode renders one terminal pane at a time
+
+Touch mode SHALL show exactly the active pane, filling the terminal surface, hiding other panes without detaching them. Hidden panes SHALL retain attachment, incoming scrollback, persisted pane records, and split geometry, restored unchanged on desktop. Active-pane keybar sequences, sticky Ctrl, Paste, selection transcript, and terminal find SHALL target the visible pane. The Terminal tab's output badge SHALL reflect any attached pane's output, not just the visible pane's.
+
+#### Scenario: Several attached panes show one
+- **WHEN** three panes are attached and the panel renders in touch mode
+- **THEN** exactly one pane is visible and fills the terminal surface
+- **AND** the other two remain attached to their PTYs
+
+#### Scenario: Hidden panes keep running
+- **WHEN** a hidden pane's process emits output
+- **THEN** the output lands in that pane's scrollback
+- **AND** it is present when the user switches to that terminal
+
+#### Scenario: Keybar addresses the visible pane
+- **WHEN** the user taps Control-C in touch mode with several panes attached
+- **THEN** the byte reaches the visible pane's PTY only
+
+#### Scenario: Desktop renders the splits again
+- **WHEN** a window with three attached panes is viewed in touch mode and then in desktop mode
+- **THEN** desktop mode renders all three panes with their stored split geometry
+
+#### Scenario: History is no new output
+- **WHEN** an attached terminal's history is replayed after a reload, or a shell nobody has typed into since redraws within a second of an attach or a change of size
+- **THEN** the Terminal tab's badge does not show
+
+### Requirement: Touch devices switch terminals from a switcher sheet
+
+Coarse-pointer terminals SHALL provide a keybar-opened switcher sheet listing this window's attached terminals and every server session not shown, offering New terminal and per-session termination. Rows SHALL switch or attach by session state, never take over without explicit Take over. Pane-cap exhaustion SHALL disable New terminal and attach with a reason, not switching. Dismissal SHALL require no choice and restore visible-pane focus; the desktop chooser SHALL NOT render in touch mode.
+
+#### Scenario: Every switcher row identifies its resource and attachment state
+- **WHEN** the coarse-pointer switcher lists sessions
+- **THEN** each row carries the session label, coarse age, and visible, attached-in-this-window, detached, or attached-elsewhere state
+- **AND** selecting a visible or attached row makes that pane visible; selecting a detached row attaches a new pane and makes it visible
+
+#### Scenario: Termination applies to every listed resource
+- **WHEN** a user terminates any listed session, including one not shown in this window
+- **THEN** its server resource is removed
+- **AND** terminating the visible pane selects another attached pane, or closes the panel if none remains
+
+#### Scenario: New terminal creates before it attaches
+- **WHEN** the user activates New terminal
+- **THEN** the server creates a terminal resource before attaching a pane to it
+
+#### Scenario: Switching between two attached terminals
+- **WHEN** two panes are attached in touch mode and the user opens the switcher and selects the hidden terminal
+- **THEN** that pane becomes the visible pane with its scrollback intact
+- **AND** the sheet closes and focus lands in the now-visible pane
+
+#### Scenario: Attaching a detached session from the switcher
+- **WHEN** the switcher lists a detached session and the user selects it
+- **THEN** a pane attaches to that session and becomes visible
+
+#### Scenario: Creating a terminal from the switcher
+- **WHEN** the user activates New terminal
+- **THEN** the server creates a PTY, a pane attaches to it, and it becomes the visible terminal
+
+#### Scenario: Taking over is explicit on touch
+- **WHEN** the switcher lists a session attached by another window and the user selects its row
+- **THEN** no attachment occurs
+- **AND** transfer happens only when the user activates that row's Take over action
+
+#### Scenario: Terminating the visible terminal
+- **WHEN** the user terminates the visible terminal from the switcher and another attached pane exists
+- **THEN** the resource is deleted and the remaining pane becomes visible
+
+#### Scenario: Terminating the last terminal
+- **WHEN** the user terminates the only attached terminal from the switcher
+- **THEN** the resource is deleted and the terminal panel closes
+
+#### Scenario: Pane cap disables creation
+- **WHEN** the window already shows the maximum number of panes
+- **THEN** New terminal and attach actions are disabled with a stated reason
+- **AND** selecting an attached terminal still switches to it
+
+#### Scenario: Dismissing without choosing
+- **WHEN** the user dismisses the switcher without selecting a row
+- **THEN** the visible terminal is unchanged and regains focus
+
+#### Scenario: Touch mode never shows the desktop chooser
+- **WHEN** a decision that would render the desktop session chooser arises in touch mode
+- **THEN** the switcher is presented instead
+
+#### Scenario: Where the switcher starts
+- **WHEN** the switcher opens
+- **THEN** focus is on the first terminal the user can switch to, else on New terminal, else on the heading, and never on Kill
+
+### Requirement: Same-tab navigation preserves workspace terminal state
+
+Same-tab reload, workspace round trips, and history restoration SHALL preserve each workspace's per-tab visibility and pane references independently, in browser tabs and installed PWAs. Leaving SHALL release connections without terminating shells or recording user-hidden state. Returning to previously visible, live, unclaimed PTYs SHALL restore the panel and same shells automatically, without takeover or replacement. Hidden terminals SHALL stay hidden. Restoration SHALL NOT steal keyboard focus.
+
+#### Scenario: Reload restores a running terminal
+- **WHEN** a user reloads a workspace with a visible terminal and a live shell that no other client claims
+- **THEN** the terminal becomes visible and interactive with the same shell state
+- **AND** the user does not need to open Terminal or activate Take over
+
+#### Scenario: Workspace round trip restores multiple panes
+- **WHEN** the user leaves workspace A with multiple visible terminal panes, opens workspace B, and returns to A in the same tab
+- **AND** A's shells remain alive and unclaimed
+- **THEN** A restores its pane arrangement and reconnects those shells without creating additional PTYs
+- **AND** A's stored dock, dimensions, and display mode remain in effect
+
+#### Scenario: Visibility belongs to each workspace
+- **WHEN** A has a visible terminal and B has a hidden terminal in the same tab
+- **AND** the user switches from A to B and back
+- **THEN** B's terminal stays hidden and A's terminal is restored visible
+
+#### Scenario: Browser restores a cached page
+- **WHEN** browser history restores a workspace page after its terminal connections were released on departure
+- **THEN** the visible terminal reconciles its saved panes with live inventory and resumes available shells
+- **AND** obsolete connection callbacks do not remove the restored panes or hide the panel
+
+#### Scenario: Reload keeps the selected terminal
+- **WHEN** the user selected the first of two terminals and reloads
+- **THEN** the first is the active pane again, also in touch mode, whose title and switcher name it
 
 ## ADDED Requirements
 

@@ -33,7 +33,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **WHEN** the same workspace is shown in desktop mode with the sidebar collapsed to its rail
 - **THEN** the rail carries a branch-glyph button with the chip's accessible name (also its tooltip) and the attention badge's number at the glyph's shoulder, inside the button, which opens the same switcher beside the rail and takes focus back when it closes
 - **AND** the number has the touch button's shapes, so waiting and working differ without colour
-- **AND** its label is the workspace's name, on two lines at most, where the rail shows labels
+- **AND** its label is the workspace's name, where the rail shows labels: on one line, or on two that meet at one of the name's own separators (`payments-` over `api`), a line too long for the rail cut at its end and never broken inside a word
 
 #### Scenario: A first Hub read that fails
 - **WHEN** a Hub-served page's first read of the Hub's state gets no answer, or a busy or failing Hub's
@@ -90,6 +90,10 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 - **AND** a row that reads `Needs your answer` opens the workspace with Chat in front, on the conversation that waits
 - **AND** a modified click or middle click keeps the link's open-elsewhere behaviour
 - **AND** leaving the page closes the switcher, so the browser's Back to a page kept in its back/forward cache does not show the sheet still open over it
+
+#### Scenario: Whose worktree it creates
+- **WHEN** the heading carries **+ New worktree**
+- **THEN** its text reads `+ New worktree in <repository>`, naming the current repository, and only that name is cut where the row is narrow; the tooltip and accessible name have it in full
 
 #### Scenario: Creating a worktree
 - **WHEN** the user activates **+ New worktree** in the list's heading

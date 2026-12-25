@@ -278,3 +278,22 @@ test("in a browser tab the window scrolls the document, as it did", async ({ pag
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
   expect(await page.evaluate(() => document.body.scrollTop)).toBe(0);
 });
+
+test.describe("the Files tab of a folded iPhone Duo in landscape", () => {
+  test("the panes' headers share one row, and Files has the rest for its rows", async ({ page, request }) => {
+    const display = DUO.foldedLandscape;
+    await boot(page, request, display);
+    await page.locator("#touch-tab-files").click();
+    const headers = await page.locator(".pane-stack .pane-header").filter({ visible: true }).evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    expect(headers.length).toBeGreaterThan(1);
+    for (const top of headers) expect(Math.abs(top - headers[0]!)).toBeLessThanOrEqual(1);
+    const files = await box(page, "#pane-body-files");
+    expect(files.top).toBeGreaterThanOrEqual(headers[0]! + 44);
+    expect(files.bottom).toBeLessThanOrEqual(surfaceArea(display).bottom + 1);
+    // Another pane opens in the same place, and Files comes back.
+    await page.getByRole("button", { name: "Change Overview", exact: true }).click();
+    await expect(page.locator("#change-overview")).toBeVisible();
+    await expect(page.locator("#pane-body-files")).toBeHidden();
+    expect(Math.abs((await box(page, "#change-overview")).top - files.top)).toBeLessThanOrEqual(1);
+  });
+});

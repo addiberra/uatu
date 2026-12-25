@@ -6844,7 +6844,7 @@ describe("plan usage on demand", () => {
       // Both declare usage once the inventory read has started them; OpenCode's 409 is final, Claude's 502 is not.
       await waitUntil(() => asks.length === 2, () => `asks ${asks.join(",")}`);
       expect([...asks].sort()).toEqual(["claude", "opencode"]);
-      expect(document.querySelector("#usage-pane .pane-empty")?.textContent).toBe("No usage read yet.");
+      expect(document.querySelector("#usage-pane .pane-empty")?.textContent).toBe("Shows how much of your plan’s limits you have used, once an agent here reports it.");
       // Selecting a conversation asks Claude again; OpenCode, having said
       // 409, is not asked twice.
       select.value = "claude:c";

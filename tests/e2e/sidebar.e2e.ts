@@ -296,7 +296,7 @@ test("Usage pane: hidden by default, one toggle away in the panels menu, reveale
   await expect(option).toBeVisible();
   await option.check();
   await expect(usagePane).toBeVisible();
-  await expect(usagePane.locator(".pane-empty")).toHaveText("No usage read yet.");
+  await expect(usagePane.locator(".pane-empty")).toHaveText("Shows how much of your plan’s limits you have used, once an agent here reports it.");
   await usagePane.getByRole("button", { name: "Collapse Usage" }).click();
   await expect(usagePane).toHaveClass(/is-collapsed/);
   await usagePane.getByRole("button", { name: "Expand Usage" }).click();

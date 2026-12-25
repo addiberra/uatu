@@ -116,7 +116,7 @@
   background: light-dark(#ffffff, #0d1117);
   color: light-dark(#24292f, #e6edf3);
   --sidebar-width: 320px;
-  --sidebar-rail-width: 56px;
+  --sidebar-rail-width: 64px;
   /* Keyboard focus, everywhere: see the :focus-visible rule below. */
   --focus-ring: 2px solid var(--accent);
   --border-soft: light-dark(#e6eaef, #21262d);
@@ -656,7 +656,7 @@ body.is-resizing-sidebar {
   align-items: center;
   justify-content: center;
   gap: 0.15rem;
-  width: calc(100% - 4px);
+  width: calc(100% - 2px);
   min-height: 28px;
   border: 0;
   border-radius: 0.375rem;
@@ -696,13 +696,15 @@ body.is-resizing-sidebar {
 .rail-switcher-name {
   /* Both lines' room, so what is below stays put when the name arrives. */
   min-height: 2.4em;
-  display: -webkit-box;
-  max-width: 100%;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+  width: 100%;
   text-align: center;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+}
+
+.rail-switcher-name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .rail-button[aria-pressed="true"] {
@@ -714,7 +716,7 @@ body.is-resizing-sidebar {
   display: flex;
 }
 
-.rail-switcher[hidden] {
+.rail-button[hidden] {
   display: none;
 }
 
@@ -1490,8 +1492,11 @@ html[data-ui-mode="touch"] .switcher-start {
   margin-top: 0.35rem;
 }
 
+/* Two lines before what the button names is cut, by even a part of a pixel. */
 .switcher-section-head h3 {
-  flex: 1 1 auto;
+  flex: 1 1000000 auto;
+  min-width: min-content;
+  line-height: 1.2;
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
@@ -1500,6 +1505,7 @@ html[data-ui-mode="touch"] .switcher-start {
 .switcher-section-action {
   position: relative;
   display: inline-flex;
+  min-width: 0;
 }
 
 /* + New: an accent text button, var(--touch-target) tall. */
@@ -1507,6 +1513,7 @@ html[data-ui-mode="touch"] .switcher-start {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
+  min-width: 0;
   min-height: var(--touch-target);
   padding: 0 0.25rem;
   border: 0;
@@ -1516,6 +1523,18 @@ html[data-ui-mode="touch"] .switcher-start {
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+/* A long repository name is cut, never what the button does. */
+.switcher-new-label {
+  display: flex;
+  min-width: 0;
+  white-space: pre;
+}
+
+.switcher-new-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .switcher-list {
@@ -1828,11 +1847,18 @@ html[data-ui-mode="touch"] .switcher-row-more {
 .switcher-footer-link {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--text-subtle);
+  font: inherit;
   font-weight: 700;
   text-decoration: none;
+  cursor: pointer;
 }
+
 
 .switcher-footer-link:hover {
   color: var(--text-strong);
@@ -5400,6 +5426,10 @@ html[data-ui-mode="touch"] .files-query-toggle::after { content: ""; position: a
   cursor: pointer;
   font: inherit;
   line-height: 1;
+}
+
+.pane-action[hidden] {
+  display: none;
 }
 
 .pane-action:hover {
@@ -13031,8 +13061,8 @@ html[data-ui-mode="touch"] .tree { --trees-font-size-override: calc(13px * var(-
 html[data-ui-mode="touch"] :is(.recent-file-name, .follow-switch, #files-pane-filter button, .overview-repo h3, .git-log-group h3, .repo-name .project-marker) { font-size: calc(0.82rem * var(--touch-scale)); }
 
 /* A short, wide screen (a phone or a folded iPhone Duo in landscape): the
-   folded panes' headers share one row above the open pane, which keeps their
-   height for its rows. */
+   panes' headers share one row, the open pane's too, and its content has the
+   rest of the height for its rows. */
 @media (max-height: 700px) and (min-width: 600px) {
   html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack:has(> .sidebar-pane.is-collapsed:not([hidden])) {
     flex-flow: row wrap;
@@ -13042,9 +13072,14 @@ html[data-ui-mode="touch"] :is(.recent-file-name, .follow-switch, #files-pane-fi
   html[data-ui-mode="touch"]:not([data-split="side"]) .sidebar-pane.is-collapsed .pane-header h2 { max-width: none; }
   html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack > .sidebar-pane.is-collapsed:not([hidden]) ~ .is-collapsed { border-left: 1px solid var(--border-soft); }
   html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack:has(> .sidebar-pane.is-collapsed:not([hidden])) > .sidebar-pane:not(.is-collapsed) {
+    display: contents;
+  }
+  html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack > .sidebar-pane:not(.is-collapsed) > .pane-header { flex: 1 1 auto; min-width: 0; }
+  html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack:has(> .sidebar-pane.is-collapsed:not([hidden])) > .sidebar-pane:not(.is-collapsed) > .pane-body {
     order: 1;
-    flex: 1 0 100% !important;
+    flex: 1 0 100%;
     height: calc(100% - var(--touch-target));
+    min-height: 6rem;
   }
 }
 
@@ -13549,6 +13584,11 @@ html[data-ui-mode="touch"] .terminal-panel-header {
 
 html[data-ui-mode="touch"] .terminal-panel :is(.terminal-panel-button, .terminal-panel-close) {
   font-size: calc(1rem * var(--touch-scale));
+}
+
+html[data-ui-mode="touch"] .terminal-panel-close svg {
+  width: 1.05em;
+  height: 1.05em;
 }
 
 /* One terminal at a time. Splitting a phone four ways renders four unusable
@@ -16345,6 +16385,8 @@ html[data-ui-mode="touch"] diffs-container {
    covers (from its top down): the shell leaves that room, so nothing ends
    behind the bar. */
 html[data-layout-offer][data-ui-mode="desktop"] .app-shell { padding-bottom: calc(var(--device-safe-bottom, 0px) + var(--layout-offer-reserve, 0px)); }
+/* The drawer lies over the shell's padding, so it leaves the room itself. */
+html[data-layout-offer][data-ui-mode="desktop"] .app-shell.is-sidebar-drawer-open .sidebar { bottom: var(--layout-offer-reserve, 0px); padding-bottom: 0; }
 /* No text control zooms the page (touch-navigation). iOS zooms on focus for
    any text control whose text is under 16px and never zooms back, which on a
    small screen leaves the app magnified until a pinch undoes it. So wherever
@@ -16690,12 +16732,6 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
   background: none;
 }
 
-/* Over the terminal, which is dark in both themes, so are the rail's marks.
-   Side by side the terminal is the left pane, and a right rail is Preview's. */
-html[data-ui-mode="touch"][data-active-tab="terminal"]:is([data-tab-bar="rail-left"], [data-tab-bar="rail-right"]:not([data-split="side"])) .touch-tab-bar {
-  color-scheme: dark;
-}
-
 html[data-ui-mode="touch"][data-tab-bar="rail-right"] .touch-tab-bar {
   left: auto;
   right: 0;
@@ -16794,7 +16830,25 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 }
 
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .terminal-panel[data-display="fullscreen"] {
-  box-shadow: 0 var(--device-safe-bottom) 0 0 var(--terminal-bg, #0b1220);
+  --rail-ground: 0px;
+  box-shadow: 0 var(--device-safe-bottom) 0 0 var(--terminal-bg, #0b1220),
+    var(--rail-ground) 0 0 0 var(--surface),
+    var(--rail-ground) var(--device-safe-bottom) 0 0 var(--surface);
+}
+
+/* The terminal is dark in both themes and ends at the rail, as it ends at a
+   bottom bar: the column keeps the theme's own ground, on which the system
+   draws its clock. Side by side a right rail is Preview's. */
+html[data-ui-mode="touch"][data-tab-bar="rail-right"]:not([data-split="side"]) .terminal-panel[data-display="fullscreen"] {
+  right: var(--device-safe-right);
+  --usable-right: 0px;
+  --rail-ground: var(--device-safe-right);
+}
+
+html[data-ui-mode="touch"][data-tab-bar="rail-left"] .terminal-panel[data-display="fullscreen"] {
+  left: var(--device-safe-left);
+  --usable-left: 0px;
+  --rail-ground: calc(-1 * var(--device-safe-left));
 }
 
 /* So does a bottom sheet's, over the dimmed page. Under a bare corner the

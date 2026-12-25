@@ -192,7 +192,10 @@ function placePaneUndo(): void {
   const stack = document.querySelector<HTMLElement>(".pane-stack");
   if (!notice || !stack || undoPane === null) return;
   const open = Array.from(stack.querySelectorAll<HTMLElement>("[data-pane-id]:not([hidden], .is-collapsed)")).at(-1);
-  const below = open ? notice.parentElement!.getBoundingClientRect().bottom - open.getBoundingClientRect().bottom : 0;
+  // Its content's foot: in a short, wide touch window the pane itself has no
+  // box (styles.css: the headers share a row).
+  const content = open?.querySelector(".pane-body");
+  const below = content ? notice.parentElement!.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom : 0;
   notice.style.setProperty("--pane-undo-lift", `${Math.max(0, Math.round(below))}px`);
 }
 
@@ -703,6 +706,8 @@ function measureStackFit(): StackFit | null {
     element: pane.element,
     request: paneRequest(pane.id, pane.element, pane.state.height, growId, available),
   }));
+  const files = panes.find(pane => pane.id === "files");
+  const filesHeight = files ? steadyFilesHeight(files.element) : 0;
   const searching = panes.some(pane => pane.id === "search") && !paneCompact("search");
   const filesAsked = filesRequested && growId === "files";
   const front = panes.find(pane => pane.id === (searching && !filesAsked ? "search" : "files"));
@@ -732,10 +737,9 @@ function measureStackFit(): StackFit | null {
   if (front && comfortable) {
     front.request.minimum = comfortableMinimum(paneChromeHeight(front.element), front.request.minimum, others, available);
   }
-  const files = panes.find(pane => pane.id === "files");
   const search = panes.find(pane => pane.id === "search");
   if (searching && comfortable && search && files) {
-    search.request.requested = heightLeftOver(search.request, panes.map(pane => pane.request), available, filesContentHeight(files.element));
+    search.request.requested = heightLeftOver(search.request, panes.map(pane => pane.request), available, filesHeight);
   }
   return { panes, available, growId, comfortable, least };
 }
@@ -748,6 +752,17 @@ const FILES_LIST_MARGIN_PX = 16;
 function filesContentHeight(pane: HTMLElement): number {
   const recent = pane.querySelector<HTMLElement>("#recent-files:not([hidden]) > div");
   return paneChromeHeight(pane) + (recent ? recent.offsetHeight : ensureTreeView().rowsHeight()) + FILES_LIST_MARGIN_PX;
+}
+
+// The filename filter thins the list out under the field being typed in: the
+// panes keep the heights they had before, so the field stays where it is.
+let unfilteredFilesHeight: number | null = null;
+
+function steadyFilesHeight(pane: HTMLElement): number {
+  const field = document.querySelector<HTMLInputElement>("#files-query");
+  const filtering = field !== null && (field.value !== "" || document.activeElement === field);
+  if (!filtering || unfilteredFilesHeight === null) unfilteredFilesHeight = filesContentHeight(pane);
+  return unfilteredFilesHeight;
 }
 
 // The share of the stack a pane whose content can run long asks for, until

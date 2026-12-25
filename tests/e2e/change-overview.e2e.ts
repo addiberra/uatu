@@ -162,7 +162,7 @@ test("Tree annotates gitignored files with the 'ignored' status (distinct from u
 test("Change Overview displays non-git and invalid settings fallback states", async ({ page, request }) => {
   await request.post("/__e2e/reset", { data: { nonGit: true } });
   await page.goto("/");
-  await expect(page.locator("#change-overview")).toContainText("No git repository is available");
+  await expect(page.locator("#change-overview")).toContainText("not in a Git repository");
 
   await request.post("/__e2e/reset", {
     data: {
