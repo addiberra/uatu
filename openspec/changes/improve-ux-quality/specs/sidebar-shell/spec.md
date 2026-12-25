@@ -23,7 +23,7 @@ In desktop mode the sidebar's header SHALL hold a `Keyboard shortcuts` button be
 - **AND** touch mode, which has no keyboard to speak of, does not show the button
 
 ### Requirement: Chat has an entry beside the terminal's
-In desktop mode the sidebar and its rail SHALL each hold a `Chat` toggle beside the Terminal's, as a second way to the panel that the strip at the work row's edge opens. It SHALL say through `aria-pressed` whether Chat shows, and carry the strip's waiting mark.
+In desktop mode the sidebar and its rail SHALL each hold a `Chat` toggle beside the Terminal's, as a second way to the panel that the strip at the work row's edge opens. It SHALL say through `aria-pressed` whether Chat shows, and carry the strip's mark.
 
 #### Scenario: Opening Chat from the sidebar
 - **WHEN** the user activates the sidebar's or the rail's `Chat` with the panel collapsed

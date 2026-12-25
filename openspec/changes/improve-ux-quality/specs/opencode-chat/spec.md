@@ -11,7 +11,7 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 
 #### Scenario: The strip and the tab announce a waiting conversation
 - **WHEN** a request waits in the workspace, also before Chat has been opened
-- **THEN** the collapsed strip and the touch Chat tab show a badge and include "a conversation needs your answer" in their accessible names
+- **THEN** the collapsed strip and the touch Chat tab show an amber disc and include "a conversation needs your answer" in their accessible names
 - **AND** the strip shows "Needs your answer", or how many conversations wait when it is more than one, such as "2 waiting"
 
 #### Scenario: The chooser marks what other conversations are doing
@@ -26,6 +26,36 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 - **THEN** the shown conversation and its draft stay as they are
 - **AND** a control beside the chooser says how many conversations wait, such as "1 waiting", and opens the most recent one at its request
 - **AND** it keeps the word at every width of Chat at 100% text
+
+### Requirement: A Chat out of view says what its reply is doing
+
+While Chat is out of view, the collapsed strip, the sidebar's and the rail's Chat toggles and the touch Chat tab SHALL show the same one state of the workspace's conversations: one needs an answer, one is working, or there is a new reply. Each state SHALL have a shape of its own that does not move, and SHALL be said in the control's accessible name.
+
+#### Scenario: A reply runs and ends while Chat is closed
+- **WHEN** a conversation works while Chat is out of view
+- **THEN** all of them show the working mark, a broken ring at rest, and their names say "working"
+- **WHEN** its reply ends, or other content lands in the shown conversation
+- **THEN** they show the new-reply mark, a closed ring, and their names say "new reply"
+- **AND** the strip says "Working" and "New reply" in words, and tooltips say what the names say
+
+#### Scenario: Something waits as well
+- **WHEN** a conversation needs an answer while another works
+- **THEN** they show the amber disc and say that a conversation needs an answer, until it is answered
+
+#### Scenario: The reply has been seen
+- **WHEN** the user opens Chat
+- **THEN** the new-reply mark goes, and closing Chat does not bring it back
+
+### Requirement: A workspace without conversations offers to start one
+
+While a workspace has no conversations, Chat SHALL say so in the transcript with a labelled button that starts one, and SHALL offer no control that needs a conversation.
+
+#### Scenario: Chat opens in a workspace without conversations
+- **WHEN** Chat has read an empty list of conversations
+- **THEN** the transcript says "No conversations yet", names the agent and shows "Start a conversation", in touch mode at least 44px high
+- **AND** Rename and the Tab stop to the message field are not offered
+- **WHEN** the user activates the button
+- **THEN** a conversation starts as from the header's New conversation, and focus is in its message field
 
 ### Requirement: A stopped reply says that it was stopped
 
@@ -109,6 +139,10 @@ A permission card SHALL show the command or resource in a padded code block, cle
 - **THEN** Allow once comes first and is the only filled button, Reject follows it, and Allow always stands at the far side, on a row of its own where the card is narrow
 - **AND** in touch mode each is at least 44px high and wide
 
+#### Scenario: A question is not answered on purpose
+- **WHEN** a question offers its choices
+- **THEN** the button that ends it without an answer is labelled "Decline", its tooltip says that the agent is told, and the finished card says "Declined"
+
 #### Scenario: A request waits
 - **WHEN** a card still needs its answer
 - **THEN** its border and its "Needs your answer" badge are amber, as the strip's, the tab's and the chooser's marks are
@@ -122,6 +156,8 @@ A permission card SHALL show the command or resource in a padded code block, cle
 - **WHEN** the user submits a question that still needs an answer
 - **THEN** the message appears beside that question's options and is associated with them
 - **AND** focus moves to the first control that answers it, and the message goes once an answer is given
+- **WHEN** "Type your own answer" is chosen and its field is empty
+- **THEN** the field is marked invalid, "Type your answer." stands beside it and describes it, and focus is in it
 
 #### Scenario: A question waits behind another request
 - **WHEN** a question waits its turn
@@ -182,6 +218,7 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 #### Scenario: The context usage is a target
 - **WHEN** the desktop composer shows the context usage as a control
 - **THEN** it is at least 24px high
+- **AND** it reads like "32% context" where the composer has room for the word, and "32%" where it does not
 
 #### Scenario: A reply is read in a wide Chat
 - **WHEN** the transcript is wider than about 80 characters
@@ -195,7 +232,8 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
 - **THEN** the configuration, Stop and Send stay on one row, and what does not fit beside them, the context usage first, moves below it
 - **WHEN** the configuration control is still too narrow for all three
-- **THEN** the reasoning level is reduced to its symbol first, then the model's name is shortened, and in the narrowest control the symbol is left out; the mode stays visible
+- **THEN** the reasoning level drops its symbol first and keeps its word, then the model's name is shortened, and in the narrowest control the level is left out whole; the mode stays visible
+- **AND** the symbol never shows without its word
 - **AND** the mode directly follows the model's name, and free room stands before the chevron
 
 #### Scenario: The configuration control reads as a chooser
@@ -311,6 +349,8 @@ In a desktop panel up to 36rem wide the conversation chooser SHALL take the head
 #### Scenario: Something waits on a phone
 - **WHEN** another conversation waits while Chat is open at 390px
 - **THEN** "1 waiting" stands on the workspace's line with a target at least 36 points high that ends above the chooser
+- **WHEN** the header has one row, as on a phone on its side
+- **THEN** it stands beside the chooser as a pill as high as its text needs, inside a target as high as the row
 
 #### Scenario: The names above it have little room
 - **WHEN** the workspace and agent names do not fit the header's first row
@@ -983,7 +1023,8 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 
 #### Scenario: The transcript is not at its end
 - **WHEN** the transcript is above its end, by scrolling, after a restored position or because content arrived
-- **THEN** "Latest" shows in a strip of its own along the transcript's lower edge, where no text shows behind or beside it
+- **THEN** "Latest" shows as a small opaque button at the transcript's lower right corner, and takes no height from the transcript
+- **AND** only while a request waits, whose answer row stands on that edge, does it stand in a strip of its own under the row
 - **AND** it stands out more while there is content the reader has not seen, and carries a dot while the reply is still being written; its accessible name says which
 - **AND** it goes at the end, and showing or hiding it moves no content
 
@@ -2054,3 +2095,61 @@ Workspace-relative file references in assistant content or normalized file-chang
 #### Scenario: Outside path is not navigable
 - **WHEN** provider output references an absolute path outside every watched root or contains traversal outside the workspace
 - **THEN** Chat renders it as inert text rather than a UatuCode navigation action
+
+### Requirement: Structured questions follow OpenCode custom-answer semantics
+
+Structured questions SHALL enable custom answers unless OpenCode explicitly disables them. The UI-only custom choice SHALL submit trimmed user text, combine correctly with selection modes, and retain its draft during temporary deselection.
+
+#### Scenario: A live or recovered structured question reports or omits the custom flag
+- **WHEN** a live or recovered structured question reports or omits the custom flag
+- **THEN** For every structured question, Chat SHALL support a custom answer unless OpenCode explicitly reports `custom === false`.
+- **AND** An omitted `custom` value MUST enable custom answers for both live question announcements and pending questions recovered from OpenCode.
+- **AND** An explicit false value MUST suppress the custom-answer choice.
+
+#### Scenario: Custom-answer support exposes a choice before selection or entry
+- **WHEN** a question supports custom answers, including before the user selects or enters one
+- **THEN** Chat SHALL append a UI-only choice labelled "Type your own answer" to the provider's options.
+- **AND** Selecting that choice SHALL reveal a text input, and a click or tap on it SHALL focus that input.
+- **AND** The synthetic label MUST NOT be submitted to OpenCode.
+- **AND** Chat SHALL trim the entered text and submit the non-empty result as an ordinary string in that question's answer array.
+
+#### Scenario: The user combines or deselects custom input in single-select or multi-select questions
+- **WHEN** the user combines or deselects custom input in single-select or multi-select questions
+- **THEN** For a single-select question, the custom choice SHALL be mutually exclusive with provider options.
+- **AND** For a multi-select question, it SHALL be selectable alongside provider options and its entered text SHALL be appended as one additional answer string.
+- **AND** Deselecting the custom choice SHALL hide its input and exclude its text from submission, but MUST preserve the text while the pending question remains mounted so selecting it again restores the draft.
+
+#### Scenario: Omitted custom flag enables a custom choice
+- **WHEN** OpenCode asks a question without a `custom` field
+- **THEN** Chat shows a "Type your own answer" choice
+- **AND** this behavior is the same for a live announcement and a recovered pending question
+
+#### Scenario: Explicit false suppresses custom answers
+- **WHEN** OpenCode asks a question with `custom === false`
+- **THEN** Chat does not show a custom-answer choice or input
+- **AND** only provider options can satisfy that question
+
+#### Scenario: Selecting custom reveals its input
+- **WHEN** the user selects "Type your own answer"
+- **THEN** its text input becomes visible, and receives focus when the choice was clicked or tapped
+- **AND** an arrow key that passes the choice shows the input and leaves focus in the group, until Enter or typed text, which begins the answer, moves it into the input
+- **AND** the question remains unanswered until that input contains non-whitespace text
+
+#### Scenario: Single-select custom answer is submitted as text
+- **WHEN** the user selects the custom choice, enters text, and confirms a single-select question
+- **THEN** OpenCode receives the trimmed entered text as the question's one answer string
+- **AND** it does not receive the synthetic choice label
+
+#### Scenario: Multi-select combines options and custom text
+- **WHEN** the user selects provider options and the custom choice in a multi-select question, enters text, and confirms
+- **THEN** the answer array contains the selected provider labels and the trimmed custom text
+- **AND** the synthetic choice label is absent
+
+#### Scenario: Custom draft survives temporary deselection
+- **WHEN** the user types a custom answer, deselects the custom choice, and selects it again while the request remains pending
+- **THEN** the typed draft is restored
+- **AND** the draft is omitted from any answer submitted while the custom choice is deselected
+
+#### Scenario: Streaming preserves an unfinished custom answer
+- **WHEN** conversation updates arrive while the user is typing a custom answer in a pending question
+- **THEN** the selected custom choice, input visibility, focusable control, and typed draft remain intact

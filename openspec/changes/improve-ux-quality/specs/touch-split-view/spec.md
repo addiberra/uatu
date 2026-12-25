@@ -41,6 +41,15 @@ On a roomy viewport the tab bar SHALL hold one split control after the four tabs
 
 ## ADDED Requirements
 
+### Requirement: Chat keeps a readable transcript under Preview
+
+In a stacked split the divider SHALL stop where Chat, as the lower pane, still has the height at which its transcript is useful, as long as Preview keeps its own minimum. While no keyboard is up, the message field SHALL stop growing before the transcript is shorter than 96px.
+
+#### Scenario: The divider is dragged down on a tablet
+- **WHEN** Chat is under Preview on an 820 by 1180 viewport and the divider is dragged as low as it goes
+- **THEN** Chat is 420px high, and on a page that rests at scale 0.75 500px
+- **AND** with a draft of four lines the transcript is still at least 96px high
+
 ### Requirement: The tab bar marks both surfaces of a split
 While two panes show, the tab bar or rail SHALL mark both surfaces: the active tab as the selected one, filled, and Preview's with an outline and a description that says what it shows with. Only the active tab SHALL be `aria-selected`.
 
