@@ -58,6 +58,8 @@ const JUMP_MS = 1000;
 
 const regions = new Map<HTMLElement, Region>();
 let restTimer: ReturnType<typeof setTimeout> | null = null;
+/** Nothing to keep before the app has wired the rule. */
+let wired = false;
 /** While a diff is drawn anew its rows are gone, and the place with them for now. */
 let redrawing = 0;
 let jump: Element | null = null;
@@ -68,7 +70,7 @@ const onScreen = (element: Element): boolean => element.getClientRects().length 
 
 /** What scrolls by itself: the document, or each pane of Both that is on screen. */
 function contents(): HTMLElement[] {
-  const preview = document.getElementById("preview");
+  const preview = wired ? document.getElementById("preview") : null;
   if (!preview || !onScreen(preview)) return [];
   const panes = [...preview.querySelectorAll<HTMLElement>(":scope > .preview-pane")];
   return panes.length > 0 ? panes.filter(onScreen) : [preview];
@@ -445,6 +447,7 @@ export function initReadingAnchor(): () => void {
     for (const box of [preview, ...panes]) content.observe(box, { childList: true });
   };
   const content = new MutationObserver(observe);
+  wired = true;
   observe();
   const scrolling = (event: Event): void => {
     const now = performance.now();
@@ -458,6 +461,7 @@ export function initReadingAnchor(): () => void {
   for (const type of ["scrollend", "wheel", "touchmove"]) document.addEventListener(type, endJump, options);
   for (const type of ["wheel", "touchmove"]) document.addEventListener(type, scrolling, options);
   return () => {
+    wired = false;
     sizes.disconnect();
     content.disconnect();
     document.removeEventListener("scroll", onScroll, options);
