@@ -1492,9 +1492,9 @@ html[data-ui-mode="touch"] .switcher-start {
   margin-top: 0.35rem;
 }
 
-/* Two lines before what the button names is cut. */
+/* Two lines before what the button names is cut, by even a part of a pixel. */
 .switcher-section-head h3 {
-  flex: 1 1000 auto;
+  flex: 1 1000000 auto;
   min-width: min-content;
   line-height: 1.2;
   margin: 0;
