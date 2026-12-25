@@ -284,7 +284,7 @@ test.describe("desktop", () => {
     await filter.fill("section 9");
     await page.keyboard.press("Enter");
     await expect(outline).toBeHidden();
-    await expect(page.locator("#outline-toggle")).toBeFocused();
+    await expect(page.locator(".preview-pane-rendered h2", { hasText: "Section 9" })).toBeFocused();
     await expect.poll(async () => Math.abs(await offset(page.locator(".preview-pane-rendered"), "Section 9", "h2"))).toBeLessThan(80);
     // Chosen, it is closed for good, and opens anew with every heading.
     await page.locator("#view-rendered").click();
