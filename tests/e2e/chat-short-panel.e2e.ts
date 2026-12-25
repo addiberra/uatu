@@ -106,6 +106,45 @@ test("in a short panel wide enough the field and the actions share a row until t
   await expect.poll(async () => Math.abs(await middle(input) - await middle(send))).toBeLessThanOrEqual(2);
 });
 
+test("a short panel shares one row only where the field keeps a usable width", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 520 });
+  await boot(page, request, exchanges(2));
+  let oneRow = 0;
+  for (const fraction of [0.3, 0.36, 0.42, 0.5, 0.6]) {
+    await page.evaluate(value => document.documentElement.style.setProperty("--chat-fraction", String(value)), fraction);
+    const field = await box(page.locator("#chat-input")), send = await box(page.locator("#chat-send"));
+    expect(field.width, String(fraction)).toBeGreaterThanOrEqual(238);
+    if (send.y < field.y + field.height) oneRow += 1;
+  }
+  expect(oneRow).toBeGreaterThan(0);
+  expect(oneRow).toBeLessThan(5);
+});
+
+test("where Chat covers Preview, Back from a file opened in Chat returns to the conversation and its place", async ({ page, request }) => {
+  await page.setViewportSize({ width: 720, height: 700 });
+  const items = exchanges(12);
+  Object.assign(items[9]!, { markdown: "It is described in `guides/setup.md`." });
+  await boot(page, request, items);
+  const html = page.locator("html"), timeline = page.locator("#chat-timeline");
+  await expect(html).toHaveAttribute("data-chat-overlay", "");
+  const file = page.locator("#chat-items").getByRole("button", { name: /guides\/setup\.md/ });
+  await file.evaluate(element => element.scrollIntoView({ block: "center" }));
+  await page.waitForTimeout(400);
+  const place = async () => Math.round((await box(file)).y);
+  const before = await place();
+  await file.click();
+  await expect(html).toHaveAttribute("data-chat-panel", "collapsed");
+  await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+  await page.goBack();
+  await expect(html).toHaveAttribute("data-chat-overlay", "");
+  await expect(page.locator("#chat-surface")).toBeFocused();
+  await expect.poll(async () => Math.abs(await place() - before)).toBeLessThanOrEqual(2);
+  await expect(timeline).toBeVisible();
+  await page.goForward();
+  await expect(html).toHaveAttribute("data-chat-panel", "collapsed");
+  await expect(page.locator("#preview-path")).toHaveText("guides/setup.md");
+});
+
 test("the find bar has room of its own, and a match is clear of the day, the bar and Latest", async ({ page, request }, testInfo) => {
   await page.setViewportSize({ width: 1024, height: 520 });
   await boot(page, request, exchanges(12));

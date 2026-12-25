@@ -1019,7 +1019,19 @@ test.describe("model switch after staging", () => {
     await attachViaPicker(page);
     await chooseChatModel(page, "GPT-5");
     await page.locator("#chat-configuration-done").click();
-    await expect(page.locator("#chat-attach")).toBeDisabled();
+    const attach = page.locator("#chat-attach");
+    await expect(attach).toBeDisabled();
+    // A press says why, for a finger that has no tooltip; a model that sees images takes it back.
+    await attach.click({ force: true });
+    const reason = page.locator("#chat-composer-error");
+    await expect(reason).toHaveText("GPT-5 cannot see images. Choose another model to attach one.");
+    await expect(reason).toHaveClass(/is-notice/);
+    await chooseChatModel(page, "Claude Sonnet");
+    await page.locator("#chat-configuration-done").click();
+    await expect(reason).toBeHidden();
+    await expect(attach).toBeEnabled();
+    await chooseChatModel(page, "GPT-5");
+    await page.locator("#chat-configuration-done").click();
     await page.locator("#chat-input").fill("send with a blind model");
     await page.locator("#chat-input").press("Enter");
     await expect(page.locator("#chat-composer-error")).toContainText("GPT-5 cannot see images");

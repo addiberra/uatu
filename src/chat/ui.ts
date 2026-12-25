@@ -43,6 +43,7 @@ import { renderChatMarkdown } from "./markdown";
 import { chatMediaKind, openChatMedia } from "./media-viewer";
 import { decorateChatVisuals } from "./visual-ui";
 import { SHELL_WORKER_STOP_WARNING, SilentRunFollower, TaskInspectionPanel, formatTaskElapsed, taskForChild, taskById, taskInspection, type OpenTaskInspection } from "./task-inspection";
+import { wheelDeltaToPixels } from "../zoom/wheel";
 import { composerRoutineState, formatUsd, latestPlanReport, latestRateLimit, planChip, rateLimitBadgeLabel, usagePill, usagePillLabel, planHasRows, planName, planReadoutRows, sessionTotalsTitle, standingClearedSentence, standingSentence, usageAsOf, usageStale, type RateLimitStanding } from "./composer-status";
 import { buildPlanRowNodes, currentUsageReport, initUsagePaneControls, noteUsageReport, onUsageChange, onUsageRead, readStatusText, readUsageNow, refreshUsageIfStale, revealUsagePane, usageReadState, usageReadable } from "./usage-pane";
 import { isLiveConversationStatus } from "./types";
@@ -1050,6 +1051,17 @@ export function initChat(api = new ChatApiClient()): void {
     },
   }) : null;
   childLatest?.addEventListener("click", () => childScroll?.latest());
+  // The strip Latest stands in lies over the timeline's lower edge, and comes
+  // up under a pointer that is scrolling there: a wheel turned on it still
+  // scrolls the transcript, and says so to its scroll owner.
+  for (const scroller of [timeline, drilldownTimeline]) scroller?.parentElement?.addEventListener("wheel", event => {
+    if (event.ctrlKey || event.defaultPrevented || !(event.target instanceof Element)) return;
+    if (event.target !== scroller.parentElement && !event.target.matches(".chat-latest")) return;
+    const top = wheelDeltaToPixels(event, 16, scroller.clientHeight);
+    if (top === 0) return;
+    scroller.dispatchEvent(new WheelEvent("wheel", { deltaY: top }));
+    scroller.scrollTop += top;
+  }, { passive: true });
   /**
    * Where an answering reveal has to leave the field. The extent is the row
    * carrying Answer and Reject, so the two are placed as one block: the field
@@ -1324,9 +1336,13 @@ export function initChat(api = new ChatApiClient()): void {
     // Hub text reports an outcome (a failure or skipped workers): feedback the
     // compact composer keeps. The local device-only note is guidance.
     dismissalNotice.toggleAttribute("data-feedback", Boolean(personalDismissals && dismissalText));
-    const summary = workerSummary(workers);
+    const replyStopped = lastReplyStopped();
+    const summary = workerSummary(workers, replyStopped);
     setText(compactWorkersLabel, summary);
-    compactWorkersList.querySelector("summary")?.setAttribute("aria-label", `Workers: ${summary}`);
+    const row = compactWorkersList.querySelector("summary");
+    const scope = replyStopped && workers.some(worker => worker.state === "working") ? "Stop ended the reply, not its workers. Open the list to stop one." : "";
+    row?.setAttribute("aria-label", [`Workers: ${summary}`, scope].filter(Boolean).join(". "));
+    if (row && row.title !== scope) row.title = scope;
     compactWorkersList.hidden = workers.length === 0;
     const open = compactWorkerState.paint(projection?.conversationId ?? null,
       workers.filter(worker => worker.state === "working" || worker.state === "unknown").length,
@@ -2467,10 +2483,12 @@ export function initChat(api = new ChatApiClient()): void {
     }
   };
 
+  /** Why the displayed model takes no images, as the composer says it on request. */
+  let attachReason: string | null = null;
   const showComposerError = (message: string | null) => {
     composerError.textContent = message ?? "";
     composerError.hidden = !message;
-    composerError.classList.toggle("is-notice", message === TOO_LATE);
+    composerError.classList.toggle("is-notice", message === TOO_LATE || message !== null && message === attachReason);
   };
   // Composer errors belong to the conversation they happened in: an upload
   // that fails after the user switched away must not flash its refusal into
@@ -2515,6 +2533,7 @@ export function initChat(api = new ChatApiClient()): void {
       return { value: { model, mode, variant }, stage: stagedConfigurations.get(activeConversationId()!) };
     },
     consumeConfiguration: (id, stage) => {
+      setAsideEfforts.delete(id);
       if (stagedConfigurations.get(id) !== stage) return;
       stagedConfigurations.delete(id);
       delete presentation.staged[id];
@@ -2598,10 +2617,15 @@ export function initChat(api = new ChatApiClient()): void {
   const syncAttachControl = () => {
     if (!attachButton?.isConnected) return;
     const support = attachmentModelSupport();
-    attachButton.disabled = !support.supported;
+    // Unavailable, but it answers a press: a finger has no tooltip.
+    if (support.supported) attachButton.removeAttribute("aria-disabled");
+    else attachButton.setAttribute("aria-disabled", "true");
     const label = support.supported ? "Attach images" : `${support.modelName} cannot see images`;
     attachButton.title = label;
     attachButton.setAttribute("aria-label", label);
+    const reason = support.supported ? null : `${label}. Choose another model to attach one.`;
+    if (attachReason !== null && attachReason !== reason && composerError.textContent === attachReason) setComposerError(null);
+    attachReason = reason;
   };
 
   const renderAttachments = () => {
@@ -2718,8 +2742,8 @@ export function initChat(api = new ChatApiClient()): void {
   });
 
   attachButton?.addEventListener("click", () => {
-    if (attachButton.disabled) return;
-    attachInput?.click();
+    if (attachReason === null) attachInput?.click();
+    else setComposerError(attachReason);
   });
   // Ending the edit is the whole action: the keyboard closes, the compact
   // state ends with it, and CSS returns the thumbnail strip in its place.
@@ -3406,6 +3430,7 @@ export function initChat(api = new ChatApiClient()): void {
       offersMode ? `Mode: ${displayedMode ? configurationOptionLabel(displayedMode) : `chosen by ${agent?.name ?? "the agent"}`}` : "",
       offersReasoning ? `Reasoning: ${configuration.variant ? configurationOptionLabel(configuration.variant) : `chosen by ${agent?.name ?? "the agent"}`}` : "",
     ].filter(Boolean);
+    syncReasoningNote(configurationLabels.summary === AUTO_MODEL_LABEL ? "this model choice" : configurationLabels.summary, configuration);
     configurationPicker?.update({
       agent,
       models,
@@ -3549,6 +3574,12 @@ export function initChat(api = new ChatApiClient()): void {
     presentation.stoppedTurns[projection.conversationId] = [...noted, turn].slice(-MAX_STOPPED_TURNS);
     save();
   };
+  /** The newest reply ended by a stop, also where the agent reports background work since. */
+  function lastReplyStopped(): boolean {
+    if (!projection || projection.reversibleHistory?.revertedMessages.length || isLiveConversationStatus(projection.status)) return false;
+    const turn = turnInProgress(projection.items);
+    return turn !== undefined && (projection.status === "interrupted" || (presentation.stoppedTurns[projection.conversationId] ?? []).includes(turn));
+  }
   // The projection as the transcript shows it, with stopped turns closed.
   const stoppedTurns = new StoppedTurns(), childStoppedTurns = new StoppedTurns();
   const NO_TURNS: ReadonlySet<string> = new Set();
@@ -4120,23 +4151,40 @@ export function initChat(api = new ChatApiClient()): void {
     error => announce(messageOf(error), true),
   );
 
+  // The reasoning level a model change left behind because the new model does
+  // not offer it: the next model that does takes it up again.
+  const setAsideEfforts = new Map<string, string>();
+  const syncReasoningNote = (name: string, configuration: ConversationConfiguration) => {
+    const note = document.querySelector<HTMLElement>("#chat-configuration-reasoning-note");
+    const effort = projection && !configuration.variant ? setAsideEfforts.get(projection.conversationId) : undefined;
+    if (note) setText(note, effort ? `Reasoning is no longer ${configurationOptionLabel(effort)}: ${name} does not offer it.` : "");
+  };
   const stageModel = (selection: ModelSelection | undefined) => {
     if (!projection) return;
-    const staged = { ...stagedConfigurations.get(projection.conversationId) };
+    const id = projection.conversationId;
+    const effort = displayedConfiguration().variant ?? setAsideEfforts.get(id);
+    const staged = { ...stagedConfigurations.get(id) };
     const effective = (model: ModelSelection | undefined) => model ?? models.find(candidate => candidate.default)?.selection;
     const before = effective(staged.model ?? projection.configuration?.model);
     if (!selection || (projection.configuration?.model && sameModel(selection, projection.configuration.model))) delete staged.model;
     else staged.model = selection;
     const after = effective(staged.model ?? projection.configuration?.model);
-    // A staged effort survives a selection that lands on the same effective
-    // model (re-clicking the active Default row); a real switch clears it.
-    if (!(before && after && sameModel(before, after))) delete staged.variant;
-    setStagedConfiguration(projection.conversationId, staged);
+    // Re-clicking the active Default row lands on the same effective model and
+    // changes nothing. A real switch keeps the level where the model offers it.
+    if (!(before && after && sameModel(before, after))) {
+      delete staged.variant;
+      setAsideEfforts.delete(id);
+      const offered = after && models.find(model => sameModel(model.selection, after))?.variants?.includes(effort ?? "");
+      if (effort && !offered) setAsideEfforts.set(id, effort);
+      else if (effort && (staged.model || effort !== projection.configuration?.variant)) staged.variant = effort;
+    }
+    setStagedConfiguration(id, staged);
     renderConfiguration();
     syncContextIndicator();
   };
   const stageVariant = (name: string | undefined) => {
     if (!projection) return;
+    setAsideEfforts.delete(projection.conversationId);
     const staged = { ...stagedConfigurations.get(projection.conversationId) };
     // The wire requires a model with a variant. With nothing chosen the
     // declared default IS the model in force: stage its selection

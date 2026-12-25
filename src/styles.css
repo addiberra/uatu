@@ -8747,7 +8747,7 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-identity .chat-context-popov
   html[data-ui-mode="desktop"] .chat-conversation-controls > .chat-conversation-picker { order: 2; flex: 1 0 100%; }
 }
 /* The number alone, its words in the tooltip: the agent's name needs the room. */
-@container chat-header (max-width: 20rem) {
+@container chat-header (max-width: 19rem) {
   html[data-ui-mode="desktop"] .chat-conversation-waiting-text { display: none; }
 }
 /* Enlarged text. */
@@ -8943,14 +8943,14 @@ html:not([data-chat-answering]) .chat-request-actions[data-more-below]::after {
   cursor: pointer;
 }
 
-.chat-attach-button:hover:not(:disabled) {
+.chat-attach-button:hover:not([aria-disabled="true"]) {
   color: var(--text-strong);
   border-color: var(--accent, #3b7dd8);
 }
 
 /* Inactive, not hidden: the selected model cannot see images, and the title/
    aria-label name it as the reason. */
-.chat-attach-button:disabled {
+.chat-attach-button[aria-disabled="true"] {
   opacity: 0.65;
   cursor: not-allowed;
 }
@@ -10066,6 +10066,7 @@ html[data-ui-mode="touch"] .chat-empty-examples button {
   padding: 0.75rem 0.9rem;
   border-radius: 0.9rem 0.9rem 0.2rem 0.9rem;
   background: var(--accent-soft);
+  line-height: 1.5; /* as a reply's */
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -10349,6 +10350,7 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   padding: 0.65rem 0.75rem;
   background: var(--surface-raised);
   color: var(--chat-activity-fg);
+  line-height: 1.5; /* as a reply's */
 }
 
 /* Tool, command and reasoning rows are chrome, not content: one quiet line
@@ -10849,18 +10851,19 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   cursor: default;
 }
 
-/* The way to the end floats at the middle of the transcript's lower edge and
-   takes no room: a small opaque button whose rim, in the transcript's colour,
-   keeps the text it covers from touching it. Not at the corner, where a user's
-   message has its buttons: a low transcript cannot scroll them clear of it. */
+/* The way to the end has a strip of its own along the transcript's lower
+   edge, so it covers neither text nor a message's buttons. The strip is drawn
+   over the transcript, not laid out: showing it moves nothing, and scrolling
+   something into view stops above it. */
 .chat-latest {
   position: absolute;
   left: 50%;
   translate: -50%;
-  bottom: 0.5rem;
+  bottom: calc((var(--chat-latest-strip-height) - 1.75rem) / 2);
   z-index: 3;
+  min-height: 1.75rem;
+  padding-block: 0;
   border-radius: 999px;
-  box-shadow: 0 0 0 3px var(--surface), 0 2px 10px rgb(0 0 0 / 22%);
 }
 
 .chat-latest[data-unseen] {
@@ -10883,17 +10886,15 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
 .chat-latest[data-live][data-unseen]::before { background: currentColor; }
 
 :is(.chat-transcript-area, .chat-drilldown) {
+  --chat-latest-strip-height: 2.25rem;
   --chat-latest-strip: 0px;
 }
 
-/* A request's answer row stands on the transcript's lower edge. Beside one the
-   button keeps a strip of its own under it, off the row's buttons. The strip
-   is drawn, not laid out, so showing it moves nothing. */
-:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) {
-  --chat-latest-strip: max(2.5rem, var(--touch-target-strip, 0px));
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])) {
+  --chat-latest-strip: var(--chat-latest-strip-height);
 }
 
-:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"])::after {
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden]))::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -10904,32 +10905,30 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   background: var(--surface);
 }
 
-:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) > :is(.chat-latest, .chat-requests-jump) {
-  bottom: 0.25rem;
-  box-shadow: none;
-}
-
-/* In its strip, or with the count of requests beside it, it stands at the end. */
-:is(.chat-transcript-area, .chat-drilldown):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) > .chat-latest,
+/* With the count of requests in the strip too, it stands at the end. */
 .chat-latest:has(+ .chat-requests-jump:not([hidden])) {
   right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 0.25rem);
   left: auto;
   translate: none;
 }
 
+/* A finger's target; on a low screen the 36 points that are left to it. */
 html[data-ui-mode="touch"] :is(.chat-transcript-area, .chat-drilldown) {
-  --touch-target-strip: var(--touch-target);
+  --chat-latest-strip-height: var(--touch-target);
+}
+html[data-ui-mode="touch"]:is([data-chat-low], [data-chat-short]) :is(.chat-transcript-area, .chat-drilldown) {
+  --chat-latest-strip-height: calc(36px * var(--touch-scale));
 }
 
-/* Its target is a finger's; what is drawn is smaller. */
+/* What is drawn is smaller than the target, which is the strip's height. */
 html[data-ui-mode="touch"] .chat-latest {
+  bottom: calc((var(--chat-latest-strip-height) - 32px * var(--touch-scale)) / 2);
   min-height: calc(32px * var(--touch-scale));
-  padding-block: 0;
 }
 html[data-ui-mode="touch"] .chat-latest::after {
   content: "";
   position: absolute;
-  inset: calc((32px - 44px) / 2 * var(--touch-scale)) -0.25rem;
+  inset: calc((32px * var(--touch-scale) - var(--chat-latest-strip-height)) / 2 - 1px) -0.25rem;
 }
 
 /* Pinned at the right edge, above the composer: with requests outstanding the
@@ -10958,17 +10957,20 @@ html[data-ui-mode="touch"] .chat-latest::after {
   border-color: var(--attention);
 }
 
-/* With "Latest" up the pill stands beside it. */
+/* With "Latest" up the pill stands beside it, in the same strip. */
 .chat-latest:not([hidden]) + .chat-requests-jump {
   right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 5.5rem);
-  bottom: 0.5rem;
+  bottom: calc((var(--chat-latest-strip-height) - 1.75rem) / 2);
   z-index: 3;
+  min-height: 1.75rem;
+  padding-block: 0;
+  box-shadow: none;
   max-width: calc(100% - var(--chat-rail-width) - 6.5rem);
 }
 
 .chat-transcript-area:has(> .chat-latest:not([hidden])) .chat-timeline,
 .chat-drilldown:has(> .chat-latest:not([hidden])) .chat-drilldown-timeline {
-  scroll-padding-bottom: calc(max(2.5rem, var(--chat-latest-strip)) + 0.5rem);
+  scroll-padding-bottom: calc(var(--chat-latest-strip) + 0.5rem);
 }
 
 /* The pill floats over the transcript's lower right, so a request sitting at
@@ -11013,7 +11015,8 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer:not([hidden]) {
   padding-block: 0.3rem;
 }
 html[data-ui-mode="desktop"][data-chat-tight] .chat-composer > textarea {
-  flex: 1000 1 10rem;
+  /* Beside the actions only with a usable width; a narrow panel keeps two rows. */
+  flex: 1000 1 15rem;
   width: 0;
   min-width: 0;
   min-height: 2.25rem;
@@ -11436,29 +11439,41 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none
   cursor: pointer;
 }
 
-/* The model's name takes what the other two leave at their shortest. */
+/* The model, the mode and the reasoning, in that order of importance: what
+   does not fit after the model's name wraps to a second line, which the box
+   cuts off, and only a name with the line to itself is shortened. A very long
+   name gives way sooner: the mode says what the next message does. */
+.chat-configuration-line {
+  flex: 1 1 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.3rem;
+  align-content: flex-start;
+  min-width: 0;
+  height: 1lh;
+  overflow: hidden;
+}
+
+/* A basis it grows from, up to the name's own width. */
 .chat-configuration-summary {
-  flex: 0 1 auto;
+  flex: 1000 1 14em;
   display: block;
   min-width: 0;
+  max-width: max-content;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .chat-configuration-details:not([hidden]) {
-  display: flex;
-  flex: 1 0 auto;
-  align-items: center;
-  gap: 0.3rem;
-  /* As far from the model's name as from each other. */
-  margin-left: -0.15rem;
-  color: var(--text-subtle);
+  display: contents;
 }
 
 .chat-configuration-detail {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 0.28rem;
+  color: var(--text-subtle);
 }
 
 .chat-configuration-detail[hidden] {
@@ -11469,12 +11484,9 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none
   content: "·";
 }
 
-/* In a narrow trigger the reasoning's symbol gives way first: it stands
-   before the word but is laid out after it, so where it finds no room it
-   wraps to a line that is cut off. Then the model's name is shortened, and
-   last the reasoning goes, word and symbol: the symbol alone says no level.
-   Never the mode: whether the agent plans or builds decides what the next
-   message does. */
+/* The reasoning's symbol gives way before its word: it stands before the word
+   but is laid out after it, so where it finds no room it wraps to a line that
+   is cut off. The symbol alone says no level. */
 .chat-configuration-reasoning:not([hidden]) {
   position: relative;
   display: flex;
@@ -11499,10 +11511,6 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none
   display: block;
   flex: 0 0 auto;
   order: 1;
-}
-
-@container (max-width: 8.99rem) {
-  .chat-configuration-reasoning:not([hidden]) { display: none; }
 }
 
 /* "Auto" alone could be a mode: where there is room it says of what. */
@@ -12316,6 +12324,17 @@ html[data-ui-mode="desktop"] .chat-configuration-models-section:not([hidden]) { 
   gap: 0.65rem;
   padding: 0.75rem;
   border-top: 1px solid var(--border-soft);
+}
+
+.chat-configuration-reasoning-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.78rem;
+}
+
+/* Announced when it is filled, so it is always there; empty, it takes no gap. */
+.chat-configuration-reasoning-note:empty {
+  margin-top: -0.65rem;
 }
 
 .chat-file-line-target {
@@ -13288,7 +13307,7 @@ html[data-ui-mode="touch"] .chat-configuration-header h2 { font-size: 1.15rem; }
 html[data-ui-mode="touch"] .chat-configuration-models-section { padding-top: 0.35rem; }
 html[data-ui-mode="touch"] .chat-configuration-footer { padding-bottom: calc(0.75rem + var(--chat-configuration-inset-bottom, 0px)); }
 html[data-ui-mode="touch"] .chat-configuration-close { display: contents; }
-html[data-ui-mode="touch"] .chat-configuration-done-text { display: none; }
+html[data-ui-mode="touch"] .chat-configuration-close-text { display: none; }
 
 /* In a short visible band, keep the existing 44px targets and reclaim chrome
    padding so a complete model row fits above the settings footer. */
@@ -15787,27 +15806,28 @@ html[data-ui-mode="touch"] .chat-composer textarea { grid-area: input; width: 10
 html[data-ui-mode="touch"] .chat-composer-notices { grid-area: notices; min-width: 0; }
 html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-width: 0; min-height: var(--touch-target); gap: 8px; margin-top: 0.25rem; }
 html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 var(--touch-target); width: var(--touch-target); height: var(--touch-target); align-items: center; justify-content: center; }
-html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: var(--touch-target); min-height: var(--touch-target); padding: 3px 24px 3px 8px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: var(--touch-target); min-height: var(--touch-target); padding: 3px 24px 3px 8px; position: relative; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; overflow: hidden; }
 html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
 html[data-ui-mode="touch"] #chat-configuration-done { flex: 0 0 auto; display: grid; place-items: center; width: var(--touch-target); height: var(--touch-target); padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
-html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
+html[data-ui-mode="touch"] #chat-configuration-trigger > .chat-configuration-line { display: none; }
 html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context) { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--touch-label); line-height: max(16px, 1.2em); text-align: left; }
-/* The model gives way first; what then does not fit, the reasoning before the
-   mode, wraps to a second line the box does not show. */
-html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap: wrap; align-content: flex-start; height: max(16px, 1.2em); }
-/* A basis it grows from: the reasoning gives way to a name of common length,
-   and a very long one is shortened instead. */
-.chat-inline-lead { display: flex; flex: 1 1 14em; min-width: 0; max-width: max-content; }
-.chat-inline-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* As on desktop (.chat-configuration-line): the model's name first, and what
+   does not fit after it wraps to a second line the box does not show. */
+html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap: wrap; align-content: flex-start; width: 100%; height: max(16px, 1.2em); }
+.chat-inline-model { flex: 1 1 14em; min-width: 0; max-width: max-content; overflow: hidden; text-overflow: ellipsis; }
 .chat-inline-part { flex: 0 0 auto; white-space: pre; }
 html[data-ui-mode="touch"] .chat-inline-context { color: var(--accent); }
 html[data-ui-mode="touch"] .chat-composer-status { display: none; }
+/* Beside Stop in a narrow pane the model's name would be down to a letter:
+   Stop and Send take a row of their own, and Send stays where it was. */
+html[data-ui-mode="touch"]:not([data-chat-compact], [data-chat-composer-row]) .chat-composer-actions { flex-wrap: wrap; justify-content: flex-end; }
+html[data-ui-mode="touch"]:not([data-chat-compact], [data-chat-composer-row]) #chat-configuration-trigger { flex-basis: calc(90px * var(--touch-scale)); }
 html[data-ui-mode="touch"] .chat-send-group { order: 1; flex: 0 0 auto; display: flex; flex-wrap: nowrap; gap: 8px; margin: 0; min-height: var(--touch-target); height: var(--touch-target); }
 html[data-ui-mode="touch"] :is(#chat-send, #chat-stop) { flex: 0 0 auto; width: max(var(--touch-target), 3.9em); height: var(--touch-target); min-width: var(--touch-target); min-height: var(--touch-target); padding-inline: 2px; box-sizing: border-box; font-size: var(--touch-label); }
 /* "Queue" is the widest of Send's words. */
 html[data-ui-mode="touch"] #chat-send { width: max(var(--touch-target), 4.7em); }
 /* The keys, while a hardware keyboard types: a line of its own below. */
-html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-keyboard-hint:not([hidden])) { flex-wrap: wrap; row-gap: 2px; }
+html[data-ui-mode="touch"] .chat-composer-actions:has(> .chat-keyboard-hint:not([hidden])) { row-gap: 2px; }
 html[data-ui-mode="touch"] .chat-keyboard-hint { order: 2; font-size: max(0.75rem, var(--touch-label)); line-height: 1.35; }
 html[data-ui-mode="touch"]:is([data-chat-keyboard], [data-chat-composer-row]) .chat-keyboard-hint { display: none; }
 /* Occupancy is already in the picker pill on touch; retain desktop breakdown. */

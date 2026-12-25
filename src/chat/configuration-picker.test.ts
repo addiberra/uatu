@@ -138,12 +138,13 @@ describe("chatConfigurationPickerGeometry", () => {
 });
 
 describe("renderInlineConfiguration", () => {
-  it("leads with the model and mode, and marks what may drop out after them", () => {
+  it("leads with the model, and marks what may drop out after it", () => {
     const { document } = parseHTML("<!doctype html><html><body><span id='pill'></span></body></html>");
     const pill = document.querySelector<HTMLElement>("#pill")!;
     renderInlineConfiguration(pill, ["Deep Model", "Plan", "High", ""]);
     expect(pill.textContent).toBe("Deep Model · Plan · High");
-    expect(pill.querySelector(".chat-inline-lead")!.textContent).toBe("Deep Model · Plan");
+    expect(pill.querySelector(".chat-inline-model")!.textContent).toBe("Deep Model");
+    expect([...pill.querySelectorAll(".chat-inline-part")].map(part => part.textContent)).toEqual([" · Plan", " · High"]);
     renderInlineConfiguration(pill, ["", "Plan", "", ""]);
     expect(pill.textContent).toBe("Plan");
   });

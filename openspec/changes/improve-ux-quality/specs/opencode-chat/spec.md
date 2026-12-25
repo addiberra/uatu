@@ -67,6 +67,7 @@ A turn that ended by a stop SHALL keep a visible "Stopped" marker at its end, an
 - **AND** its tools, commands and reasoning that had not finished read "stopped" to assistive technology and show the stopped mark
 - **AND** the word "Stopped" is shown once
 - **AND** a step whose background worker still runs keeps its own status
+- **AND** while such a worker runs, the Workers header reads "1 still working", with a tooltip and an accessible name saying that Stop ended the reply and not its workers
 
 #### Scenario: The marker outlives the next turn
 - **WHEN** another message is sent after a stopped reply, or the page is reloaded on the same device
@@ -232,9 +233,11 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
 - **THEN** the configuration, Stop and Send stay on one row, and what does not fit beside them, the context usage first, moves below it
 - **WHEN** the configuration control is still too narrow for all three
-- **THEN** the reasoning level drops its symbol first and keeps its word, then the model's name is shortened, and in the narrowest control the level is left out whole; the mode stays visible
+- **THEN** the model's name keeps its room: the reasoning level drops its symbol first, then its word, then the mode is left out, and only a name that has the control to itself is shortened
+- **AND** a very long name is shortened before the mode or the level is left out
 - **AND** the symbol never shows without its word
-- **AND** the mode directly follows the model's name, and free room stands before the chevron
+- **AND** a mode or level that is left out stays in the control's accessible name
+- **AND** the mode directly follows the model's name, also a shortened one, and free room stands before the chevron
 
 #### Scenario: The configuration control reads as a chooser
 - **WHEN** the composer shows the configuration control
@@ -333,7 +336,7 @@ In a desktop panel under 36rem high, Chat SHALL give its room to the transcript:
 - **THEN** the sheet shows the cards as they are in a panel with room
 
 #### Scenario: The composer of a short panel
-- **WHEN** the short panel is wide enough for the field and its actions side by side
+- **WHEN** the short panel is wide enough for the actions beside a field of at least 240px at the usual text size
 - **THEN** they share one row, and a draft that needs more than one line gets a row of its own, above the actions, until it is empty
 - **AND** the keyboard hint, guidance and the plan's chip give way, the chip unless it carries a warning, and context use stands beside the workspace's name
 
@@ -1023,8 +1026,9 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 
 #### Scenario: The transcript is not at its end
 - **WHEN** the transcript is above its end, by scrolling, after a restored position or because content arrived
-- **THEN** "Latest" shows as a small opaque button at the middle of the transcript's lower edge, clear of the buttons beside the user's messages, and takes no height from the transcript
-- **AND** only while a request waits, whose answer row stands on that edge, does it stand at the end of a strip of its own under the row
+- **THEN** "Latest" shows in a slim strip of its own along the transcript's lower edge, where it covers no text, no answer row of a waiting request and none of the buttons beside the user's messages
+- **AND** a wheel turned over that strip still scrolls the transcript
+- **AND** it stands in the middle of the strip, or at its end while the count of waiting requests stands beside it
 - **AND** it stands out more while there is content the reader has not seen, and carries a dot while the reply is still being written; its accessible name says which
 - **AND** it goes at the end, and showing or hiding it moves no content
 
@@ -1243,7 +1247,8 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 - **WHEN** touch Chat presents composer actions and configuration, with or without Hub automatic-steer policy
 - **THEN** Touch chat SHALL keep inline Attach, one two-line pill of model, mode and effort, then actual context,, Send with described Space-hold Queue access, and separate Stop while there is something to stop.
 - **AND** The pill SHALL NOT repeat the agent, which the header names, and SHALL say "Auto" where the agent chooses the model.
-- **AND** Where the pill is too narrow, the effort SHALL drop out first and the model name SHALL be shortened before the mode is lost; a very long model name MAY be shortened before the effort drops out.
+- **AND** Where the pill is too narrow, the effort SHALL drop out first and then the mode, before the model name is shortened; a very long model name MAY be shortened sooner.
+- **AND** Where Stop beside the pill would leave no room for the model name, Stop and Send SHALL take a row of their own, with Send where it was.
 - **AND** The pill SHALL directly open the existing single adaptive configuration picker and SHALL show actual occupancy plus used/limit where known, explicitly distinguishing estimated values from cumulative usage.
 - **AND** Where no occupancy is reported, the pill SHALL say nothing about context.
 - **AND** The top Options trigger/panel and duplicate touch context circle SHALL be absent.
@@ -1272,6 +1277,7 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 - **THEN** the message field and the composer's controls share one row until the field has focus, the controls taking the larger part
 - **AND** the workspace and agent names stand in the conversation chooser's row
 - **AND** pressing a composer control does not move it before it is released
+- **AND** a screen that becomes low by a fold or a turn shows that row at once, also while another composer control has focus
 
 #### Scenario: A request waits on a screen lower than its card
 - **WHEN** the active request's card is taller than the transcript's visible part
@@ -1837,6 +1843,10 @@ Chat SHALL expose supported configuration through one adaptive searchable picker
 - **THEN** focus stays on that model and the list does not scroll
 - **AND** the chosen model looks different from one the pointer rests on
 
+#### Scenario: The picker is dismissed
+- **WHEN** the picker is open on desktop or touch
+- **THEN** its dismissing control is named "Close" on both, because every choice in it has already taken effect
+
 #### Scenario: The user leaves the choice to the agent
 - **WHEN** the conversation has no effective model and the user has staged one
 - **THEN** the agent-controlled choice can be chosen again
@@ -2075,22 +2085,27 @@ These desktop target exceptions supersede the comfortable 44px target rules abov
 
 ### Requirement: Conversation file references navigate through UatuCode safely
 
-Workspace-relative file references in assistant content or normalized file-change activity SHALL offer Preview navigation for targets within watched roots and reveal supplied lines on activation. Desktop navigation MUST NOT hide, collapse or resize Chat; touch SHALL switch to Preview, and Back SHALL return to the conversation. Outside-root absolute paths, traversal attempts and unresolved targets MUST NOT become navigable workspace links.
+Workspace-relative file references in assistant content or normalized file-change activity SHALL offer Preview navigation for targets within watched roots and reveal supplied lines on activation. Desktop navigation MUST NOT hide, collapse or resize a Chat beside Preview; a Chat covering Preview and touch Chat SHALL give way to it, and Back SHALL return to the conversation. Outside-root absolute paths, traversal attempts and unresolved targets MUST NOT become navigable workspace links.
 
 #### Scenario: A user activates a file reference in assistant content or normalized file-change activity
 - **WHEN** assistant content or normalized file-change activity displays a file reference, or the user activates it
 - **THEN** Workspace-relative file references in assistant content or normalized file-change activity SHALL offer navigation to the corresponding UatuCode document preview when the target is within the watched roots.
-- **AND** Activating such a reference SHALL open the document in Preview and reveal the referenced line when supplied; in desktop mode this MUST NOT hide, collapse, or resize the Chat panel, and in touch mode it SHALL switch to the Preview tab.
+- **AND** Activating such a reference SHALL open the document in Preview and reveal the referenced line when supplied; in desktop mode this MUST NOT hide, collapse, or resize a Chat panel beside Preview, one that covers Preview SHALL give way to it, and in touch mode it SHALL switch to the Preview tab.
 - **AND** Absolute paths outside the watched roots, traversal attempts, and unresolved targets MUST NOT be exposed as navigable workspace links.
 
 #### Scenario: Assistant references a watched source line
 - **WHEN** assistant content references `src/app.ts:42` and that file is in the watched workspace
 - **THEN** activating the reference opens that document in Preview at line 42
-- **AND** in desktop mode the conversation remains visible beside it
+- **AND** in a desktop window with room for both, the conversation remains visible beside it
 
 #### Scenario: Back from a file opened in touch mode
 - **WHEN** a reference opened in touch mode brought Preview forward and the reader goes back
 - **THEN** Chat is in front again at the conversation, also when the document was already the one shown
+- **AND** going forward again brings Preview with the file
+
+#### Scenario: Back from a file opened in a narrow desktop window
+- **WHEN** a reference opened from a Chat that covered Preview brought Preview forward and the reader goes back
+- **THEN** Chat covers Preview again at the place in the conversation the reader left, with keyboard focus in Chat
 - **AND** going forward again brings Preview with the file
 
 #### Scenario: Outside path is not navigable
@@ -2154,3 +2169,101 @@ Structured questions SHALL enable custom answers unless OpenCode explicitly disa
 #### Scenario: Streaming preserves an unfinished custom answer
 - **WHEN** conversation updates arrive while the user is typing a custom answer in a pending question
 - **THEN** the selected custom choice, input visibility, focusable control, and typed draft remain intact
+
+### Requirement: Chat lets the user choose how hard the model reasons
+
+Where supported, Chat SHALL offer the selected model's advertised reasoning variants as a remembered per-conversation prompt configuration. Models without variants and agents without the capability SHALL expose no control.
+
+#### Scenario: A user selects reasoning for the next prompt on a model with or without advertised variants
+- **WHEN** Chat displays reasoning configuration for an agent and a model, with or without advertised variants, or the user selects a variant
+- **THEN** Chat SHALL let the user choose how hard the selected model reasons, from the named ways of thinking that model advertises — such as thinking harder or faster — where the agent declares the reasoning-variant capability.
+- **AND** The choice SHALL be scoped to how a prompt runs, sent with the prompt rather than changing the model, and SHALL be remembered per conversation as the model choice is.
+- **AND** A model that advertises no such ways offers no choice, and where the capability is undeclared the control is absent rather than shown empty.
+
+#### Scenario: A model's reasoning variants are offered and sent
+- **WHEN** the selected model advertises reasoning variants and the user chooses one
+- **THEN** the choice is presented as how the prompt runs, not as a different model
+- **AND** the next prompt is sent with that variant
+- **AND** the choice is remembered for the conversation
+
+#### Scenario: A model without variants offers no reasoning control
+- **WHEN** the selected model advertises no reasoning variants
+- **THEN** no reasoning control is shown for it
+
+#### Scenario: An unknown variant is refused
+- **WHEN** a prompt is sent with a variant the selected model does not advertise
+- **THEN** the server refuses it rather than forwarding it
+
+#### Scenario: The control is absent when the capability is undeclared
+- **WHEN** the agent does not declare the reasoning-variant capability
+- **THEN** no reasoning control appears
+- **AND** the capabilities the agent does declare are unaffected
+
+#### Scenario: The model changes after a reasoning level was chosen
+- **WHEN** a reasoning level is in force and the user picks another model that offers the same level
+- **THEN** the level is kept for the next prompt
+- **WHEN** the new model does not offer it
+- **THEN** the picker says beside Reasoning which level no longer applies and because of which model, and announces it
+- **AND** the level returns with the next model picked that offers it, unless the user chose another level or sent a message in between
+
+### Requirement: Users can attach images to a prompt
+
+Where image attachments are supported, the composer SHALL accept paste, drop, and visible file-picker intake, display removable thumbnails, and submit them with or without text. Unsupported files and bound violations SHALL preserve the draft; model limitations SHALL remain discoverable.
+
+#### Scenario: A user pastes, drops, or selects a supported image and submits with or without text
+- **WHEN** the user pastes, drops or selects a supported image, or submits pending images with or without text
+- **THEN** The Chat composer SHALL accept image attachments in the image formats the agent supports (PNG, JPEG, GIF, WebP) through three intakes: pasting from the clipboard, dragging onto the composer, and an explicit attach control backed by a file picker.
+- **AND** The attach control SHALL be visible without hover or keyboard affordances, so touch-only devices can attach images.
+- **AND** Pending attachments SHALL be presented at the composer as thumbnails, each removable before send, and SHALL be submitted with the composer text as one message.
+- **AND** Text is not a precondition: a message with attachments and no text SHALL be submittable, because the agent accepts image-only prompts.
+
+#### Scenario: A paste contains text and images, or an intake has an unsupported type or exceeds a bound
+- **WHEN** a paste contains text and images, or an intake has an unsupported type or exceeds a bound
+- **THEN** A paste that carries both text and images SHALL keep both: the text enters the composer and the images become pending attachments.
+- **AND** Files of an unsupported type SHALL be refused with a visible explanation, without altering the draft text or the attachments already pending.
+- **AND** The number of attachments per message and the size per attachment SHALL be bounded; an intake that would exceed a bound SHALL be refused with a visible explanation, leaving the draft and already-pending attachments unchanged.
+
+#### Scenario: The agent attachment capability or selected model's image support changes
+- **WHEN** the agent attachment capability or selected model's image support changes
+- **THEN** The attach intakes SHALL be presented only when the agent declares the capability behind them, consistent with the existing capability-gating rule.
+- **AND** When the agent declares the capability but the selected model does not report image input support, the attach control SHALL remain visible but inactive with an explanation naming the model as the reason, because switching models changes the answer and a hidden control would make that change undiscoverable.
+
+#### Scenario: Pasting an image stages a pending attachment
+- **WHEN** the user pastes clipboard content containing an image into the composer
+- **THEN** the image appears as a removable thumbnail at the composer
+- **AND** any text in the same paste enters the draft unchanged
+
+#### Scenario: Dropping an image on the composer stages it
+- **WHEN** the user drags an image file onto the composer and drops it
+- **THEN** the image appears as a removable thumbnail at the composer
+- **AND** the draft text is unchanged
+
+#### Scenario: The attach control opens a file picker
+- **WHEN** the user activates the attach control and picks a supported image
+- **THEN** the image appears as a removable thumbnail at the composer
+
+#### Scenario: A pending attachment can be removed before send
+- **WHEN** the user removes a pending attachment's thumbnail
+- **THEN** the attachment is not part of the next submission
+- **AND** the draft text and other pending attachments are unchanged
+
+#### Scenario: An unsupported file type is refused
+- **WHEN** the user pastes, drops, or picks a file that is not a supported image format
+- **THEN** the file is refused with a visible explanation
+- **AND** the draft and pending attachments are unchanged
+
+#### Scenario: An intake beyond the bounds is refused
+- **WHEN** an intake would exceed the per-message attachment count or per-attachment size bound
+- **THEN** the excess is refused with a visible explanation
+- **AND** the draft and already-pending attachments are unchanged
+
+#### Scenario: Attach affordances are absent without the capability
+- **WHEN** the agent does not declare the attachments capability
+- **THEN** no attach control, paste intake, or drop intake for images is offered
+
+#### Scenario: A model without image support inactivates the control
+- **WHEN** the agent declares the attachments capability but the selected model does not report image input support
+- **THEN** the attach control is visible but inactive, with an explanation naming the model
+- **AND** paste and drop intakes for images are refused with the same explanation
+- **AND** pressing the control shows that explanation at the composer, with the advice to choose another model, until a model that sees images is chosen or the next message is sent
+- **AND** assistive technology hears the control as unavailable
