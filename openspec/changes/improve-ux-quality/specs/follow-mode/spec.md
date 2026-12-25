@@ -1,6 +1,6 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
-### Requirement: Follow toggle exposes a single session-level boolean
+### Requirement: Follow is one visible session-level switch
 
 The browser UI SHALL expose a Follow toggle that controls one piece of session state — a boolean `followEnabled`. Its presentations SHALL be the Follow chip and the collapsed sidebar rail's icon control, with exactly one visible according to sidebar state. Desktop mode shows the chip in its own sidebar row; touch mode shows it beside `Search in files`.
 
@@ -45,3 +45,9 @@ The browser UI SHALL expose a Follow toggle that controls one piece of session s
 - **WHEN** the user chooses what to show, for example a file in the tree, and Follow turns off
 - **THEN** the chip's label reads `Follow paused` for about five seconds and a screen reader hears it once
 - **AND** switching Follow off with the chip itself, or opening a page with Follow off, shows no such label
+
+## REMOVED Requirements
+
+### Requirement: Follow toggle exposes a single session-level boolean
+**Reason**: Follow leaves the touch sidebar menu and stands beside the search button. "Follow is one visible session-level switch" replaces this requirement and keeps its other rules.
+**Migration**: None; the stored state is unchanged.

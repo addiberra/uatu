@@ -16,8 +16,28 @@ The active tab SHALL default to `Preview` on first use and SHALL persist per dev
 - **WHEN** the user follows the Hub's link back to where they were in the workspace
 - **THEN** the last tab is active
 
-### Requirement: Touch mode shows a bottom tab bar with four surfaces
-In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge, padded by the device's bottom safe-area inset, with `role="tablist"` and `aria-selected` on the active tab — containing exactly four tabs: `Files`, `Preview`, `Chat`, and `Terminal`. Exactly one tab's surface SHALL fill the viewport at a time. The bar SHALL NOT render in desktop mode.
+### Requirement: Touch mode shows a tab bar with four surfaces
+In touch mode the UI SHALL render a tab bar: a `<nav>` landmark holding a `role="tablist"` with `aria-selected` on the active tab, containing exactly four surface tabs, `Files`, `Preview`, `Chat`, and `Terminal`. Exactly one tab SHALL be active at a time. The bar SHALL NOT render in desktop mode.
+
+#### Scenario: Without a wide side inset the bar takes the bottom edge
+- **WHEN** the tab bar renders and the device reports no side inset wide enough to hold the tabs
+- **THEN** the bar sits along the bottom edge, padded by the device's bottom safe-area inset
+
+#### Scenario: A wide side inset holds the bar
+- **WHEN** the tab bar renders and the device reports a side inset wide enough to hold the tabs
+- **THEN** the bar renders as a side rail as the side-rail requirement describes
+
+#### Scenario: The active surface fills the area left by the bar
+- **WHEN** a tab is active and the viewport is not roomy or the split is off
+- **THEN** that tab's surface fills the usable area left by the bar
+
+#### Scenario: The split shows Preview beside the active surface
+- **WHEN** the viewport is roomy and the split is on
+- **THEN** Preview is shown beside the active tab's surface
+
+#### Scenario: The switcher button follows the tabs
+- **WHEN** the switcher is offered (workspace-switcher)
+- **THEN** the switcher button follows the tabs, outside the tablist
 
 #### Scenario: Software keyboard temporarily covers the navigation bar
 - **WHEN** an input has focus and the software keyboard is visible
@@ -25,13 +45,24 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 - **AND** the bar SHALL reappear when the keyboard dismisses
 
 #### Scenario: One surface at a time
-- **WHEN** the app renders in touch mode
+- **WHEN** the app renders in touch mode on a viewport that is not roomy
 - **THEN** the tab bar is visible above the home-indicator inset
 - **AND** only the active tab's surface is visible above it
 
 #### Scenario: Tab switching swaps surfaces
 - **WHEN** the user taps the Chat tab, then the Terminal tab, and then the Preview tab
-- **THEN** each tap makes that tab active (`aria-selected`) and its surface fills the viewport
+- **THEN** each tap makes that tab active (`aria-selected`) and its surface is shown
+- **AND** exactly one tab is selected after each tap
+
+#### Scenario: The switcher button is not a tab
+- **WHEN** the tab bar shows the switcher button beside the four tabs
+- **THEN** the button sits last with a divider before it, is never `aria-selected`, and the arrow keys that rove the tabs skip it
+- **AND** in a bottom bar it is about one and a half tab cells wide
+- **AND** activating it opens the switcher without changing the active tab
+
+#### Scenario: The page keeps one heading whatever the tab
+- **WHEN** touch mode hides the sidebar on the Preview, Chat or Terminal tab
+- **THEN** the page still has exactly one `<h1>`, a visually hidden one naming the app, and the sidebar's wordmark is not a heading
 
 #### Scenario: The bar follows the software keyboard, not the focus
 - **WHEN** a text field in Chat has the focus and no software keyboard is showing, for example with a hardware keyboard, after a message is sent, or once the keyboard is dismissed
@@ -130,7 +161,7 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 - **AND** a device with no stored choice expands Files
 - **AND** the choice is kept apart from the desktop stack, whose collapsed panes and heights the accordion leaves unchanged
 
-#### Scenario: Hiding the expanded pane opens another one
+#### Scenario: Hiding the expanded pane expands the next one shown
 - **WHEN** the expanded pane is hidden, by its hide action in touch mode or by a desktop layout that hid the pane the device would expand
 - **THEN** the pane open before it is expanded, else Files, else the first pane still shown, now and after a reload, so the stack never shows only folded headers unless the reader folded the expanded pane
 - **AND** showing the hidden pane again expands it
@@ -187,7 +218,7 @@ In an installed app on a device that reports a safe-area inset, where a top corn
 - **WHEN** a browser tab shows the app on that display
 - **THEN** the surfaces start at the top of the page
 
-#### Scenario: Folded iPhone Duo held upright
+#### Scenario: Folded iPhone Duo
 - **WHEN** the installed app runs on the 466 by 678 point cover display in portrait
 - **THEN** the surfaces start at the top of the screen
 

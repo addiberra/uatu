@@ -1297,8 +1297,9 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 - **AND** collapsed cards leave at least 40% wherever measured minimum chrome permits it; expanded cards use the measured small-strip policy, and insufficient short bands retain both headers and reachable pending replacement/batch safety instead
 
 #### Scenario: Two closed cards in the insufficient landscape keyboard band
-- **WHEN** a 230px visual band has a 44px app header, 46px composer and two closed cards plus spacing requiring 72px
-- **THEN** 68px remains for conversation rather than the infeasible 92px normal floor
+- **WHEN** a 230px visual band has a 44px app header, a composer whose input holds its two-line minimum, and two closed cards plus spacing requiring 72px
+- **THEN** the conversation keeps the space that remains after the header, the composer and both card headers, rather than the infeasible 92px normal floor
+- **AND** the composer input is not reduced below two lines to give the conversation more room; only the one-line fallback, where two lines cannot fit with the controls, applies
 - **AND** both card headers and composer actions remain fully visible without a touch Show work fallback
 
 #### Scenario: Hardware keyboard and tablet budgets stay bounded
