@@ -207,7 +207,7 @@ for (const engine of ["chromium", "webkit"] as const) {
     await expect(age).toHaveCount(0);
     await page.locator("#files-query").fill("does not exist");
     await expect(page.locator("#document-count")).toHaveText("0");
-    await expect(page.locator("#tree-empty-message")).toHaveText("No files match “does not exist”.");
+    await expect(page.locator("#tree-empty-message")).toHaveText("No files match “does not exist”. Search in files instead");
     await page.locator("#files-query-clear").click();
     expect(requests).toEqual([]);
     await browser.close();
