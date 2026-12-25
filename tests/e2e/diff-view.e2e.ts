@@ -308,7 +308,7 @@ test("a reset into a Git workspace forgets the no-Git answer an earlier Diff vie
   await expect(page.locator(".uatu-diff-host .uatu-diff-state")).toHaveCount(0);
 });
 
-test("Diff view exposes a Unified / Split layout toggle that persists across reload", async ({ page, request }) => {
+test("Diff view exposes a Unified / Side by side layout toggle that persists across reload", async ({ page, request }) => {
   await request.post("/__e2e/reset", {
     data: {
       git: true,
@@ -332,7 +332,7 @@ test("Diff view exposes a Unified / Split layout toggle that persists across rel
   await expect(unified).toHaveAttribute("aria-checked", "true");
   await expect(split).toHaveAttribute("aria-checked", "false");
 
-  // Click Split — the toolbar updates and the preference persists.
+  // Click Side by side — the toolbar updates and the preference persists.
   await split.click();
   await expect(split).toHaveAttribute("aria-checked", "true");
   await expect(unified).toHaveAttribute("aria-checked", "false");
@@ -608,7 +608,7 @@ test("Diff goes with the reader to changed files only", async ({ page, request }
   await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
 });
 
-test("a Split diff falls back to Unified without room for two columns and returns with it", async ({ page, request }) => {
+test("a side by side diff falls back to Unified without room for two columns and returns with it", async ({ page, request }) => {
   await request.post("/__e2e/reset", { data: CHANGED_SOURCE });
   await page.reload();
   await openTreeFile(page, "README.md");
