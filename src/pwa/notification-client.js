@@ -100,6 +100,16 @@ export function mountNotifications(options) {
   // The rule stands in for the list; the ticks stay so turning it off restores them.
   const applyMode = () => { for (const input of workspaces.querySelectorAll('input:not([name="allWorkspaces"])')) input.disabled = all.checked; };
   all.addEventListener("change", applyMode);
+  // Enabling needs a workspace to be about. A device that has notifications
+  // may save an empty choice. `ready` is the rest: this browser can have them.
+  let ready = false;
+  const syncEnable = (say = true) => {
+    const active = enable.textContent === "Save preferences";
+    const chosen = active || workspaces.querySelector("input:checked") !== null;
+    enable.disabled = !ready || busy || !chosen;
+    if (say && ready && !busy && !active) status.textContent = chosen ? "Notifications are off on this device." : "Choose at least one workspace to enable notifications on this device.";
+  };
+  workspaces.addEventListener("change", () => syncEnable());
   const enabledText = () => all.checked ? "Notifications are enabled for all workspaces on this device." : "Notifications are enabled for this device.";
   const runtime = notificationRuntime(options);
   const { apiUrl, request, prepare } = runtime;
@@ -118,7 +128,7 @@ export function mountNotifications(options) {
     if (busy) return;
     dialog.showModal();
     status.textContent = "Loading notification settings…";
-    enable.disabled = true;
+    ready = false; syncEnable();
     try {
       const [state, hub] = await Promise.all([request(apiUrl()), request(options.stateUrl)]);
       remote = state.device;
@@ -149,13 +159,13 @@ export function mountNotifications(options) {
       const publicKey = Uint8Array.from(atob(state.publicKey.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0));
       enable._applicationServerKey = publicKey;
       enable.textContent = remote && subscribed && remote.active ? "Save preferences" : "Enable notifications";
-      status.textContent = remote && subscribed && remote.active ? enabledText() : "Choose workspaces and enable notifications for this device.";
-      enable.disabled = false;
+      if (remote && subscribed && remote.active) status.textContent = enabledText();
+      ready = true; syncEnable();
     } catch (error) { status.textContent = error.message; }
   };
   enable.addEventListener("click", () => {
     if (!registration || busy) return;
-    busy = true; enable.disabled = true;
+    busy = true; syncEnable();
     // Invoke permission synchronously from the click, after worker setup.
     const permission = Notification.permission === "default" ? Notification.requestPermission() : Promise.resolve(Notification.permission);
     void permission.then(async verdict => {
@@ -176,7 +186,7 @@ export function mountNotifications(options) {
       try { localStorage.setItem("uatu:push-device", remote.id); } catch {}
       status.textContent = all.checked ? "Notification preferences saved: all workspaces on this device." : "Notification preferences saved for this device.";
       disable.hidden = false; enable.textContent = "Save preferences";
-    }).catch(error => { status.textContent = error.message; }).finally(() => { busy = false; enable.disabled = Boolean(unsupported()); });
+    }).catch(error => { status.textContent = error.message; }).finally(() => { busy = false; ready = !unsupported(); syncEnable(false); });
   });
   disable.addEventListener("click", async () => {
     if (busy || !runtime.deviceId) return;
@@ -190,7 +200,7 @@ export function mountNotifications(options) {
       status.textContent = "Notifications are disabled on this device.";
       disable.hidden = true; enable.textContent = "Enable notifications";
     } catch (error) { status.textContent = error.message; }
-    finally { busy = false; disable.disabled = false; }
+    finally { busy = false; disable.disabled = false; syncEnable(false); }
   });
   dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
   for (const host of document.querySelectorAll(options.hosts)) {
