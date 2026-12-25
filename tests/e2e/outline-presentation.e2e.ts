@@ -121,6 +121,8 @@ async function settleScroll(page: Page): Promise<void> {
 // presentation is showing.
 async function expectPresentation(page: Page, expected: "rail" | "popover" | "sheet"): Promise<void> {
   const panel = page.locator(".uatu-outline");
+  // Closed, the panel still has the presentation it had.
+  await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute("data-presentation", expected);
   const observed = await page.evaluate(() => {
     const element = document.querySelector<HTMLElement>(".uatu-outline")!;
