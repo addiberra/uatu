@@ -168,6 +168,36 @@ Zoomable media narrower than 200 CSS pixels SHALL show its inline toolbar outsid
 - **WHEN** narrow media sits just below the top of the visible area, such as under the preview's sticky header, and the pointer hovers it
 - **THEN** its toolbar is shown just below the media, inside the visible area
 
+### Requirement: Zoom controls show their limits and the level
+Zoom in and zoom out SHALL be marked unavailable, while staying focusable, at the maximum and the minimum zoom; inline, zoom out is unavailable at fit. The viewer toolbar SHALL show the zoom level as a percentage of fit, where 100% is the media fitted. A level that a control, a key or a new viewer size changes SHALL be announced in a polite status region; one left as it was, and a pinch, a wheel or a drag, MUST NOT announce.
+
+#### Scenario: A control that leaves the level as it was says nothing
+- **WHEN** the user activates Fit at fit, zoom in at the maximum, or inline zoom out at fit
+- **THEN** nothing is announced; a control that does change the level announces it
+
+#### Scenario: The viewer shows the level relative to fit
+- **WHEN** the viewer opens at fit and the user activates zoom in once
+- **THEN** the toolbar shows 100% and then 125%
+- **AND** "Zoom 125%" is announced politely
+
+#### Scenario: The level follows a fit the chrome changes
+- **WHEN** zoomed media is shown in the viewer and the toolbar or the caption changes size without the viewport changing, such as the toolbar wrapping into another row
+- **THEN** the zoom keeps its scale within the pan bound, and the level shown is relative to the new fit
+
+#### Scenario: Controls at a limit are unavailable but focusable
+- **WHEN** inline media is at fit, or zoomed media reaches the maximum scale
+- **THEN** zoom out, or zoom in, is announced as unavailable and keeps keyboard focus when it has it
+
+#### Scenario: A gesture announces nothing
+- **WHEN** the user pinches or scrolls the wheel in the viewer
+- **THEN** the level shown follows the zoom
+- **AND** no level is announced
+
+#### Scenario: A device folds while the reader is zoomed in
+- **WHEN** the reader zooms in the viewer to 125% and folds or rotates the device, and the toolbar then shows 183%
+- **THEN** "Zoom 183%" is announced once, after the size has settled
+- **AND** a new size that leaves the level as it was announces nothing
+
 ## ADDED Requirements
 
 ### Requirement: The open viewer follows its viewport
@@ -180,6 +210,15 @@ When the visible viewport changes size while the viewer is open, as by a rotatio
 #### Scenario: A reader is zoomed in
 - **WHEN** the reader is zoomed in on part of an image and rotates the device
 - **THEN** the image keeps its scale and that part stays in the middle
+
+### Requirement: A covered Preview shows no media control
+While Chat, a touch tab, the terminal or another surface covers the Preview, no control of its media SHALL be visible over that surface or take a click, tap or focus there, whatever showed it before: its size, hover, focus or a zoom. With the Preview back the controls SHALL be as they were.
+
+#### Scenario: Chat over a diagram in a small window
+- **WHEN** a diagram whose expand control shows is in view in a 720 × 450 desktop window and the reader opens Chat
+- **THEN** nothing of the Preview shows over Chat or takes a click meant for it, such as on Send
+- **WHEN** Chat is closed
+- **THEN** the expand control shows again
 
 ### Requirement: A diagram too small to read shows the way into the viewer
 A Preview diagram that its column shrinks below 70% of its own size SHALL show its expand control without being hovered or focused first. Hover and focus SHALL add the other controls, where the diagram is large enough to zoom in place, and leave expand where it is.

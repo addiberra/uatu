@@ -6752,7 +6752,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
 @media (hover: hover) {
   .media-zoom-frame:not(.is-small):hover > .media-zoom-toolbar,
   .media-zoom-frame:not(.is-small):focus-within > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -6763,7 +6763,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    counts as small media then and has no zoom steps, which makes it the only way. */
 @media (hover: hover) {
   .preview .media-zoom-frame.is-shrunk:not(.is-compact, .is-zoomed) > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -6779,7 +6779,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    zoom steps keep out of it (below). */
 @media (hover: none) {
   .preview .media-zoom-frame:not(.is-zoomed):has(> .media-zoom-clip > .mermaid-trigger) > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -6793,7 +6793,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    the primary pointer, so a touch-first device with a keyboard gets it too. A
    tap's focus is not :focus-visible, so touch at fit still shows none. */
 .media-zoom-frame:not(.is-small):has(:focus-visible) > .media-zoom-toolbar {
-  visibility: visible;
+  visibility: inherit;
   opacity: 1;
   transition-delay: 0s;
 }
@@ -6803,14 +6803,14 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    touchscreen laptop), media a touch zoomed shows them too
    (src/zoom/inline.ts marks it is-touch-zoomed): a finger leaves no hover. */
 .media-zoom-frame.is-zoomed.is-touch-zoomed > .media-zoom-toolbar {
-  visibility: visible;
+  visibility: inherit;
   opacity: 1;
   transition-delay: 0s;
 }
 
 @media (hover: none) {
   .media-zoom-frame.is-zoomed > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
