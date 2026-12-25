@@ -19,7 +19,7 @@ In desktop mode the sidebar's header SHALL hold a `Keyboard shortcuts` button be
 
 #### Scenario: Looking up a shortcut
 - **WHEN** a desktop user activates `Keyboard shortcuts`
-- **THEN** the list names the keys for project search, find, the next and previous match, moving from a filter to its list, moving between changes, sending or steering, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
+- **THEN** the list, grouped by where each works, names the keys for project search, find, the next and previous match, moving from a filter to its list, moving between changes, sending or steering, queuing a chat message and, where there is a terminal, showing, splitting and leaving it
 - **AND** touch mode, which has no keyboard to speak of, does not show the button
 
 ### Requirement: Chat has an entry beside the terminal's
@@ -467,7 +467,8 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 
 #### Scenario: Files asked for by name
 - **WHEN** the user activates Files in the rail, `Skip to Files`, or Change Overview's count while other panes are open
-- **THEN** Files gets the height, and the panes beside it go down to their header, their controls and a few lines, Change Overview to its content
+- **THEN** where Files already shows about seven rows, no pane changes height
+- **AND** otherwise Files gets the height, and the panes beside it go down to their header, their controls and a few lines, Change Overview to its content, with Search ending on a whole row
 - **AND** heights the user set stay stored, and apply again once the user searches again, opens or asks for another pane, or reloads
 - **AND** a divider dragged meanwhile keeps the layout as it then is
 

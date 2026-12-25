@@ -641,6 +641,43 @@ test("Files asked for in the rail gets the room, and a height the user set for S
   await expect.poll(async () => Math.abs(await paneHeight(page, "search") - search)).toBeLessThanOrEqual(1);
 });
 
+test("Skip to Files moves no pane while Files has a useful height, and otherwise leaves Search whole rows", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const extras = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`probe-${index}.md`, `# Probe ${index}\n\nneedle\n`]));
+  await boot(page, request, { extras });
+  await page.locator("#sidebar-search").click();
+  await page.locator("#search-query").fill("needle");
+  await expect(page.locator(".search-hit").first()).toBeVisible();
+  const skip = async () => {
+    await page.locator('.skip-links [data-skip-to="files"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#files-query")).toBeFocused();
+    await page.waitForTimeout(200);
+  };
+  const heights = async () => [Math.round(await paneHeight(page, "search")), Math.round(await paneHeight(page, "files"))];
+  await page.waitForTimeout(200);
+  const before = await heights();
+  await skip();
+  expect(await heights()).toEqual(before);
+
+  // A shorter window: Files has less than seven rows and asks for more.
+  await page.setViewportSize({ width: 1440, height: 760 });
+  await page.waitForTimeout(200);
+  const short = await heights();
+  await skip();
+  await expect.poll(async () => (await heights())[1]).toBeGreaterThan(short[1]! + 30);
+  const cut = () => page.locator("#search-results").evaluate(list => {
+    const foot = list.getBoundingClientRect().top + list.clientHeight;
+    return [...list.querySelectorAll(".search-file-path, .search-hit")].map(row => row.getBoundingClientRect())
+      .filter(row => row.top < foot - 1 && row.bottom > foot + 1).length;
+  });
+  expect(await cut()).toBe(0);
+  // Asked again, nothing moves.
+  const asked = await heights();
+  await skip();
+  expect(await heights()).toEqual(asked);
+});
+
 test("a press on the last row above a pane's divider opens the row", async ({ page, request }) => {
   const extras = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`probe-${String(index).padStart(2, "0")}.md`, `# Probe ${index}\n`]));
   await boot(page, request, { extras });

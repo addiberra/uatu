@@ -35,6 +35,7 @@ export function fileIcon(name: string): SVGSVGElement {
 const PALETTE = {
   "--file-row-fg": "--trees-fg",
   "--file-row-muted": "--trees-fg-muted",
+  "--file-row-ignored": "--trees-git-ignored-color",
   "--file-row-meta": "--uatu-tree-meta-color",
   "--file-row-hover": "--trees-bg-muted",
   "--file-row-selected-bg": "--trees-selected-bg",
