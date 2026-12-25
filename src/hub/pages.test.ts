@@ -271,10 +271,13 @@ describe("#504 a top-level row whose folder is missing", () => {
     expect(opened[1].dependents).toBeUndefined();
   });
 
-  test("a running row whose folder is present offers no removal", async () => {
+  test("a running row whose folder is present lists its removal as waiting for Stop", async () => {
     const { document, refresh } = harness([{ id: "docs", displayName: "Docs", running: true }]);
     await refresh();
-    expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Stop Docs", "Rename workspace Docs", "Assign credentials to Docs"]);
+    expect(actionsOf(document, "docs")).toEqual(["Open Docs", "Stop Docs", "Rename workspace Docs", "Assign credentials to Docs", "Remove Docs from UatuCode"]);
+    const remove = document.querySelector<HTMLElement>('[aria-label="Remove Docs from UatuCode"]')!;
+    expect(remove.dataset.unavailable).toBe("Stop the workspace first");
+    expect((remove as any).onclick ?? null).toBeNull();
   });
 
   test("a present ordinary folder keeps its one-step Remove from UatuCode", async () => {

@@ -994,7 +994,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     <p id="workspace-defaults-error" class="local-error" role="alert" hidden></p>
     <div class="form-row" style="padding: 0;">
       <button type="submit" class="primary">Save default parent</button>
-      <button type="button" id="workspace-defaults-clear">Clear</button>
+      <button type="button" id="workspace-defaults-clear" disabled>Clear</button>
     </div>
   </form>
 </section>
@@ -2379,9 +2379,12 @@ async function refresh(force) {
         // A workspace still running when its folder was deleted (its child
         // can outlive an unlinked cwd) is a running row, which has no Remove
         // button of its own. It is offered one: the forget route stops the
-        // workspace before unregistering it, as its dialog says.
-        if (!forget && w.availability) {
+        // workspace before unregistering it, as its dialog says. On any other
+        // running row the action is listed in More with what it waits for.
+        if (!forget) {
           forget = el("button", null, "Remove from UatuCode");
+          forget.setAttribute("aria-label", "Remove " + workspaceLabel(w) + " from UatuCode");
+          if (!w.availability) forget.dataset.unavailable = "Stop the workspace first";
           actions.append(forget);
         }
         // Capability is Hub-wide, not proof that this row is a repository.
@@ -3345,6 +3348,10 @@ function setWorkspaceDefaultsAvailable(available) {
   const retry = document.getElementById("workspace-defaults-retry-row");
   if (retry) retry.hidden = available;
 }
+// Clear is for a saved default: with none there is nothing to clear.
+function syncWorkspaceDefaultsClear() {
+  document.getElementById("workspace-defaults-clear").disabled = document.getElementById("workspace-defaults-form").dataset.configured !== "true";
+}
 // Why the setting cannot be changed, and after a retry that did not help,
 // what still works and who can help.
 function workspaceDefaultsUnavailable(retried) {
@@ -3360,6 +3367,8 @@ async function loadWorkspaceDefaults(retried) {
     if (!response.ok) { workspaceDefaultsUnavailable(retried); return; }
     const state = await response.json();
     setWorkspaceDefaultsAvailable(true);
+    document.getElementById("workspace-defaults-form").dataset.configured = String(Boolean(state.configured));
+    syncWorkspaceDefaultsClear();
     status.textContent = describeWorkspaceDefaults(state);
     const input = document.getElementById("workspace-defaults-parent");
     if (!input.value.trim() || input.dataset.autofilled === "true") {
@@ -3377,7 +3386,7 @@ function initWorkspaceDefaults() {
     event.preventDefault();
     setLocalError(errorTarget, "");
     const value = input.value;
-    if (!value.trim()) { refuseField(input, errorTarget, "Enter an absolute directory path, or use Clear."); return; }
+    if (!value.trim()) { refuseField(input, errorTarget, form.dataset.configured === "true" ? "Enter an absolute directory path, or use Clear." : "Enter an absolute directory path."); return; }
     const button = form.querySelector('button[type="submit"]');
     await withBusy(button, "Saving…", async () => {
       try {
@@ -3397,6 +3406,10 @@ function initWorkspaceDefaults() {
         await loadWorkspaceDefaults();
       } catch (error) { setLocalError(errorTarget, error.message); }
     });
+    // Nothing left to clear: the field has the focus the button gives up.
+    const focused = document.activeElement === event.target;
+    syncWorkspaceDefaultsClear();
+    if (focused && event.target.disabled) input.focus();
   };
   const retry = document.getElementById("workspace-defaults-retry");
   retry.onclick = async () => {

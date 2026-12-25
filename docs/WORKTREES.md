@@ -45,7 +45,8 @@ them. A switcher row goes to (or starts) its checkout, and its
 worktree**, **Remove from UatuCode** and, for a missing or replaced path, **Retry
 refresh**. The Hub dashboard's rows offer Open, Stop or Start and open, and the same
 retry inline; Delete worktree, Remove from UatuCode, Rename workspace, Copy path and
-Assign credentials are under **More**. Both open the same confirmations. The switcher has no row for the checkout you are working in, so
+Assign credentials are under **More**. While a workspace runs, its **More** lists
+Remove from UatuCode as unavailable: stop the workspace first. Both open the same confirmations. The switcher has no row for the checkout you are working in, so
 it is never deleted from inside itself.
 
 ### Branch choices
@@ -84,7 +85,8 @@ destination beside the main checkout:
 
 Only the folder name is sanitized. A collision with another sanitized name gets
 a deterministic branch-derived suffix; an occupied destination is never
-overwritten. There is no destination field or separate child name. Uatu does
+overwritten. The dialog names the folder before you create it. There is no
+destination field or separate child name. Uatu does
 not rename branches.
 
 Rows Uatu created show `from main` or another recorded creation source. This is

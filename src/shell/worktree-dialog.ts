@@ -64,8 +64,9 @@ export type WorktreeDialogSource = {
 
 /** One item of openWorktreeMenu's menu: `id` keys it across setItems
  *  (default: its label), `danger` colours it, `choose` runs once the menu has
- *  closed. */
-export type WorktreeMenuItem = { id?: string; label: string; danger?: boolean; choose: () => void };
+ *  closed. `divided` draws a line above it, and `unavailable` says why it
+ *  cannot be chosen now: it is listed, and does nothing. */
+export type WorktreeMenuItem = { id?: string; label: string; danger?: boolean; divided?: boolean; unavailable?: string; choose: () => void };
 
 export type WorktreeDialogOptions = {
   /** `/api/hub/state`'s `worktreeApi` — the published family's base path. */
@@ -139,7 +140,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
   branches: ReturnType<typeof createWorktreeBranchRules>,
   parsers: typeof worktreeParsers,
 ) {
-  const { WORKTREE_BRANCH_NAME_MAX_LENGTH, worktreeBranchProblem, validWorktreeBranch, initialWorktreeBase, localTrackingBranch } = branches;
+  const { WORKTREE_BRANCH_NAME_MAX_LENGTH, worktreeBranchProblem, validWorktreeBranch, initialWorktreeBase, localTrackingBranch, worktreeDestinationCandidates } = branches;
   async function readResponse<T>(response: Response, parse: (value: unknown) => T): Promise<T> {
     if (!response.ok) throw new Error("Request failed. Nothing was retried automatically.");
     try { return parse(await response.json()); }
@@ -428,7 +429,10 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
         // remote selection. bindWorktreeBranches() fills this in, and keeps it
         // in sync, whenever the committed selection is a remote ref — using
         // the exact same derivation the Hub uses server-side.
-        + (existing ? `<p class="wt-muted" data-remote-hint hidden></p>` : "");
+        + (existing ? `<p class="wt-muted" data-remote-hint hidden></p>` : "")
+        // Where the files will be, before they are written: filled in by
+        // updateWorktreeCreate() with the Hub's own rule.
+        + (m.source.path ? `<p id="wt-destination" class="wt-muted" data-destination data-main="${h(m.source.path)}" data-taken="${h(JSON.stringify(m.rows.map(row => row.path)))}"></p>` : "");
       body = `<section class="wt-creation" data-creation><h2 class="wt-heading" tabindex="-1" style="overflow-wrap:anywhere">${h(heading)}</h2>`
         + (m.loading ? pending : `<form class="wt-form" data-operation="create" data-pending="Creating…">${name}${field}<div class="wt-actions">${cancel}<button class="primary" data-create disabled>Create worktree</button></div></form>`)
         + `</section>`;
@@ -519,6 +523,18 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       hint.hidden = !problem;
       hint.textContent = problem ?? "";
     }
+    const destination = root.querySelector<HTMLElement>("[data-destination]");
+    if (destination) {
+      // The branch to check out: the new name, or the one an existing choice
+      // stands for. Until there is one, the folder all of them go in.
+      const ref = selection?.value.slice(selection.value.indexOf(":") + 1) ?? "";
+      const branch = name ? name.value : selection?.value.startsWith("remote:") ? localTrackingBranch(ref) : ref;
+      const [preferred, fallback] = worktreeDestinationCandidates(destination.dataset.main!, branch);
+      const taken = JSON.parse(destination.dataset.taken!) as string[];
+      const text = validWorktreeBranch(branch) ? `Creates ${taken.includes(preferred) ? fallback : preferred}`
+        : `Creates a folder in ${preferred.replace(/[/\\][^/\\]*$/, "")}`;
+      if (destination.textContent !== text) destination.textContent = text;
+    }
     button.disabled = Boolean((root as Element).hasAttribute?.("data-operation-busy") || root.querySelector('[data-operation-busy]')) || !selection?.value || Boolean(name && !validWorktreeBranch(name.value));
   }
 
@@ -584,7 +600,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
     input.addEventListener("input", () => {
       selected.value = "";
       options.forEach(option => option.setAttribute("aria-selected", "false"));
-      submit.disabled = true;
+      updateWorktreeCreate(root);
       updateRemoteHint();
       filter();
     });
@@ -776,27 +792,51 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
         button.addEventListener("blur", () => shown.style.background = "transparent");
       }
       button.dataset.menuItemId = itemKey(item);
-      if (button.textContent !== item.label) button.textContent = item.label;
-      button.style.cssText = `display:block;text-align:left;width:100%;min-height:var(--touch-target,44px);padding:10px;border:0;border-radius:6px;background:${button === document.activeElement ? "var(--surface-hover,#8882)" : "transparent"};color:${item.danger ? "var(--danger,#cf222e)" : "inherit"};font:inherit;cursor:pointer`;
+      const text = item.label + (item.unavailable ?? "");
+      if (button.textContent !== text) {
+        button.textContent = item.label;
+        if (item.unavailable) {
+          const reason = document.createElement("span");
+          reason.textContent = item.unavailable;
+          reason.style.cssText = "display:block;font-size:.86em;color:var(--text-subtle)";
+          button.append(reason);
+        }
+      }
+      for (const [name, value] of [["aria-disabled", item.unavailable && "true"], ["aria-label", item.unavailable && item.label], ["aria-description", item.unavailable]] as const) {
+        if (value) button.setAttribute(name, value); else button.removeAttribute(name);
+      }
+      button.style.cssText = `display:block;text-align:left;width:100%;min-height:var(--touch-target,44px);padding:10px;border:0;border-radius:6px;background:${button === document.activeElement ? "var(--surface-hover,#8882)" : "transparent"};color:${item.unavailable ? "var(--text-subtle)" : item.danger ? "var(--danger,#cf222e)" : "inherit"};font:inherit;cursor:${item.unavailable ? "default" : "pointer"}`;
       button.onclick = () => {
+        if (item.unavailable) return;
         close();
         item.choose();
       };
       return button;
     };
-    for (const item of options.items) menu.append(itemButton(item));
+    // The items with their lines between them, each line kept by its item.
+    const lines = new Map<string, HTMLElement>();
+    const withLines = (items: WorktreeMenuItem[], buttons: HTMLButtonElement[]) => items.flatMap((item, index) => {
+      if (!item.divided || index === 0) return [buttons[index]!];
+      const line = lines.get(itemKey(item)) ?? document.createElement("div");
+      lines.set(itemKey(item), line);
+      line.setAttribute("role", "separator");
+      line.style.cssText = "margin:6px 4px;border-top:1px solid var(--border-soft,#8883)";
+      return [line, buttons[index]!];
+    });
+    menu.append(...withLines(options.items, options.items.map(item => itemButton(item))));
     const setItems = (items: WorktreeMenuItem[]) => {
       if (!menu.isConnected) return;
       const hadFocus = menu.contains(document.activeElement);
       if (items.length === 0) { close(hadFocus); return; }
       const shown = new Map([...menu.querySelectorAll<HTMLButtonElement>("button")].map(button => [button.dataset.menuItemId ?? button.textContent ?? "", button]));
       const next = items.map(item => itemButton(item, shown.get(itemKey(item))));
-      for (const button of shown.values()) if (!next.includes(button)) button.remove();
+      const nodes = withLines(items, next);
+      for (const node of [...menu.children]) if (!nodes.includes(node as HTMLElement)) node.remove();
       // Kept items stay where they are; only new ones are placed, so the
       // focused item is never detached.
-      next.forEach((button, index) => {
+      nodes.forEach((node, index) => {
         const at = menu.children[index];
-        if (at !== button) menu.insertBefore(button, at ?? null);
+        if (at !== node) menu.insertBefore(node, at ?? null);
       });
       if (hadFocus && !menu.contains(document.activeElement)) next[0]!.focus();
     };
