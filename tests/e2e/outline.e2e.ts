@@ -347,3 +347,46 @@ test("Enter in the filter opens the first match, and the filter is empty when th
   await page.keyboard.press("Enter");
   await expect.poll(() => top("Tables")).toBeLessThan(220);
 });
+
+test("after choosing a heading by keyboard, Tab goes on from it; Escape without a choice returns to the button", async ({ page, request }) => {
+  const sections = Array.from({ length: 12 }, (_, n) => `## Part ${n}\n\n[Link ${n}](#part-0)\n\n${"Text.\n\n".repeat(12)}`).join("\n");
+  await request.post("/__e2e/reset", { data: { extras: { "parts.md": `---\ntitle: Parts\n---\n\n# Parts\n\n${sections}` } } });
+  const toggle = page.locator("#outline-toggle");
+  const heading = page.locator("#preview h2", { hasText: "Part 7" });
+  const top = () => page.locator(".preview-shell").evaluate(shell => shell.scrollTop);
+  // The rail stays open, the popover closes: the focus goes to the heading in both.
+  for (const width of [1440, 760]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/parts.md");
+    await expect(heading).toBeAttached();
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".uatu-outline-filter")).toBeFocused();
+    await page.keyboard.type("part 7");
+    await page.keyboard.press("Enter");
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    // The jump glides there: wait for it to rest.
+    let last = -1;
+    await expect.poll(async () => { const now = await top(); const rest = now === last && now > 0; last = now; return rest; }, { intervals: [150] }).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(page.locator("#preview a", { hasText: "Link 7" })).toBeFocused();
+    expect(Math.abs(await top() - last)).toBeLessThan(2);
+    // The heading is no tab stop, nor marked, once it is left.
+    await expect(heading).not.toHaveAttribute("tabindex");
+  }
+  await toggle.click();
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+});
+
+test("a followed link in the document moves the focus along", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { extras: { "toc.adoc": `= Toc\n\n<<end,Go>>\n\nlink:README.md[Other]\n\n${"Text.\n\n".repeat(60)}[#end]\n== End\n\nlink:README.md[Last]\n` } } });
+  await page.goto("/toc.adoc");
+  await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+  await page.locator("#preview a", { hasText: "Go" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#preview h2", { hasText: "End" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#preview a", { hasText: "Last" })).toBeFocused();
+});

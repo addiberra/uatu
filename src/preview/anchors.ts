@@ -8,6 +8,7 @@ import { hasLinkModifier } from "../shared/link-click";
 import { findDocumentById, findDocumentByRelativePath } from "../shell/storage";
 import { buildInPageAnchorUrl, clickedAnchor } from "./anchor-url";
 import { loadDocument } from "./mount";
+import { continueFrom } from "./pinned-focus";
 import { renderDocumentNotFound, renderEmptyPreview } from "./empty";
 import { renderSidebar } from "../sidebar/shell";
 import { syncFollowToggle } from "../shell/follow";
@@ -66,6 +67,7 @@ export function initInPageAnchorHandler() {
     }
     event.preventDefault();
     goTo(element);
+    continueFrom(element);
 
     // Push a history entry so the browser back button returns the user to
     // the previous scroll state of the *same* document (fragment-less URL
