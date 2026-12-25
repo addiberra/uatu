@@ -353,12 +353,13 @@ describe("chat visual viewport geometry", () => {
       root.style.setProperty("--split-primary-top", "380px");
       f.viewport.height = 760;
       f.controller.start();
-      expect(f.style("--chat-input-max")).toBe("144px");
+      expect(f.style("--chat-input-max")).toBe("138px");
       sizes.header = 120;
       observed.get(f.surface.querySelector("header")!)!();
       f.runFrames();
-      // 380 - 120 - 72 - 46 = 142, as in a 380px window. By the window it would be 40% of 760.
-      expect(f.style("--chat-input-max")).toBe("142px");
+      // 380 - 120 - 72 - 46 = 142, less the 80 the transcript keeps while no
+      // keyboard is up. By the window it would be 40% of 760.
+      expect(f.style("--chat-input-max")).toBe("62px");
     } finally {
       f.restoreAll();
       if (previous) Object.defineProperty(globalThis, "ResizeObserver", previous);

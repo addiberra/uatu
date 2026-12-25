@@ -1685,16 +1685,16 @@ test.describe("unfolded iPhone Duo in portrait", () => {
     await expect(page.locator("#chat-surface")).toBeVisible();
     await expect(page.locator("#chat-conversation-select")).not.toHaveValue("");
     const conversationId = await page.locator("#chat-conversation-select").inputValue();
-    await expect(page.locator("#touch-tab-chat")).not.toHaveAttribute("data-badge", "");
+    await expect(page.locator("#touch-tab-chat")).not.toHaveAttribute("data-chat-mark");
     await hideUnderFind();
     await expect(page.locator("#chat-surface")).toBeHidden();
     const landed = await request.post("/__e2e/chat", { data: { action: "item", conversationId, item: { id: "message:while-hidden", type: "assistant_message", createdAt: Date.now(), markdown: "Finished while Preview had the screen." } } });
     expect(landed.ok()).toBe(true);
-    await expect(page.locator("#touch-tab-chat")).toHaveAttribute("data-badge", "");
+    await expect(page.locator("#touch-tab-chat")).toHaveAttribute("data-chat-mark", "finished");
     // Chat comes back, the reply is on screen and the mark goes.
     await bringBack();
     await expect(page.locator('[data-chat-item-id="message:while-hidden"]')).toBeVisible();
-    await expect(page.locator("#touch-tab-chat")).not.toHaveAttribute("data-badge", "");
+    await expect(page.locator("#touch-tab-chat")).not.toHaveAttribute("data-chat-mark");
   });
 
   test("typing in the outline's filter keeps Preview and the outline when the panes would be under 300 px", async ({ page, request }) => {
@@ -1755,15 +1755,15 @@ test.describe("unfolded iPhone Duo in portrait", () => {
     await page.locator("#touch-tab-chat").click();
     await page.locator("#split-toggle").click();
     await expect(page.locator("html")).toHaveAttribute("data-split", "stacked");
-    // The divider as far down as it goes: Chat is 320 px tall.
+    // The divider as far down as it goes: Chat keeps the height it is useful at.
     await page.locator("#split-divider").focus();
     await page.keyboard.press("End");
-    await expect.poll(async () => (await box(page, "#chat-surface")).height).toBeCloseTo(320, 0);
+    await expect.poll(async () => (await box(page, "#chat-surface")).height).toBeCloseTo(500, 0);
     const input = page.locator("#chat-input");
     await input.fill(Array.from({ length: 40 }, (_, line) => `Line ${line} of a draft far longer than the pane.`).join("\n"));
     // The focused input hides the tab bar, and the pane runs down to where the bar was.
     const pane = await box(page, "#chat-surface");
-    expect(pane.height).toBeLessThan(440);
+    expect(pane.height).toBeLessThan(510);
     // 40% of the pane, not of the window: the rest of the pane is the transcript's and the actions'.
     await expect.poll(async () => (await box(page, "#chat-input")).height).toBeLessThanOrEqual(pane.height * 0.4 + 1);
     expect(await input.evaluate((field: HTMLTextAreaElement) => field.scrollHeight > field.clientHeight)).toBe(true);
@@ -1955,7 +1955,7 @@ test.describe("unfolded iPhone Duo in portrait: working in the stacked split", (
     await page.locator("#split-divider").focus();
     await page.keyboard.press("End");
     const pane = await box(page, "#chat-surface");
-    expect(pane.height).toBeLessThan(440);
+    expect(pane.height).toBeLessThan(510);
     await page.locator("#chat-input").fill("/command");
     const menu = page.locator("#chat-command-menu");
     await expect(menu).toBeVisible();
@@ -1969,7 +1969,7 @@ test.describe("unfolded iPhone Duo in portrait: working in the stacked split", (
     await captureScreenshot(page, testInfo, "split-portrait-chat-commands");
   });
 
-  test("the Plan usage readout stays inside a Chat pane at its smallest, and scrolls to its last row", async ({ page, request }, testInfo) => {
+  test("the Plan usage readout stays inside a Chat pane at its smallest, with its last row in reach", async ({ page, request }, testInfo) => {
     const resetsAt = Date.now() + 3_600_000;
     // A full report: five windows plus extra usage, the readout at its tallest.
     const plan = {
@@ -1985,14 +1985,13 @@ test.describe("unfolded iPhone Duo in portrait: working in the stacked split", (
     await page.locator("#split-divider").focus();
     await page.keyboard.press("End");
     const pane = await box(page, "#chat-surface");
-    expect(pane.height).toBeLessThan(440);
+    expect(pane.height).toBeLessThan(510);
     // The top edge must take the tap, not the divider's touch strip.
     const chip = await box(page, "#chat-plan-usage-summary");
     await page.locator("#chat-plan-usage-summary").click({ position: { x: chip.width / 2, y: 1 } });
     const readout = page.locator("#chat-plan-readout");
     await expect(readout).toBeVisible();
-    // Taller than the room under its trigger: it scrolls, and its box ends in the pane.
-    expect(await readout.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    // Its box ends in the pane, and what does not fit can be scrolled to.
     expect((await box(page, "#chat-plan-readout")).bottom).toBeLessThanOrEqual(pane.bottom + 0.5);
     await readout.evaluate(element => { element.scrollTop = element.scrollHeight; });
     const last = await readout.evaluate(element => {
