@@ -2459,10 +2459,19 @@ describe("hub end to end", () => {
       headers: { cookie, origin },
     });
 
-    const failed = await fetch(`${origin}/api/hub/clone-jobs`, {
+    // A source Git could only read as a path, with nothing there, starts no job.
+    const nowhere = await fetch(`${origin}/api/hub/clone-jobs`, {
       method: "POST",
       headers: { "content-type": "application/json", cookie, origin },
       body: JSON.stringify({ url: path.join(tempRoot, "does-not-exist"), dest }),
+    });
+    expect(nowhere.status).toBe(400);
+    expect(((await nowhere.json()) as { field?: string }).field).toBe("url");
+
+    const failed = await fetch(`${origin}/api/hub/clone-jobs`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie, origin },
+      body: JSON.stringify({ url: `file://${path.join(tempRoot, "does-not-exist")}`, dest }),
     });
     expect(failed.status).toBe(202);
     const failedJobId = ((await failed.json()) as { jobId: string }).jobId;

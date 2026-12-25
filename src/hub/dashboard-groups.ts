@@ -206,6 +206,9 @@ export const dashboardGroupsStyle = `
 /* They open a menu: the switcher's caret, one way. */
 .add-worktree::after,[data-control=more]::after{content:"";flex-shrink:0;width:.3rem;height:.3rem;margin-inline:.05rem 0;border:solid currentColor;border-width:0 1.5px 1.5px 0;rotate:45deg;translate:0 -.1rem}
 [data-control=more]{display:inline-flex;align-items:center;justify-content:center;gap:.25rem}
+/* While its menu is open, a row is the one the menu is about. */
+.row:has(>.row-actions>[aria-haspopup=menu][aria-expanded=true]),.row:has(>.row-below>.row-actions>[aria-haspopup=menu][aria-expanded=true]){background:var(--surface-muted)}
+.row-actions>[aria-haspopup=menu][aria-expanded=true]:not(#_){border-color:var(--border-medium);background:var(--surface);color:var(--text-strong)}
 .row-state.is-stopped{color:var(--text-subtle)}
 .dashboard-repository .add-worktree svg{width:2rem;height:1.25rem}
 .workspace-row>.row-title a,.workspace-row>.row-title strong{display:inline-flex;align-items:center;line-height:1.3}

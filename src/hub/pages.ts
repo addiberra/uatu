@@ -499,6 +499,8 @@ const SHARED_STYLE = `
   .dialog-actions button { min-height: var(--dialog-button-height); max-width: 100%; font-size: 0.85rem; white-space: normal; }
   /* Three on a phone keep to one line. */
   @media (max-width: 430px) { .dialog-actions:has(> :nth-child(3)) { gap: 0.4rem; } .dialog-actions:has(> :nth-child(3)) button { padding-inline: 0.4rem; font-size: 0.8rem; } }
+  /* The longest three labels keep to one line in a wide fallback face too. */
+  @media (max-width: 430px) { #create-workspace-dialog .dialog-actions button { padding-inline: 0.3rem; font-size: 0.75rem; } }
   .hub-confirm p { margin: 0; overflow-wrap: anywhere; color: var(--text-subtle); font-size: var(--dialog-text-size); }
   .hub-confirm button.danger { background: var(--danger-fill); border-color: var(--danger-fill); color: #ffffff; }
   .hub-confirm button.danger:hover { background: var(--danger-fill-hover); }
@@ -506,6 +508,7 @@ const SHARED_STYLE = `
   .advisory:not(:has([open])) { align-items: center; }
   .advisory > span, .advisory details { flex: 1; min-width: 0; }
   .advisory summary { cursor: pointer; color: var(--text-subtle); }
+  .advisory-more { color: var(--accent); text-decoration: underline; }
   .add-intro { margin: 0 0 1.25rem; color: var(--text-subtle); font-size: 0.8rem; }
   .add-section > .row-detail { margin: 0; padding: 0.75rem 1rem 0; overflow-wrap: anywhere; }
   .browse-target { font-family: var(--mono-font-family); color: var(--text-strong); overflow-wrap: anywhere; }
@@ -530,6 +533,11 @@ const SHARED_STYLE = `
   .clone-status { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem 0; }
   .clone-status strong { font-size: 0.78rem; color: var(--text-strong); }
   .clone-status span:last-child { color: var(--text-subtle); font-size: 0.78rem; }
+  .clone-panel:has(> #clone-response-help[hidden]) { display: flow-root; }
+  .clone-panel[hidden] { display: none; }
+  .clone-panel:focus-visible { outline-offset: -2px; }
+  .clone-panel.is-failed .clone-status span:last-child { color: var(--danger); font-weight: 600; }
+  .clone-panel.is-failed .indicator-dot { background: var(--danger); }
   .clone-output {
     margin: 0.6rem 1rem;
     padding: 0.65rem;
@@ -733,7 +741,7 @@ export function loginPage(options: { error?: string; next?: string; name?: strin
 function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: string): string {
   const sharedUidWarning = escapeHtml(LOCAL_CREDENTIAL_ASSIGNMENT_WARNING);
   const sharedUidDismissalKey = JSON.stringify(`uatu.hub.notice.shared-uid-v1:${hubUserScope(authenticatedUser)}`);
-  const sharedUidAdvisory = `<div class="advisory" data-shared-uid-warning><details><summary>Workspaces are not isolated from each other: any of them can use credentials assigned to another.</summary><p data-shared-uid-details>${sharedUidWarning}</p></details><button type="button" data-dismiss-shared-uid>Dismiss</button></div>`;
+  const sharedUidAdvisory = `<div class="advisory" data-shared-uid-warning><details><summary>Workspaces are not isolated from each other: any of them can use credentials assigned to another. <span class="advisory-more">Details</span></summary><p data-shared-uid-details>${sharedUidWarning}</p></details><button type="button" data-dismiss-shared-uid>Dismiss</button></div>`;
   const addFolder = `<p class="add-intro">Open a folder that is already on this machine, create a new one, or clone a repository. A new workspace can open at once or stay stopped until you start it.</p>
 <section class="pane add-section" aria-labelledby="open-folder-title">
   <div class="pane-header"><h2 id="open-folder-title">Open an existing folder</h2></div>
@@ -748,12 +756,13 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
 </section>
 <section class="pane add-section" aria-labelledby="create-title">
   <div class="pane-header"><h2 id="create-title">Create a workspace</h2></div>
-  <p class="row-detail">In <span class="browse-target" data-browse-target>the folder shown above</span> · <a href="#browse-path" data-change-folder>Change folder</a><br />A workspace is a new folder with a Git repository, added to the Hub. “Create folder only” just makes the folder.</p>
+  <p class="row-detail">In <span class="browse-target" data-browse-target>the folder shown above</span> · <a href="#browse-path" data-change-folder>Change folder</a><br />Makes a new folder, runs git init in it and adds it to the Hub as a workspace. “Create folder only” just makes the folder.</p>
   <form id="new-folder-form" class="form-row folder-create-form">
     <label>New folder name<input id="new-folder-name" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
     <button type="submit" id="create-workspace-open" class="primary">Create workspace</button>
     <button type="button" id="create-folder">Create folder only</button>
     <p id="new-folder-error" class="local-error" role="alert" hidden></p>
+    <p id="new-folder-status" class="row-detail" role="status" style="flex: 1 0 100%; margin: 0;"></p>
   </form>
 </section>
 <section class="pane add-section" aria-labelledby="clone-title">
@@ -791,7 +800,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
     </div>
     </details>
   </form>
-  <div id="clone-panel" class="clone-panel" hidden>
+  <div id="clone-panel" class="clone-panel" role="group" aria-label="Clone" tabindex="-1" hidden>
     <div class="clone-status">
       <span id="clone-indicator" class="indicator-dot is-live"></span>
       <strong>Clone</strong>
@@ -835,11 +844,11 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
           <select id="add-workspace-signing"><option value="">None</option></select>
         </label>
       </details>
-      <p class="row-detail" style="margin: 0;">“Add only” leaves the workspace stopped.</p>
+      <p class="row-detail" style="margin: 0;"><span id="add-workspace-git" hidden>This folder is not a Git repository, which a workspace needs. Adding it runs git init in it, once you have agreed. </span>“Add stopped” adds the workspace without starting it.</p>
       <p id="add-workspace-error" class="local-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="add-workspace-cancel" type="button">Cancel</button>
-        <button id="add-workspace-only" type="button">Add only</button>
+        <button id="add-workspace-only" type="button">Add stopped</button>
         <button id="add-workspace-submit" class="primary" type="submit">Add and open</button>
       </div>
     </form>
@@ -860,11 +869,11 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
           <select id="create-workspace-signing"><option value="">None</option></select>
         </label>
       </details>
-      <p class="row-detail" style="margin: 0;">Creates the folder and runs git init. “Create only” leaves the workspace stopped.</p>
+      <p class="row-detail" style="margin: 0;">Creates the folder and runs git init. “Create stopped” adds the workspace without starting it.</p>
       <p id="create-workspace-error" class="local-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="create-workspace-cancel" type="button">Cancel</button>
-        <button id="create-workspace-only" type="button">Create only</button>
+        <button id="create-workspace-only" type="button">Create stopped</button>
         <button id="create-workspace-submit" class="primary" type="submit">Create and open</button>
       </div>
     </form>
@@ -982,7 +991,7 @@ function authenticatedPage(pageName: AuthenticatedPage, authenticatedUser: strin
   <div class="pane-header"><h2>Notifications</h2></div>
   <div class="form-row" style="align-items: center; flex-wrap: wrap;"><span class="row-detail" style="flex: 1 1 14rem;">Get notified on this device when an agent needs an answer or finishes.</span><span id="notifications-host"></span></div>
 </section>`;
-  const settings = `${notifications}${personalChat}${credentials}${agentAccounts}<section class="pane">
+  const settings = `${notifications}${personalChat}${agentAccounts}${credentials}<section class="pane">
   <div class="pane-header"><h2>Workspace defaults</h2></div>
   <form id="workspace-defaults-form" class="form-stack">
     <p id="workspace-defaults-status" class="row-detail" role="status" style="margin: 0;">Loading…</p>
@@ -1320,13 +1329,21 @@ function setLocalError(target, message) {
 }
 // A field whose value was refused: the reason beside it, and the focus in it.
 // Typing takes the message away.
-function refuseField(field, target, message) {
+function refuseField(field, target, message, takeFocus = true) {
   setLocalError(target, "");
   setLocalError(target, message);
   field.setAttribute("aria-invalid", "true");
   field.setAttribute("aria-describedby", [target.id, field.getAttribute("aria-describedby")].filter(Boolean).join(" "));
-  field.focus();
+  if (takeFocus) {
+    field.focus();
+    // Focus shows the field; the reason under it may still be out of sight.
+    bringIntoView(target);
+  }
   field.addEventListener("input", () => setLocalError(target, ""), { once: true });
+}
+// What an action opened or changed, when it may lie outside the window.
+function bringIntoView(node) {
+  node.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
 function actionErrorFor(control) {
   const rowMain = control.closest(".row")?.querySelector(".row-main");
@@ -2064,7 +2081,7 @@ function folderAction(dir, folder) {
   const name = dir.displayName || dir.name;
   if (!dir.registeredId) return { label: "Add workspace", ariaLabel: "Add workspace for " + dir.name, onClick: () => openAddWorkspaceDialog(folder, dir.name, dir.git) };
   if (dir.running) return { label: "Open", ariaLabel: "Open " + name, onClick: () => openSession(dir.registeredId) };
-  return { label: "Start and open", ariaLabel: "Start and open " + name, onClick: button => startRegisteredWorkspace(workspaceById(dir.registeredId), button, document.getElementById("browser-error")) };
+  return { label: "Start and open", ariaLabel: "Start and open " + name, onClick: button => startRegisteredWorkspace(workspaceById(dir.registeredId), button) };
 }
 // The folder being shown can itself be added, not only the ones in it. Its
 // parent's listing is what says whether it is a workspace or a repository; a
@@ -2614,17 +2631,19 @@ document.getElementById("create-folder").onclick = async event => {
   const name = newFolderName.value;
   if (!name.trim()) { refuseField(newFolderName, newFolderError, "Enter a name for the folder."); return; }
   setLocalError(newFolderError, "");
+  document.getElementById("new-folder-status").textContent = "";
   const button = event.currentTarget;
+  let failure = null;
   await withBusy(button, "Creating…", async () => {
     try {
       await api("/api/hub/folders/create", { parent: browsePath, name });
       newFolderName.value = "";
       await refreshAfterFolderMutation();
-      announce("Folder " + name + " created");
-    } catch (error) {
-      setLocalError(newFolderError, 'Could not create "' + name + '": ' + error.message);
-    }
+      // The list it joined may be out of sight above.
+      document.getElementById("new-folder-status").textContent = 'Folder "' + name + '" created. It is in the list of folders above.';
+    } catch (error) { failure = error; }
   });
+  if (failure) refuseField(newFolderName, newFolderError, 'Could not create "' + name + '": ' + failure.message);
 };
 renameFolderCancel.onclick = () => {
   pendingRename = null;
@@ -2653,6 +2672,7 @@ renameFolderForm.onsubmit = async event => {
   renameFolderSubmit.disabled = true;
   renameFolderCancel.disabled = true;
   renameFolderName.disabled = true;
+  let failure = null;
   await withBusy(rename.button, "Renaming…", async () => {
     try {
       const result = await requestFolderMutation("/api/hub/folders/rename", { path: rename.folder, name });
@@ -2660,13 +2680,14 @@ renameFolderForm.onsubmit = async event => {
       pendingRename = null;
       renameFolderDialog.close();
       await refreshAfterFolderMutation();
-    } catch (error) {
-      setLocalError(renameFolderError, 'Could not rename "' + rename.name + '": ' + error.message);
-    }
+    } catch (error) { failure = error; }
   });
   renameFolderSubmit.disabled = false;
   renameFolderCancel.disabled = false;
   renameFolderName.disabled = false;
+  // Disabling the form dropped its focus.
+  if (failure) refuseField(renameFolderName, renameFolderError, 'Could not rename "' + rename.name + '": ' + failure.message);
+  else if (renameFolderDialog.open) renameFolderSubmit.focus();
 };
 
 async function loadCloneCredentials() {
@@ -2745,6 +2766,7 @@ openAddWorkspaceDialog = (folder, name, git) => {
   pendingAddWorkspace = { folder, git };
   addWorkspacePath.textContent = folder;
   addWorkspaceName.value = name;
+  document.getElementById("add-workspace-git").hidden = Boolean(git);
   setLocalError(addWorkspaceError, "");
   updateOnboardingCredentialSelects();
   setAddWorkspaceBusy(false);
@@ -2819,9 +2841,11 @@ async function unlockSelectedForStart(...selects) {
 // folder's row above, with the outcome in words and its Start in focus.
 function showAddedWorkspace(result) {
   const label = result.workspace.displayName || result.workspace.id;
+  const node = Array.from(document.querySelectorAll("[data-folder], [data-current-folder]")).find(entry => (entry.dataset.folder || entry.dataset.currentFolder) === result.workspace.path);
+  const start = node && node.querySelector('button[aria-label^="Start "]');
   if (result.startError || result.recoveryRequired) {
     setLocalError(
-      document.getElementById("browser-error"),
+      start ? actionErrorFor(start) : document.getElementById("browser-error"),
       result.startError
         ? 'Could not start "' + label + '": ' + result.startError
         : '"' + label + '" was added stopped: ' + result.recoveryRequired,
@@ -2832,8 +2856,6 @@ function showAddedWorkspace(result) {
     status.hidden = false;
     announce(status.textContent);
   }
-  const node = Array.from(document.querySelectorAll("[data-folder], [data-current-folder]")).find(entry => (entry.dataset.folder || entry.dataset.currentFolder) === result.workspace.path);
-  const start = node && node.querySelector('button[aria-label^="Start "]');
   if (start) start.focus();
 }
 async function addWorkspace(button, start) {
@@ -2846,7 +2868,10 @@ async function addWorkspace(button, start) {
   const result = await submitAddWorkspace(start);
   setAddWorkspaceBusy(false);
   button.textContent = original;
-  if (!result) return;
+  if (!result) {
+    if (document.activeElement === document.body) button.focus();
+    return;
+  }
   pendingAddWorkspace = null;
   addWorkspaceDialog.close();
   await refreshAfterFolderMutation();
@@ -2877,6 +2902,7 @@ function setCreateWorkspaceBusy(busy) {
 }
 newFolderForm.onsubmit = event => {
   event.preventDefault();
+  document.getElementById("new-folder-status").textContent = "";
   setLocalError(newFolderError, "");
   // A name already typed on the page is not asked for again; it is part of
   // the path shown. A refused name brings its field back.
@@ -2910,6 +2936,7 @@ async function createWorkspace(button, start) {
   setCreateWorkspaceBusy(true);
   const original = button.textContent;
   button.textContent = "Creating…";
+  let failure = null;
   try {
     const request = {
       parent: browsePath,
@@ -2931,13 +2958,13 @@ async function createWorkspace(button, start) {
     const retained = error.payload && error.payload.retainedPath;
     createWorkspaceFolderLabel.hidden = false;
     createWorkspaceParent.textContent = "In " + (browsePath || "the default workspace folder");
-    setLocalError(createWorkspaceError, retained
+    failure = retained
       ? error.message + ' Use "Add workspace" on the retained folder to finish adding it.'
-      : error.message);
+      : error.message;
   }
   setCreateWorkspaceBusy(false);
   button.textContent = original;
-  if (createWorkspaceDialog.open) createWorkspaceFolder.focus();
+  if (failure) refuseField(createWorkspaceFolder, createWorkspaceError, failure);
 }
 createWorkspaceForm.onsubmit = event => { event.preventDefault(); createWorkspace(createWorkspaceSubmit, true); };
 createWorkspaceOnly.onclick = () => createWorkspace(createWorkspaceOnly, false);
@@ -3037,6 +3064,8 @@ function setCloneActive(active) {
   cloneResponse.disabled = !active;
   cloneResponseForm.querySelector('button[type="submit"]').disabled = !active;
   cloneCancel.disabled = !active;
+  // Nothing reads an answer once Git has ended.
+  document.getElementById("clone-response-help").hidden = !active;
   cloneIndicator.classList.toggle("is-live", active);
   cloneSubmit.disabled = active;
   document.getElementById("clone-url").disabled = active;
@@ -3048,7 +3077,8 @@ function setCloneActive(active) {
   cloneStartAfter.disabled = active;
   cloneUnlockPassphrase.disabled = active;
 }
-function setClonePhase(phase, label) {
+function setClonePhase(phase, label, failed = false) {
+  clonePanel.classList.toggle("is-failed", failed);
   const labels = {
     cloning: "Cloning…",
     registering: "Registering workspace…",
@@ -3074,7 +3104,24 @@ function classifyClonePrompt() {
   else if (/(authenticity of host|continue connecting|yes\\/no)[^\\n]*$/.test(clonePromptText)) label = "Host trust response";
   else if (/(verification|one[- ]time|otp|code)[^\\n]*:?\\s*$/.test(clonePromptText)) label = "Verification response";
   cloneResponseLabel.textContent = label;
-  if (label !== "Terminal response" && !cloneResponse.disabled) cloneResponse.focus({ preventScroll: true });
+  if (label !== "Terminal response" && !cloneResponse.disabled && document.activeElement !== cloneResponse) {
+    cloneResponse.focus({ preventScroll: true });
+    bringIntoView(cloneResponseForm);
+  }
+}
+// What in Git's answer is about the address itself, said at its field; empty
+// for every other failure, which the log and its heading explain.
+function cloneAddressProblem(output) {
+  if (/could not resolve host/i.test(output)) return "The host in this address could not be found. Check its spelling.";
+  if (/connection refused|failed to connect|couldn't connect|no route to host|network is unreachable/i.test(output)) return "The host in this address did not answer. Check the address.";
+  if (/unable to find remote helper|remote helper .* aborted|transport .* not allowed/i.test(output)) return "Git cannot clone this kind of address. Use an https or ssh address, or a folder on this machine.";
+  if (/repository .*(not found|does not exist)|repository not found|does not appear to be a git repository|not a git repository/i.test(output)) return "No repository was found at this address. Check it, or log in if the repository is private.";
+  return "";
+}
+// Whether the clone still has the user's attention: focus is in its panel, or
+// fell to the page when the form was disabled.
+function cloneHasFocus() {
+  return document.activeElement === document.body || clonePanel.contains(document.activeElement);
 }
 function closeCloneEvents() {
   if (cloneEvents) cloneEvents.close();
@@ -3118,6 +3165,7 @@ function handleCloneEvent(payload) {
   else if (payload.type === "result") finishClone(data);
 }
 async function finishClone(result) {
+  const attended = cloneHasFocus();
   clearCloneState();
   const status = result.status || result.result;
   const labels = {
@@ -3134,7 +3182,7 @@ async function finishClone(result) {
       : "Clone complete. Opening workspace…",
   };
   const error = result.error || result.message;
-  setClonePhase(status, labels[status] || error || "Clone ended.");
+  setClonePhase(status, labels[status] || error || "Clone ended.", status !== "succeeded" && status !== "cancelled");
   cloneResponse.value = "";
   cloneResponseLabel.textContent = "Terminal response";
   if (error && status !== "succeeded") appendCloneOutput((cloneOutput.textContent ? "\\n" : "") + error + "\\n");
@@ -3148,7 +3196,13 @@ async function finishClone(result) {
       return;
     }
   }
+  // After a reload the field is empty, and there is no address to mark.
+  const input = document.getElementById("clone-url");
+  const refused = status === "clone-failed" && input.value.trim() ? cloneAddressProblem(cloneOutput.textContent) : "";
+  if (refused) refuseField(input, cloneFormError, refused, attended);
+  else if (attended) clonePanel.focus({ preventScroll: true });
   await Promise.all([loadBrowser(), refreshWorkspaceState().catch(() => {})]);
+  if (attended && cloneHasFocus() && !cloneJobId) bringIntoView(clonePanel);
 }
 function connectCloneEvents() {
   closeCloneEvents();
@@ -3202,12 +3256,10 @@ cloneForm.onsubmit = async event => {
   document.getElementById("clone-url").disabled = true;
   folderNameInput.disabled = true;
   button.textContent = "Starting…";
-  clonePanel.hidden = false;
-  cloneResponseForm.hidden = true;
+  clonePanel.hidden = true;
   cloneOutput.textContent = "";
   clonePromptText = "";
   cloneResponseLabel.textContent = "Terminal response";
-  setClonePhase("cloning", "Starting clone…");
   try {
     if (selectedCredential && isCredentialLocked(selectedCredential)) {
       // Empty is a valid unlock for an unencrypted SSH key; the server
@@ -3250,12 +3302,15 @@ cloneForm.onsubmit = async event => {
     if (!cloneJobId) throw new Error("clone job did not return an id");
     sessionStorage.setItem(cloneJobStorageKey, cloneJobId);
     button.textContent = "Clone";
+    setClonePhase("cloning");
     setCloneActive(true);
+    clonePanel.hidden = false;
+    if (cloneHasFocus()) clonePanel.focus({ preventScroll: true });
+    bringIntoView(clonePanel);
     connectCloneEvents();
   } catch (error) {
     // The form is preserved on an actionable failure.
     setLocalError(cloneFormError, error.message);
-    setClonePhase("clone-failed", "Could not start clone.");
     setCloneActive(false);
     cloneBusy = false;
     uiBusy -= 1;
@@ -3269,8 +3324,12 @@ cloneForm.onsubmit = async event => {
     cloneStartAfter.disabled = false;
     cloneUnlockPassphrase.disabled = false;
     button.textContent = "Clone";
-    // Disabling the form dropped its focus.
-    if (document.activeElement === button || document.activeElement === document.body) input.focus();
+    // Disabling the form dropped its focus. The field the Hub refused gets
+    // it, marked; for any other reason the address does.
+    const named = { url: input, folderName: folderNameInput }[error.payload?.field];
+    if (named === folderNameInput) document.getElementById("clone-options").open = true;
+    if (named) refuseField(named, cloneFormError, error.message);
+    else if (document.activeElement === button || document.activeElement === document.body) input.focus();
   }
 };
 cloneResponseForm.onsubmit = async event => {
@@ -3301,7 +3360,8 @@ window.addEventListener("pageshow", event => {
   loadCloneCredentials();
   refreshWorkspaceState().catch(() => {});
 });
-loadBrowser();
+// The list decides where a clone still running from before a reload lies.
+loadBrowser().then(() => { if (!clonePanel.hidden) bringIntoView(clonePanel); });
 loadCloneCredentials();
 refreshWorkspaceState().catch(() => {});
 if (cloneJobId) {
@@ -3323,11 +3383,12 @@ function bindCredentialForm(id, endpoint, buildBody) {
     event.preventDefault();
     setLocalError(errorTarget, "");
     const button = form.querySelector('button[type="submit"]');
+    let created = null;
     await withBusy(button, "Working…", async () => {
       try {
         const data = new FormData(form);
         const body = await buildBody(data, form);
-        await api(endpoint, body);
+        created = (await api(endpoint, body)).credential;
         form.reset();
         await loadCredentials();
       } catch (error) {
@@ -3336,6 +3397,13 @@ function bindCredentialForm(id, endpoint, buildBody) {
         form.querySelectorAll('input[type="password"], input[type="file"], textarea').forEach(input => { input.value = ""; });
       }
     });
+    // The result is a card in the list above, which may be out of sight.
+    const card = created && document.querySelector('[data-credential-id="' + CSS.escape(created.id) + '"]');
+    if (!card) return;
+    announce("Credential " + created.name + " saved");
+    form.closest("details").open = false;
+    card.querySelector("summary").focus({ preventScroll: true });
+    bringIntoView(card);
   };
 }
 function describeWorkspaceDefaults(state) {
