@@ -116,7 +116,7 @@ On a device without hover, where a preview code block's Copy control is always v
 
 ### Requirement: The preview header stays pinned and opaque
 
-The preview header SHALL remain pinned to the top of the preview pane while the document scrolls beneath it, with the preview controls (view, wrap, actions) inside it. It SHALL be opaque with a hairline at its lower edge, so nothing that scrolls under it shows through. In touch mode a stacked header SHALL keep only its title and its controls on screen once scrolled.
+The preview header SHALL remain pinned to the top of the preview pane while the document scrolls beneath it, with the preview controls (view, wrap, actions) inside it. It SHALL be opaque with a hairline at its lower edge, so nothing that scrolls under it shows through. In touch mode a stacked header SHALL keep only its title and its controls on screen once scrolled, and SHALL come to rest either whole or so.
 
 #### Scenario: Content passes under the pinned header
 - **WHEN** a document scrolls under the pinned header, in either theme
@@ -134,6 +134,14 @@ The preview header SHALL remain pinned to the top of the preview pane while the 
 - **AND** the header's own box, the page's height and the document's position in it do not change
 - **WHEN** the reader returns to the top
 - **THEN** the rows are back
+
+#### Scenario: A scroll ends part way
+- **WHEN** a scroll by a finger, or a jump such as Next change, ends with the path and facts rows partly under the title
+- **THEN** the document moves on to the nearer of the two, with the rows whole or gone, once the finger is up and the scroll has ended
+
+#### Scenario: A very narrow header
+- **WHEN** a code file's Diff is shown in a 320 px wide touch preview, as beside a terminal on an unfolded iPhone Duo
+- **THEN** the document's actions are beside the view chooser, and the change arrows and Wrap share the row below
 
 #### Scenario: A notice stays in view
 - **WHEN** a reload notice or the out-of-date label shows in a stacked header
@@ -193,7 +201,7 @@ A rendered document's paragraphs, headings, rules, lists, quotes, code, tables a
 - **AND** a table that needs at most a tenth more than the column keeps to it, where wrapping its cells makes it fit
 
 ### Requirement: Content that goes on sideways says so
-A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be the one Chat's code has: over the block's full height, the content fades out over the last 36px and a line marks the cut. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
+A code block, a table, a Source view or a diff that scrolls sideways SHALL show at its edge that it goes on, on each side with hidden content and only there. The cue SHALL be the one Chat's code has: over the block's full height, the content fades out over the last 36px and a hairline marks the cut, at 3:1 or more on the code's surface. It MUST NOT take a pointer press, cover the Copy control or change what is copied.
 
 #### Scenario: Scrolling a long line
 - **WHEN** a code block's line is longer than the block

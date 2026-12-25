@@ -385,12 +385,14 @@ body {
      points on such a page, and still 44px elsewhere. */
   --touch-target-tight: max(44px, calc(36px / var(--rest-scale, 1)));
   /* The one cue that a line or a column goes on past an edge: how far the
-     content fades there, and the line that marks the cut. Read by Chat's code,
+     content fades there, and the line that marks the cut. A hairline, no wider
+     and no darker than telling it from the fade takes (3:1 on the code's
+     surfaces): a strong bar there looks like a scrollbar. Read by Chat's code,
      .overflow-cue (code and tables), whole files in Source, and a diff inside
      its shadow root (preview/diff-rows.ts). */
   --overflow-fade: 36px;
-  --overflow-line: 3px;
-  --overflow-line-color: var(--text-subtle);
+  --overflow-line: 1px;
+  --overflow-line-color: light-dark(#868e97, #6e7681);
   /* The one look of a dialog: the Hub's pages define the same values
      (hub/pages.ts), and the worktree dialog reads them on both.
      shared/dialog-tokens.test.ts holds the two lists equal. */
@@ -4661,7 +4663,7 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
 }
 
 /* What the shown view can be set to: one row, in the same place for every view
-   (Side by side / Stacked, Unified / Split, the changes, Wrap). */
+   (Side by side / Stacked, Unified / Side by side, the changes, Wrap). */
 .view-options {
   grid-row: 2;
   grid-column: 3;
@@ -4720,8 +4722,9 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
   margin-left: auto;
 }
 
-/* The narrowest have no room for the actions beside the chooser: they share the
-   options' row instead of taking one more. */
+/* The narrowest have no room for the actions beside four views: they share the
+   options' row instead of taking one more. A code file's two views leave them
+   room, and the options have a row to themselves. */
 html[data-ui-mode="touch"] .preview-header[data-width="tight"] {
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0;
@@ -4756,6 +4759,18 @@ html[data-ui-mode="touch"] .preview-header[data-width="tight"] :is(.view-options
 
 html[data-ui-mode="touch"] .preview-header[data-width="tight"] #preview-action-bar {
   grid-column: 2;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="tight"]:not(:has(#view-both:not([hidden]))) #view-control {
+  grid-column: 1;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="tight"]:not(:has(#view-both:not([hidden]))) #preview-action-bar {
+  grid-row: 2;
+}
+
+html[data-ui-mode="touch"] .preview-header[data-width="tight"]:not(:has(#view-both:not([hidden]))) .view-options {
+  grid-column: 1 / -1;
 }
 
 html[data-ui-mode="touch"] .preview-header[data-toolbar] .view-segment {
@@ -4817,11 +4832,11 @@ html[data-ui-mode="touch"] .preview-header[data-width] .wrap-control .view-segme
   inset-inline: 3px;
 }
 
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #diff-navigation {
+html[data-ui-mode="touch"] :is(.preview-header[data-width="narrow"] #diff-navigation, .preview-header[data-width="tight"] .preview-action-bar) {
   gap: 0;
 }
 
-html[data-ui-mode="touch"] .preview-header[data-width="narrow"] #diff-navigation .action-icon::before {
+html[data-ui-mode="touch"] :is(.preview-header[data-width="narrow"] #diff-navigation, .preview-header[data-width="tight"] .preview-action-bar) .action-icon::before {
   inset-inline: 2px;
 }
 
@@ -6710,6 +6725,21 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
     visibility: visible;
     opacity: 1;
     transition-delay: 0s;
+  }
+}
+
+/* A diagram the column shrinks until its text cannot be read shows the way to
+   the viewer before it is hovered; the zoom steps join it then. A flat one
+   counts as small media then and has no zoom steps, which makes it the only way. */
+@media (hover: hover) {
+  .preview .media-zoom-frame.is-shrunk:not(.is-compact, .is-zoomed) > .media-zoom-toolbar {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s;
+  }
+
+  .preview .media-zoom-frame.is-shrunk:not(.is-compact, .is-zoomed):is(.is-small, :not(:hover, :focus-within)) > .media-zoom-toolbar > .media-zoom-button:not([data-zoom-action="expand"]) {
+    display: none;
   }
 }
 

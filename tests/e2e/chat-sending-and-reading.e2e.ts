@@ -3,7 +3,7 @@ import type { APIRequestContext, Page } from "@playwright/test";
 import { chooseChatModel, openChatConfiguration, openChatPanel, openChatPending } from "./chat-helpers";
 import { captureScreenshot } from "./evidence";
 import { expect, test } from "./fixtures";
-import { cutColour, subtle } from "./overflow-helpers";
+import { expectLineAtCut } from "./overflow-helpers";
 
 const at = (index: number) => Date.UTC(2026, 8, 20, 10, index);
 const exchange = (index: number) => [
@@ -123,7 +123,7 @@ test("overflowing code says so, and its Copy button reads as in a document", asy
   // The code fades at the edge it goes on past, and only there.
   const fade = () => code.evaluate(element => ["start", "end"].map(edge => Math.round(parseFloat(getComputedStyle(element).getPropertyValue(`--chat-code-fade-${edge}`)))));
   await expect.poll(fade).toEqual([0, 36]);
-  expect(await cutColour(page, code)).toBe(await subtle(page));
+  await expectLineAtCut(page, code);
   await code.evaluate(element => { element.scrollLeft = 200; });
   await expect.poll(fade).toEqual([36, 36]);
   await code.evaluate(element => { element.scrollLeft = element.scrollWidth; });

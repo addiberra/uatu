@@ -5,7 +5,7 @@
 import type { APIRequestContext, Locator, Page } from "@playwright/test";
 
 import { expect, standardBeforeEach, test, waitForPreviewToSettle } from "./fixtures";
-import { cutColour, subtle } from "./overflow-helpers";
+import { expectLineAtCut } from "./overflow-helpers";
 import { DUO, PHONE, moveToDisplay, onDisplay, pageScrollTop, scrollPageTo } from "./foldable-helpers";
 import { expectViewerOpen } from "./media-viewer-helpers";
 import { openTreeFile } from "./tree-helpers";
@@ -108,7 +108,7 @@ test.describe("desktop", () => {
     }
   });
 
-  test("side by side and Split give way when the outline or the window takes their room", async ({ page, request }) => {
+  test("side by side gives way in Both and in a diff when the outline or the window takes their room", async ({ page, request }) => {
     await open(page, request, "long.md", { git: true, dirty: { "long.md": `${LONG}\nOne more line.\n` } });
     // Room for two columns, but not for two columns and the outline.
     await page.locator("#sidebar-collapse").click();
@@ -199,9 +199,13 @@ test.describe("desktop", () => {
       return left.x + left.width <= right.x && Math.abs(left.y - right.y) < 1 && right.width > 200;
     };
     await expect.poll(beside).toBe(true);
-    // The columns keep their width: the outline lies over Rendered instead, and
-    // goes once it has taken the reader to a section, or on Escape.
+    // The columns keep their width, and nothing lies over what is compared: the
+    // outline has closed into its button. Opened by the reader it lies over
+    // Rendered, and goes once it has taken them to a section, or on Escape.
     const outline = page.locator("#document-outline");
+    await expect(outline).toBeHidden();
+    await page.locator("#outline-toggle").click();
+    await expect(outline).toBeVisible();
     const width = async () => Math.round((await rendered.boundingBox())!.width);
     const under = await width();
     const [panel, pane] = [(await outline.boundingBox())!, (await rendered.boundingBox())!];
@@ -214,12 +218,19 @@ test.describe("desktop", () => {
     await page.locator("#outline-toggle").click();
     await expect(outline).toBeVisible();
     expect(await width()).toBe(under);
-    // Stacked, it is beside Source again and stays; and back over two columns.
+    // Stacked, it is beside Source again; two columns close it into its button.
     await page.locator('[data-layout-value="split-v"]').click();
     await expect(page.locator(".preview-shell.is-outline-docked[data-outline-beside-source]")).toHaveCount(1);
     await page.locator('[data-layout-value="split-h"]').click();
     await expect(page.locator(".preview-shell.is-outline-docked")).toHaveCount(0);
     await expect.poll(width).toBe(under);
+    await expect(outline).toBeHidden();
+    await page.locator('[data-layout-value="split-v"]').click();
+    await expect(outline).toBeVisible();
+    await page.locator('[data-layout-value="split-h"]').click();
+    await expect(outline).toBeHidden();
+    await page.locator("#outline-toggle").click();
+    await expect(outline).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(outline).toBeHidden();
     // Also where the page opens in a narrow preview.
@@ -229,6 +240,94 @@ test.describe("desktop", () => {
     await expect.poll(beside).toBe(true);
     await page.locator('[data-layout-value="split-v"]').click();
     await expect.poll(beside).toBe(false);
+  });
+
+  test("a docked outline makes way for two columns and for a view without headings, and is back with its filter", async ({ page, request }) => {
+    await open(page, request, "long.md");
+    await page.locator("#sidebar-collapse").click();
+    await page.setViewportSize({ width: 1100, height: 900 });
+    // Side by side is the reader's choice where columns are narrow.
+    await chooseLayout(page, "split-h");
+    await page.locator("#outline-toggle").click();
+    await page.locator('[data-layout-value="split-h"]').click();
+    await page.locator("#view-rendered").click();
+    const outline = page.locator("#document-outline");
+    const docked = page.locator(".preview-shell.is-outline-docked");
+    await expect(docked).toHaveCount(1);
+    const filter = page.locator(".uatu-outline-filter");
+    await filter.fill("section 7");
+    await page.keyboard.press("Enter");
+    const heading = page.locator("#preview h2", { hasText: "Section 7" });
+    const top = async () => Math.round((await heading.boundingBox())!.y);
+    await expect.poll(top).toBeLessThan(250);
+    const before = await top();
+
+    for (const view of ["both", "source", "diff"]) {
+      await page.locator(`#view-${view}`).click();
+      await expect(page.locator(`#view-${view}`)).toHaveAttribute("aria-checked", "true");
+      await expect(outline).toBeHidden();
+      await expect(page.locator("#outline-toggle")).toHaveAttribute("aria-pressed", "false");
+      await page.locator("#view-rendered").click();
+      await expect(docked).toHaveCount(1);
+      await expect(filter).toHaveValue("section 7");
+      await expect(page.locator(".uatu-outline-link:visible")).toHaveCount(1);
+      await expect(filter).not.toBeFocused();
+      await expect.poll(async () => Math.abs(await top() - before), view).toBeLessThan(4);
+    }
+
+    // Opened by the reader over the columns it still has the filter, and Enter goes there and closes it.
+    await page.locator("#view-both").click();
+    await expect(outline).toBeHidden();
+    await page.locator("#outline-toggle").click();
+    await expect(outline).toHaveAttribute("data-presentation", "popover");
+    await expect(filter).toHaveValue("section 7");
+    await filter.fill("section 9");
+    await page.keyboard.press("Enter");
+    await expect(outline).toBeHidden();
+    await expect(page.locator("#outline-toggle")).toBeFocused();
+    await expect.poll(async () => Math.abs(await offset(page.locator(".preview-pane-rendered"), "Section 9", "h2"))).toBeLessThan(80);
+    // Chosen, it is closed for good, and opens anew with every heading.
+    await page.locator("#view-rendered").click();
+    await expect(page.locator("#view-rendered")).toHaveAttribute("aria-checked", "true");
+    await expect(outline).toBeHidden();
+    await page.locator("#outline-toggle").click();
+    await expect(filter).toHaveValue("");
+  });
+
+  test("an outline that floats over the text does not come along to two panes", async ({ page, request }) => {
+    await open(page, request, "long.md");
+    await page.setViewportSize({ width: 1000, height: 900 });
+    await page.locator("#outline-toggle").click();
+    const outline = page.locator("#document-outline");
+    await expect(outline).toHaveAttribute("data-presentation", "popover");
+    await page.locator("#view-both").click();
+    await expect(page.locator("#preview.is-split")).toHaveCount(1);
+    await expect(outline).toBeHidden();
+    await page.locator("#view-rendered").click();
+    await expect(page.locator("#preview.is-split")).toHaveCount(0);
+    await expect(outline).toBeHidden();
+  });
+
+  test("a diagram shrunk past reading shows the way into the viewer before it is hovered", async ({ page, request }) => {
+    // Flat, it is too low to zoom in place; with branches it is tall enough.
+    const line = (name: string, count: number) => Array.from({ length: count }, (_, index) => `  ${name}${index}[Step ${index}] --> ${name}${index + 1}[Step ${index + 1}]`).join("\n");
+    const nodes = ["a", "b", "c", "d"].map(name => `  start --> ${name}0\n${line(name, 8)}`).join("\n");
+    await open(page, request, "wide.md", { extras: { "wide.md": `# Wide\n\n\`\`\`mermaid\nflowchart LR\n${nodes}\n\`\`\`\n\n\`\`\`mermaid\nflowchart LR\n  first --> second --> third\n\`\`\`\n\n\`\`\`mermaid\nflowchart LR\n${line("flat", 16)}\n\`\`\`\n` } });
+    await expect(page.locator("#preview .mermaid").nth(1).locator("svg")).toBeVisible();
+    const [wide, small, flat] = [0, 1, 2].map(index => page.locator("#preview .media-zoom-frame").nth(index));
+    const expand = wide!.locator('[data-zoom-action="expand"]');
+    await expect(expand).toBeVisible();
+    await expect(wide!.locator('[data-zoom-action="zoom-in"]')).toBeHidden();
+    await expect(small!.locator(".media-zoom-toolbar")).toBeHidden();
+    const at = (await expand.boundingBox())!;
+    await expand.hover();
+    await expect(wide!.locator('[data-zoom-action="zoom-in"]')).toBeVisible();
+    expect((await expand.boundingBox())!.x).toBeCloseTo(at.x, 0);
+    await flat!.scrollIntoViewIfNeeded();
+    await flat!.locator('[data-zoom-action="expand"]').hover();
+    await expect(flat!.locator(".media-zoom-button:visible")).toHaveCount(1);
+    await flat!.locator('[data-zoom-action="expand"]').click();
+    await expectViewerOpen(page);
   });
 
   test("a search result stands clear of the edges, also once the diagrams above it are drawn", async ({ page, request }) => {
@@ -382,7 +481,7 @@ test.describe("desktop", () => {
     const offered: Record<string, string[]> = {
       both: ["Side by side, Source and Rendered", "Stacked, Source above Rendered", "Link scrolling", "Wrap"],
       source: ["Wrap"],
-      diff: ["Unified", "Split", "Previous change", "Next change", "Wrap"],
+      diff: ["Unified", "Side by side", "Previous change", "Next change", "Wrap"],
     };
     for (const [view, names] of Object.entries(offered)) {
       await page.locator(`#view-${view}`).click();
@@ -430,7 +529,7 @@ test.describe("desktop", () => {
         const cue = getComputedStyle(gutter, "::after");
         return [cue.backgroundImage.includes("linear-gradient"), Math.round(parseFloat(cue.width) - gutter.parentElement!.clientWidth), cue.backgroundSize];
       })).toEqual([true, 0, "0px 100%, 36px 100%"]);
-      expect(await cutColour(page, code, 16)).toBe(await subtle(page));
+      await expectLineAtCut(page, code, 16);
       await code.evaluate(element => { element.scrollLeft = element.scrollWidth; });
       await expect(code).toHaveAttribute("data-overflow-start", "");
       await expect(code).not.toHaveAttribute("data-overflow-end", "");
@@ -752,6 +851,45 @@ test.describe("touch", () => {
     await moveToDisplay(page, DUO.folded);
     await expect.poll(async () => Math.abs((await state()).width - folded.width)).toBeLessThan(2);
     expect(await state()).toEqual({ ...folded, width: expect.any(Number) });
+  });
+
+  test("a header that a scroll left part way comes to rest whole or compact", async ({ page, request }) => {
+    await onDisplay(page, PHONE);
+    const body = (word: string) => Array.from({ length: 80 }, (_, line) => `const ${word}${line} = ${line};`);
+    const changed = [...body("a").slice(0, 4), "const near = 4;", ...body("a").slice(5, 40), ...body("new"), ...body("a").slice(40)];
+    await open(page, request, "code.ts", { git: true, extras: { "code.ts": `${body("a").join("\n")}\n` }, dirty: { "code.ts": `${changed.join("\n")}\n` } });
+    await page.locator("#view-diff").click();
+    await expect(page.locator("#diff-next-change")).toBeVisible();
+    // How much of the rows under the title shows: none, or all of them.
+    const rows = () => page.evaluate(() => {
+      const [title, details] = ["#preview-title", ".preview-details"].map(selector => document.querySelector(selector)!.getBoundingClientRect());
+      return Math.max(0, Math.min(1, (details!.bottom - title!.bottom) / details!.height));
+    });
+    await expect.poll(rows).toBe(1);
+    const collapse = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--preview-header-collapse")));
+    expect(collapse).toBeGreaterThan(20);
+    for (const [to, shown] of [[Math.round(collapse * 0.3), 1], [Math.round(collapse * 0.8), 0], [collapse + 40, 0]] as const) {
+      await page.evaluate(top => window.scrollTo(0, top), to);
+      await expect.poll(rows, `from ${to}`).toBe(shown);
+    }
+    // The first change is near the top: a jump there used to end part way.
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.keyboard.press("F7");
+    await expect(page.locator("#diff-change-count")).toHaveText(/of 2/);
+    expect([0, 1]).toContain(await rows());
+    await page.keyboard.press("F7");
+    expect([0, 1]).toContain(await rows());
+    await expect(page.locator("#diff-change-count")).toHaveText(/of 2/);
+  });
+
+  test("a code file's diff in the narrowest preview has its arrows and Wrap in one row", async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await open(page, request, "code.ts", { git: true, extras: { "code.ts": "const a = 1;\n" }, dirty: { "code.ts": "const a = 2;\n" } });
+    await page.locator("#view-diff").click();
+    await expect(page.locator("#diff-next-change")).toBeVisible();
+    const tops = async (...ids: string[]) => new Set(await Promise.all(ids.map(async id => Math.round((await page.locator(id).evaluate(element => { const { top, height } = element.getBoundingClientRect(); return top + height / 2; }))))));
+    expect((await tops("#diff-previous-change", "#diff-next-change", "#wrap-toggle")).size).toBe(1);
+    expect((await tops("#view-diff", "#copy-source-action", "#preview-text-size")).size).toBe(1);
   });
 
   test("a diagram shows the way into the viewer before it is touched", async ({ page, request }) => {
