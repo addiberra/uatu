@@ -73,6 +73,13 @@ The match of the result opened last SHALL stay marked while its document is on s
 - **WHEN** the match is in a diagram's source and Both is shown
 - **THEN** the diagram and the text in Source are both marked
 
+### Requirement: Match options read on touch
+In touch mode the match options' glyphs, in project search and in the find bar, SHALL be at least as large as the app's touch labels. The whole-word glyph SHALL carry a bracket under its letters.
+
+#### Scenario: Telling the options apart on a phone
+- **WHEN** the Search pane is shown on a touch phone
+- **THEN** the case, whole-word and regular-expression glyphs are at least as large as a tab's label, and each keeps its name and pressed state
+
 ## MODIFIED Requirements
 
 ### Requirement: Activating a result opens the document at the match

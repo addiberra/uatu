@@ -83,7 +83,7 @@ const underGlass = (page: Page, corners: Corners, rest: number) => page.evaluate
     if (shown(svg, box) && cut(box)) found.push(`icon in ${svg.parentElement?.id || svg.parentElement?.className}`);
   }
   // What draws a border of its own near the screen's edge.
-  for (const surface of document.querySelectorAll("#chat-composer, #chat-composer :is(textarea, button), dialog[open]")) {
+  for (const surface of document.querySelectorAll("#chat-composer, #chat-composer :is(textarea, button), dialog[open], .terminal-pane[data-active], .terminal-keybar-switch")) {
     const box = surface.getBoundingClientRect(), style = getComputedStyle(surface);
     if (!surface.checkVisibility() || box.width < 2 || !(parseFloat(style.borderBottomWidth) || parseFloat(style.borderTopWidth))) continue;
     const round = [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius].map(value => value.endsWith("%") ? box.height * parseFloat(value) / 100 : parseFloat(value));
@@ -126,6 +126,48 @@ for (const name of NAMES) {
     expect(await clear(), "configuration").toEqual([]);
   });
 }
+
+for (const name of ["foldedLandscape", "unfoldedLandscape"] as const) {
+  test(`iPhone Duo, ${name}: in the desktop layout the sidebar and its rail start below the corner`, async ({ page, request }) => {
+    await boot(page, request, DUO[name]);
+    await page.locator("#touch-tab-files").tap();
+    await page.locator("#ui-mode-toggle").tap();
+    await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "desktop");
+    if (await page.locator("#sidebar-collapse").isVisible()) {
+      expect(await underGlass(page, DUO_GLASS[name].corners, DUO[name].rest), "sidebar").toEqual([]);
+      await page.locator("#sidebar-collapse").tap();
+    }
+    const expand = (await page.locator("#sidebar-expand").boundingBox())!;
+    const allowance = edgesOf(DUO[name]).cornerTop;
+    expect(allowance).toBeGreaterThan(0);
+    expect(expand.y).toBeGreaterThanOrEqual(allowance);
+    await page.locator("#sidebar-expand").tap();
+    await expect(page.locator("#sidebar-collapse")).toBeVisible();
+  });
+}
+
+test("a bottom sheet reaches the screen's edge beside the folded rail, and floats where the glass would cut it", async ({ page, request }) => {
+  await boot(page, request, DUO.folded);
+  await page.locator("#touch-tab-chat").tap();
+  const dialog = page.locator("#chat-configuration-dialog");
+  const foot = () => dialog.evaluate(element => {
+    const box = element.getBoundingClientRect(), style = getComputedStyle(element);
+    // Its colour runs on for the inset under it: the shadow's own offset.
+    const run = /0px (\d+(?:\.\d+)?)px 0px 0px/.exec(style.boxShadow)?.[1];
+    return { bottom: Math.round(box.bottom + Number(run ?? 0)), corner: style.borderBottomLeftRadius };
+  });
+  await page.locator("#chat-configuration-trigger").tap();
+  await expect(dialog).toBeVisible();
+  expect(await foot()).toEqual({ bottom: DUO.folded.viewport.height, corner: "0px" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize(DUO.foldedLandscape.viewport);
+  await expectDisplay(page, "foldedLandscape");
+  await page.locator("#chat-configuration-trigger").tap();
+  await expect(dialog).toBeVisible();
+  const floating = await foot();
+  expect(floating.bottom).toBeLessThan(DUO.foldedLandscape.viewport.height);
+  expect(floating.corner).toBe("16px");
+});
 
 test("folding, unfolding and rotating a loaded page moves it to the new display", async ({ page, request }) => {
   await boot(page, request, DUO.folded);

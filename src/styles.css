@@ -529,7 +529,8 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   flex-direction: column;
   /* The one inset of everything in the sidebar: text and controls start on it. */
   --sidebar-inset: 1.25rem;
-  padding: 0.75rem var(--sidebar-inset) 0;
+  /* Its first row starts below a corner of the glass that no inset covers. */
+  padding: calc(0.75rem + var(--corner-top)) var(--sidebar-inset) 0;
   border-right: 0;
   background: var(--surface);
   /* The panes scroll under the header (.sidebar-body). This scrolls only
@@ -616,7 +617,7 @@ body.is-resizing-sidebar {
     display: flex;
     box-sizing: border-box;
     width: min(var(--sidebar-width), 100% - 3rem);
-    padding-top: calc(0.75rem + var(--titlebar-inset, 0px) + var(--device-safe-top));
+    padding-top: calc(0.75rem + var(--titlebar-inset, 0px) + var(--usable-top));
     padding-bottom: var(--device-safe-bottom);
     padding-left: calc(var(--sidebar-inset) + var(--device-safe-left));
     border-right: 1px solid var(--border-medium);
@@ -643,7 +644,7 @@ body.is-resizing-sidebar {
   width: var(--sidebar-rail-width);
   border-right: 1px solid var(--border-soft);
   background: var(--surface);
-  padding: 0.5rem 0;
+  padding: calc(0.5rem + var(--corner-top)) 0 0.5rem;
   overflow: hidden auto;
   scrollbar-width: none;
 }
@@ -1866,7 +1867,9 @@ html[data-ui-mode="touch"] .switcher {
 
 /* Beside a rail the sheet ends where the surfaces and Chat's own sheet do:
    the tabs stay in view under the backdrop, and no empty strip belongs to the
-   sheet. Clear of the glass on every side, it is rounded on every side. */
+   sheet. Clear of the glass on every side, it is rounded on every side. Where
+   no corner is bare, a folded iPhone Duo held upright, both sheets reach the
+   bottom edge (below, at "screen's edge"). */
 @media (min-height: 501px) {
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .switcher {
     --switcher-glass: min(0.5rem, var(--corner-top));
@@ -2081,10 +2084,11 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   }
 }
 
-/* Terminal touch keybar — hidden everywhere except coarse-pointer devices
-   (iPad and friends), whose software keyboards have no Esc/Ctrl/arrows. */
+/* Terminal touch keybar: a software keyboard has no Esc, Ctrl or arrows. A
+   desktop layout with a mouse hides it, with the size steppers (see "Touch
+   support" below). */
 .terminal-keybar {
-  display: none;
+  display: flex;
   flex-shrink: 0;
   gap: 0.25rem;
   padding: 0.3rem 0.4rem;
@@ -2104,16 +2108,11 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
-  /* Under half a key: the last one in full view is not dimmed. Keys are no
-     text that is cut, so no line. */
+  /* The key cut at the end fades over all that shows of it, and one in full
+     view is not dimmed (terminal/keybar.ts). Keys are no text that is cut, so
+     no line. */
   --overflow-fade: 14px;
   --overflow-line: 0px;
-}
-
-@media (pointer: coarse) {
-  .terminal-keybar {
-    display: flex;
-  }
 }
 
 /* Leads to the keys out of view, and at the last one back to the first
@@ -2268,11 +2267,17 @@ html:not([data-ui-mode="touch"]) .panels-menu {
   font-size: inherit;
 }
 
+.panels-shortcuts h4 {
+  margin: 0.6rem 0 0.25rem;
+  color: var(--text-strong);
+  font-size: inherit;
+}
+
 /* Two columns that hold: what it does wraps in its own, the keys never do. */
 .panels-shortcuts dl {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.4rem 0.75rem;
+  gap: 0.3rem 0.75rem;
   align-items: baseline;
   margin: 0;
 }
@@ -2760,7 +2765,7 @@ html[data-ui-mode="touch"] .search-clear {
 }
 
 html[data-ui-mode="touch"] .search-query { min-height: var(--touch-target); padding-right: calc(36px * var(--touch-scale)); }
-html[data-ui-mode="touch"] .search-toggles .find-toggle { min-width: var(--touch-target); min-height: var(--touch-target); }
+html[data-ui-mode="touch"] .search-toggles .find-toggle { min-width: var(--touch-target); min-height: var(--touch-target); font-size: calc(0.9rem * var(--touch-scale)); }
 
 html[data-ui-mode="touch"] .search-hit {
   align-items: center;
@@ -3021,6 +3026,7 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
 
 .find-toggle,
 .find-nav-button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3034,6 +3040,19 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
   font: inherit;
   font-size: 0.75rem;
   cursor: pointer;
+}
+
+/* A whole word: the letters between its two ends. */
+.find-word::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 0.4em);
+  width: 1.7em;
+  height: 0.3em;
+  border: solid currentColor;
+  border-width: 0 max(1px, 0.09em) max(1px, 0.09em);
+  transform: translateX(-50%);
 }
 
 .find-toggle:hover,
@@ -5220,7 +5239,7 @@ html[data-ui-mode="touch"] .recent-files { --recent-row-height: var(--touch-targ
 .recent-file-name { font-size: 0.8125rem; }
 .recent-file-path, .recent-file time { font-size: 0.6875rem; color: var(--text-subtle); }
 .recent-file time { flex-shrink: 0; }
-.recent-file-open.is-ignored .recent-file-name { color: var(--file-row-muted); }
+.recent-file-open.is-ignored .recent-file-name { color: var(--file-row-ignored); }
 .recent-file-open.is-ignored .recent-file-icon { opacity: 0.5; }
 .recent-file-open.is-ignored.is-selected .recent-file-name { color: var(--file-row-selected-fg); }
 .files-options { position: relative; }
@@ -8334,33 +8353,33 @@ html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .empty-actions button) 
    LAYOUT keys on the persisted UI mode — `[data-ui-mode="touch"]` on
    <html>, stamped by shell/ui-mode.ts (coarse-pointer devices, iPhone AND
    iPad, default to touch; the mode is escapable and persists per device).
-   INPUT affordances (keybar, size steppers) stay keyed on
-   `(pointer: coarse)`: an iPad in desktop mode still has no Ctrl key.
+   INPUT affordances (keybar, size steppers) show in touch mode, whatever the
+   pointer, and in desktop mode on a coarse pointer: an iPad there still has
+   no Ctrl key. Gestures (long press, swipes, header drags) need a finger and
+   stay keyed on `(pointer: coarse)`.
    The touch-mode surface rules live at the end of this section.
    ========================================================================== */
 
-/* Runtime size steppers (terminal font, preview text): coarse pointers
-   only — desktop has browser zoom, and its chrome stays clean. Same
-   CSS-owned visibility recipe as the terminal keybar. */
-.terminal-font-button,
-.text-size-action {
-  display: none;
+/* Runtime size steppers (terminal font, preview text). */
+.terminal-font-button {
+  width: auto;
+  padding: 0 0.4rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
 }
 
-@media (pointer: coarse) {
-  .terminal-font-button {
-    display: inline-flex;
-    width: auto;
-    padding: 0 0.4rem;
-    font-size: 0.7rem;
-    letter-spacing: 0.02em;
-  }
+.text-size-action {
+  display: inline-flex;
+  width: auto;
+  padding: 0 0.4rem;
+  font-size: 0.8rem;
+}
 
-  .text-size-action {
-    display: inline-flex;
-    width: auto;
-    padding: 0 0.4rem;
-    font-size: 0.8rem;
+/* A desktop layout with a mouse has the keys and the browser's zoom, and its
+   chrome stays clean. */
+@media not all and (pointer: coarse) {
+  html:not([data-ui-mode="touch"]) :is(.terminal-keybar, .terminal-font-button, .text-size-action) {
+    display: none;
   }
 }
 
@@ -12450,6 +12469,11 @@ html[data-ui-mode="touch"]:is([data-split="side"], [data-split="stacked"]) .touc
   display: block;
 }
 
+/* The terminal running out of view, in the colour the sidebar gives it. */
+#touch-tab-terminal .touch-tab-badge {
+  background: var(--success);
+}
+
 html[data-ui-mode="touch"]:not([data-active-tab="chat"]) #touch-tab-chat[data-chat-inventory-attention] .chat-inventory-attention {
   display: block;
   background: var(--attention);
@@ -12814,6 +12838,24 @@ html[data-ui-mode="touch"] :is(.pane-header h2, .overview-summary, .pane-empty, 
 html[data-ui-mode="touch"] .commit-log a { min-height: var(--touch-target); align-content: center; }
 html[data-ui-mode="touch"] .tree { --trees-font-size-override: calc(13px * var(--touch-scale)); }
 html[data-ui-mode="touch"] :is(.recent-file-name, .follow-switch, #files-pane-filter button, .overview-repo h3, .git-log-group h3, .repo-name .project-marker) { font-size: calc(0.82rem * var(--touch-scale)); }
+
+/* A short, wide screen (a phone or a folded iPhone Duo in landscape): the
+   folded panes' headers share one row above the open pane, which keeps their
+   height for its rows. */
+@media (max-height: 700px) and (min-width: 600px) {
+  html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack:has(> .sidebar-pane.is-collapsed:not([hidden])) {
+    flex-flow: row wrap;
+    align-content: flex-start;
+  }
+  html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack > .sidebar-pane.is-collapsed { flex: 1 1 auto; min-width: 0; }
+  html[data-ui-mode="touch"]:not([data-split="side"]) .sidebar-pane.is-collapsed .pane-header h2 { max-width: none; }
+  html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack > .sidebar-pane.is-collapsed:not([hidden]) ~ .is-collapsed { border-left: 1px solid var(--border-soft); }
+  html[data-ui-mode="touch"]:not([data-split="side"]) .pane-stack:has(> .sidebar-pane.is-collapsed:not([hidden])) > .sidebar-pane:not(.is-collapsed) {
+    order: 1;
+    flex: 1 0 100% !important;
+    height: calc(100% - var(--touch-target));
+  }
+}
 
 /* The workspace switcher is the tab bar's button on touch. */
 html[data-ui-mode="touch"] .sidebar-hub-row { display: none; }
@@ -13250,6 +13292,24 @@ html[data-ui-mode="touch"] .terminal-panel[data-display="fullscreen"] {
   padding-top: var(--surface-top);
   padding-left: var(--usable-left);
   padding-right: var(--usable-right);
+}
+
+/* Clear of the screen's rounded corners, as Chat's surface is: the first row,
+   the keys and the frame around the shell stand in from the side. */
+html[data-ui-mode="touch"] .terminal-panel {
+  --terminal-glass: min(0.5rem, var(--corner-top));
+}
+html[data-ui-mode="touch"][data-status-corner] .terminal-panel {
+  --terminal-glass: 0.5rem;
+}
+html[data-ui-mode="touch"] .terminal-panel-header {
+  padding-left: calc(0.75rem + var(--terminal-glass));
+}
+html[data-ui-mode="touch"] .terminal-keybar {
+  padding-inline: calc(0.4rem + var(--terminal-glass));
+}
+html[data-ui-mode="touch"] .terminal-panes {
+  margin-inline: var(--terminal-glass);
 }
 
 /* Geometry controls are meaningless in touch mode (minimize too — tab
@@ -16511,6 +16571,14 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 
 html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .terminal-panel[data-display="fullscreen"] {
   box-shadow: 0 var(--device-safe-bottom) 0 0 var(--terminal-bg, #0b1220);
+}
+
+/* So does a bottom sheet's, over the dimmed page. Under a bare corner the
+   glass would cut its lower corners: there it floats, rounded on every side. */
+html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]):not([data-bare-corner]) :is(.switcher, .chat-configuration-dialog[data-presentation="touch"]) {
+  border-width: 1px 0 0;
+  border-radius: 1rem 1rem 0 0;
+  box-shadow: 0 var(--device-safe-bottom) 0 0 var(--surface-raised);
 }
 
 /* The outline's sheet ends there too, over a page that scrolls on under it. */
