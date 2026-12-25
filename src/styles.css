@@ -11295,14 +11295,14 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
   display: flex;
   flex: 1 0 auto;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
   color: var(--text-subtle);
 }
 
 .chat-configuration-detail {
   display: inline-flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.28rem;
 }
 
 .chat-configuration-detail[hidden] {
@@ -11323,7 +11323,7 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
   flex: 1 0 auto;
   flex-wrap: wrap;
   align-content: flex-start;
-  width: calc(0.5em + 0.18rem + 14px);
+  width: calc(0.5em + 0.28rem + 14px);
   max-width: max-content;
   height: 1lh;
   overflow: hidden;
@@ -11337,7 +11337,7 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
 /* Too narrow for both, the word takes the symbol's place: it stands over it. */
 @container (max-width: 13.99rem) {
   .chat-configuration-reasoning > span {
-    margin-left: calc(-14px - 0.18rem);
+    margin-left: calc(-14px - 0.28rem);
     background: var(--surface);
   }
 }

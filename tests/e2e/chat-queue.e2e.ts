@@ -166,6 +166,7 @@ test.describe("chat message queue", () => {
     // The reply ends while the second is edited: the first goes, and its end
     // sends neither the second nor the third.
     await held.nth(1).locator("[data-queue-edit]").click();
+    await expect(input).toHaveValue("Second");
     await input.fill("Second, better");
     await control(request, { action: "status", conversationId, status: "completed" });
     await expect(held).toHaveText([/Being edited.*Second/, /Third/]);
