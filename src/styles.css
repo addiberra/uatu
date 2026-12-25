@@ -6117,6 +6117,55 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   overflow-wrap: anywhere;
 }
 
+.preview .commit-files > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.commit-files-note {
+  color: var(--text-subtle);
+}
+
+.preview .commit-files > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview .commit-files li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--border-soft);
+}
+
+.commit-files li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono-font-family, monospace);
+  font-size: 0.82rem;
+}
+
+html[data-ui-mode="touch"] .preview .commit-files li {
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0;
+}
+
+html[data-ui-mode="touch"] .commit-files li > a {
+  flex: 1 1 auto;
+  padding-block: calc((var(--touch-target) - 1.5em) / 2);
+}
+
+.commit-files small {
+  flex: none;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
 .preview pre {
   overflow: auto;
   position: relative;
