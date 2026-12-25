@@ -382,6 +382,9 @@ export function writeTerminalPanelState(storage: StorageLike, state: TerminalPan
 
 export type OwnPaneRecords = {
   panes: TerminalPaneRecord[];
+  // The terminal this window had selected, one of `panes`: a reload shows it
+  // again, whatever another window has selected since.
+  activeSessionId?: string;
 };
 
 export function readOwnPaneRecords(storage: StorageLike): OwnPaneRecords | null {
@@ -398,7 +401,8 @@ export function readOwnPaneRecords(storage: StorageLike): OwnPaneRecords | null 
       ? parsed.panes.map(coercePane).filter((p): p is TerminalPaneRecord => p !== null)
       : [];
     if (panes.length === 0) return null;
-    return { panes };
+    const active = panes.find(pane => pane.sessionId === parsed.activeSessionId);
+    return active ? { panes, activeSessionId: active.sessionId } : { panes };
   } catch {
     return null;
   }

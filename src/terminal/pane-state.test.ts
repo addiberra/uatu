@@ -309,6 +309,13 @@ describe("own pane records (sessionStorage)", () => {
     expect(readOwnPaneRecords(storage)).toEqual({ panes: [paneA] });
   });
 
+  it("keeps which terminal was selected, while it names one of the panes", () => {
+    writeOwnPaneRecords(storage, { panes: [paneA, paneB], activeSessionId: paneA.sessionId });
+    expect(readOwnPaneRecords(storage)).toEqual({ panes: [paneA, paneB], activeSessionId: paneA.sessionId });
+    writeOwnPaneRecords(storage, { panes: [paneB], activeSessionId: paneA.sessionId });
+    expect(readOwnPaneRecords(storage)).toEqual({ panes: [paneB] });
+  });
+
   it("an empty pane list clears the store and reads as absent", () => {
     writeOwnPaneRecords(storage, { panes: [paneA] });
     writeOwnPaneRecords(storage, { panes: [] });

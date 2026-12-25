@@ -310,13 +310,19 @@ export type MountTerminalOptions = {
   // sticky-Ctrl composition hook. MUST be an identity function when its
   // latch is unarmed; it sits on the path every keystroke travels.
   transformInput?: (data: string) => string;
-  // Fires on every PTY output frame written into xterm. The controller uses
-  // it to badge the Terminal tab when output arrives while another touch
-  // tab is active. Keep it cheap — it sits on the output hot path.
+  // Fires on every frame of new PTY output written into xterm: not on the
+  // history an attach replays, nor on the redraw a shell answers a changed grid
+  // with. The controller uses it to badge the Terminal tab when output arrives
+  // while another touch tab is active. Keep it cheap — it sits on the output
+  // hot path.
   onOutput?: () => void;
   // Test seam: the clock the recovery budget runs on.
   clock?: RecoveryClock;
 };
+
+// How long after an attach or a resize output is taken for the redraw a shell
+// answers it with (its prompt again, a full-screen program's screen).
+const REDRAW_MS = 1000;
 
 export function pasteTerminalInput(
   term: Pick<Terminal, "paste"> | null,
@@ -477,6 +483,8 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
   let needsReset = false;
   // Per attempt: the attach-ready frame goes out once per socket.
   let attemptReadySent = false;
+  // Until then, output counts as the shell's answer to an attach or a resize.
+  let redrawUntil = 0;
   // Tears down the alternate-screen touch-scroll listeners with the mount.
   let touchScrollAbort: AbortController | null = null;
   let selectionSheet: HTMLElement | null = null;
@@ -628,6 +636,12 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
     return true;
   }
 
+  function sendResize(live: WebSocket): void {
+    if (!term) return;
+    redrawUntil = clock.now() + REDRAW_MS;
+    live.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
+  }
+
   // The attach-ready frame: sent once per attempt, as soon as the socket is
   // open and the pane has a grid to name. Sending it is the moment the child
   // is asked for the PTY, which is when the attempt's readiness clock starts
@@ -673,7 +687,8 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
         // `syncPtySize`), which compares against the grid we attached at.
       } else {
         if (attemptReadySent && (term.cols !== lastCols || term.rows !== lastRows)) {
-          liveSocket()?.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
+          const live = liveSocket();
+          if (live) sendResize(live);
         }
         lastCols = term.cols;
         lastRows = term.rows;
@@ -975,7 +990,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
       if (!live) return;
       lastCols = term.cols;
       lastRows = term.rows;
-      live.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows }));
+      sendResize(live);
     };
 
     // xterm initialization is driven by ResizeObserver rather than rAF
@@ -1129,7 +1144,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
           return;
         }
         const bytes = new Uint8Array(event.data as ArrayBuffer);
-        options.onOutput?.();
+        if (protocolReady && clock.now() >= redrawUntil) options.onOutput?.();
         if (!protocolReady) {
           // The first binary frame is the reconstruction: the child accepted
           // this socket as the PTY's holder. That receipt ends the readiness
@@ -1146,6 +1161,7 @@ export function mountTerminalPanel(options: MountTerminalOptions): TerminalPanel
             if (!isCurrent()) return;
             protocolReady = true;
             termWritten = true;
+            redrawUntil = clock.now() + REDRAW_MS;
             // xterm may have opened between a pre-layout attach-ready and
             // this reconstruction; its measured grid is published now.
             syncPtySize?.();

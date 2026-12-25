@@ -71,6 +71,10 @@ import {
 
 const TERMINAL_TOKEN_KEY_LOCAL = "uatu:terminal-token";
 
+// A bin, not the × that elsewhere only puts something away: it ends a shell.
+// index.html draws the same one in the panel's header.
+const END_ICON = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.6 9.5h6.8L12 4M6.6 6.75v4M9.4 6.75v4"/></svg>`;
+
 // Row subtitles in the touch switcher. "on screen" rather than "attached" for
 // the visible pane: the user is looking at it, and the distinction that
 // matters to them is which terminal they'd land in, not the protocol state.
@@ -502,6 +506,8 @@ export function setupTerminalPanel(
   // geometry, never server PTY references.
   const bootRecords = resolveBootPaneRecords(sessionStorageRef, state);
   state = { ...state, panes: bootRecords.panes };
+  // What this window had selected goes before what any window selected last.
+  lastPtyId = bootRecords.activeSessionId ?? lastPtyId;
 
   // The size shown: the stored one within what the window and the surfaces
   // beside the panel leave it. The stored one is untouched, so the user's size
@@ -603,7 +609,8 @@ export function setupTerminalPanel(
       panes: Array.from(panes.values()).map(entry => entry.record),
     };
     // This window's records always go to its own store.
-    writeOwnPaneRecords(sessionStorageRef, { panes: state.panes });
+    const activeSessionId = activePaneId ? panes.get(activePaneId)?.record.sessionId : undefined;
+    writeOwnPaneRecords(sessionStorageRef, { panes: state.panes, activeSessionId });
     writeTerminalPanelState(localStorageRef, state);
   }
 
@@ -779,6 +786,7 @@ export function setupTerminalPanel(
       lastPtyId = activeSessionId;
       persistPersonalWorkspaceState({ lastPtyId: activeSessionId });
     }
+    if (activeSessionId && paneChanged) persistState();
     let activeEntry: TerminalPaneEntry | null = null;
     for (const entry of panes.values()) {
       if (entry.record.id === id) {
@@ -834,9 +842,9 @@ export function setupTerminalPanel(
     const close = document.createElement("button");
     close.type = "button";
     close.className = "terminal-pane-close";
-    close.setAttribute("aria-label", "Close pane");
-    close.setAttribute("title", "Close pane");
-    close.textContent = "×";
+    close.setAttribute("aria-label", "End this terminal");
+    close.setAttribute("title", "End this terminal");
+    close.innerHTML = END_ICON;
 
     element.append(host, close);
     // xterm adds its text field to the host when it opens, and the key that
@@ -845,10 +853,10 @@ export function setupTerminalPanel(
       if (event.target instanceof HTMLTextAreaElement) event.target.setAttribute("aria-describedby", "terminal-leave-hint");
     });
 
-    // Click anywhere in the pane (other than the close button) makes it
+    // Click anywhere in the pane (other than its End button) makes it
     // active so a subsequent split / keyboard input goes to the right place.
     element.addEventListener("pointerdown", event => {
-      if (event.target === close) return;
+      if (close.contains(event.target as Node)) return;
       setActivePane(record.id);
     });
 
@@ -912,6 +920,10 @@ export function setupTerminalPanel(
     if (!title) return;
     const position = orderedPanes().findIndex(entry => entry.record.id === activePaneId) + 1;
     title.textContent = touchModeNow() && panes.size > 1 && position > 0 ? `Terminal ${position} of ${panes.size}` : "Terminal";
+    // Beside the buttons that only put the panel away, this one says what it ends.
+    const end = panes.size > 1 ? "End all terminals" : "End terminal";
+    closeButton!.setAttribute("aria-label", end);
+    closeButton!.title = end;
   }
 
   function rebuildPanesContainer() {
@@ -1282,8 +1294,17 @@ export function setupTerminalPanel(
     } finally {
       batchingAttach = false;
     }
+    activateBatch(landed, savedLastPtyId, options);
+  }
+
+  // The one activation of a batch: the terminal selected last, else the newest.
+  function activateBatch(
+    landed: Pick<TerminalSessionInfo, "id" | "createdAt">[],
+    selected: string | undefined,
+    options: { focus?: boolean },
+  ): void {
     if (landed.length === 0) return;
-    const activeSessionId = resolveActiveSessionId(landed, savedLastPtyId);
+    const activeSessionId = resolveActiveSessionId(landed, selected);
     const ordered = Array.from(panes.values());
     const activeEntry =
       ordered.find(entry => entry.record.sessionId === activeSessionId) ?? ordered.at(-1);
@@ -1298,6 +1319,19 @@ export function setupTerminalPanel(
       }
     }
     requestAnimationFrame(() => fitAll());
+  }
+
+  // The panes saved by this window come back together, with the one selected
+  // when it was left. Saved records need no server round trip, so `addPane`
+  // has added each before it returns.
+  function restoreSavedPanes(records: TerminalPaneRecord[]): void {
+    batchingAttach = true;
+    try {
+      for (const record of records) void addPane(record, { focus: false });
+    } finally {
+      batchingAttach = false;
+    }
+    activateBatch(records.map(record => ({ id: record.sessionId, createdAt: record.createdAt })), lastPtyId, { focus: false });
   }
 
   function renderSessionPicker(candidates: TerminalSessionInfo[]) {
@@ -1550,6 +1584,7 @@ export function setupTerminalPanel(
 
     const heading = document.createElement("p");
     heading.className = "terminal-switcher-heading";
+    heading.tabIndex = -1;
     heading.textContent = "Terminals";
 
     const list = document.createElement("div");
@@ -1591,7 +1626,7 @@ export function setupTerminalPanel(
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
       const active = sheet.ownerDocument.activeElement;
-      if (event.shiftKey && active === first) {
+      if (event.shiftKey && (active === first || active === heading)) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && active === last) {
@@ -1601,10 +1636,12 @@ export function setupTerminalPanel(
     });
     switcherEl.append(backdrop, sheet);
     // The sheet takes focus deliberately — it is a context switch, and the
-    // software keyboard going away is the point.
+    // software keyboard going away is the point. It starts on a terminal to
+    // switch to, never on Kill, which the row on screen alone would offer.
     requestAnimationFrame(() => {
-      const first = sheet.querySelector<HTMLButtonElement>("button:not(:disabled)");
-      (first ?? fresh).focus();
+      const start = sheet.querySelector<HTMLButtonElement>(".terminal-switcher-select:not(:disabled)")
+        ?? (fresh.disabled ? heading : fresh);
+      start.focus();
     });
   }
 
@@ -1758,12 +1795,14 @@ export function setupTerminalPanel(
   // whole panel.
   const MODAL_COPY = {
     pane: {
-      title: "Close pane?",
-      body: "You'll lose this terminal session and any running processes.",
+      title: "End this terminal?",
+      body: "You'll lose its shell session and any running processes.",
+      accept: "End terminal",
     },
     panel: {
-      title: "Close terminal?",
+      title: "End all terminals?",
       body: "You'll lose every shell session in this panel and any running processes.",
+      accept: "End all terminals",
     },
   } as const;
 
@@ -1771,6 +1810,7 @@ export function setupTerminalPanel(
     const copy = MODAL_COPY[scope];
     if (modalTitleEl) modalTitleEl.textContent = copy.title;
     if (modalBodyEl) modalBodyEl.textContent = copy.body;
+    modalAccept!.textContent = copy.accept;
     modalPreviousFocus = (document.activeElement as HTMLElement) ?? null;
     modalAcceptHandler = onAccept;
     modal!.removeAttribute("hidden");
@@ -1919,9 +1959,7 @@ export function setupTerminalPanel(
       // sessionIds so the server can hand back the still-live PTYs.
       if (panes.size === 0) {
         if (state.panes.length > 0) {
-          for (const record of state.panes.slice(0, TERMINAL_MAX_PANES)) {
-            void addPane(record, { focus: false });
-          }
+          restoreSavedPanes(state.panes.slice(0, TERMINAL_MAX_PANES));
         } else {
           // Nothing to restore: offer existing sessions (orphans, other
           // windows' shells) before minting a fresh one.
@@ -2133,7 +2171,7 @@ export function setupTerminalPanel(
       closeAllPanes();
       return;
     }
-    openConfirmModal("panel", () => closeAllPanes());
+    openConfirmModal(panes.size > 1 ? "panel" : "pane", () => closeAllPanes());
   });
 
   splitButton.addEventListener("click", () => splitActive());

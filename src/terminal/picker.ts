@@ -62,7 +62,7 @@ export function resolveSessionPlan(
 // This only ever *selects* among sessions that were already going to attach —
 // it never causes an attachment, which is what keeps takeover explicit.
 export function resolveActiveSessionId(
-  attached: TerminalSessionInfo[],
+  attached: Pick<TerminalSessionInfo, "id" | "createdAt">[],
   lastPtyId: string | undefined,
 ): string | undefined {
   if (attached.length === 0) return undefined;
