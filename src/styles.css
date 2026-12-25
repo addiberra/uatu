@@ -11440,6 +11440,8 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none
   flex: 1 0 auto;
   align-items: center;
   gap: 0.3rem;
+  /* As far from the model's name as from each other. */
+  margin-left: -0.15rem;
   color: var(--text-subtle);
 }
 
@@ -11472,7 +11474,7 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none
   width: min-content;
   max-width: max-content;
   height: 1lh;
-  padding-left: calc(0.5em + 0.28rem);
+  padding-left: calc(0.32em + 0.28rem);
   overflow: hidden;
 }
 
