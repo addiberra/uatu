@@ -23,6 +23,7 @@ import {
   commitPreviewParamsFromUrl,
 } from "./url";
 import { previewScrollRoot } from "./preview-scroll-root";
+import { goTo } from "./reading-anchor";
 import { setSessionUrl } from "./hub-return";
 import { followChatReturn } from "./chat-return";
 
@@ -104,7 +105,7 @@ export function scrollToFragment(rawId: string) {
   for (const candidate of candidates) {
     const element = previewElement.querySelector(`[id="${cssEscape(candidate)}"]`);
     if (element instanceof HTMLElement) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
+      goTo(element);
       return;
     }
   }

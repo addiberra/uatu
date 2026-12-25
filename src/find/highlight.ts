@@ -8,6 +8,7 @@
 // of that. Ranges paint over the document without touching it.
 
 import { scrollportRect } from "../shell/preview-scroll-root";
+import { keepInView, readingPlaced } from "../shell/reading-anchor";
 
 const ALL_MATCHES = "uatu-find-match";
 const CURRENT_MATCH = "uatu-find-current";
@@ -108,6 +109,7 @@ export function onHighlightsPainted(listener: () => void): void {
 // rebuilt from scratch whenever the query or the document changes anyway.
 export function paintMatches(ranges: Range[], currentIndex: number): void {
   paintedListener?.();
+  keepInView(ranges[currentIndex] ?? null);
   if (!ensureHighlights()) {
     return;
   }
@@ -127,6 +129,7 @@ export function paintMatches(ranges: Range[], currentIndex: number): void {
 // but empty, so nothing is painted and no markup was ever added to undo.
 export function clearHighlights(): void {
   paintedListener?.();
+  keepInView(null);
   allMatches?.clear();
   currentMatch?.clear();
 }
@@ -199,4 +202,5 @@ export function revealRange(range: Range, container: HTMLElement, room = 0): voi
     return;
   }
   container.scrollTop += delta;
+  readingPlaced();
 }

@@ -3070,6 +3070,10 @@ html[data-ui-mode="touch"] .find-bar-inner :is(.find-status, .find-scope) {
   overflow: auto;
   min-height: 0;
   min-width: 0;
+  /* The app keeps the reader's place itself (shell/reading-anchor.ts). The
+     browser's anchoring answers a header that grows for one frame and not its
+     return, so opening Chat moved the text each time. */
+  overflow-anchor: none;
   /* Reserve enough top inset on the scroll container to clear the sticky
      preview header, plus a little breathing room. `scrollIntoView` honors the scroll container's `scroll-padding`, so
      this applies uniformly to EVERY anchored target the container can reveal —
@@ -7666,11 +7670,11 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   padding: max(0px, calc(var(--usable-top) - var(--outline-surface-top, 0px))) 0 0;
 }
 
-/* No resize handle in the sheet: it is sized to the surface rather than to the
-   stored width, and a 6px `touch-action: none` strip is both unhittable by a
+/* No resize handle in the popover, which has one width, nor in the sheet: that
+   is sized to the surface rather than to the stored width, and a 6px `touch-action: none` strip is both unhittable by a
    finger and sitting exactly where a dismissal swipe would land. The stored
    width is untouched, so returning to the rail restores it. */
-.uatu-outline[data-presentation="sheet"] .uatu-outline-resizer {
+.uatu-outline:is([data-presentation="sheet"], [data-presentation="popover"]) .uatu-outline-resizer {
   display: none;
 }
 
@@ -7751,6 +7755,7 @@ html[data-ui-mode="touch"]:not([data-active-tab="preview"], [data-split="side"],
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
   padding: 1.5rem 2rem;
   box-sizing: border-box;
 }
