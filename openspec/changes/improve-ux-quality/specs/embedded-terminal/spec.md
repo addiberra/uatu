@@ -185,7 +185,7 @@ The control that toggles the terminal panel's visibility SHALL be located in the
 
 ### Requirement: Touch devices get a terminal keybar
 
-The terminal SHALL show a keybar in touch mode and on coarse-pointer devices, with at least Escape, Tab, Control-C/D/Z, arrows, Page Up/Down, Home, End, Paste, sticky Ctrl, and terminal switching. Keys SHALL use the focused PTY's typed-input path. Keybar actions MUST preserve terminal focus except the switcher, which takes focus while open and returns it on dismissal. It SHALL NOT appear in desktop mode with a fine pointer, SHALL sit above a home-indicator inset, and SHALL disable switching with other non-selection keys during Select.
+In touch mode and on coarse-pointer devices the terminal SHALL show a keybar with Escape, Tab, Control-C/D/Z, arrows, Page Up/Down, Home, End, Paste, sticky Ctrl, and terminal switching. Keys SHALL take the focused PTY's typed-input path. Actions MUST preserve terminal focus, except that the switcher holds it while open. It SHALL NOT appear in desktop mode with a fine pointer, SHALL clear a home-indicator inset, and SHALL disable switching with other non-selection keys during Select.
 
 #### Scenario: The keybar's look and paging
 - **WHEN** the keybar shows in either theme
