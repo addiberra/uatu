@@ -530,8 +530,8 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   padding: 0.75rem var(--sidebar-inset) 0;
   border-right: 0;
   background: var(--surface);
-  /* Panes at their least height (.pane-stack) scroll here where they do not
-     fit; everywhere else there is nothing to scroll. */
+  /* The panes scroll under the header (.sidebar-body). This scrolls only
+     where text is so large that the header leaves them no room. */
   overflow: hidden auto;
   min-height: 0;
   position: relative;
@@ -727,7 +727,8 @@ body.is-resizing-sidebar {
 .rail-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
   top: 1px;
-  left: calc(50% + 8px);
+  /* From the edge, so two digits are not cut; they may meet the glyph. */
+  right: 0;
   min-width: 16px;
   height: 16px;
   margin: 0;
@@ -2010,13 +2011,34 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   font-weight: 700;
 }
 
-/* Where the badge is a number alone, agents at work have an open ring, like
-   the rows' spinner; a waiting workspace's is closed and filled. */
-:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working {
-  border-width: 1.5px;
-  border-color: currentColor;
-  border-top-color: transparent;
+/* Where the badge is a number alone, its shape says what is counted: waiting is
+   a solid amber disc, finished a closed ring, and work under way no disc at
+   all but a small spinner, at rest, before a bare number. */
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-awaiting {
+  border-color: transparent;
+  background: var(--attention-text);
+  color: var(--surface);
 }
+
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working:not([hidden]) {
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working::before {
+  content: "";
+  box-sizing: border-box;
+  width: 0.8em;
+  height: 0.8em;
+  border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+}
+
+.rail-switcher .hub-activity-badge.is-finished { background: var(--surface); }
 
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
@@ -2675,15 +2697,15 @@ html[data-ui-mode="touch"] .search-clear {
   min-height: 0;
   margin-inline: -0.35rem;
   overflow-y: auto;
-  /* The fade below is shallower than a row, and a focused or an opened row
-     stops clear of it. */
-  --search-fade: 1rem;
+  /* As deep as a row, so a list cut between two rows shows it too; a focused
+     or an opened row stops clear of it. */
+  --search-fade: 1.5rem;
   scroll-padding-bottom: var(--search-fade);
 }
 
 /* The list goes on: its last lines fade (shared/overflow-cue.ts). */
 .search-results[data-overflow-below] {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--search-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - min(var(--search-fade), 30%)), transparent);
 }
 
 .search-file {
@@ -3702,6 +3724,26 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
 
 .chat-panel-toggle[data-chat-inventory-attention] .chat-inventory-attention {
   display: block;
+}
+
+/* A minimized terminal runs on out of view: the live dot, not the pressed look. */
+:is(#terminal-toggle, #rail-terminal-toggle) { position: relative; }
+
+:is(#terminal-toggle, #rail-terminal-toggle)[data-running]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+#rail-terminal-toggle[data-running]::after {
+  top: 0.25rem;
+  right: auto;
+  left: calc(50% + 9px);
 }
 
 .rail-button.chat-panel-toggle .chat-inventory-attention {
@@ -4969,17 +5011,23 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   color: var(--text-strong);
 }
 
+/* Panes at their least height (.pane-stack) scroll here where they do not
+   fit, so the header above them stays whole. */
 .sidebar-body {
-  flex: 1 1 auto;
-  overflow: hidden;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 9rem;
+  overflow: hidden auto;
   margin: 0 calc(-1 * var(--sidebar-inset));
 }
 
 .pane-stack {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 0;
-  height: 100%;
+  height: 0;
   /* Every open pane at its useful minimum (sidebar/panes.ts). A sidebar with
      less room than that scrolls. */
   min-height: var(--pane-stack-least, 0px);
@@ -12210,7 +12258,8 @@ html[data-ui-mode="touch"] .touch-tab-bar {
   border-top: 1px solid var(--border-soft);
 }
 
-/* A short touch screen (a phone in landscape): a slim bar of icons. Each
+/* A short touch screen (a phone in landscape): a slim bar, whose labels stand
+   beside the icons where it is wide enough and hide where it is not. Each
    tab's tap box still reaches 44px, upwards over the bar's 1px edge and 4px
    beyond it; the labels stay the tabs' names. */
 @media (max-height: 500px) {
@@ -12220,6 +12269,15 @@ html[data-ui-mode="touch"] .touch-tab-bar {
   }
   html[data-ui-mode="touch"] .touch-tab::before { content: ""; position: absolute; inset: -5px 0 0; }
   html[data-ui-mode="touch"] .touch-tab-badge { top: 0.35rem; }
+}
+/* In rem too: larger text needs the wider bar. */
+@media (max-height: 500px) and (min-width: 600px) and (min-width: 37.5rem) {
+  html[data-ui-mode="touch"]:not([data-tab-bar^="rail"]) :is(.touch-tab, .touch-split-toggle:not([hidden])) { flex-direction: row; gap: 0.4rem; }
+  html[data-ui-mode="touch"]:not([data-tab-bar^="rail"]) :is(.touch-tab-label, .touch-split-label) {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto;
+  }
+  /* The dot follows the word and takes no room, so nothing moves as it comes. */
+  html[data-ui-mode="touch"]:not([data-tab-bar^="rail"]) .touch-tab-badge { position: static; margin-inline: -0.15rem calc(-0.25rem - 7px); }
 }
 
 /* What the worktree confirmation (shell/worktree-dialog.ts) stands clear of:
@@ -12493,7 +12551,9 @@ html[data-ui-mode="touch"] .sidebar-body {
    or a media dock's reservation), the stack scrolls instead of clipping the
    expanded pane to nothing. */
 html[data-ui-mode="touch"] .pane-stack {
-  height: 100%;
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
   max-height: none;
   overflow-x: hidden;
   overflow-y: auto;
@@ -16310,8 +16370,7 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 @media (max-height: 500px) {
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) { --rail-cell: var(--touch-target); }
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) :is(.touch-tab, .touch-split-toggle, .touch-switcher)::before { inset: 0; }
-  /* The slim bottom bar is icons alone. A rail's cell still holds the icon
-     and the name, closer together, so the names stay. */
+  /* A rail's cell holds the icon and the name, closer together. */
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-tab-label {
     position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; line-height: 1.1;
   }

@@ -539,9 +539,9 @@ test.describe("touch tab navigation", () => {
     await drag.release();
     expectOthersUnchanged(pressed, await measurePanes(page), []);
 
-    // Too short for every minimum: each pane keeps its own and the sidebar scrolls.
+    // Too short for every minimum: each pane keeps its own and the stack scrolls.
     await page.setViewportSize({ width: 1194, height: 450 });
-    await expect.poll(() => page.locator(".sidebar").evaluate(sidebar => sidebar.scrollHeight - sidebar.clientHeight)).toBeGreaterThan(20);
+    await expect.poll(() => page.locator(".sidebar-body").evaluate(body => body.scrollHeight - body.clientHeight)).toBeGreaterThan(20);
     expectMinimums(await measurePanes(page));
     await filesHeader.scrollIntoViewIfNeeded();
     const squeezed = await measurePanes(page);
@@ -998,16 +998,25 @@ test.describe("touch phone in landscape", () => {
     await touchBeforeEach(page, request);
   });
 
-  test("the tab bar is a 40px row of icons whose tabs reach 4px above it", async ({ page }) => {
+  test("the tab bar is a 40px row, its labels beside the icons, whose tabs reach 4px above it", async ({ page }) => {
     const bar = (await page.locator("#touch-tab-bar").boundingBox())!;
     expect(bar.height).toBeCloseTo(40, 0);
     expect(bar.y + bar.height).toBeCloseTo(390, 0);
-    // Icons only; each label stays the tab's accessible name.
-    for (const name of ["Files", "Preview", "Chat", "Terminal"]) {
-      const tab = page.getByRole("tab", { name, exact: true });
-      await expect(tab).toBeVisible();
-      expect((await tab.locator(".touch-tab-label").boundingBox())!.width).toBeLessThanOrEqual(1);
+    // The label is beside its icon and inside its tab where the bar is wide
+    // enough, and otherwise the tab's name alone.
+    for (const width of [844, 600, 568]) {
+      await page.setViewportSize({ width, height: 390 });
+      for (const name of ["Files", "Preview", "Chat", "Terminal"]) {
+        const tab = page.getByRole("tab", { name, exact: true });
+        await expect(tab).toBeVisible();
+        const [cell, icon, label] = [(await tab.boundingBox())!, (await tab.locator("svg").boundingBox())!, (await tab.locator(".touch-tab-label").boundingBox())!];
+        expect(cell.height).toBeLessThanOrEqual(40);
+        if (width < 600) { expect(label.width).toBeLessThanOrEqual(1); continue; }
+        expect(label.x).toBeGreaterThanOrEqual(icon.x + icon.width);
+        expect(label.x + label.width).toBeLessThanOrEqual(cell.x + cell.width);
+      }
     }
+    await page.setViewportSize({ width: 844, height: 390 });
     // Each tab's tap box grows up over the bar's 1px hairline and 4px past
     // it (a ::before): a hit 4px above the bar is the tab, one pixel higher is
     // not, and the box is 44px tall.

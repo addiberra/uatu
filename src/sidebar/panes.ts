@@ -185,7 +185,7 @@ function placePaneUndo(): void {
   const stack = document.querySelector<HTMLElement>(".pane-stack");
   if (!notice || !stack || undoPane === null) return;
   const open = Array.from(stack.querySelectorAll<HTMLElement>("[data-pane-id]:not([hidden], .is-collapsed)")).at(-1);
-  const below = open ? stack.parentElement!.getBoundingClientRect().bottom - open.getBoundingClientRect().bottom : 0;
+  const below = open ? notice.parentElement!.getBoundingClientRect().bottom - open.getBoundingClientRect().bottom : 0;
   notice.style.setProperty("--pane-undo-lift", `${Math.max(0, Math.round(below))}px`);
 }
 
@@ -766,6 +766,8 @@ function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | u
   return { id, requested: Math.min(content, limit), minimum };
 }
 
+const UNSEEN_FOOT_PX = 24;
+
 function normalizePaneHeightsToStack() {
   let fit = measureStackFit();
   if (!fit) {
@@ -786,10 +788,17 @@ function normalizePaneHeightsToStack() {
     const flex = `0 0 ${Math.round(heights.get(pane.id) ?? 0)}px`;
     if (pane.element.style.flex === flex) continue;
     pane.element.style.flex = flex;
-    // In a sidebar that scrolls, the pane being used stays in view as it is resized.
+    // Where the panes scroll, the one being used stays in view as it is resized.
     if (pane.element.contains(document.activeElement)) resizedInUse = pane.element;
   }
-  resizedInUse?.scrollIntoView({ block: "nearest" });
+  if (!resizedInUse) return;
+  // Less than a row of its foot out of view is not worth the first pane's
+  // header at the top, as long as what is used in it shows.
+  const view = stack.parentElement!.getBoundingClientRect();
+  const used = document.activeElement!.getBoundingClientRect();
+  const cut = resizedInUse.getBoundingClientRect().bottom - view.bottom;
+  if (cut < UNSEEN_FOOT_PX && used.top >= view.top && used.bottom <= view.bottom) return;
+  resizedInUse.scrollIntoView({ block: "nearest" });
 }
 
 // One boundary drag, shared by the desktop resizer and the coarse-pointer

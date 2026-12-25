@@ -261,10 +261,17 @@ test.describe("desktop", () => {
     expect(badgeBox.x + badgeBox.width / 2).toBeGreaterThan(glyphBox.x + glyphBox.width / 2);
     expect(badgeBox.y + badgeBox.height).toBeLessThanOrEqual(railBox.y + railBox.height);
     await expect(rail).toHaveAttribute("title", /1 other workspace needs your answer: beta/);
+    // Waiting and working differ in shape, not in colour alone: a filled disc,
+    // and a small spinner beside a bare number.
+    const look = () => badge.evaluate(node => ({ filled: getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)", spinner: getComputedStyle(node, "::before").content !== "none" }));
+    expect(await look()).toEqual({ filled: true, spinner: false });
     // It follows the facts: answered, it says what is left.
     await answerQuestion(staged);
     await expect(badge).toHaveClass(/is-working/);
     await expect(badge).toHaveText("1");
+    expect(await look()).toEqual({ filled: false, spinner: true });
+    const working = (await badge.boundingBox())!;
+    expect(working.x + working.width).toBeLessThanOrEqual(railBox.x + railBox.width);
     await expect(rail).toHaveAccessibleName(/Agents working in 1 other workspace/);
   });
 

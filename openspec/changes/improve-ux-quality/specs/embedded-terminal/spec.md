@@ -42,6 +42,10 @@ The desktop panel header SHALL provide minimize, fullscreen, and Close controls.
 - **WHEN** the panel is minimized in desktop mode and the user presses Ctrl+` or activates a Terminal toggle
 - **THEN** the panel returns to its normal size, or fills the work area when the window has no room for both, with focus in the active pane, instead of being hidden
 
+#### Scenario: The toggles of a minimized panel
+- **WHEN** the panel is minimized in desktop mode
+- **THEN** the Terminal controls in the sidebar and on its rail read as not pressed, with a dot and a tooltip that say a terminal is running
+
 #### Scenario: Header controls are easy to hit
 - **WHEN** the panel header renders
 - **THEN** each control is at least 24 by 24 CSS pixels in desktop mode and at least 44 by 44 in touch mode
@@ -138,7 +142,7 @@ The panel SHALL remain resizable within the limits the visible work sets, with i
 
 #### Scenario: The terminal leaves the work its room
 - **WHEN** the user drags the bottom terminal's divider, moves it by key, or restores a taller stored height, and the window has room for both
-- **THEN** the terminal stops where an open Chat keeps its useful height (`opencode-chat`: 180px plus 15rem), with its whole composer and several lines of transcript, and Preview still has a readable strip
+- **THEN** the terminal stops where an open Chat keeps its useful height (`opencode-chat`: 180px plus 15rem), with its whole composer and several lines of transcript, and where Preview keeps its header and about 180px of the document (180px plus 5.5rem)
 - **AND** a smaller window, or a composer that grows, shrinks the terminal the same way, and the stored size stays the one the user chose
 
 #### Scenario: No room for the terminal beside the work

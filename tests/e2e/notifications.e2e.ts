@@ -59,8 +59,15 @@ test("device enrollment uses a user gesture and survives workspace navigation an
   expect(await page.evaluate(() => localStorage.getItem("test:gesture"))).toBeNull();
   await page.getByRole("button", { name: "Manage notifications", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Notifications", exact: true });
-  await expect(dialog.getByRole("button", { name: "Enable notifications", exact: true })).toBeEnabled();
+  // No workspace is chosen for the user, and enabling waits for one.
+  const enable = dialog.getByRole("button", { name: "Enable notifications", exact: true });
+  await expect(dialog.getByRole("status")).toHaveText("Choose at least one workspace to enable notifications on this device.");
+  await expect(enable).toBeDisabled();
   await expect(dialog.locator('.notification-workspaces input:checked')).toHaveCount(0);
+  await dialog.getByRole("checkbox", { name: "alpha", exact: true }).check();
+  await expect(enable).toBeEnabled();
+  await dialog.getByRole("checkbox", { name: "alpha", exact: true }).uncheck();
+  await expect(enable).toBeDisabled();
   await dialog.getByRole("checkbox", { name: "alpha", exact: true }).check();
   await dialog.getByRole("button", { name: "Enable notifications", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("saved");
@@ -194,7 +201,6 @@ test("a saved enrollment's missing worker comes back on pages without enrollment
   await page.goto(`${hub.origin}/settings`);
   const dialog = page.getByRole("dialog", { name: "Notifications", exact: true });
   await page.getByRole("button", { name: "Manage notifications", exact: true }).first().click();
-  await expect(dialog.getByRole("button", { name: "Enable notifications", exact: true })).toBeEnabled();
   await dialog.getByRole("checkbox", { name: "alpha", exact: true }).check();
   await dialog.getByRole("button", { name: "Enable notifications", exact: true }).click();
   await expect(dialog.getByRole("status")).toContainText("saved");
@@ -244,7 +250,7 @@ test("all workspaces is a standing rule that outlives reload and a later-registe
   await page.goto(`${hub.origin}/settings`);
   const openDialog = async () => {
     await page.getByRole("button", { name: "Manage notifications", exact: true }).first().click();
-    await expect(dialog.getByRole("button", { name: /Enable notifications|Save preferences/ })).toBeEnabled();
+    await expect(dialog.getByRole("status")).toContainText(/Choose at least one workspace|Notifications are/);
   };
   const dialog = page.getByRole("dialog", { name: "Notifications", exact: true });
   const all = dialog.getByRole("checkbox", { name: "All workspaces, including ones added later" });

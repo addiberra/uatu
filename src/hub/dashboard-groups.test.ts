@@ -184,7 +184,7 @@ describe("grouping and disclosure (unchanged behavior, sanity-checked alongside 
 });
 
 describe("rare actions fold into one More menu", () => {
-  type Menu = { label: string; items: { label: string; danger?: boolean; choose: () => void }[] };
+  type Menu = { label: string; items: { label: string; danger?: boolean; divided?: boolean; choose: () => void }[] };
   const mounted = (workspaces: Workspace[], labels: Record<string, string[]>) => {
     const { document, row } = setup();
     const opened: Menu[] = [];
@@ -235,6 +235,14 @@ describe("rare actions fold into one More menu", () => {
     expect(page.opened.map(menu => menu.items.map(item => item.label))).toEqual([["Rename workspace"], ["New worktree", "Stop Atlas", "Rename workspace"]]);
     page.opened[1]!.items[1]!.choose();
     expect(page.pressed).toEqual(["atlas: Stop Atlas"]);
+  });
+
+  test("what takes something away comes last, after one line, Remove at the end", () => {
+    const page = mounted([{ id: "atlas", displayName: "Atlas", branch: "main", running: false }], { atlas: ["Start and open", "Rename workspace", "Remove from UatuCode", "Copy path", "Delete worktree", "Assign credentials"] });
+    page.press('[aria-label="More actions for Atlas"]');
+    expect(page.opened[0]!.items.map(item => [item.label, item.divided])).toEqual([
+      ["Rename workspace", false], ["Copy path", false], ["Assign credentials", false], ["Delete worktree", true], ["Remove from UatuCode", false],
+    ]);
   });
 
   test("a missing checkout keeps its removal beside the warning, and nothing rare means no menu", () => {
