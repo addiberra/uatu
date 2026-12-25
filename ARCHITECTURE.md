@@ -384,13 +384,24 @@ puts a question's field.
 document, and the installed app's root is `100lvh` tall so the layout reaches
 the screen's bottom edge.
 
+**The reading place.** `shell/reading-anchor.ts` keeps what is at the top of
+the Preview there whenever the Preview changes size, whatever the cause and
+whichever element scrolls. It notes an anchor (a heading or block near the top,
+or a line of a tall block's text) and its distance from the header, only when
+the reader's scroll put them there. A `ResizeObserver` on the document and its
+panes puts the anchor back after each reflow, before it is painted. The browser's
+own scroll anchoring is off for the Preview (`overflow-anchor: none`): Chromium's
+answers a change and not its return. Code that scrolls the Preview for the reader
+says so: `goTo(element)` for a jump, `readingPlaced()` after placing a scroll
+itself, `keepInView()` for a match or heading a lower Preview must keep, and
+`keepReading(change)` around a change that lays the document out anew.
+
 **The split.** `shell/split-layout.ts` is the pure layout: from the usable
 area, the tab bar's placement, the stored choice and ratios, the visible
 height and the active tab, it returns `off`, `side` or `stacked` and the two
 pane rectangles. `shell/split.ts` writes them to `<html>` (`data-split`, the
-pane properties), owns the control in the tab bar, the divider and the
-reading-position carry, and announces changes through
-`onSplitLayoutChange`. A viewport is roomy enough for a split by its size in
+pane properties), owns the control in the tab bar and the divider, and
+announces changes through `onSplitLayoutChange`. A viewport is roomy enough for a split by its size in
 points, with the tab bar counted whether or not Chat has hidden it for a
 focused input. Preview-bound navigation leaves the active tab alone while
 Preview is showing in a pane (`previewShowsBesideActiveTab()`). A navigation
