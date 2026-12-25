@@ -4914,7 +4914,11 @@ html[data-ui-mode="touch"] .preview-header[data-width="narrow"] {
 
 /* The labels give up some room for the row to hold both. */
 .preview-header[data-width="narrow"] .view-segment {
-  padding-inline: 0.42rem;
+  padding-inline: 0.4rem;
+}
+
+.preview-header[data-width="narrow"] .view-options {
+  column-gap: 0.25rem;
 }
 
 html[data-ui-mode="touch"] .preview-header[data-width="narrow"] .view-options {
