@@ -6,7 +6,7 @@ Chat SHALL lead the user to a conversation in which a permission request or ques
 
 #### Scenario: Chat is opened while a request waits
 - **WHEN** Chat first opens in a workspace where a request waits and the user has not named a conversation
-- **THEN** the most recent waiting conversation opens at its latest content, unless the remembered conversation waits too
+- **THEN** the most recent waiting conversation opens at the waiting request, unless the remembered conversation waits too
 - **AND** a reload keeps the conversation the user had open
 
 #### Scenario: The strip and the tab announce a waiting conversation
@@ -195,7 +195,8 @@ User and agent messages SHALL share one text family. Chat labels SHALL be at lea
 - **WHEN** the desktop panel is too narrow for one row of composer controls, with any pointer
 - **THEN** the configuration, Stop and Send stay on one row, and what does not fit beside them, the context usage first, moves below it
 - **WHEN** the configuration control is still too narrow for all three
-- **THEN** the model's name is shortened first, then the reasoning level is reduced to its symbol, and only then left out; the mode stays visible
+- **THEN** the reasoning level is reduced to its symbol first, then the model's name is shortened, and in the narrowest control the symbol is left out; the mode stays visible
+- **AND** the mode directly follows the model's name, and free room stands before the chevron
 
 #### Scenario: The configuration control reads as a chooser
 - **WHEN** the composer shows the configuration control
@@ -252,7 +253,11 @@ A step's row SHALL name the command or file it acted on and carry an arrow that 
 
 ### Requirement: Streaming text does not repeat unrelated layout work
 
-While reply text streams, Chat SHALL measure the work region and the prompt rail only when something they depend on has changed.
+While reply text streams, Chat SHALL measure the work region and the prompt rail only when something they depend on has changed. A table's header row SHALL NOT show as text first.
+
+#### Scenario: A table begins at the end of the streamed text
+- **WHEN** a streaming reply ends in a table's header row and the row below it does not yet settle whether it is a table
+- **THEN** that row is held back rather than shown as text with pipes, and it shows as a table or as text as soon as that is settled or the reply ends
 
 #### Scenario: Text streams under an unchanged work region
 - **WHEN** a reply grows and neither the work region's content nor its size changes
@@ -860,7 +865,7 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 - **AND** Following SHALL resume when deliberate downward reader movement returns within 48 CSS pixels of the bottom, including the boundary, or the reader activates the accessible latest-content affordance.
 - **AND** Once following is paused, streaming, tool updates, image or code layout, and activity expansion MUST NOT steal the reading position; the latest-content affordance SHALL indicate unseen updates and return to the end.
 - **AND** Prepending older history SHALL preserve the same visible content and offset.
-- **AND** During a client session, each conversation and task view SHALL retain its own reading anchor and follow state across navigation: paused views restore their reading position, following views catch up to latest, and first-time views open at latest.
+- **AND** During a client session, each conversation and task view SHALL retain its own reading anchor and follow state across navigation: paused views restore their reading position, following views catch up to latest, and first-time views open at latest, or at the title of a request that waits there.
 - **AND** Existing client-local restoration across reloads remains supported where possible.
 
 #### Scenario: The reader scrolls a shell viewport upward, returns to its bottom, or activates latest output
@@ -979,8 +984,14 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 #### Scenario: The transcript is not at its end
 - **WHEN** the transcript is above its end, by scrolling, after a restored position or because content arrived
 - **THEN** "Latest" shows in a strip of its own along the transcript's lower edge, where no text shows behind or beside it
-- **AND** it stands out more while there is content the reader has not seen
+- **AND** it stands out more while there is content the reader has not seen, and carries a dot while the reply is still being written; its accessible name says which
 - **AND** it goes at the end, and showing or hiding it moves no content
+
+#### Scenario: A request waits at the end of the conversation
+- **WHEN** Chat follows the latest content, also right after opening, and the active request with those waiting behind it is taller than the transcript's visible part
+- **THEN** the transcript shows the active request from its title instead of the end, and answering it brings up the next one in the same way
+- **AND** a reader who scrolls on from there is not pulled back
+- **AND** "Latest" and its strip stay away while that request is in view and nothing but requests follows it
 
 #### Scenario: Loading older history preserves the viewport
 - **WHEN** the user requests an older history page at the top of the loaded timeline
@@ -1191,7 +1202,7 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 - **WHEN** touch Chat presents composer actions and configuration, with or without Hub automatic-steer policy
 - **THEN** Touch chat SHALL keep inline Attach, one two-line pill of model, mode and effort, then actual context,, Send with described Space-hold Queue access, and separate Stop while there is something to stop.
 - **AND** The pill SHALL NOT repeat the agent, which the header names, and SHALL say "Auto" where the agent chooses the model.
-- **AND** Where the pill is too narrow, the effort SHALL drop out first and the model name SHALL be shortened before the mode is lost.
+- **AND** Where the pill is too narrow, the effort SHALL drop out first and the model name SHALL be shortened before the mode is lost; a very long model name MAY be shortened before the effort drops out.
 - **AND** The pill SHALL directly open the existing single adaptive configuration picker and SHALL show actual occupancy plus used/limit where known, explicitly distinguishing estimated values from cumulative usage.
 - **AND** Where no occupancy is reported, the pill SHALL say nothing about context.
 - **AND** The top Options trigger/panel and duplicate touch context circle SHALL be absent.
@@ -1217,7 +1228,7 @@ Compact touch Chat SHALL retain inline primary actions, one configuration/contex
 
 #### Scenario: A low, wide screen shows Chat
 - **WHEN** Chat is at least 600px wide and at most 640px high without a keyboard, as on a folded iPhone Duo or a phone on its side
-- **THEN** the message field and the composer's controls share one row until the field has focus
+- **THEN** the message field and the composer's controls share one row until the field has focus, the controls taking the larger part
 - **AND** the workspace and agent names stand in the conversation chooser's row
 - **AND** pressing a composer control does not move it before it is released
 

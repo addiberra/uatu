@@ -28,6 +28,43 @@ const box = async (page: Page, selector: string) => (await page.locator(selector
 
 test.use({ hasTouch: true, isMobile: true });
 
+test("folded Duo, landscape: a waiting request opens at its title, and gives its choices the room", async ({ page, request }, testInfo) => {
+  await page.setViewportSize(DUO.foldedLandscape.viewport);
+  await emulateDuoDevice(page);
+  const permission = { id: "permission:p", type: "permission", requestId: "p", createdAt: 3, action: "bash", resources: ["git push origin docs"], status: "pending" };
+  // A dated conversation, so the pinned day is in the way.
+  await boot(page, request, [prompt, { ...reply, markdown: `${reply.markdown}\n\n`.repeat(12) }, permission, question].map((item, index) => ({ ...item, createdAt: Date.UTC(2026, 8, 20, 10, index) })));
+  const active = page.locator('.chat-request[data-request-state="needs-answer"]'), latest = page.locator("#chat-latest"), timeline = page.locator("#chat-timeline");
+  const titled = async () => {
+    const title = (await active.locator("summary").boundingBox())!, day = (await page.locator(".chat-day-separator").last().boundingBox())!;
+    return title.y >= day.y + day.height - 1 && title.y - day.y - day.height < 40;
+  };
+  await expect(active).toContainText("Permission");
+  await expect.poll(titled).toBe(true);
+  await expect(latest).toBeHidden();
+  await captureScreenshot(page, testInfo, "chat-low-request-opens");
+
+  // The answer brings the next request up in the same way.
+  await active.getByRole("button", { name: "Allow once" }).tap();
+  await expect(active).toContainText("Cadence");
+  await expect.poll(titled).toBe(true);
+  await expect(latest).toBeHidden();
+
+  // Reading on within the card is the reader's: nothing pulls it back.
+  await timeline.evaluate(element => { element.scrollTop += 60; });
+  await page.waitForTimeout(400);
+  const reading = await timeline.evaluate(element => element.scrollTop);
+  await page.waitForTimeout(300);
+  expect(await timeline.evaluate(element => element.scrollTop)).toBe(reading);
+  expect(await titled()).toBe(false);
+  await expect(latest).toBeHidden();
+
+  // Away from the request there is a way back to it, and to the end.
+  await timeline.evaluate(element => { element.scrollTop = 0; });
+  await expect(page.locator("#chat-requests-jump")).toBeVisible();
+  await expect(latest).toBeVisible();
+});
+
 for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.foldedLandscape.viewport, "phone, landscape": { width: 844, height: 390 } })) {
   test(`${name}: the composer keeps one row until its field has focus, and the header has one row`, async ({ page, request }, testInfo) => {
     await page.setViewportSize(viewport);

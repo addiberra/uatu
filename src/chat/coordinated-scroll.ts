@@ -17,6 +17,9 @@ export interface CoordinatedScrollOptions {
   onChange?: () => void;
   /** A queued frame will correct in-frame; a throttled paint only prolongs the anchor. */
   pendingRender?: () => "frame" | "timer" | undefined;
+  /** Where following rests before the end: the request the conversation waits
+   * for. Its top stays in view until the reader passes it. */
+  followStop?: () => { key: string; element: HTMLElement } | null;
   /** Read shell horizontal intent even when vertical movement is a layout clamp. */
   observeHorizontal?: () => void;
   /** Defaults to instant. Read each frame so reduced-motion changes finish an in-flight follow. */
@@ -95,6 +98,8 @@ export class CoordinatedScrollOwner {
   // an overlapping passive render changes geometry.
   private explicitAnchorPending: { checkedAt?: number } | null = null;
   private motion: { from: number; target: number; started: number; sampled: number; deadline: number } | null = null;
+  // The stop the reader has gone past: following leads to the end again.
+  private passedStop: string | null = null;
   private readonly requestFrame: (callback: FrameRequestCallback) => number;
   private readonly cancelFrame: (id: number) => void;
   private readonly previousAnchoring: string;
@@ -137,6 +142,22 @@ export class CoordinatedScrollOwner {
     this.cancel();
     this.pendingPosition = { position, reader: false };
     this.options.position.restorePosition(position);
+  }
+
+  /** The end, or the top of the request that following rests on. */
+  private followTop(end: number): number {
+    const stop = this.options.followStop?.();
+    if (!stop || stop.key === this.passedStop || !this.scroller.contains(stop.element)
+      || typeof stop.element.getBoundingClientRect !== "function") return end;
+    const style = typeof getComputedStyle === "function" ? getComputedStyle(this.scroller) : null;
+    const padding = Number.parseFloat(style?.scrollPaddingTop ?? "") || 0;
+    const top = stop.element.getBoundingClientRect().top - this.scroller.getBoundingClientRect().top;
+    return Math.max(0, Math.min(end, this.scroller.scrollTop + top - padding));
+  }
+
+  /** The reader moved: a request passed no longer holds following back. */
+  private passStop(): void {
+    this.passedStop = this.options.followStop?.()?.key ?? this.passedStop;
   }
 
   private readerChose(): void {
@@ -273,7 +294,8 @@ export class CoordinatedScrollOwner {
       this.options.onChange?.();
       return;
     }
-    const target = this.options.anchor.afterMutation(geometry, this.newContent);
+    const settled = this.options.anchor.afterMutation(geometry, this.newContent);
+    const target = following ? this.followTop(settled) : settled;
     this.newContent = false;
     const limit = Math.max(0, geometry.scrollHeight - geometry.clientHeight);
     // A paused anchor can also be inside native rubber-banding. If layout
@@ -407,6 +429,7 @@ export class CoordinatedScrollOwner {
     this.clearHold();
     if (held?.kind !== "following") this.heldPosition = held;
     if (resume) {
+      this.passStop();
       // Ending a temporary control placement restores its prior follow intent;
       // it is not a new reader-requested animated journey through the transcript.
       this.motion = null;
@@ -530,6 +553,7 @@ export class CoordinatedScrollOwner {
     this.instantNext = false;
     this.explicitAnchorPending = null;
     this.upwardPending = false;
+    this.passStop();
     // An explicit jump to the end outranks a reveal still waiting for a frame.
     this.revealTarget = null;
     this.revealOptions = undefined;
@@ -679,6 +703,10 @@ export class CoordinatedScrollOwner {
       return;
     }
     const staged = this.pendingPosition?.reader === false;
+    // Resting on a request, following is not catching up: a downward scroll
+    // reads on from there, and only arrival at the end follows it again.
+    const resting = movement === "down" && !changedExtent && !staged && this.motion === null
+      && this.options.anchor.isPinned() && this.followTop(bottom) < bottom - 0.5;
     // A shrinking extent can leave WebKit beyond its new bottom until native
     // rebound finishes. Keep existing follow intent; explicit upward input has
     // already paused the anchor before this event.
@@ -706,7 +734,7 @@ export class CoordinatedScrollOwner {
       // intent. Explicit upward input was handled above; intrinsic content
       // changes alone still take the ordinary movement path below.
       this.request();
-    } else if (movement === "down" && this.options.anchor.isPinned()) {
+    } else if (movement === "down" && this.options.anchor.isPinned() && !resting) {
       // Preserve follow intent during catch-up.
       if (!changedExtent) this.readerChose();
       // Catch-up leaves room for a reader to move toward latest themselves.
@@ -732,7 +760,10 @@ export class CoordinatedScrollOwner {
       if ((!this.pendingPosition && !this.explicitAnchorPending) || movement !== "none") {
         this.options.anchor.observe(this.pendingPosition ? geometry
           : movement !== "none" ? this.options.measure(true, false) : this.measure(), movement);
-        if (movement !== "none") this.readerChose();
+        if (movement !== "none") {
+          this.passStop();
+          this.readerChose();
+        }
       }
       if (this.options.anchor.isPinned()) this.request();
     }
