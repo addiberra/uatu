@@ -14042,7 +14042,7 @@ html[data-ui-mode="touch"] .chat-question-custom-editor input { min-height: var(
 
 /* Under the own answer's field, which is what is missing. */
 .chat-question-missing[data-question-missing="field"] {
-  margin: -0.3rem 0 0.55rem 2rem;
+  margin: -0.3rem 0 0.55rem;
 }
 
 /* Question steps: one tab per question, a tick on answered ones. Hidden for a
