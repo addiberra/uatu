@@ -84,10 +84,10 @@ test("Latest shows whenever the transcript is not at its end, takes no room, and
       beside: document.elementFromPoint(area.left + 40, y)!.closest("#chat-timeline") !== null,
       painted: getComputedStyle(button).backgroundColor,
       strip: getComputedStyle(button.parentElement!, "::after").content,
-      corner: area.right - box.right < 60 && area.bottom - box.bottom < 16,
+      middle: Math.abs(box.left + box.right - area.left - area.right) < 4 && area.bottom - box.bottom < 16,
     };
   });
-  expect(around).toEqual({ beside: true, painted: expect.stringMatching(/^rgb\(/), strip: "none", corner: true });
+  expect(around).toEqual({ beside: true, painted: expect.stringMatching(/^rgb\(/), strip: "none", middle: true });
   const rest = await latest.evaluate(element => getComputedStyle(element).backgroundColor);
 
   // The reading position comes back with a reload, and so does the way on.
@@ -105,7 +105,8 @@ test("Latest shows whenever the transcript is not at its end, takes no room, and
   await expect(latest).toHaveAccessibleName("Jump to latest messages: the reply is still being written");
   expect(await latest.evaluate(element => getComputedStyle(element, "::before").width)).not.toBe("auto");
   const running = (await latest.boundingBox())!;
-  expect([running.x + running.width, running.y]).toEqual([place.x + place.width, place.y]);
+  expect(Math.abs(running.x + running.width / 2 - place.x - place.width / 2)).toBeLessThan(1);
+  expect(running.y).toBe(place.y);
   await control(request, { action: "status", conversationId, status: "idle" });
   await expect(latest).toHaveAccessibleName("Jump to latest messages: there is something new");
   expect(await latest.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(rest);

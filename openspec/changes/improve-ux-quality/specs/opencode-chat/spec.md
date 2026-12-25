@@ -1023,8 +1023,8 @@ Chat timelines and shell viewports SHALL preserve reading anchors and independen
 
 #### Scenario: The transcript is not at its end
 - **WHEN** the transcript is above its end, by scrolling, after a restored position or because content arrived
-- **THEN** "Latest" shows as a small opaque button at the transcript's lower right corner, and takes no height from the transcript
-- **AND** only while a request waits, whose answer row stands on that edge, does it stand in a strip of its own under the row
+- **THEN** "Latest" shows as a small opaque button at the middle of the transcript's lower edge, clear of the buttons beside the user's messages, and takes no height from the transcript
+- **AND** only while a request waits, whose answer row stands on that edge, does it stand at the end of a strip of its own under the row
 - **AND** it stands out more while there is content the reader has not seen, and carries a dot while the reply is still being written; its accessible name says which
 - **AND** it goes at the end, and showing or hiding it moves no content
 

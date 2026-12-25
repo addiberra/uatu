@@ -10849,12 +10849,14 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   cursor: default;
 }
 
-/* The way to the end floats at the transcript's corner and takes no room: a
-   small opaque button whose rim, in the transcript's colour, keeps the text it
-   covers from touching it. */
+/* The way to the end floats at the middle of the transcript's lower edge and
+   takes no room: a small opaque button whose rim, in the transcript's colour,
+   keeps the text it covers from touching it. Not at the corner, where a user's
+   message has its buttons: a low transcript cannot scroll them clear of it. */
 .chat-latest {
   position: absolute;
-  right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 0.25rem);
+  left: 50%;
+  translate: -50%;
   bottom: 0.5rem;
   z-index: 3;
   border-radius: 999px;
@@ -10905,6 +10907,14 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
 :is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) > :is(.chat-latest, .chat-requests-jump) {
   bottom: 0.25rem;
   box-shadow: none;
+}
+
+/* In its strip, or with the count of requests beside it, it stands at the end. */
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) > .chat-latest,
+.chat-latest:has(+ .chat-requests-jump:not([hidden])) {
+  right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 0.25rem);
+  left: auto;
+  translate: none;
 }
 
 html[data-ui-mode="touch"] :is(.chat-transcript-area, .chat-drilldown) {
