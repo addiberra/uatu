@@ -66,7 +66,7 @@ test("a sent message is followed by its whole reply on a desktop", async ({ page
   await followsAReply(page, request);
 });
 
-test("Latest shows whenever the transcript is not at its end, stands in its own strip, and is stronger for unseen content", async ({ page, request }, testInfo) => {
+test("Latest shows whenever the transcript is not at its end, takes no room, and is stronger for unseen content", async ({ page, request }, testInfo) => {
   const conversationId = await boot(page, request, history(8));
   const latest = page.locator("#chat-latest"), timeline = page.locator("#chat-timeline");
   await expect(latest).toBeHidden();
@@ -74,14 +74,20 @@ test("Latest shows whenever the transcript is not at its end, stands in its own 
   await page.mouse.wheel(0, -500);
   await expect(latest).toBeVisible();
   await expect(latest).not.toHaveAttribute("data-unseen");
-  await captureScreenshot(page, testInfo, "chat-latest-strip");
-  // Where the button is, no text shows: the strip covers what is behind it.
-  const covered = await latest.evaluate(button => {
+  await captureScreenshot(page, testInfo, "chat-latest");
+  // It takes no height from the transcript: text is readable on both sides of
+  // it, and nothing shows through the button itself.
+  const around = await latest.evaluate(button => {
     const box = button.getBoundingClientRect(), area = button.parentElement!.getBoundingClientRect();
-    const hit = [area.left + 20, area.left + area.width / 2, box.left - 4].map(x => document.elementFromPoint(x, box.top + box.height / 2)!);
-    return hit.map(element => element.closest(".chat-item") === null);
+    const y = box.top + box.height / 2;
+    return {
+      beside: document.elementFromPoint(area.left + 40, y)!.closest("#chat-timeline") !== null,
+      painted: getComputedStyle(button).backgroundColor,
+      strip: getComputedStyle(button.parentElement!, "::after").content,
+      corner: area.right - box.right < 60 && area.bottom - box.bottom < 16,
+    };
   });
-  expect(covered).toEqual([true, true, true]);
+  expect(around).toEqual({ beside: true, painted: expect.stringMatching(/^rgb\(/), strip: "none", corner: true });
   const rest = await latest.evaluate(element => getComputedStyle(element).backgroundColor);
 
   // The reading position comes back with a reload, and so does the way on.

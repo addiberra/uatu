@@ -372,7 +372,7 @@ test.describe("desktop", () => {
     await expect(page.locator("#chat-state")).toContainText("Q1 — Scope"); // the owed names are the labels the tabs render
     // Rejecting resolves the form; the line must go with it.
     await card.locator("[data-question-reject]").click();
-    await expect(card.locator(".chat-request-trace")).toHaveText("Rejected");
+    await expect(card.locator(".chat-request-trace")).toHaveText("Declined");
     await expect(page.locator("#chat-state")).not.toContainText("Still to answer");
   });
 });

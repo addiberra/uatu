@@ -49,24 +49,49 @@ export function collectQuestionAnswers(form: HTMLFormElement): string[][] {
 }
 
 /**
- * Says at the options themselves that this question still owes an answer, and
- * returns the control to answer it with. The mark goes as soon as there is one.
+ * The field of "Type your own answer", where a key pressed on that choice
+ * belongs: Enter, Space and the first character typed. Null for any other key
+ * and control. An arrow key passes the choice and leaves focus on it.
+ */
+export function customFieldForKey(event: KeyboardEvent): HTMLInputElement | null {
+  const toggle = event.target as HTMLInputElement;
+  if (!toggle.matches("[data-question-custom-toggle]") || !toggle.checked || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return null;
+  // Space unticks a checkbox.
+  const enters = event.key === "Enter" || (event.key === " " ? toggle.type === "radio" : [...event.key].length === 1);
+  const panel = enters ? toggle.closest<HTMLElement>("[data-question-panel]") : null;
+  return panel && customControls(panel).input;
+}
+
+/** What owes the answer: the empty field of a chosen own answer, or the question. */
+const missingAt = (panel: HTMLElement): "field" | "question" => customControls(panel).toggle?.checked ? "field" : "question";
+
+/**
+ * Says where the answer is missing, at the options or at the empty field, and
+ * returns the control to answer with. The mark goes as soon as there is an
+ * answer, or another choice makes it wrong.
  */
 export function markQuestionMissing(form: HTMLFormElement, index: number): HTMLElement | null {
   const panel = form.querySelectorAll<HTMLElement>("[data-question-panel]")[index];
   if (!panel) return null;
+  const { input, editor } = customControls(panel);
+  const at = missingAt(panel);
   if (!panel.querySelector("[data-question-missing]")) {
     const note = form.ownerDocument.createElement("p");
     note.className = "chat-question-missing";
-    note.setAttribute("data-question-missing", "");
+    note.setAttribute("data-question-missing", at);
     note.id = `${panel.id}-missing`;
-    note.textContent = "This question needs an answer.";
-    panel.querySelector("legend")?.after(note);
-    panel.classList.add("is-missing");
-    panel.setAttribute("aria-describedby", note.id);
+    note.textContent = at === "field" ? "Type your answer." : "This question needs an answer.";
+    if (at === "field") {
+      editor?.after(note);
+      input?.setAttribute("aria-invalid", "true");
+      input?.setAttribute("aria-describedby", note.id);
+    } else {
+      panel.querySelector("legend")?.after(note);
+      panel.classList.add("is-missing");
+      panel.setAttribute("aria-describedby", note.id);
+    }
   }
-  const { toggle, input } = customControls(panel);
-  return toggle?.checked && input ? input : panel.querySelector<HTMLElement>("input");
+  return at === "field" && input ? input : panel.querySelector<HTMLElement>("input");
 }
 
 function clearQuestionMissing(panel: HTMLElement): void {
@@ -75,6 +100,9 @@ function clearQuestionMissing(panel: HTMLElement): void {
   note.remove();
   panel.classList.remove("is-missing");
   panel.removeAttribute("aria-describedby");
+  const { input } = customControls(panel);
+  input?.removeAttribute("aria-invalid");
+  input?.removeAttribute("aria-describedby");
 }
 
 export function syncQuestionForm(form: HTMLFormElement): void {
@@ -86,7 +114,10 @@ export function syncQuestionForm(form: HTMLFormElement): void {
   // if the form had been answered for you (GitHub #520 — every step of an
   // all-optional form wore a tick from the start).
   const selections = panels.map(panel => panelAnswers(panel).length > 0);
-  panels.forEach((panel, index) => { if (selections[index]) clearQuestionMissing(panel); });
+  panels.forEach((panel, index) => {
+    const marked = panel.querySelector("[data-question-missing]")?.getAttribute("data-question-missing");
+    if (selections[index] || marked !== missingAt(panel)) clearQuestionMissing(panel);
+  });
   form.querySelectorAll<HTMLButtonElement>("[data-question-tab]").forEach((tab, index) => {
     tab.setAttribute("aria-selected", String(index === activeIndex));
     tab.classList.toggle("is-active", index === activeIndex);

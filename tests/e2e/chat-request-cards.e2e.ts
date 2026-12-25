@@ -228,3 +228,63 @@ test.describe("touch", () => {
     expect(await page.evaluate(() => (window as unknown as { pillShown: number }).pillShown)).toBe(0);
   });
 });
+
+test("arrow keys pass \"Type your own answer\"; typing, Enter and a click go into its field", async ({ page, request }, testInfo) => {
+  await boot(page, request, [prompt, question]);
+  const card = page.locator('[data-chat-item-id="question:q1"]');
+  const weekly = card.getByRole("radio", { name: /Weekly/ }), monthly = card.getByRole("radio", { name: /Monthly/ });
+  const own = card.getByRole("radio", { name: "Type your own answer" });
+  const field = card.locator("[data-question-custom-input]");
+  await weekly.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await expect(monthly).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  // Chosen, its field shown, and the reader still in the group.
+  await expect(own).toBeChecked();
+  await expect(field).toBeVisible();
+  await expect(own).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(weekly).toBeFocused();
+  await expect(weekly).toBeChecked();
+  await page.keyboard.press("ArrowUp");
+  await expect(own).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(own).toBeFocused();
+  // The first character typed is the answer's.
+  await page.keyboard.type("Each quarter");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Each quarter");
+
+  // Enter on the choice goes there too; on the empty field it says what is missing.
+  await field.fill("");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(field).toBeFocused();
+  await expect(card.locator("[data-question-missing]")).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(card.locator("[data-question-missing]")).toHaveText("Type your answer.");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription("Type your answer.");
+  await captureScreenshot(page, testInfo, "chat-question-field-missing");
+  await page.keyboard.type("Quarterly");
+  await expect(card.locator("[data-question-missing]")).toHaveCount(0);
+  await expect(field).not.toHaveAttribute("aria-invalid");
+
+  await monthly.click();
+  await own.click();
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(card.locator(":scope > summary")).toContainText("Answered: Quarterly");
+});
+
+test("a question is declined, a permission rejected", async ({ page, request }) => {
+  await boot(page, request, [prompt, question]);
+  const card = page.locator('[data-chat-item-id="question:q1"]');
+  await expect(card.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Decline" }).click();
+  await expect(card.locator(".chat-request-trace")).toHaveText("Declined");
+});

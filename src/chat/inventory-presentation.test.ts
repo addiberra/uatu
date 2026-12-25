@@ -36,8 +36,9 @@ describe("conversation inventory presentation", () => {
     renderConversationInventoryAwareness(document, 3);
     expect(indicator.getAttribute("aria-label")).toBe("Acknowledge 3 new conversations");
     expect(indicator.querySelector(".chat-conversation-unseen-number")?.textContent).toBe("3");
-    expect(tab.hasAttribute("data-chat-inventory-attention")).toBe(true);
-    expect(strip.hasAttribute("data-chat-inventory-attention")).toBe(true);
+    // News takes the closed ring, not the colour of something that waits.
+    expect(tab.getAttribute("data-chat-mark")).toBe("finished");
+    expect(strip.getAttribute("data-chat-mark")).toBe("finished");
 
     renderConversationInventoryAwareness(document, 0);
     expect(indicator.hidden).toBe(true);
@@ -54,18 +55,35 @@ describe("conversation inventory presentation", () => {
     const strip = document.querySelector<HTMLElement>("#chat-expand")!;
     renderConversationInventoryAwareness(document, 0, true);
     expect(strip.getAttribute("aria-label")).toBe("Open chat panel, a conversation needs your answer");
-    expect(strip.hasAttribute("data-chat-waiting")).toBe(true);
+    expect(strip.getAttribute("data-chat-mark")).toBe("waiting");
     renderConversationInventoryAwareness(document, 2, true);
     expect(document.querySelector("#touch-tab-chat")!.getAttribute("aria-label")).toBe("Chat, a conversation needs your answer, 2 new conversations");
-    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("Needs your answer");
+    expect(strip.querySelector(".chat-expand-state")!.textContent).toBe("Needs your answer");
     // One is that state too, whether or not the list has loaded.
     renderConversationInventoryAwareness(document, 0, 1);
-    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("Needs your answer");
+    expect(strip.querySelector(".chat-expand-state")!.textContent).toBe("Needs your answer");
     renderConversationInventoryAwareness(document, 0, 2);
-    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("2 waiting");
+    expect(strip.querySelector(".chat-expand-state")!.textContent).toBe("2 waiting");
     renderConversationInventoryAwareness(document, 0);
-    expect(strip.hasAttribute("data-chat-waiting")).toBe(false);
-    expect(strip.querySelector(".chat-expand-waiting")!.textContent).toBe("");
+    expect(strip.hasAttribute("data-chat-mark")).toBe(false);
+    expect(strip.querySelector(".chat-expand-state")!.textContent).toBe("");
+  });
+
+  test("a closed Chat's reply shows alike on every way into it, after what waits", () => {
+    const document = shell();
+    const strip = document.querySelector<HTMLElement>("#chat-expand")!;
+    const entries = [strip, document.querySelector<HTMLElement>("#touch-tab-chat")!, ...document.querySelectorAll<HTMLElement>(".chat-panel-toggle")];
+    for (const [awaiting, reply, mark, word, name] of [
+      [false, "working", "working", "Working", ", working"],
+      [false, "finished", "finished", "New reply", ", new reply"],
+      [true, "working", "waiting", "Needs your answer", ", a conversation needs your answer"],
+      [false, null, null, "", ""],
+    ] as const) {
+      renderConversationInventoryAwareness(document, 0, awaiting, reply);
+      expect(entries.map(entry => entry.getAttribute("data-chat-mark"))).toEqual(entries.map(() => mark));
+      expect(strip.querySelector(".chat-expand-state")!.textContent).toBe(word);
+      expect(entries.map(entry => entry.getAttribute("aria-label"))).toEqual(entries.map(entry => `${entry === strip ? "Open chat panel" : "Chat"}${name}`));
+    }
   });
 
   test("marks say what a conversation is doing, waiting first", () => {

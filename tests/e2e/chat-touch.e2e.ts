@@ -863,7 +863,7 @@ for (const drilldown of [false, true]) {
         await control(request, { action: "removeItem", conversationId: owner, itemId: "question:resolve-focus" });
       } else {
         await card.locator(resolution === "answer" ? "[data-question-primary]" : "[data-question-reject]").tap();
-        await expect(card).toContainText(resolution === "answer" ? "Answered" : "Rejected");
+        await expect(card).toContainText(resolution === "answer" ? "Answered" : "Declined");
       }
       await expect(card.locator("[data-question-custom-input]")).toHaveCount(0);
       await expect(page.locator("html")).not.toHaveAttribute("data-chat-answering", "");

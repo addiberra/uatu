@@ -67,15 +67,15 @@ import {
 import type { AgentChatStatus, ChatAgent, ChatCapability, ChatMode, ChatAvailability, ChatCommand, ChatLoginState, ChatModel, ConversationConfiguration, ConversationItem, ConversationSnapshot, ConversationSummary, ContextReportItem, MessageDelivery, ModelSelection, PermissionOutcome, QuestionOutcome, SessionTotals } from "./types";
 import { formatDiagnostics } from "./diagnostics";
 import { promptSnippet } from "./prompt-snippet";
-import { markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
+import { customFieldForKey, markQuestionMissing, collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } from "./question-form";
 import { AUTO_MODEL_LABEL, configurationOptionLabel, createChatConfigurationPicker, type ChatConfigurationPickerController, renderInlineConfiguration } from "./configuration-picker";
 import { loginActionElement, loginActionFor, type LoginAction } from "./login-action";
 import { markChoicesBelow } from "./choices-below";
 import { copyChatText } from "./copy-actions";
 import { codeBlockCopyText } from "../shared/code-copy";
 import { StoppedTurns, turnInProgress } from "./stopped-turns";
-import { onOwnWorkspaceAwaiting } from "../shell/attention-notice";
-import { announceConversationInventory, conversationMark, conversationRuns, markedTitle, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
+import { onOwnWorkspaceActivity } from "../shell/attention-notice";
+import { announceConversationInventory, type ChatReplyState, conversationMark, conversationRuns, markedTitle, renderConversationInventoryAwareness, renderSelectedConversationDeleted, renderWaitingElsewhere, waitingConversationToOpen } from "./inventory-presentation";
 import { ConversationInventoryTracker, SerializedInventoryReconciler, WAITING_GROUP, conversationActivitySuffix, conversationDayGroup, dedupeConversationInventory, isConversationChooserActivationKey, patchConversationOptions, retainedPresentationConversationIds } from "./inventory-reconciler";
 import { dateTime, nextLocalMidnight } from "./dates";
 import { watchPinnedDayLabels } from "./pinned-day";
@@ -405,10 +405,32 @@ export function initChat(api = new ChatApiClient()): void {
   // latest cannot show it: it installs nothing for recovery and does not end
   // recovery when another caller's read installs.
   let recoveryResyncs = 0;
+  // Set once the inventory has been read and the first conversation chosen.
+  let bootstrapped = false;
   const inventoryTracker = new ConversationInventoryTracker();
-  // What this workspace's own activity says while Chat has no inventory yet:
-  // the strip and the tab announce a waiting conversation before Chat opens.
+  // What this workspace's own activity says. A waiting conversation counts
+  // only while Chat has no inventory yet; a reply in a conversation that is
+  // not shown is known from here alone.
   let workspaceAwaiting = false;
+  // Content that landed since the transcript was last drawn in view.
+  let pendingNewContent = false;
+  let workspaceReply: ChatReplyState = null;
+  // The shown conversation's reply, followed while Chat is out of view.
+  let watchedReply: { id: string; state: ChatReplyState } | null = null;
+  const watchReply = () => {
+    const id = projection?.conversationId;
+    const runs = projection && conversationRuns(projection);
+    if (!id) watchedReply = null;
+    else if (runs) watchedReply = { id, state: "working" };
+    else if (watchedReply?.id !== id || chatSurfaceActive() || projection!.status === "interrupted") watchedReply = null;
+    else if (watchedReply.state === "working") watchedReply = { id, state: "finished" };
+  };
+  /** What the ways into Chat say about replies. Chat in view says it itself. */
+  const closedChatReply = (): ChatReplyState => {
+    if (chatSurfaceActive()) return null;
+    const states = [watchedReply?.state, workspaceReply, pendingNewContent ? "finished" : null];
+    return states.includes("working") ? "working" : states.includes("finished") ? "finished" : null;
+  };
   // The conversations a request waits in, read with every list.
   let awaitingIds: ReadonlySet<string> = new Set();
   const readInventory = async (): Promise<ConversationSummary[]> => {
@@ -423,9 +445,11 @@ export function initChat(api = new ChatApiClient()): void {
   const isAwaiting = (conversation: ConversationSummary) => projection?.conversationId === conversation.id
     ? projection.items.some(item => (item.type === "permission" || item.type === "question") && item.status === "pending")
     : awaitingIds.has(conversation.id);
+  let shownPending = false;
+  let shownReply: ChatReplyState = null;
   const syncInventoryAwareness = (announceIncrease = false) => {
     const waiting = conversations.filter(isAwaiting);
-    renderConversationInventoryAwareness(document, inventoryTracker.unseenCount, bootstrapped ? waiting.length : workspaceAwaiting);
+    renderConversationInventoryAwareness(document, inventoryTracker.unseenCount, bootstrapped ? waiting.length || shownPending : workspaceAwaiting, closedChatReply());
     renderWaitingElsewhere(document, waiting.filter(conversation => conversation.id !== activeConversationId())
       .map(conversation => ({ ...conversation, title: displayConversationTitle(conversation) })));
     announceConversationInventory(document, announceIncrease ? inventoryTracker.unseenCount : 0);
@@ -570,7 +594,6 @@ export function initChat(api = new ChatApiClient()): void {
   let renderedRequestFocusLoss = new WeakMap<Element, string>();
   let renderFrame: number | null = null;
   let renderDirty = false;
-  let pendingNewContent = false;
   let childRenderFrame: number | null = null;
   let childRenderDirty = false;
   let childNewContent = false;
@@ -1912,6 +1935,19 @@ export function initChat(api = new ChatApiClient()): void {
 
   // What a conversation shows before its first message.
   const emptyState = document.querySelector<HTMLElement>("#chat-empty");
+  // Without any conversation there is nothing to write in: the way to the
+  // first one stands where the transcript will be.
+  const startState = document.querySelector<HTMLElement>("#chat-start");
+  const startButton = document.querySelector<HTMLButtonElement>("#chat-start-conversation");
+  const syncStartState = () => {
+    if (!startState || !startButton) return;
+    startState.hidden = !bootstrapped || conversations.length > 0 || projection !== null || selectedConversationDeleted;
+    startButton.disabled = newButton.disabled;
+    setText(startState.querySelector(".chat-empty-title")!, startState.hidden ? "" : "No conversations yet");
+    setText(startState.querySelector(".chat-empty-scope")!, `Ask ${displayAgentName() ?? "the agent"} about this workspace.`);
+  };
+  startButton?.addEventListener("click", () => { void createConversation(startButton); });
+
   const syncEmptyState = () => {
     if (!emptyState) return;
     emptyState.hidden = !projection || projection.items.length > 0 || projection.acceptedDrafts.length > 0 || projection.queued.length > 0
@@ -3235,6 +3271,7 @@ export function initChat(api = new ChatApiClient()): void {
     configurationTrigger.disabled = composer.submitting || !projection || catalogLoading;
     configurationTrigger.toggleAttribute("aria-busy", catalogLoading);
     if (renameButton) renameButton.disabled = !projection || selectedConversationDeleted;
+    syncStartState();
     syncHistoryControls();
     olderButton.hidden = !projection?.olderCursor;
     syncRoutineStatus();
@@ -4160,7 +4197,7 @@ export function initChat(api = new ChatApiClient()): void {
   // unavailable agent is explained rather than hidden; choosing it does not
   // create a conversation (spec: an unavailable agent is explained at
   // creation).
-  const chooseAgentForCreation = (): Promise<string | undefined | null> => {
+  const chooseAgentForCreation = (opener: HTMLElement): Promise<string | undefined | null> => {
     if (agentStatuses.length <= 1) return Promise.resolve(agentStatuses[0]?.agent.id);
     return new Promise(resolve => {
       document.querySelector("#chat-agent-menu")?.remove();
@@ -4216,22 +4253,23 @@ export function initChat(api = new ChatApiClient()): void {
       }
       // Fixed positioning against the button: the header row is not a
       // positioning context, and the menu must not disturb its layout.
-      const anchor = newButton.getBoundingClientRect();
+      const anchor = opener.getBoundingClientRect();
       menu.style.position = "fixed";
       menu.style.top = `${Math.round(anchor.bottom + 4)}px`;
       menu.style.right = `${Math.round(Math.max(8, window.innerWidth - anchor.right))}px`;
-      newButton.insertAdjacentElement("afterend", menu);
+      opener.insertAdjacentElement("afterend", menu);
       menu.querySelector<HTMLButtonElement>(".chat-agent-menu__item.is-default")?.focus();
       document.addEventListener("pointerdown", onOutside, true);
       document.addEventListener("keydown", onKey, true);
     });
   };
 
-  newButton.addEventListener("click", async () => {
-    const chosenAgent = await chooseAgentForCreation();
+  const createConversation = async (opener: HTMLElement) => {
+    const chosenAgent = await chooseAgentForCreation(opener);
     if (chosenAgent === null) return;
     supersedeStartupSelection();
     newButton.disabled = true;
+    syncStartState();
     announce("Creating conversation...");
     try {
       const snapshot = await api.createConversation(chosenAgent);
@@ -4258,8 +4296,12 @@ export function initChat(api = new ChatApiClient()): void {
       // notice, with how to log in, replaces the failed creation.
       if (error instanceof ChatTransportError && error.code === AGENT_LOGIN_REQUIRED_CODE) rereadStatuses();
     }
-    finally { newButton.disabled = false; }
-  });
+    finally {
+      newButton.disabled = false;
+      syncStartState();
+    }
+  };
+  newButton.addEventListener("click", () => { void createConversation(newButton); });
 
   renameButton?.addEventListener("click", () => {
     if (!projection || !renameForm || !renameInput || !declares("conversation-rename")) return;
@@ -4925,6 +4967,21 @@ export function initChat(api = new ChatApiClient()): void {
       }
     };
 
+    // An arrow key only passes a choice on its way through the group, so it
+    // reveals the own answer's field without moving into it.
+    let byArrow = false;
+    container.addEventListener("keydown", event => {
+      byArrow = event.key.startsWith("Arrow");
+      const field = customFieldForKey(event);
+      if (!field) return;
+      // A character lands in the field that has focus once the key is handled.
+      if (event.key === "Enter" || event.key === " ") event.preventDefault();
+      const itemId = field.closest<HTMLElement>("[data-chat-item-id]")?.dataset.chatItemId;
+      if (itemId !== undefined) scroll.beforeMutation(itemId);
+      field.focus({ preventScroll: true });
+    });
+    container.addEventListener("keyup", () => { byArrow = false; });
+    container.addEventListener("pointerdown", () => { byArrow = false; });
     container.addEventListener("change", event => {
       const input = event.target as HTMLInputElement;
       const form = input.form;
@@ -4937,7 +4994,7 @@ export function initChat(api = new ChatApiClient()): void {
       // shown in the parent transcript or in a subagent drill-down.
       const itemId = input.closest<HTMLElement>("[data-chat-item-id]")?.dataset.chatItemId;
       if (itemId !== undefined) scroll.beforeMutation(itemId);
-      syncQuestionControl(input, true);
+      syncQuestionControl(input, !byArrow);
     });
     container.addEventListener("input", event => {
       const input = event.target as HTMLInputElement;
@@ -6228,7 +6285,6 @@ export function initChat(api = new ChatApiClient()): void {
   // immediately via the initial surface-state check. Failures — a stale PWA
   // cookie 401, a transient status error — leave the bootstrap re-runnable:
   // it retries on the next Chat activation and on credential refresh.
-  let bootstrapped = false;
   syncInventoryAwareness();
   let bootstrapping = false;
   let bootstrapRead: number | null = null;
@@ -6615,7 +6671,7 @@ export function initChat(api = new ChatApiClient()): void {
       form.hidden = false;
       select.disabled = false;
       newButton.disabled = false;
-      announce(conversations.length ? "" : "No conversations yet. Create one to start.");
+      announce("");
       await resolveAwaiting();
       resolveWorking();
       // A selection made mid-bootstrap is the user's; the initial chooser
@@ -6624,6 +6680,7 @@ export function initChat(api = new ChatApiClient()): void {
       else patchChooser(hasSelectedConversation ? presentation.selectedId ?? null : null);
       void contextReady;
       bootstrapped = true;
+      syncStartState();
       // The enumeration above probed every agent; the pre-probe snapshot
       // may still call a failed one usable, and the creation menu would
       // offer it with only a generic error behind it. Refresh in the
@@ -6663,16 +6720,20 @@ export function initChat(api = new ChatApiClient()): void {
   function chatSurfaceActive() {
     return chatSurfaceInView();
   }
-  let shownPending = false;
   function syncChatAttention() {
     const pending = [projection, child?.projection].some(source => source?.items.some(item =>
       (item.type === "permission" || item.type === "question") && item.status === "pending"));
     for (const control of [document.getElementById("touch-tab-chat"), document.getElementById("chat-expand")]) {
-      control?.toggleAttribute("data-badge", pending || (!chatSurfaceActive() && pendingNewContent));
       if (pending) control?.setAttribute("aria-description", "Needs your answer");
       else control?.removeAttribute("aria-description");
     }
-    if (pending !== shownPending) { shownPending = pending; syncSelectedInventory(); }
+    const refile = pending !== shownPending;
+    shownPending = pending;
+    watchReply();
+    const reply = closedChatReply();
+    if (refile) syncSelectedInventory();
+    else if (reply !== shownReply) syncInventoryAwareness();
+    shownReply = reply;
   }
   let chatWasActive = false;
   const captureSurfaceAnchors = () => {
@@ -6742,7 +6803,11 @@ export function initChat(api = new ChatApiClient()): void {
     workspaceAwaiting = awaiting;
     if (!bootstrapped) syncInventoryAwareness();
   };
-  onOwnWorkspaceAwaiting(noteWorkspaceAwaiting);
+  onOwnWorkspaceActivity(facts => {
+    noteWorkspaceAwaiting(facts.running && facts.awaiting);
+    workspaceReply = !facts.running ? null : facts.working ? "working" : facts.finished ? "finished" : null;
+    syncChatAttention();
+  });
   // Read once where Chat starts out of view: a session outside a Hub reports
   // no activity, and a Hub's first report may precede this page.
   if (!chatSurfaceActive()) {

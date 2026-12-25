@@ -196,7 +196,24 @@ test.describe("desktop chat panel layout", () => {
       const whole = (selector: string) => { const element = document.querySelector<HTMLElement>(selector)!; return element.getClientRects().length > 0 && element.scrollWidth <= element.clientWidth + 1; };
       return { agent: whole(".chat-context-agent"), mode: whole("#chat-configuration-mode-summary"), reasoning: whole("#chat-configuration-variant-summary") };
     });
-    expect(seen).toEqual({ agent: true, mode: true, reasoning: true });
+    // The level goes whole or not at all: never its icon alone, nor its word cut.
+    expect(seen).toEqual({ agent: true, mode: true, reasoning: false });
+    for (const busy of [true, false]) {
+      for (const width of [1440, 1200, 1024, 960, 900, 850, 800]) {
+        await page.setViewportSize({ width, height: 700 });
+        const shown = await page.locator("#chat-configuration-variant-summary").evaluate(level => {
+          const clip = level.closest(".chat-configuration-summary-reasoning, #chat-configuration-trigger")!.getBoundingClientRect();
+          const visible = (element: Element | null) => {
+            const box = element?.getBoundingClientRect();
+            return !!box && box.width > 0 && box.bottom <= clip.bottom + 1 && box.top >= clip.top - 1;
+          };
+          return { icon: visible(level.parentElement!.querySelector("svg")), word: visible(level) && level.scrollWidth <= level.clientWidth + 1 };
+        });
+        expect(shown.icon && !shown.word, `${width} ${busy}`).toBe(false);
+      }
+      if (busy) await page.locator("#chat-stop").click();
+      await expect(page.locator("#chat-stop")).toBeHidden();
+    }
   });
 
   test("the composer rail keeps trailing geometry across widths and routine states", async ({ page, request }) => {

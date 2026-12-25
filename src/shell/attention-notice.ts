@@ -30,14 +30,14 @@ export type AttentionNotice = { workspaceId: string };
 
 export const QUIET_BEFORE_NOTICE_MS = 1_500;
 
-const ownListeners = new Set<(awaiting: boolean) => void>();
+const ownListeners = new Set<(facts: WorkspaceActivity) => void>();
 
 /**
- * Tells the page about its own workspace: it raises no notice here, but the
- * collapsed Chat strip and the Chat tab say that a conversation waits, also
- * before Chat has been opened and reads its own inventory.
+ * Tells the page about its own workspace: it raises no notice here, but every
+ * way into Chat says what its conversations are doing, also before Chat has
+ * been opened and reads its own inventory.
  */
-export function onOwnWorkspaceAwaiting(listener: (awaiting: boolean) => void): () => void {
+export function onOwnWorkspaceActivity(listener: (facts: WorkspaceActivity) => void): () => void {
   ownListeners.add(listener);
   return () => { ownListeners.delete(listener); };
 }
@@ -60,7 +60,7 @@ export class AttentionNotices {
     this.known.set(workspaceId, awaiting);
     if (!awaiting && before !== false) this.quietSince.set(workspaceId, this.now());
     if (workspaceId === this.currentId) {
-      if (awaiting !== before) for (const listener of ownListeners) listener(awaiting);
+      for (const listener of ownListeners) listener(facts);
       return;
     }
     if (!awaiting) {

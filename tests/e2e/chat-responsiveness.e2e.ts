@@ -39,7 +39,7 @@ for (const agent of ["claude", "opencode"]) test.describe(`${agent} presentation
     const after = await page.evaluate(() => structuredClone(globalThis.__uatuChatPerformance));
     expect(after?.counts["transcript-render"]).toBe(before?.counts["transcript-render"]);
     expect(after?.counts["item-geometry"]).toBe(before?.counts["item-geometry"]);
-    await expect(page.locator("#touch-tab-chat")).toHaveAttribute("data-badge", "");
+    await expect(page.locator("#touch-tab-chat")).toHaveAttribute("data-chat-mark", "waiting");
     await page.locator("#touch-tab-chat").click();
     await expect(page.locator('[data-chat-item-id="hidden-update"]')).toContainText("Hidden update 7");
     await expect(page.locator("#chat-input")).toHaveValue("Retain this draft");

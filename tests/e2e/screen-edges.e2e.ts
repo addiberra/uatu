@@ -292,15 +292,15 @@ test.describe("the rail's marks: iPhone Duo, folded", () => {
     await expect(page.locator("#touch-tab-terminal")).toHaveAttribute("data-badge", "");
 
     // A question the agent waits on.
-    await expect(page.locator("#touch-tab-chat")).not.toHaveAttribute("data-badge", "");
+    await expect(page.locator("#touch-tab-chat")).not.toHaveAttribute("data-chat-mark");
     const asked = await request.post("/__e2e/chat", { data: { action: "item", conversationId, item: { id: "permission:mark", type: "permission", createdAt: 10, requestId: "mark", action: "bash", resources: ["rm -rf build"], status: "pending" } } });
     expect(asked.ok()).toBe(true);
-    await expect(page.locator("#touch-tab-chat")).toHaveAttribute("data-badge", "");
+    await expect(page.locator("#touch-tab-chat")).toHaveAttribute("data-chat-mark", "waiting");
     await expect(page.locator("#touch-tab-chat")).toHaveAttribute("aria-description", "Needs your answer");
 
-    for (const tab of ["#touch-tab-terminal", "#touch-tab-chat"]) {
-      await expect(page.locator(`${tab} .touch-tab-badge`), tab).toBeVisible();
-      const [cell, mark] = [await box(page, tab), await box(page, `${tab} .touch-tab-badge`)];
+    for (const [tab, badge] of [["#touch-tab-terminal", ".touch-tab-badge"], ["#touch-tab-chat", ".chat-entry-mark"]] as const) {
+      await expect(page.locator(`${tab} ${badge}`), tab).toBeVisible();
+      const [cell, mark] = [await box(page, tab), await box(page, `${tab} ${badge}`)];
       expect(mark.width, tab).toBeGreaterThan(0);
       // Inside its tab, which is inside the rail.
       expect(mark.left, tab).toBeGreaterThanOrEqual(cell.left - 0.5);

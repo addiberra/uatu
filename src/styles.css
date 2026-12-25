@@ -3714,20 +3714,31 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
   }
 }
 
-/* Chat waits on the user: the strip's mark, beside the word. */
-.chat-panel-toggle .chat-inventory-attention {
+/* What a closed Chat is doing, on every way into it. The shapes are the
+   switcher rail's: a solid amber disc for a conversation that waits on the
+   user, a small spinner at rest for one that works, a closed ring for news. */
+.chat-entry-mark {
   display: none;
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 7px;
-  height: 7px;
+  top: 2px;
+  right: 2px;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--attention);
 }
 
-.chat-panel-toggle[data-chat-inventory-attention] .chat-inventory-attention {
-  display: block;
+[data-chat-mark] > .chat-entry-mark { display: block; }
+[data-chat-mark="waiting"] > .chat-entry-mark { background: var(--attention); }
+[data-chat-mark="finished"] > .chat-entry-mark {
+  border: 2px solid var(--finished);
+  background: var(--surface);
+}
+[data-chat-mark="working"] > .chat-entry-mark {
+  color: var(--text-strong);
+  border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  background: none;
 }
 
 /* A minimized terminal runs on out of view: the live dot, not the pressed look. */
@@ -3750,7 +3761,7 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
   left: calc(50% + 9px);
 }
 
-.rail-button.chat-panel-toggle .chat-inventory-attention {
+.rail-button.chat-panel-toggle .chat-entry-mark {
   top: 0.25rem;
   right: auto;
   left: calc(50% + 9px);
@@ -8450,34 +8461,30 @@ html[data-ui-mode="touch"] .chat-resizer {
   letter-spacing: 0.02em;
 }
 
-.chat-expand-strip .chat-inventory-attention {
-  display: none;
-  position: absolute;
-  top: 0.55rem;
-  right: 4px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--attention);
+/* Beside the word that says the same. */
+.chat-expand-strip .chat-entry-mark {
+  position: static;
+  flex: none;
 }
 
-.chat-expand-strip[data-chat-inventory-attention] .chat-inventory-attention {
-  display: block;
+/* The same in words: the badge beside the workspace's name counts other
+   workspaces. */
+.chat-expand-state {
+  color: var(--text-subtle);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-/* A question waiting here, in words: the badge beside the workspace's name
-   counts other workspaces. The whole strip takes the attention colours. */
-.chat-expand-waiting:not([hidden]) {
+/* A waiting question gives the whole strip the attention colours. */
+[data-chat-mark="waiting"] > .chat-expand-state:not([hidden]) {
   padding: 0.5rem 0.15rem;
   border-radius: 999px;
   background: var(--attention-text);
   color: var(--notice-warn-bg);
-  letter-spacing: 0.02em;
-  text-transform: none;
-  white-space: nowrap;
+  font-weight: inherit;
 }
 
-.chat-expand-strip[data-chat-waiting] {
+.chat-expand-strip[data-chat-mark="waiting"] {
   color: var(--attention-text);
   background: var(--notice-warn-bg);
   font-weight: 700;
@@ -9921,6 +9928,22 @@ html:not([data-chat-code-nowrap]) .chat-assistant-content pre:not(.chat-visual *
   margin: 0 0 0.35rem;
 }
 
+#chat-start-conversation {
+  min-height: 2.25rem;
+  margin-top: 0.75rem;
+  padding: 0.4rem 0.9rem;
+}
+
+html[data-ui-mode="touch"] #chat-start-conversation {
+  min-height: var(--touch-target);
+}
+
+/* Nothing to rename, and no message field to skip to. */
+.chat-surface:has(#chat-start:not([hidden])) .chat-rename-button,
+.chat-surface:has(> #chat-composer:is([hidden], [aria-disabled="true"])) [data-chat-skip="message"] {
+  display: none;
+}
+
 .chat-empty .chat-empty-title {
   color: var(--text-strong);
   font-size: 1.1rem;
@@ -10218,6 +10241,20 @@ html[data-ui-mode="touch"] .chat-empty-examples button {
   margin: 0 0 0.75rem;
   background: var(--surface);
   border-image: linear-gradient(to top, var(--border-soft) 1px, var(--surface) 1px) fill 0 / 0 / 0 100vmax;
+}
+
+/* At a fractional device scale the scroller's edge and the stuck row are
+   rounded apart, and a line of what scrolls by shows between. This lies over
+   the seam from outside the scroller, and starts with the header's own line so
+   that the seam has no edge of its own. */
+html:not([data-chat-typing-room]) .chat-transcript-area:has(.chat-day-separator)::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  z-index: 1;
+  height: 3px;
+  background: linear-gradient(var(--border-soft) 1px, var(--surface) 1px);
+  pointer-events: none;
 }
 
 /* The pinned label covers the top of the scroller, so anything scrolled to —
@@ -10763,15 +10800,16 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   cursor: default;
 }
 
-/* The way to the end stands in a strip of its own along the transcript's lower
-   edge, never over text: what is behind the strip is as covered as what is
-   below the edge. The strip is drawn, not laid out, so showing it moves
-   nothing. At the end it goes, and with it the lines it covered show. */
+/* The way to the end floats at the transcript's corner and takes no room: a
+   small opaque button whose rim, in the transcript's colour, keeps the text it
+   covers from touching it. */
 .chat-latest {
   position: absolute;
   right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 0.25rem);
-  bottom: 0.25rem;
+  bottom: 0.5rem;
   z-index: 3;
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px var(--surface), 0 2px 10px rgb(0 0 0 / 22%);
 }
 
 .chat-latest[data-unseen] {
@@ -10797,11 +10835,14 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   --chat-latest-strip: 0px;
 }
 
-:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])) {
-  --chat-latest-strip: 2.5rem;
+/* A request's answer row stands on the transcript's lower edge. Beside one the
+   button keeps a strip of its own under it, off the row's buttons. The strip
+   is drawn, not laid out, so showing it moves nothing. */
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) {
+  --chat-latest-strip: max(2.5rem, var(--touch-target-strip, 0px));
 }
 
-:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden]))::after {
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"])::after {
   content: "";
   position: absolute;
   inset: auto 0 0;
@@ -10812,13 +10853,24 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   background: var(--surface);
 }
 
-html[data-ui-mode="touch"] :is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])) {
-  --chat-latest-strip: var(--touch-target);
+:is(.chat-transcript-area, .chat-drilldown):has(> .chat-latest:not([hidden])):has(> .chat-timeline > * > .chat-request[data-request-state="needs-answer"]) > :is(.chat-latest, .chat-requests-jump) {
+  bottom: 0.25rem;
+  box-shadow: none;
 }
 
+html[data-ui-mode="touch"] :is(.chat-transcript-area, .chat-drilldown) {
+  --touch-target-strip: var(--touch-target);
+}
+
+/* Its target is a finger's; what is drawn is smaller. */
 html[data-ui-mode="touch"] .chat-latest {
-  bottom: 0;
-  min-height: var(--touch-target);
+  min-height: calc(32px * var(--touch-scale));
+  padding-block: 0;
+}
+html[data-ui-mode="touch"] .chat-latest::after {
+  content: "";
+  position: absolute;
+  inset: calc((32px - 44px) / 2 * var(--touch-scale)) -0.25rem;
 }
 
 /* Pinned at the right edge, above the composer: with requests outstanding the
@@ -10847,23 +10899,17 @@ html[data-ui-mode="touch"] .chat-latest {
   border-color: var(--attention);
 }
 
-/* With "Latest" up the pill stands beside it in the same strip. */
+/* With "Latest" up the pill stands beside it. */
 .chat-latest:not([hidden]) + .chat-requests-jump {
   right: calc(var(--chat-rail-width) + var(--chat-rail-clear, 0px) + 5.5rem);
-  bottom: 0.25rem;
+  bottom: 0.5rem;
   z-index: 3;
   max-width: calc(100% - var(--chat-rail-width) - 6.5rem);
-  box-shadow: none;
-}
-
-html[data-ui-mode="touch"] .chat-latest:not([hidden]) + .chat-requests-jump {
-  bottom: 0;
-  min-height: var(--touch-target);
 }
 
 .chat-transcript-area:has(> .chat-latest:not([hidden])) .chat-timeline,
 .chat-drilldown:has(> .chat-latest:not([hidden])) .chat-drilldown-timeline {
-  scroll-padding-bottom: calc(var(--chat-latest-strip) + 0.5rem);
+  scroll-padding-bottom: calc(max(2.5rem, var(--chat-latest-strip)) + 0.5rem);
 }
 
 /* The pill floats over the transcript's lower right, so a request sitting at
@@ -10988,6 +11034,18 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+
+.chat-context-unit {
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+/* The keys, or the one row of a short panel, need the room: the figure and
+   its dial stand alone. */
+@container chat-composer (max-width: 21.99rem) {
+  .chat-context-unit { display: none; }
+}
+html[data-ui-mode="desktop"][data-chat-tight] .chat-context-unit { display: none; }
 
 /* Never colour alone — the figure beside the meter always states the fill, so
    the warning tiers are an emphasis on something already legible. */
@@ -11350,40 +11408,39 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
   content: "·";
 }
 
-/* In a narrow trigger the reasoning gives way first, to its symbol, which
-   still says that a level is set: its box grows from the symbol's width, and
-   the word that finds no room there wraps to a line that is cut off. Then the
-   model's name is shortened, and last the symbol goes. Never the mode:
-   whether the agent plans or builds decides what the next message does. */
+/* In a narrow trigger the reasoning's symbol gives way first: it stands
+   before the word but is laid out after it, so where it finds no room it
+   wraps to a line that is cut off. Then the model's name is shortened, and
+   last the reasoning goes, word and symbol: the symbol alone says no level.
+   Never the mode: whether the agent plans or builds decides what the next
+   message does. */
 .chat-configuration-reasoning:not([hidden]) {
+  position: relative;
   display: flex;
   flex: 1 0 auto;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  width: calc(0.5em + 0.28rem + 14px);
+  flex-flow: row-reverse wrap;
+  place-content: flex-start flex-end;
+  width: min-content;
   max-width: max-content;
   height: 1lh;
+  padding-left: calc(0.5em + 0.28rem);
   overflow: hidden;
 }
+
+.chat-configuration-reasoning::before {
+  position: absolute;
+  left: 0;
+}
+
+.chat-configuration-reasoning > span { flex: 0 0 auto; }
 
 .chat-configuration-reasoning svg {
   display: block;
   flex: 0 0 auto;
+  order: 1;
 }
 
-/* Too narrow for both, the word takes the symbol's place: it stands over it. */
-@container (max-width: 13.99rem) {
-  .chat-configuration-reasoning > span {
-    margin-left: calc(-14px - 0.28rem);
-    background: var(--surface);
-  }
-}
 @container (max-width: 8.99rem) {
-  .chat-configuration-details:not([hidden]) { gap: 0.25rem; }
-  .chat-configuration-reasoning:not([hidden]) { width: 14px; }
-  .chat-configuration-reasoning::before { display: none; }
-}
-@container (max-width: 6.99rem) {
   .chat-configuration-reasoning:not([hidden]) { display: none; }
 }
 
@@ -12420,9 +12477,14 @@ html[data-ui-mode="touch"]:is([data-split="side"], [data-split="stacked"]) .touc
   display: block;
 }
 
-html[data-ui-mode="touch"]:not([data-active-tab="chat"]) #touch-tab-chat[data-chat-inventory-attention] .chat-inventory-attention {
-  display: block;
-  background: var(--attention);
+#touch-tab-chat .touch-tab-badge {
+  width: 8px;
+  height: 8px;
+}
+
+/* Chat in front says it itself. */
+html[data-ui-mode="touch"][data-active-tab="chat"]:not([data-split-primary="hidden"]) #touch-tab-chat .chat-entry-mark {
+  display: none;
 }
 
 /* The UI-mode toggle: ONE control for both directions, in the sidebar
@@ -12992,9 +13054,24 @@ html[data-ui-mode="touch"] .chat-conversation-controls > button {
   max-width: 100%;
 }
 
-/* As tall as the picker, and so a button's shape. */
-html[data-ui-mode="touch"] .chat-conversation-controls > .chat-conversation-waiting {
-  border-radius: 0.6rem;
+/* Beside the picker its target is as tall as the picker, and the pill drawn in
+   it as high as everywhere else. */
+html[data-ui-mode="touch"] .chat-conversation-controls > :is(.chat-conversation-unseen-count, .chat-conversation-waiting) {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  background: none;
+}
+html[data-ui-mode="touch"] .chat-conversation-controls > :is(.chat-conversation-unseen-count, .chat-conversation-waiting)::before {
+  content: "";
+  position: absolute;
+  inset: 0 -1px;
+  z-index: -1;
+  height: 1.65rem;
+  margin-block: auto;
+  border: 1px solid var(--notice-warn-border);
+  border-radius: 999px;
+  background: var(--notice-warn-bg);
 }
 /* On the workspace's line it is as high as its text needs, and its target
    reaches the header's edge and the picker's row. */
@@ -13048,6 +13125,8 @@ html[data-ui-mode="touch"] .chat-transcript-area {
      bottom-anchored navigation. Keep those floaters inside the transcript's
      paint/hit boundary, never over the header or sibling work controls. */
   overflow: clip;
+  /* For the day row's seam, on the header's line. */
+  overflow-clip-margin: 1px;
 }
 
 /* Activity summaries are chrome, not prose — at full body size a run of tool
@@ -13951,10 +14030,19 @@ html[data-ui-mode="touch"] .chat-question-custom-editor input { min-height: var(
   border-color: var(--danger, #cf4f57);
 }
 
+.chat-question-custom-editor input[aria-invalid="true"] {
+  border-color: var(--danger, #cf4f57);
+}
+
 .chat-question-missing {
   margin: 0 0 0.5rem;
   color: var(--danger, #cf4f57);
   font-weight: 600;
+}
+
+/* Under the own answer's field, which is what is missing. */
+.chat-question-missing[data-question-missing="field"] {
+  margin: -0.3rem 0 0.55rem 2rem;
 }
 
 /* Question steps: one tab per question, a tick on answered ones. Hidden for a
@@ -15351,7 +15439,7 @@ html[data-ui-mode="touch"][data-chat-low]:not([data-chat-keyboard]) .chat-conver
    in from the side, clear of the glass. --corner-top is set where a corner is
    bare, so nothing changes where none is. */
 html[data-ui-mode="touch"] .chat-surface {
-  --chat-glass: min(0.5rem, var(--corner-top));
+  --chat-glass: min(0.875rem, var(--corner-top));
 }
 html[data-ui-mode="touch"][data-status-corner] .chat-surface {
   --chat-glass: 0.5rem;
