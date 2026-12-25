@@ -520,6 +520,8 @@ function cloneFinishFunction(html: string) {
       startAfter: { checked: true },
     };
     const opened: string[] = [];
+    const refused: string[] = [];
+    const output = { textContent: "" };
     const handler = new Function(
       "document",
       "cloneDisplayName",
@@ -537,7 +539,12 @@ function cloneFinishFunction(html: string) {
       "loadBrowser",
       "openSession",
       "refreshWorkspaceState",
-      `let cloneNameTouched = true;\n${reset}\n${finish}\nreturn finishClone;`,
+      "cloneHasFocus",
+      "clonePanel",
+      "cloneFormError",
+      "refuseField",
+      "bringIntoView",
+      `let cloneJobId = null;\n${script.slice(script.indexOf("function cloneAddressProblem"), script.indexOf("// Whether the clone still"))}\nlet cloneNameTouched = true;\n${reset}\n${finish}\nreturn finishClone;`,
     )(
       { getElementById: (id: string) => (id === "clone-url" ? form.url : form.folderName) },
       form.displayName,
@@ -549,14 +556,19 @@ function cloneFinishFunction(html: string) {
       () => {},
       () => {},
       () => {},
-      { textContent: "" },
+      output,
       { value: "" },
       { textContent: "" },
       async () => {},
       (id: string) => opened.push(id),
       async () => {},
+      () => false,
+      {},
+      {},
+      (_field: unknown, _target: unknown, reason: string) => refused.push(reason),
+      () => {},
     ) as (result: Record<string, unknown>) => Promise<void>;
-    return { form, opened, finishClone: handler };
+    return { form, opened, refused, output, finishClone: handler };
   };
 }
 
@@ -882,6 +894,27 @@ describe("clone page", () => {
     }
   });
 
+  test("marks the address only when Git's answer is about it", async () => {
+    const buildClone = cloneFinishFunction(htmlFor.clone());
+    const problem = async (answer: string, status = "clone-failed") => {
+      const { output, refused, finishClone } = buildClone();
+      output.textContent = answer;
+      await finishClone({ status, error: "git clone exited 128" });
+      return refused;
+    };
+    expect(await problem("fatal: unable to access 'https://exmple.test/a/b/': Could not resolve host: exmple.test")).toEqual([expect.stringContaining("could not be found")]);
+    expect(await problem("ssh: Could not resolve hostname exmple.test: Name or service not known")).toEqual([expect.stringContaining("could not be found")]);
+    expect(await problem("fatal: unable to connect to 127.0.0.1:\n127.0.0.1[0: 127.0.0.1]: errno=Connection refused")).toEqual([expect.stringContaining("did not answer")]);
+    expect(await problem("fatal: Unable to find remote helper for 'htps'")).toEqual([expect.stringContaining("kind of address")]);
+    for (const answer of ["fatal: '/srv/none' does not appear to be a git repository", "remote: Repository not found.", "fatal: repository 'https://forge.test/a/b/' not found"]) {
+      expect(await problem(answer)).toEqual([expect.stringContaining("No repository was found")]);
+    }
+    // A login, the disk, and what comes after the clone are not the address.
+    expect(await problem("fatal: Authentication failed for 'https://forge.test/a/b/'")).toEqual([]);
+    expect(await problem("fatal: write error: No space left on device")).toEqual([]);
+    expect(await problem("remote: Repository not found.", "register-failed")).toEqual([]);
+  });
+
   test("renders accessible folder management controls and a prefilled rename dialog", () => {
     const html = htmlFor.clone();
     const document = documentFor("clone");
@@ -1016,11 +1049,11 @@ describe("add workspace page", () => {
     }
     expect(document.querySelector('#add-workspace-dialog[aria-labelledby="add-workspace-title"]')).not.toBeNull();
     expect(document.getElementById("add-workspace-submit")?.textContent).toBe("Add and open");
-    expect(document.getElementById("add-workspace-only")?.textContent).toBe("Add only");
+    expect(document.getElementById("add-workspace-only")?.textContent).toBe("Add stopped");
     // The display name prefills from the folder basename and stays editable.
     expect(html).toContain("addWorkspaceName.value = name;");
     expect(html).toContain("addWorkspaceName.select();");
-    // Add only commits it stopped; Add and open carries the start
+    // Add stopped commits it stopped; Add and open carries the start
     // intent through the same lifecycle-protected request (after the
     // masked unlock for locked selected credentials) — a separate start
     // after the commit could target an entry another client already forgot.
@@ -1046,7 +1079,7 @@ describe("add workspace page", () => {
     }
     expect(html).toContain("if (createNameLinked) createWorkspaceName.value = createWorkspaceFolder.value;");
     expect(html).toContain('api("/api/hub/workspaces/create"');
-    expect(html).toContain("“Create only” leaves the workspace stopped.");
+    expect(html).toContain("“Create stopped” adds the workspace without starting it.");
     expect(html).toContain('Use "Add workspace" on the retained folder to finish adding it.');
     expect(html).toContain("setCreateWorkspaceBusy(true)");
   });
