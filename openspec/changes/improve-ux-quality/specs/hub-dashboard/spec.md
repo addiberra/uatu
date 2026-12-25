@@ -24,6 +24,19 @@ The Hub's pages SHALL use the app's interface font and its one visible focus rin
 - **WHEN** a worktree has been created from the dashboard
 - **THEN** focus SHALL be on the new row's Start and open, unless the user has moved it elsewhere
 
+#### Scenario: A row's menu does not hide its row
+- **WHEN** a row's More or New worktree menu is open, wherever the row is in the window
+- **THEN** the menu SHALL NOT cover the button that opened it, its accessible name SHALL name the workspace or folder for More, and that row SHALL be marked for as long as it is open
+- **AND** a menu that fits neither under nor over its button SHALL open beside it, or scroll, with every item reachable
+
+#### Scenario: A result out of sight is brought into view
+- **WHEN** a credential has been generated, imported or saved
+- **THEN** its form SHALL fold away and its card SHALL be in view with focus on it
+- **WHEN** an action on Add workspace refuses a value or fails in a dialog
+- **THEN** the reason SHALL be in view at the field or the row it concerns, and focus SHALL be on that field, that row's Start, or the button pressed
+- **WHEN** Create folder only has made a folder
+- **THEN** a message beside the button SHALL say so
+
 #### Scenario: Targets are large enough
 - **WHEN** a Hub page is used with a mouse
 - **THEN** no link, button, disclosure or labelled checkbox SHALL offer less than 24px in either direction
@@ -63,6 +76,7 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 #### Scenario: Add workspace asks for each thing once
 - **WHEN** Add workspace is shown
 - **THEN** opening an existing folder, creating a workspace and cloning a repository SHALL be three sections, the last two naming the browsed folder they will use
+- **AND** Create a workspace SHALL say that it runs git init in the new folder, and the Add workspace dialog of a folder without Git SHALL say that adding it runs git init there once the user has agreed
 - **AND** the clone section SHALL lead with the URL and Clone, then the destination and Start after clone, and hold the optional names, the credentials and the credential notice under **More options**, whose line SHALL say when a stored credential fits the typed URL
 - **AND** a **Change folder** link beside each named folder SHALL go to the folder path field, with its text selected
 - **AND** no form SHALL show a credential list that offers only None; the clone section SHALL say so when no credentials are stored, with a link to store them
@@ -81,6 +95,11 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 #### Scenario: An agent's login state is said once
 - **WHEN** Settings lists an agent that is installed but not logged in
 - **THEN** its status SHALL read `Not logged in` once, and the line under its name SHALL say what logging in is for
+- **AND** Agent accounts SHALL come before Credentials
+
+#### Scenario: The credential notice shows that it opens
+- **WHEN** the shared-UID advisory is shown closed
+- **THEN** its line SHALL end in a visible Details cue that opens it
 
 #### Scenario: Signing out stands apart
 - **WHEN** a signed-in Hub page shows its navigation
@@ -203,7 +222,7 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 - **AND** the local-backend warning SHALL explain same-UID processes can bypass normal tool configuration
 
 #### Scenario: Browsing to and adding a folder
-- **WHEN** the user selects a Git repository folder and completes Add workspace with Add only
+- **WHEN** the user selects a Git repository folder and completes Add workspace with Add stopped
 - **THEN** the Hub registers it stopped with a stable id, display name, and chosen assignments
 
 #### Scenario: Registered folders are marked while browsing
@@ -212,7 +231,7 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 
 #### Scenario: Non-git folder is initialized and served
 - **WHEN** the user selects a non-Git folder, confirms initialization, and completes Add workspace
-- **THEN** the Hub runs `git init`, records the workspace configuration, and starts and opens it unless Add only was selected
+- **THEN** the Hub runs `git init`, records the workspace configuration, and starts and opens it unless Add stopped was selected
 
 #### Scenario: Declined initialization leaves no trace
 - **WHEN** the user adds a non-git folder and declines initialization
@@ -234,17 +253,29 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 #### Scenario: Failed clone or init is reported
 - **WHEN** `git clone` or `git init` exits non-zero
 - **THEN** the clone page shows the Git error output and no workspace is registered
+- **AND** the outcome SHALL be shown and coloured as an error, and the note about answering prompts SHALL be gone
+- **WHEN** Git's answer is about the address: an unknown host, one that does not answer, an unsupported kind of address, or no repository there
+- **THEN** the URL field SHALL be marked invalid with a short reason beside it, and SHALL have focus unless the user has moved on
+
+#### Scenario: A running clone is in view
+- **WHEN** the Hub has accepted a clone
+- **THEN** its progress panel SHALL be brought into view with focus on it, without animation where reduced motion is preferred
+
+#### Scenario: An address Git cannot clone starts nothing
+- **WHEN** the submitted source has no colon, so that Git could only read it as a path, and neither a folder nor a bundle is there
+- **THEN** the Hub SHALL refuse it before starting a clone, with the reason at the URL field
+- **AND** every URL, scp-like address and existing path SHALL be left for Git to judge
 
 ### Requirement: Dashboard configures a workspace before first start
-Selecting an unregistered Git repository SHALL open a configuration form before registration or startup. Add and open SHALL be its primary action and register, start and open it; Add only SHALL register it stopped, and cancellation SHALL leave existing state unchanged.
+Selecting an unregistered Git repository SHALL open a configuration form before registration or startup. Add and open SHALL be its primary action and register, start and open it; Add stopped SHALL register it stopped, and cancellation SHALL leave existing state unchanged.
 
 #### Scenario: Add form configures identity and credentials before registration
 - **WHEN** an unregistered Git repository is selected in the directory browser
 - **THEN** Add workspace SHALL open rather than immediately register/start it, show the canonical path, prefill an editable display name from the basename, and allow separate compatible authentication and signing selections
-- **AND** Add and open SHALL be primary, with Add only beside it for a workspace that stays stopped, and the form SHALL say so; cancelling SHALL leave folder, registry, credentials, and sessions unchanged
+- **AND** Add and open SHALL be primary, with Add stopped beside it for a workspace that stays stopped, and the form SHALL say so; cancelling SHALL leave folder, registry, credentials, and sessions unchanged
 
 #### Scenario: Existing repository is added stopped
-- **WHEN** a user selects an unregistered Git repository, accepts the default display name, optionally selects credentials, and activates Add only
+- **WHEN** a user selects an unregistered Git repository, accepts the default display name, optionally selects credentials, and activates Add stopped
 - **THEN** the Hub registers the workspace and its selected assignments without starting a session
 - **AND** the dashboard shows it in the stopped workspace list ready to **Start and open**
 
@@ -258,17 +289,17 @@ Selecting an unregistered Git repository SHALL open a configuration form before 
 - **THEN** no registration, assignment, filesystem, or session mutation occurs
 
 ### Requirement: Dashboard creates a new stopped workspace
-The Hub SHALL create new Git workspaces with explicit display/folder names, parent directory, and optional credentials. Create and open SHALL be the primary action; Create only SHALL leave the workspace stopped. Failures SHALL be actionable without starting sessions or silently adopting existing folders.
+The Hub SHALL create new Git workspaces with explicit display/folder names, parent directory, and optional credentials. Create and open SHALL be the primary action; Create stopped SHALL leave the workspace stopped. Failures SHALL be actionable without starting sessions or silently adopting existing folders.
 
 #### Scenario: Create workspace initializes and registers only a new destination
 - **WHEN** the dashboard presents its Create workspace flow
 - **THEN** it SHALL offer a display name, visible single-segment folder name, absolute parent defaulted from Hub Settings, and optional authentication/signing credentials
-- **AND** success SHALL create the child folder, initialize an empty Git repository, register the chosen display name and assignments, then start and open it, or leave it stopped when Create only was chosen
-- **AND** the dialog's Cancel, Create only and Create and open SHALL share one line at 390px and wider
+- **AND** success SHALL create the child folder, initialize an empty Git repository, register the chosen display name and assignments, then start and open it, or leave it stopped when Create stopped was chosen
+- **AND** the dialog's Cancel, Create stopped and Create and open SHALL share one line at 390px and wider
 - **AND** existing destinations, invalid names, unavailable parents, Git initialization failures, and configuration persistence failures SHALL yield actionable errors without session start or silent adoption
 
 #### Scenario: New workspace is created under the default parent
-- **WHEN** a user accepts the configured default parent, enters workspace and folder names, selects credentials, and chooses Create only
+- **WHEN** a user accepts the configured default parent, enters workspace and folder names, selects credentials, and chooses Create stopped
 - **THEN** the Hub creates and initializes the child repository
 - **AND** it appears as a stopped workspace with the selected display name and assignments
 
