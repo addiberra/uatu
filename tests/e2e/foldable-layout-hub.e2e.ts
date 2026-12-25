@@ -351,11 +351,11 @@ for (const name of ["folded", "unfoldedPortrait"] as const) {
     const page = await hubContext.newPage();
     await onDisplay(page, display, { documents: true });
     await page.goto(`${hub.origin}/clone`);
+    await page.getByLabel("New folder name").fill("new");
     await page.locator("#create-workspace-open").click();
     const dialog = page.getByRole("dialog", { name: "Create workspace", exact: true });
     await expectInside(display, {
       dialog,
-      "Folder name": dialog.getByLabel("Folder name", { exact: true }),
       Cancel: dialog.getByRole("button", { name: "Cancel", exact: true }),
       Create: dialog.locator("#create-workspace-submit"),
     });
