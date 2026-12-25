@@ -48,6 +48,11 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 - **WHEN** the bar shows its labels on a phone
 - **THEN** each label is at least 11 points and stays inside its tab at a width of 320 CSS pixels
 
+#### Scenario: Labels on a short screen
+- **WHEN** the bar shows in a viewport at most 500px high
+- **THEN** it is 40px high, and at 600px of width or more each label stands beside its icon
+- **AND** in a narrower one the icons stand alone and the labels stay the tabs' names
+
 ### Requirement: The Files tab hosts the sidebar stack full-screen
 The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full-screen, with the same tree DOM and state as every other presentation of the tree — never a second tree instance. In touch mode the stack SHALL be a compact accordion: at most one pane expanded, taking the stack's remaining height, and every header one slim row whose title button toggles its pane. Desktop mode keeps its stack.
 

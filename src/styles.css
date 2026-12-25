@@ -727,7 +727,8 @@ body.is-resizing-sidebar {
 .rail-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
   top: 1px;
-  left: calc(50% + 8px);
+  /* From the edge, so two digits are not cut; they may meet the glyph. */
+  right: 0;
   min-width: 16px;
   height: 16px;
   margin: 0;
@@ -2010,13 +2011,34 @@ html[data-ui-mode="touch"] .touch-switcher:not([hidden]) {
   font-weight: 700;
 }
 
-/* Where the badge is a number alone, agents at work have an open ring, like
-   the rows' spinner; a waiting workspace's is closed and filled. */
-:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working {
-  border-width: 1.5px;
-  border-color: currentColor;
-  border-top-color: transparent;
+/* Where the badge is a number alone, its shape says what is counted: waiting is
+   a solid amber disc, finished a closed ring, and work under way no disc at
+   all but a small spinner, at rest, before a bare number. */
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-awaiting {
+  border-color: transparent;
+  background: var(--attention-text);
+  color: var(--surface);
 }
+
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working:not([hidden]) {
+  gap: 2px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+:is(.rail-switcher, .touch-switcher) .hub-activity-badge.is-working::before {
+  content: "";
+  box-sizing: border-box;
+  width: 0.8em;
+  height: 0.8em;
+  border: 1.5px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+}
+
+.rail-switcher .hub-activity-badge.is-finished { background: var(--surface); }
 
 .touch-switcher .hub-activity-badge:not([hidden]) {
   position: absolute;
@@ -3704,6 +3726,26 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
   display: block;
 }
 
+/* A minimized terminal runs on out of view: the live dot, not the pressed look. */
+:is(#terminal-toggle, #rail-terminal-toggle) { position: relative; }
+
+:is(#terminal-toggle, #rail-terminal-toggle)[data-running]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+#rail-terminal-toggle[data-running]::after {
+  top: 0.25rem;
+  right: auto;
+  left: calc(50% + 9px);
+}
+
 .rail-button.chat-panel-toggle .chat-inventory-attention {
   top: 0.25rem;
   right: auto;
@@ -3726,26 +3768,6 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
 
 .sidebar-tools-row .terminal-toggle-label {
   overflow: hidden;
-/* A minimized terminal runs on out of view: the live dot, not the pressed look. */
-:is(#terminal-toggle, #rail-terminal-toggle) { position: relative; }
-
-:is(#terminal-toggle, #rail-terminal-toggle)[data-running]::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-}
-
-#rail-terminal-toggle[data-running]::after {
-  top: 0.25rem;
-  right: auto;
-  left: calc(50% + 9px);
-}
-
   text-overflow: ellipsis;
 }
 
@@ -4989,6 +5011,8 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   color: var(--text-strong);
 }
 
+/* Panes at their least height (.pane-stack) scroll here where they do not
+   fit, so the header above them stays whole. */
 .sidebar-body {
   display: flex;
   flex: 1 1 0;
@@ -5000,6 +5024,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 
 .pane-stack {
   display: flex;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: 0;
   height: 0;
@@ -5014,8 +5039,6 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   flex-direction: column;
   min-height: 0;
   flex: 1 1 0;
-/* Panes at their least height (.pane-stack) scroll here where they do not
-   fit, so the header above them stays whole. */
   border: 0;
   border-top: 1px solid var(--border-soft);
   border-radius: 0;
@@ -5024,7 +5047,6 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 }
 
 .sidebar-pane:last-child {
-  flex: 1 0 auto;
   border-bottom: 1px solid var(--border-soft);
 }
 
@@ -12236,7 +12258,8 @@ html[data-ui-mode="touch"] .touch-tab-bar {
   border-top: 1px solid var(--border-soft);
 }
 
-/* A short touch screen (a phone in landscape): a slim bar of icons. Each
+/* A short touch screen (a phone in landscape): a slim bar, whose labels stand
+   beside the icons where it is wide enough and hide where it is not. Each
    tab's tap box still reaches 44px, upwards over the bar's 1px edge and 4px
    beyond it; the labels stay the tabs' names. */
 @media (max-height: 500px) {
@@ -12246,6 +12269,15 @@ html[data-ui-mode="touch"] .touch-tab-bar {
   }
   html[data-ui-mode="touch"] .touch-tab::before { content: ""; position: absolute; inset: -5px 0 0; }
   html[data-ui-mode="touch"] .touch-tab-badge { top: 0.35rem; }
+}
+/* In rem too: larger text needs the wider bar. */
+@media (max-height: 500px) and (min-width: 600px) and (min-width: 37.5rem) {
+  html[data-ui-mode="touch"]:not([data-tab-bar^="rail"]) :is(.touch-tab, .touch-split-toggle:not([hidden])) { flex-direction: row; gap: 0.4rem; }
+  html[data-ui-mode="touch"]:not([data-tab-bar^="rail"]) :is(.touch-tab-label, .touch-split-label) {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto;
+  }
+  /* The dot follows the word and takes no room, so nothing moves as it comes. */
+  html[data-ui-mode="touch"]:not([data-tab-bar^="rail"]) .touch-tab-badge { position: static; margin-inline: -0.15rem calc(-0.25rem - 7px); }
 }
 
 /* What the worktree confirmation (shell/worktree-dialog.ts) stands clear of:
@@ -16338,8 +16370,7 @@ html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-l
 @media (max-height: 500px) {
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) { --rail-cell: var(--touch-target); }
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) :is(.touch-tab, .touch-split-toggle, .touch-switcher)::before { inset: 0; }
-  /* The slim bottom bar is icons alone. A rail's cell still holds the icon
-     and the name, closer together, so the names stay. */
+  /* A rail's cell holds the icon and the name, closer together. */
   html[data-ui-mode="touch"]:is([data-tab-bar="rail-right"], [data-tab-bar="rail-left"]) .touch-tab-label {
     position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; line-height: 1.1;
   }
