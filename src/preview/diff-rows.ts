@@ -50,6 +50,9 @@ export const DIFF_ROWS_CSS = `
   content: attr(data-old-number);
   grid-area: 1 / 1;
 }
+/* Two lines that only happen to stand in the same place: the line's color says
+   it all, and marked words would be most of the line (see relatedLines). */
+[data-line][data-replaced] [data-diff-span] { background-color: transparent; }
 /* Wrapped, nothing asks for more than the column: Pierre wraps the file's lines,
    and its own note at the end of a file ("No newline at end of file") must too. */
 [data-overflow=wrap] :is([data-line], [data-no-newline], [data-no-newline] *) {
@@ -83,10 +86,50 @@ export function spokenDiffRow({ type, line, otherLine }: DiffRow): string {
   return otherLine !== null && otherLine !== line ? `Line ${line}, old line ${otherLine}: ` : `Line ${line}: `;
 }
 
+// A line's characters other than spaces, and how many of them are marked changed.
+export type LineMarks = { characters: number; marked: number };
+
+// Whether an old line and the new one beside it are versions of each other, so
+// that the words that differ say something: about half of their text is shared.
+export function relatedLines(old: LineMarks, current: LineMarks): boolean {
+  const all = old.characters + current.characters;
+  return all > 0 && (all - old.marked - current.marked) / all >= RELATED_SHARE;
+}
+
+const RELATED_SHARE = 0.4;
+
+const characters = (text: string | null): number => (text ?? "").replace(/\s+/g, "").length;
+
+function marksOf(row: HTMLElement): LineMarks {
+  let marked = 0;
+  for (const span of row.querySelectorAll("[data-diff-span]")) marked += characters(span.textContent);
+  return { characters: characters(row.textContent), marked };
+}
+
+// Pierre pairs the n-th removed line of a change with its n-th added one, which
+// stand on one row of the split layout: the second number of the line index.
+function markReplacedLines(root: ShadowRoot): void {
+  const pairs = new Map<string, HTMLElement[]>();
+  for (const row of root.querySelectorAll<HTMLElement>("[data-line]:is([data-line-type=change-addition], [data-line-type=change-deletion])")) {
+    row.removeAttribute("data-replaced");
+    const key = row.dataset.lineIndex?.split(",")[1];
+    if (key === undefined) continue;
+    const pair = pairs.get(key);
+    if (pair) pair.push(row);
+    else pairs.set(key, [row]);
+  }
+  for (const pair of pairs.values()) {
+    const [one, other] = pair;
+    if (!one || !other || relatedLines(marksOf(one), marksOf(other))) continue;
+    for (const row of pair) row.setAttribute("data-replaced", "");
+  }
+}
+
 // Runs after every render of the diff, an expanded gap included.
 export function decorateDiffRows(container: HTMLElement): void {
   const root = container.shadowRoot;
   if (!root) return;
+  markReplacedLines(root);
   for (const code of root.querySelectorAll<HTMLElement>("[data-code]")) {
     const unified = code.hasAttribute("data-unified");
     if (!unified) {

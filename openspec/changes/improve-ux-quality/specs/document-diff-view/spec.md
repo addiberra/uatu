@@ -105,6 +105,17 @@ Every syntax token SHALL have a contrast of at least 4.5:1 on each background a 
 - **WHEN** a comment lies inside a highlighted changed word in the light or dark theme
 - **THEN** its contrast is at least 4.5:1
 
+### Requirement: Diff marks changed words only between related lines
+Diff SHALL mark the words that differ between a removed line and the added line paired with it only where the two share about half of their text. Lines that merely stand in the same place SHALL have the line's colour alone, in Unified and Side by side.
+
+#### Scenario: A value changes
+- **WHEN** `limit = 4810` becomes `limit = 4820` on a line
+- **THEN** the number is marked on both lines
+
+#### Scenario: A comment is replaced by code
+- **WHEN** a comment is removed and an unrelated statement is added in its place
+- **THEN** neither line has a marked word
+
 ### Requirement: Diff states a file's name and counts once
 The preview header SHALL be the one place that names the diffed file and shows its counts, additions first. The diff body SHALL add its own file header only for a rename, where it shows the old and the new name without counts.
 

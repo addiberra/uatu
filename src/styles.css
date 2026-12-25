@@ -4740,6 +4740,20 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
   justify-content: flex-start;
 }
 
+/* Why the button is there, small under what it does: no wider for it. */
+#other-pane-toggle {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  padding-block: 0;
+  line-height: 1.1;
+}
+
+#other-pane-toggle > small {
+  font-size: max(0.66rem, var(--touch-label));
+  font-weight: 400;
+}
+
 /* As wide with any count, so the buttons stay under the pointer. */
 .diff-change-count {
   min-width: 4.6rem;
@@ -4747,6 +4761,34 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
   color: var(--text-subtle);
   font-size: 0.74rem;
   font-variant-numeric: tabular-nums;
+}
+
+/* A short, wide touch screen (a phone or a folded iPhone Duo in landscape): the
+   path and the facts stand under the title, beside the toolbar, and the header
+   is one row, scrolled or not. A view with options, or a notice, has a second. */
+@media (max-height: 700px) and (min-width: 600px) {
+  html[data-ui-mode="touch"] .preview-header:not([data-width], :has(> .view-options > :not([hidden]), .preview-reload-notice:not([hidden]))) {
+    grid-template-rows: auto;
+  }
+
+  html[data-ui-mode="touch"] .preview-header:not([data-width], :has(> .view-options > :not([hidden]), .preview-reload-notice:not([hidden]))) .preview-heading {
+    display: block;
+    min-width: 0;
+  }
+
+  html[data-ui-mode="touch"] .preview-header:not([data-width], :has(> .view-options > :not([hidden]), .preview-reload-notice:not([hidden]))) .preview-details {
+    grid-template-columns: fit-content(100%) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  /* The first fact, too, goes whole where it has no room: it is no longer the
+     first on its line. */
+  html[data-ui-mode="touch"] .preview-header:not([data-width], :has(> .view-options > :not([hidden]), .preview-reload-notice:not([hidden]))) .file-facts-strip::before {
+    content: "";
+    width: 0;
+    height: 1.4em;
+  }
 }
 
 /* Too narrow for the title beside the toolbar: one column, with a row each for
@@ -6147,6 +6189,55 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   overflow-wrap: anywhere;
 }
 
+.preview .commit-files > h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.commit-files-note {
+  color: var(--text-subtle);
+}
+
+.preview .commit-files > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preview .commit-files li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.35rem 0;
+  border-top: 1px solid var(--border-soft);
+}
+
+.commit-files li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono-font-family, monospace);
+  font-size: 0.82rem;
+}
+
+html[data-ui-mode="touch"] .preview .commit-files li {
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: 0;
+}
+
+html[data-ui-mode="touch"] .commit-files li > a {
+  flex: 1 1 auto;
+  padding-block: calc((var(--touch-target) - 1.5em) / 2);
+}
+
+.commit-files small {
+  flex: none;
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
 .preview pre {
   overflow: auto;
   position: relative;
@@ -6782,7 +6873,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
 @media (hover: hover) {
   .media-zoom-frame:not(.is-small):hover > .media-zoom-toolbar,
   .media-zoom-frame:not(.is-small):focus-within > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -6793,7 +6884,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    counts as small media then and has no zoom steps, which makes it the only way. */
 @media (hover: hover) {
   .preview .media-zoom-frame.is-shrunk:not(.is-compact, .is-zoomed) > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -6809,7 +6900,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    zoom steps keep out of it (below). */
 @media (hover: none) {
   .preview .media-zoom-frame:not(.is-zoomed):has(> .media-zoom-clip > .mermaid-trigger) > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -6823,7 +6914,7 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    the primary pointer, so a touch-first device with a keyboard gets it too. A
    tap's focus is not :focus-visible, so touch at fit still shows none. */
 .media-zoom-frame:not(.is-small):has(:focus-visible) > .media-zoom-toolbar {
-  visibility: visible;
+  visibility: inherit;
   opacity: 1;
   transition-delay: 0s;
 }
@@ -6833,14 +6924,14 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
    touchscreen laptop), media a touch zoomed shows them too
    (src/zoom/inline.ts marks it is-touch-zoomed): a finger leaves no hover. */
 .media-zoom-frame.is-zoomed.is-touch-zoomed > .media-zoom-toolbar {
-  visibility: visible;
+  visibility: inherit;
   opacity: 1;
   transition-delay: 0s;
 }
 
 @media (hover: none) {
   .media-zoom-frame.is-zoomed > .media-zoom-toolbar {
-    visibility: visible;
+    visibility: inherit;
     opacity: 1;
     transition-delay: 0s;
   }
@@ -7279,6 +7370,13 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   font-weight: 600;
   color: var(--text-strong);
   margin: 0 0 0.35rem;
+}
+
+/* Asciidoctor puts every list item's text in a paragraph, whose margin would
+   set a plain list wider than Markdown's. Only an item with more than its text
+   and a list under it keeps it. */
+.preview :is(.ulist, .olist, .colist) li > p:is(:last-child, :has(+ :is(.ulist, .olist):last-child)):first-child {
+  margin-block: 0;
 }
 
 /* Table of Contents (`:toc:` attribute). Targets the wrapper by class — we
@@ -13390,6 +13488,12 @@ html[data-ui-mode="touch"][data-chat-keyboard] .touch-tab-bar {
 html[data-ui-mode="touch"] {
   --preview-scroll-inset: calc(11.5rem - var(--preview-header-collapse, 0px) + var(--preview-options-row, 0px));
   scroll-padding-top: calc(var(--preview-scroll-inset) + var(--surface-top));
+}
+
+/* One row of header there, or two (see .preview-header). */
+@media (max-height: 700px) and (min-width: 600px) {
+  html[data-ui-mode="touch"]:has(.preview-header:not([data-width])) { --preview-scroll-inset: 5.5rem; }
+  html[data-ui-mode="touch"]:has(.preview-header:not([data-width]) > .view-options > :not([hidden])) { --preview-scroll-inset: 9rem; }
 }
 
 /* Terminal surface: the panel renders only while its tab is active, and

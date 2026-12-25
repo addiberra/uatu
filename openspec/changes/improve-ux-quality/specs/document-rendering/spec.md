@@ -77,6 +77,13 @@ A Markdown quote whose first line is only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `
 - **AND** the checkbox's accessible name is `Done`, without the text of any task nested in it
 - **AND** `* [x] Done` in an AsciiDoc document shows the same
 
+### Requirement: Lists have one rhythm in both formats
+The items of an AsciiDoc list that hold only their text, or their text and a nested list, SHALL stand as close as those of the same Markdown list. An item with further blocks SHALL keep its paragraph spacing.
+
+#### Scenario: The same list in both formats
+- **WHEN** a Markdown and an AsciiDoc file hold the same bullet list with a nested item
+- **THEN** its items are the same distance apart in both
+
 ### Requirement: AsciiDoc admonitions look like Markdown alerts
 An AsciiDoc `NOTE`, `TIP`, `IMPORTANT`, `WARNING` or `CAUTION` admonition SHALL have the bar, the title and the colours that the Markdown alert of the same kind has, in both themes.
 

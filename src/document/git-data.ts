@@ -8,6 +8,8 @@ import path from "node:path";
 
 import type {
   ChangedFileSummary,
+  CommitFile,
+  CommitFiles,
   CommitLogEntry,
   CompareBase,
   CompareTarget,
@@ -586,4 +588,30 @@ async function collectCommitLog(repoRoot: string): Promise<CommitLogEntry[]> {
     });
   }
   return commits;
+}
+
+// The files a commit of the log changed, a merge against its first parent. Read
+// on demand: a hundred commits' files would weigh on every refresh of the log.
+const MAX_COMMIT_FILES = 200;
+
+export async function collectCommitFiles(repoRoot: string, sha: string): Promise<CommitFiles | null> {
+  const result = await safeGit(repoRoot, [
+    "show", "--format=", "--diff-merges=first-parent", "--numstat", "-z", "-M", "--no-ext-diff", "--no-textconv", "--end-of-options", sha,
+  ], { maxBuffer: 1024 * 1024 });
+  return result.ok ? parseCommitFiles(result.stdout) : null;
+}
+
+// `added TAB removed TAB path NUL`; a rename leaves the path empty and has its
+// old and its new one as two records after it. A binary file counts "-".
+export function parseCommitFiles(numstat: string): CommitFiles {
+  const records = numstat.split("\0");
+  const files: CommitFile[] = [];
+  for (let index = 0; index < records.length; index += 1) {
+    const [added = "", removed = "", ...rest] = records[index]!.replace(/^\n+/, "").split("\t");
+    if (rest.length === 0) continue;
+    let path = rest.join("\t");
+    if (!path) path = records[index += 2] ?? "";
+    if (path) files.push({ path, lines: added === "-" ? null : { added: Number(added), removed: Number(removed) } });
+  }
+  return { files: files.slice(0, MAX_COMMIT_FILES), total: files.length };
 }
