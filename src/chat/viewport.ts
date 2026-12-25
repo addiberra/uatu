@@ -282,15 +282,17 @@ export class ChatViewportController {
    * composer to one row until its field has focus (`data-chat-composer-row`),
    * and the workspace's name in the picker's row (`data-chat-low`). A press on
    * another control of the composer takes focus too, so it keeps the rows
-   * there are: a button must not move between press and release.
+   * there are: a button must not move between press and release. A screen that
+   * has just become low, by a fold or a turn, is no press.
    */
   private syncComposerRow(touch: boolean, wideShort: boolean, height: number, layoutWidth: number): void {
     const root = document.documentElement;
     const low = touch && (this.keyboardVisible ? root.hasAttribute("data-chat-low")
       : chatIsLow(height, chatContentWidth(chatPaneWidth(root, layoutWidth), typeof getComputedStyle === "function" ? getComputedStyle(this.surface) : null)));
+    const wasLow = root.hasAttribute("data-chat-low");
     root.toggleAttribute("data-chat-low", low);
     const active = document.activeElement;
-    const pressed = !!active && active.id !== "chat-input" && this.composer.contains(active);
+    const pressed = wasLow && !!active && active.id !== "chat-input" && this.composer.contains(active);
     const resting = low && !root.hasAttribute("data-chat-input-focused") && (!pressed || root.hasAttribute("data-chat-composer-row"));
     root.toggleAttribute("data-chat-composer-row", wideShort || resting);
   }

@@ -66,6 +66,18 @@ test("folded Duo, landscape: a waiting request opens at its title, and gives its
   await expect(latest).toBeVisible();
 });
 
+test("a Duo folded into landscape shows the one-row composer at once, also with focus on a composer control", async ({ page, request }) => {
+  await page.setViewportSize(DUO.unfoldedPortrait.viewport);
+  await emulateDuoDevice(page);
+  await boot(page, request, [prompt, reply]);
+  await page.locator("#chat-configuration-trigger").tap();
+  await page.locator("#chat-configuration-done").tap();
+  await expect(page.locator("#chat-configuration-trigger")).toBeFocused();
+  expect((await box(page, "#chat-composer")).height).toBeGreaterThan(100);
+  await page.setViewportSize(DUO.foldedLandscape.viewport);
+  await expect.poll(async () => (await box(page, "#chat-composer")).height).toBeLessThanOrEqual(72);
+});
+
 for (const [name, viewport] of Object.entries({ "folded Duo, landscape": DUO.foldedLandscape.viewport, "phone, landscape": { width: 844, height: 390 } })) {
   test(`${name}: the composer keeps one row until its field has focus, and the header has one row`, async ({ page, request }, testInfo) => {
     await page.setViewportSize(viewport);
