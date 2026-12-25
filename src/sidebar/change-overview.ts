@@ -147,9 +147,9 @@ export function renderChangeOverview() {
       if (meta.status !== "git" || repository.status !== "available") {
         return `
           <section class="overview-repo">
-            ${renderRepositoryName(repository)}
+            ${several ? renderRepositoryName(repository) : ""}
             ${warnings}
-            <p class="pane-empty">${escapeHtml(meta.message ?? repository.message ?? "No git repository is available.")}</p>
+            <p class="pane-empty">${escapeHtml(meta.message ?? repository.message ?? "The changes of this repository are unavailable.")}</p>
           </section>
         `;
       }

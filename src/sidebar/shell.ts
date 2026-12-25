@@ -30,7 +30,7 @@ import { applyUserRowClick } from "../shell/follow";
 import { initSeparator } from "../shared/separator";
 import { isDocumentVisible } from "../shared/file-visibility";
 import { syncIgnoredVisibilityControl } from "./ignored-visibility";
-import { reconcileSearchVisibility } from "./search-pane";
+import { openSearchPane, reconcileSearchVisibility } from "./search-pane";
 import { auditionFromFiles, filesMediaType } from "./media-browsing";
 import { matchesMediaType } from "./media-browsing-model";
 
@@ -107,9 +107,9 @@ function syncFilesPresentation(): void {
   treeEmptyMessageElement.hidden = count > 0 || folderRows;
   if (count === 0 && !folderRows) showEmptyMessage(filesQuery ? emptyQueryCopy(filesQuery)
     : filterEmpty ? filterEmptyStateCopy(appState.repositories)
-    : appState.discovery.status === "ready" ? "No files found in the watched roots."
+    : appState.discovery.status === "ready" ? noFilesCopy()
     : appState.discovery.status === "error" ? `Indexing failed: ${appState.discovery.message ?? "Unavailable"}` : "Indexing files…",
-    Boolean(filesQuery) && appState.filesPaneFilter === "changed");
+    !filesQuery ? null : appState.filesPaneFilter === "changed" ? "all" : "search");
 }
 
 // Following a link, Follow or a search result can open a file the filename
@@ -148,18 +148,30 @@ function emptyQueryCopy(query: string): string {
   return appState.filesPaneFilter === "changed" ? `No changed files match “${query}”.` : `No files match “${query}”.`;
 }
 
+// Nothing to list without a filename filter: no file at all, or none that the
+// Files options leave in view.
+function noFilesCopy(): string {
+  return appState.roots.some(root => root.docs.length > 0)
+    ? "The Files options hide every file here." : "No files in this workspace yet.";
+}
+
 // The message is a live region of the pane: rewritten only when it changes.
-function showEmptyMessage(text: string, offerAll: boolean): void {
-  const signature = `${offerAll}:${text}`;
+// `offer` is the way on from a filename filter without a match.
+function showEmptyMessage(text: string, offer: "all" | "search" | null): void {
+  const signature = `${offer}:${text}`;
   if (treeEmptyMessageElement.dataset.message === signature) return;
   treeEmptyMessageElement.dataset.message = signature;
   treeEmptyMessageElement.textContent = text;
-  if (!offerAll) return;
+  if (!offer) return;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "tree-empty-action";
-  button.textContent = "Search all files";
+  button.textContent = offer === "all" ? "Search all files" : "Search in files instead";
   button.addEventListener("click", () => {
+    if (offer === "search") {
+      openSearchPane(filesQuery);
+      return;
+    }
     applyFilesPaneFilter("all");
     document.querySelector<HTMLInputElement>("#files-query")?.focus();
   });

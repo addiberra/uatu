@@ -100,7 +100,7 @@ async function detectRepositoryGroups(
         watchedRootIds: [rootId],
         configRoots: entry.kind === "dir" ? [entry.absolutePath] : [],
         status: "non-git",
-        message: "No git repository is available for this watched root.",
+        message: "This folder is not in a Git repository, so there are no changes to show.",
       });
       continue;
     }

@@ -503,6 +503,56 @@ test("Search takes the height Files has no rows for, and its last lines fade whi
   await expect(results).toHaveCSS("mask-image", "none");
 });
 
+test("typing in the filename filter beside Search's results moves no pane", async ({ page, request }) => {
+  await boot(page, request);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.keyboard.press("ControlOrMeta+Shift+f");
+  await page.keyboard.type("the");
+  await expect(page.locator(".search-hit").nth(3)).toBeVisible();
+  const query = page.locator("#files-query");
+  await query.click();
+  await waitForTreeIdle(page);
+  const before = await rect(query);
+  const results = await rect(page.locator('[data-pane-id="search"]'));
+  for (const letter of "setup") {
+    await page.keyboard.type(letter);
+    await waitForTreeIdle(page);
+    expect(await rect(query)).toEqual(before);
+  }
+  await expect(treeRow(page, "guides/setup.md")).toBeVisible();
+  expect(await rect(page.locator('[data-pane-id="search"]'))).toEqual(results);
+  await page.keyboard.press("Escape");
+  await waitForTreeIdle(page);
+  expect(await rect(query)).toEqual(before);
+});
+
+test("a filename filter without a match offers to search in the files for the same word", async ({ page, request }) => {
+  await boot(page, request);
+  await page.locator("#files-query").fill("prerequisites");
+  const message = page.locator("#tree-empty-message");
+  await expect(message).toContainText("No files match “prerequisites”.");
+  await message.getByRole("button", { name: "Search in files instead" }).click();
+  await expect(page.locator("#search-query")).toBeFocused();
+  await expect(page.locator("#search-query")).toHaveValue("prerequisites");
+});
+
+test("an empty Usage says what it shows, and a read nobody can answer is not offered", async ({ page, request }) => {
+  await boot(page, request);
+  await page.locator("#panels-toggle").click();
+  await page.locator('#panels-menu label:has-text("Usage") input').check();
+  const usage = page.locator('[data-pane-id="usage"]');
+  await expect(usage.locator(".pane-empty")).toContainText("Shows how much of your plan’s limits you have used");
+  const read = usage.locator("[data-usage-read=start]");
+  await expect(read).toHaveAttribute("hidden", "");
+  await expect(read).toBeHidden();
+});
+
+test("the Search button says its name once", async ({ page, request }) => {
+  await boot(page, request);
+  await expect(page.locator(".sidebar-tools-row")).toMatchAriaSnapshot(`- button "Search in files"`);
+  await expect(page.locator("#sidebar-search .terminal-toggle-label")).toHaveAttribute("aria-hidden", "true");
+});
+
 test("a file the filter hides says so when it opens, and Clear filter leads to its row", async ({ page, request }) => {
   await boot(page, request);
   const query = page.locator("#files-query");
