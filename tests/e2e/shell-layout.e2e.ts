@@ -458,6 +458,23 @@ test.describe("desktop", () => {
     expect(fonts).toEqual([]);
   });
 
+  test("a short window's docked terminal leaves the document a readable piece, and its stored height comes back", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.keyboard.press("Control+`");
+    await waitForTerminalReady(page);
+    const panel = page.locator("#terminal-panel");
+    const resizer = page.locator("#terminal-resizer");
+    await resizer.focus();
+    await page.keyboard.press("ArrowUp");
+    const chosen = (await box(panel)).height;
+    await page.setViewportSize({ width: 720, height: 450 });
+    const document = async () => (await box(panel)).y - await page.locator(".preview-header").evaluate(header => header.getBoundingClientRect().bottom);
+    await expect.poll(document).toBeGreaterThan(165);
+    expect((await box(panel)).height).toBeGreaterThanOrEqual(120);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () => (await box(panel)).height).toBe(chosen);
+  });
+
   test("Ctrl+` brings a minimized terminal back with the cursor in it; one pane has one close button", async ({ page }) => {
     await page.keyboard.press("Control+`");
     await waitForTerminalReady(page);
@@ -467,10 +484,19 @@ test.describe("desktop", () => {
       const size = await box(control);
       expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(24);
     }
+    const toggle = page.locator("#terminal-toggle");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await page.locator("#terminal-minimize").click();
     await expect(page.locator("#terminal-panel")).toHaveAttribute("data-display", "minimized");
+    // Running, but not open: no pressed look, a dot and the tooltip instead.
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(toggle).toHaveAttribute("data-running", "");
+    await expect(toggle).toHaveAttribute("title", /^Restore the running terminal \(/);
     await page.keyboard.press("Control+`");
     await expect(page.locator("#terminal-panel")).toHaveAttribute("data-display", "normal");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(toggle).not.toHaveAttribute("data-running");
+    await expect(toggle).toHaveAttribute("title", /^Toggle terminal panel \(/);
     await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
     await page.keyboard.press("Control+`");
     await expect(page.locator("#terminal-panel")).toBeHidden();

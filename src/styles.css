@@ -3726,6 +3726,26 @@ html:not([data-ui-mode="touch"]) .sidebar-tools-row {
 
 .sidebar-tools-row .terminal-toggle-label {
   overflow: hidden;
+/* A minimized terminal runs on out of view: the live dot, not the pressed look. */
+:is(#terminal-toggle, #rail-terminal-toggle) { position: relative; }
+
+:is(#terminal-toggle, #rail-terminal-toggle)[data-running]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+}
+
+#rail-terminal-toggle[data-running]::after {
+  top: 0.25rem;
+  right: auto;
+  left: calc(50% + 9px);
+}
+
   text-overflow: ellipsis;
 }
 
