@@ -61,7 +61,9 @@ test("commit preview URLs show an unavailable state when data is missing", async
   await page.goto("/?repository=missing-repo&commit=deadbeef");
 
   await expect(page.locator("#preview-title")).toHaveText("Commit preview unavailable");
-  await expect(page.locator("#preview-path")).toContainText("Repository data is not available for commit deadbeef.");
+  // Said once, where the document would be.
+  await expect(page.locator("#preview")).toContainText("Repository data is not available for commit deadbeef.");
+  await expect(page.locator("#preview-path")).toHaveText("");
   await expect(page.locator("#preview")).toHaveClass(/empty/);
   await showGitLogPane(page);
   await expect(page.locator("#git-log")).toContainText("add feature doc");
