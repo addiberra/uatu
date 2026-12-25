@@ -730,7 +730,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
       if (button.getAttribute("aria-label") !== label) {
         button.setAttribute("aria-label", label);
         button.title = label;
-        button.querySelector(".switcher-new-name")!.textContent = name;
+        button.querySelector(".switcher-new-where")!.textContent = `in ${name}`;
       }
       return button;
     };
@@ -739,7 +739,7 @@ export function createCheckoutsView(host: CheckoutsViewHost): CheckoutsView {
     fork.type = "button";
     fork.className = "hub-menu-fork switcher-new";
     fork.dataset.forkFor = main.id;
-    fork.innerHTML = `<span aria-hidden="true">+</span><span class="switcher-new-label">New worktree in <span class="switcher-new-name"></span></span>`;
+    fork.innerHTML = `<span class="switcher-new-label"><span>+ New worktree</span><span class="switcher-new-where"></span></span>`;
     relabel(fork);
     fork.setAttribute("aria-haspopup", "menu");
     fork.setAttribute("aria-expanded", "false");

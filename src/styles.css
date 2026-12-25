@@ -1492,9 +1492,9 @@ html[data-ui-mode="touch"] .switcher-start {
   margin-top: 0.35rem;
 }
 
-/* Two lines before what the button names is cut, by even a part of a pixel. */
+/* The button gives up the repository's name before the heading breaks. */
 .switcher-section-head h3 {
-  flex: 1 1000000 auto;
+  flex: 1 1 auto;
   min-width: min-content;
   line-height: 1.2;
   margin: 0;
@@ -1505,7 +1505,8 @@ html[data-ui-mode="touch"] .switcher-start {
 .switcher-section-action {
   position: relative;
   display: inline-flex;
-  min-width: 0;
+  flex: 0 1000000 auto;
+  min-width: calc(9.5rem * var(--touch-scale, 1));
 }
 
 /* + New: an accent text button, var(--touch-target) tall. */
@@ -1525,16 +1526,16 @@ html[data-ui-mode="touch"] .switcher-start {
   cursor: pointer;
 }
 
-/* A long repository name is cut, never what the button does. */
+/* One line shows: the repository stands on it whole, or wraps out of sight. */
 .switcher-new-label {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: 0.3em;
   min-width: 0;
-  white-space: pre;
-}
-
-.switcher-new-name {
+  height: 1lh;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .switcher-list {

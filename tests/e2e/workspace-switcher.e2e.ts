@@ -944,6 +944,37 @@ test.describe("narrow desktop window", () => {
 test.describe("touch", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
+  test("+ New worktree names its repository whole or not at all, and is itself never cut", async ({ hub, hubContext }) => {
+    const page = await hubContext.newPage();
+    await openAtlas(hub, page);
+    const rename = (name: string) => page.evaluate(async displayName => (await fetch("/api/hub/workspaces/atlas/display-name", {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ displayName }),
+    })).ok, name);
+    try {
+      for (const [name, width, shown] of [["atlas", 430, true], ["atlas", 390, false], ["payments-platform-docs", 390, false], ["payments-platform-docs", 320, false]] as const) {
+        expect(await rename(name)).toBe(true);
+        await page.setViewportSize({ width, height: 844 });
+        await page.reload();
+        await openWorkspaceSwitcher(page);
+        const button = page.locator("#switcher-new-slot").getByRole("button", { name: `New worktree in ${name}`, exact: true });
+        await expect(button).toBeVisible();
+        const fit = await button.evaluate(element => {
+          const box = (target: Element) => target.getBoundingClientRect();
+          const label = element.querySelector(".switcher-new-label")!, [action, where] = [...label.children].map(box);
+          const heading = element.closest(".switcher-section-head")!.querySelector("h3")!;
+          return {
+            action: action!.left >= box(label).left - 0.5 && action!.right <= box(label).right + 0.5 && box(element).right <= innerWidth,
+            where: where!.top < box(label).bottom - 1 && where!.right <= box(label).right + 0.5,
+            lines: Math.round(box(heading).height / parseFloat(getComputedStyle(heading).lineHeight)),
+          };
+        });
+        expect(fit, `${name} at ${width}`).toEqual({ action: true, where: shown, lines: width < 390 ? 2 : 1 });
+      }
+    } finally {
+      expect(await rename("atlas")).toBe(true);
+    }
+  });
+
   test("a long branch on a row's line 2 is cut, and its state word stays whole", async ({ hub, hubContext }) => {
     const page = await hubContext.newPage();
     await openAtlas(hub, page);

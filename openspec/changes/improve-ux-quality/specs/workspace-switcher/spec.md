@@ -93,7 +93,7 @@ The switcher SHALL name the workspace the page works in, then its branch: for a 
 
 #### Scenario: Whose worktree it creates
 - **WHEN** the heading carries **+ New worktree**
-- **THEN** its text reads `+ New worktree in <repository>`, naming the current repository, and only that name is cut where the row is narrow; the tooltip and accessible name have it in full
+- **THEN** its text reads `+ New worktree in <repository>`, naming the current repository, and `+ New worktree` where the row has no room for all of that beside the heading on one line; the tooltip and accessible name always name the repository
 
 #### Scenario: Creating a worktree
 - **WHEN** the user activates **+ New worktree** in the list's heading
