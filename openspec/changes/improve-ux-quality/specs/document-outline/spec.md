@@ -12,7 +12,7 @@ The block at the top of the visible document SHALL stay where it is when the out
 - **THEN** the text they were reading stays in place
 
 ### Requirement: The outline follows the Preview in reading order
-The outline panel SHALL come directly after the Preview in the document's order, before Chat and the terminal, and its toggle SHALL name it as the element it controls. Closing it while it holds the focus SHALL return the focus to the toggle.
+The outline panel SHALL come directly after the Preview in the document's order, before Chat and the terminal, and its toggle SHALL name it as the element it controls. Closing it without a choice while it holds the focus SHALL return the focus to the toggle.
 
 #### Scenario: Tab leaves the outline
 - **WHEN** the focus is on the outline's last entry and the reader presses Tab
@@ -21,6 +21,19 @@ The outline panel SHALL come directly after the Preview in the document's order,
 #### Scenario: Escape
 - **WHEN** the focus is in the outline and the reader presses Escape
 - **THEN** the outline closes and its toggle has the focus
+
+### Requirement: Reading goes on from a place the reader went to
+Choosing an outline entry, or following a link to a place in the shown document, SHALL move the focus to that heading or block, without a second scroll, in every presentation. The next Tab SHALL go to the first control after it. It MUST NOT become a tab stop of its own.
+
+#### Scenario: A heading from the keyboard
+- **WHEN** the reader opens the outline, types part of a heading and presses Enter
+- **THEN** the heading has the focus and is in view, whether the outline stays open or closes
+- **WHEN** they press Tab
+- **THEN** the focus is on the first link or control below that heading, and the document stays there
+
+#### Scenario: Closing the outline afterwards
+- **WHEN** the outline is docked, the focus is in the document after a choice and the reader presses Escape
+- **THEN** the outline closes and the focus stays in the document
 
 ## MODIFIED Requirements
 

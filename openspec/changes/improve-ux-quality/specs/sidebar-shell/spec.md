@@ -390,12 +390,18 @@ The `Git Log` pane SHALL render bounded history for the selected or only detecte
 
 #### Scenario: Commit click renders full message in preview
 - **WHEN** a user clicks a commit row in the `Git Log` pane without a modifier key and without requesting a new browsing context
-- **THEN** the main preview renders that commit's full commit message
+- **THEN** the main preview has the commit's subject as its title, once, and the rest of its message below where there is any
 - **AND** the preview shows the commit's age, derived from its commit time in the same way
 - **AND** Follow mode is disabled
 - **AND** the browser URL updates to the commit preview URL
 - **AND** a new entry is added to the browser history stack
 - **AND** no hover-only popover is required to read the full message
+
+#### Scenario: A commit's page lists its files
+- **WHEN** a commit's page is shown
+- **THEN** it lists the files the commit changed, a merge against its first parent, with their added and removed lines, up to 200 files and the number not listed
+- **AND** a file that still exists and has a preview is a link that opens it; another is plain text
+- **AND** the files are read from the server for that commit alone, and a failed read says so without hiding the message
 
 #### Scenario: Commit row supports browser link affordances
 - **WHEN** a user uses a browser link affordance on a commit row such as copy link, open in new tab, or a modifier-click

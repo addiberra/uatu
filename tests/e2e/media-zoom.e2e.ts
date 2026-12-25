@@ -2906,3 +2906,65 @@ test.describe("zoom across edits and navigation", () => {
     expect(await stored()).not.toMatch(/zoom/i);
   });
 });
+
+test.describe("a Preview that is covered", () => {
+  const WIDE = `# Wide\n\n\`\`\`mermaid\nflowchart LR\n${Array.from({ length: 14 }, (_, n) => `  n${n}[Service number ${n}] --> n${n + 1}[Service number ${n + 1}]`).join("\n")}\n\`\`\`\n\n${"Text.\n\n".repeat(30)}`;
+
+  // Everything of the Preview a pointer reaches, on a grid finer than its smallest button.
+  const reached = (page: Page) => page.evaluate(() => {
+    const preview = document.querySelector("#preview-surface")!;
+    const hits = new Set<string>();
+    for (let x = 4; x < innerWidth; x += 8) for (let y = 4; y < innerHeight; y += 8) {
+      const hit = document.elementFromPoint(x, y);
+      if (hit && preview.contains(hit)) hits.add(`${hit.tagName}.${hit.getAttribute("class")}`);
+    }
+    return [...hits];
+  });
+
+  for (const [width, height] of [[720, 450], [720, 700], [640, 800]] as const) {
+    test(`Chat over the Preview at ${width}x${height} leaves none of the diagram's controls`, async ({ page, request }) => {
+      await request.post("/__e2e/reset", { data: { extras: { "wide.md": WIDE } } });
+      await page.setViewportSize({ width, height });
+      await page.goto("/wide.md");
+      const expand = page.locator('#preview .media-zoom-button[data-zoom-action="expand"]');
+      await expect(expand).toBeVisible();
+      await page.locator("#chat-expand").click();
+      await expect(page.locator("html")).toHaveAttribute("data-chat-overlay", "");
+      await expect(expand).toBeHidden();
+      expect(await reached(page)).toEqual([]);
+      await page.locator("#chat-collapse").click();
+      await expect(expand).toBeVisible();
+    });
+  }
+
+  test.describe("on touch", () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+    test("the other tabs leave none either", async ({ page, request }) => {
+      await request.post("/__e2e/reset", { data: { extras: { "wide.md": WIDE } } });
+      await page.goto("/wide.md");
+      await expect(page.locator('#preview .media-zoom-button[data-zoom-action="expand"]')).toBeVisible();
+      for (const tab of ["files", "chat", "terminal"]) {
+        await page.locator(`#touch-tab-${tab}`).tap();
+        await expect(page.locator("html")).toHaveAttribute("data-active-tab", tab);
+        expect(await reached(page), tab).toEqual([]);
+      }
+    });
+  });
+
+  test("a new size tells the level it leaves the open viewer at", async ({ page, request }) => {
+    await request.post("/__e2e/reset", { data: { extras: { "wide.md": WIDE } } });
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto("/wide.md");
+    await page.locator("#preview .media-zoom-activator").focus();
+    await page.keyboard.press("Enter");
+    const status = page.locator(".media-viewer-status");
+    const level = page.locator(".media-viewer-zoom-level");
+    await expect(level).toHaveText("100%");
+    await page.keyboard.press("+");
+    await expect(status).toHaveText("Zoom 125%");
+    await page.setViewportSize({ width: 700, height: 900 });
+    await expect(level).not.toHaveText("125%");
+    await expect(status).toHaveText(`Zoom ${await level.textContent()}`);
+  });
+});

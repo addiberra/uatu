@@ -28,6 +28,7 @@ import { ConversationNotFoundError } from "../chat/workspace";
 import { StreamLifecycleMetrics, type StreamOutcome } from "../debug/stream-metrics";
 import { getDocumentDiff } from "../document/diff";
 import { collectFileFacts } from "../document/file-facts";
+import { collectCommitFiles } from "../document/git-data";
 import {
   authProbeResponse,
   constantTimeEqual,
@@ -416,6 +417,21 @@ export function buildRoutes(deps: BuildRoutesDeps): Serve.Routes<unknown, string
         if (!isAllowedOrigin(request.headers.get("origin"), new URL(request.url))) return new Response("Forbidden", { status: 403 });
         getSession().requestRepositoryRefresh();
         return Response.json({ ok: true }, { status: 202 });
+      },
+    },
+    // The files one commit of the Git Log changed, for its page.
+    [p("/api/repositories/commit")]: {
+      GET: async (request: Request) => {
+        const context = requestContext(request);
+        if (context instanceof Response) return context;
+        const { searchParams } = new URL(request.url);
+        const repository = getSession().getRepositories(context).find(candidate => candidate.id === searchParams.get("repository"));
+        const commit = repository?.commitLog.find(candidate => candidate.sha === searchParams.get("commit"));
+        if (!repository || !commit) return Response.json({ error: "commit not found" }, { status: 404 });
+        const files = await collectCommitFiles(repository.rootPath, commit.sha);
+        return files
+          ? Response.json(files, { headers: { "cache-control": "no-store" } })
+          : Response.json({ error: "commit files could not be read" }, { status: 500 });
       },
     },
     [p("/api/document/diff")]: {

@@ -18,3 +18,12 @@ export function initPinnedFocus(): void {
     });
   }, true);
 }
+
+/** The reader went to `element`: Tab goes on from it, as after a followed fragment, and nothing scrolls for that. */
+export function continueFrom(element: HTMLElement): void {
+  if (element.tabIndex < 0 && !element.hasAttribute("tabindex")) {
+    element.setAttribute("tabindex", "-1");
+    element.addEventListener("blur", () => element.removeAttribute("tabindex"), { once: true });
+  }
+  element.focus({ preventScroll: true });
+}
