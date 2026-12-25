@@ -49,6 +49,9 @@ const TOOLBAR_CLASS = "media-zoom-toolbar";
 // until its controller has measured it. Built in, so hover can never show a
 // toolbar before the media is known to be large enough for one.
 const SMALL_CLASS = "is-small";
+const SHRUNK_CLASS = "is-shrunk";
+// A diagram drawn below this share of its own size has text too small to read.
+const READABLE_SHARE = 0.7;
 // Media narrower than COMPACT_MEDIA_PX, whose toolbar would cover it: the
 // toolbar sits outside the frame, above it or, without room there, below.
 const COMPACT_CLASS = "is-compact";
@@ -923,6 +926,9 @@ class InlineController implements InlineZoom {
     this.small = isSmallMedia(box);
     this.frame.classList.toggle(SMALL_CLASS, this.small);
     this.frame.classList.toggle(COMPACT_CLASS, box.width < COMPACT_MEDIA_PX);
+    // Only a diagram, an SVG in the page, has one: 0 for an image.
+    const ownWidth = (this.stage as Partial<SVGSVGElement>).viewBox?.baseVal?.width ?? 0;
+    this.frame.classList.toggle(SHRUNK_CLASS, box.width < READABLE_SHARE * ownWidth);
     // Placed now as well as when it shows: laid out while hidden, a toolbar
     // past the edge of the visible area would widen the page. One that has
     // just become compact while it shows (hovered or focused) is kept placed

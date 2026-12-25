@@ -181,6 +181,15 @@ When the visible viewport changes size while the viewer is open, as by a rotatio
 - **WHEN** the reader is zoomed in on part of an image and rotates the device
 - **THEN** the image keeps its scale and that part stays in the middle
 
+### Requirement: A diagram too small to read shows the way into the viewer
+A Preview diagram that its column shrinks below 70% of its own size SHALL show its expand control without being hovered or focused first. Hover and focus SHALL add the other controls, where the diagram is large enough to zoom in place, and leave expand where it is.
+
+#### Scenario: A wide diagram beside Chat
+- **WHEN** a wide Mermaid diagram is drawn at half its size in a 1440 px window with Chat open
+- **THEN** its expand control shows at the right end of its top edge, and opens the diagram in the viewer
+- **WHEN** a diagram is drawn at its own size
+- **THEN** its controls show on hover and focus only
+
 ### Requirement: Touch shows the way into the viewer on a diagram
 On a device without hover, a rendered Preview diagram at fit SHALL show its expand control without being touched first, as a target of at least 44 × 44 points beside or over the diagram's edge.
 

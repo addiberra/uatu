@@ -325,7 +325,7 @@ While Both shows a document with headings, choosing an outline entry SHALL bring
 - **THEN** the toggle is not offered and the panes scroll separately
 
 ### Requirement: Header controls keep their places
-Switching between Rendered, Both, Source and Diff SHALL leave the view chooser and the actions after it where they are in the header. What only some views can be set to (Side by side or Stacked, Link scrolling, Unified or Split, the changes, Wrap) SHALL be together in one place, the view options, in one style: below the toolbar, beside the path or, in a stacked header, after the view chooser. The title SHALL use the width the controls leave free.
+Switching between Rendered, Both, Source and Diff SHALL leave the view chooser and the actions after it where they are in the header. What only some views can be set to (Side by side or Stacked, Link scrolling, Unified or Side by side for a diff, the changes, Wrap) SHALL be together in one place, the view options, in one style: below the toolbar, beside the path or, in a stacked header, after the view chooser. The title SHALL use the width the controls leave free.
 
 #### Scenario: From Rendered to Source in a wide preview
 - **WHEN** the reader switches from Rendered to Source, where Wrap appears
@@ -333,7 +333,7 @@ Switching between Rendered, Both, Source and Diff SHALL leave the view chooser a
 
 #### Scenario: From Both to Diff
 - **WHEN** the reader switches from Both to Diff in a wide preview
-- **THEN** Unified and Split, the changes and Wrap are where Side by side and Stacked, Link scrolling and Wrap were
+- **THEN** Unified and Side by side, the changes and Wrap are where Side by side and Stacked, Link scrolling and Wrap were
 
 ### Requirement: Preview choosers follow the keyboard conventions of radio groups
 The view chooser, the layout chooser and the Diff style toggle SHALL each have one Tab stop, on the checked choice. The arrow keys SHALL move the focus to the next or previous visible choice, wrapping around, and select it.

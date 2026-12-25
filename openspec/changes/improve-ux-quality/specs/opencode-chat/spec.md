@@ -234,7 +234,7 @@ A step's row SHALL name the command or file it acted on and carry an arrow that 
 
 #### Scenario: A line of code is wider than its block
 - **WHEN** a reply's code runs past the block's edge
-- **THEN** the code fades out over the last 36px at that edge and a line marks the cut, until the reader has scrolled to the line's end
+- **THEN** the code fades out over the last 36px at that edge and a hairline marks the cut, until the reader has scrolled to the line's end
 - **AND** the edge it was scrolled away from fades in the same way
 - **AND** a browser without scroll-driven animations shades the edge instead
 
