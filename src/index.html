@@ -1281,6 +1281,7 @@
               <button id="chat-configuration-trigger" class="chat-configuration-trigger" type="button" aria-haspopup="dialog" aria-controls="chat-configuration-dialog" aria-describedby="chat-inline-context" aria-expanded="false" disabled>
                 <span id="chat-inline-configuration" class="chat-inline-configuration"></span>
                 <span id="chat-inline-context" class="chat-inline-context" hidden></span>
+                <span class="chat-configuration-line">
                 <span id="chat-configuration-summary" class="chat-configuration-summary">Chat settings</span>
                 <span id="chat-configuration-details" class="chat-configuration-details" hidden>
                   <span id="chat-configuration-mode-summary" class="chat-configuration-detail"></span>
@@ -1290,6 +1291,7 @@
                     </svg>
                     <span id="chat-configuration-variant-value"></span>
                   </span>
+                </span>
                 </span>
               </button>
               <span id="chat-composer-status" class="chat-composer-status" data-state="ready" aria-label="Ready" title="Ready" role="img"></span>
@@ -1392,7 +1394,7 @@
               <header class="chat-configuration-header">
                 <h2 id="chat-configuration-title">Chat configuration</h2>
                 <button id="chat-configuration-done" class="chat-secondary-button" type="button">
-                  <span class="chat-configuration-done-text">Done</span>
+                  <span class="chat-configuration-close-text">Close</span>
                   <span class="chat-configuration-close"><span class="sr-only">Close</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
                 </button>
               </header>
@@ -1410,6 +1412,7 @@
                 <label id="chat-configuration-variant-section" hidden>Reasoning
                   <select id="chat-configuration-variant" aria-label="Reasoning effort"></select>
                 </label>
+                <p id="chat-configuration-reasoning-note" class="chat-configuration-reasoning-note" role="status"></p>
               </footer>
             </div>
           </dialog>

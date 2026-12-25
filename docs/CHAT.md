@@ -307,8 +307,9 @@ until you turn Wrap off. That choice applies to every code block in Chat, and th
 device remembers it. Copy always writes the original lines. Without Wrap, code
 fades to a line at the edge where it goes on.
 
-A file name in a reply opens that file in Preview. In touch mode Preview takes
-Chat's place, and Back returns to the conversation.
+A file name in a reply opens that file in Preview. In touch mode, and in a
+desktop window too narrow for both, Preview takes Chat's place, and Back returns
+to the conversation.
 
 ### Choosing a model
 
@@ -316,6 +317,10 @@ Type in the configuration panel's search and press Enter to take the first
 match. **Let <agent> choose**, which the composer shows as **Auto**, is available until the conversation has run with a
 model. From then on a prompt that names no model keeps the one in use, so
 start a new conversation to leave the choice to the agent.
+
+A reasoning level stays when you switch to another model that offers it. When
+the new model does not, the panel says so beside **Reasoning**, and the level
+returns with the next model that offers it.
 
 ### Pending messages
 
@@ -1287,8 +1292,8 @@ explanation and retains its reference. SVG Source and Copy source remain
 available. Browser preview failures do not recapture the workspace file.
 
 **Latest** shows whenever the conversation is not at its end, and is filled
-while there is something you have not seen. It floats at the transcript's
-corner and takes no room from it. On touch devices, tapping it while
+while there is something you have not seen. It stands in a strip of its own
+between the transcript and the composer, so it covers no text. On touch devices, tapping it while
 drafting returns to the newest messages without changing your draft or
 dismissing composer focus.
 

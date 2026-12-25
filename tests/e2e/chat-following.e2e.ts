@@ -66,28 +66,38 @@ test("a sent message is followed by its whole reply on a desktop", async ({ page
   await followsAReply(page, request);
 });
 
-test("Latest shows whenever the transcript is not at its end, takes no room, and is stronger for unseen content", async ({ page, request }, testInfo) => {
+test("Latest shows whenever the transcript is not at its end, covers no text, and is stronger for unseen content", async ({ page, request }, testInfo) => {
   const conversationId = await boot(page, request, history(8));
   const latest = page.locator("#chat-latest"), timeline = page.locator("#chat-timeline");
   await expect(latest).toBeHidden();
   await timeline.hover();
   await page.mouse.wheel(0, -500);
   await expect(latest).toBeVisible();
+  // Its strip comes up without moving what is read, and a wheel turned on it
+  // scrolls on: it may come up under the pointer.
+  const reply = () => page.locator('[data-chat-item-id="part:a0"]').evaluate(element => element.getBoundingClientRect().top);
+  const strip = (await latest.boundingBox())!, left = (await timeline.boundingBox())!.x + 40;
+  await page.waitForTimeout(300);
+  const placed = await reply();
+  await page.mouse.move(left, strip.y + strip.height / 2);
+  await page.mouse.wheel(0, -60);
+  await expect.poll(async () => Math.round(await reply() - placed)).toBe(60);
   await expect(latest).not.toHaveAttribute("data-unseen");
   await captureScreenshot(page, testInfo, "chat-latest");
-  // It takes no height from the transcript: text is readable on both sides of
-  // it, and nothing shows through the button itself.
+  // A strip of its own, as wide as the transcript: no text shows or takes a
+  // press beside the button, and the transcript goes on above it.
   const around = await latest.evaluate(button => {
     const box = button.getBoundingClientRect(), area = button.parentElement!.getBoundingClientRect();
     const y = box.top + box.height / 2;
     return {
       beside: document.elementFromPoint(area.left + 40, y)!.closest("#chat-timeline") !== null,
+      above: document.elementFromPoint(area.left + 40, box.top - 12)!.closest("#chat-timeline") !== null,
       painted: getComputedStyle(button).backgroundColor,
-      strip: getComputedStyle(button.parentElement!, "::after").content,
+      slim: parseFloat(getComputedStyle(button.parentElement!, "::after").height) <= 40,
       middle: Math.abs(box.left + box.right - area.left - area.right) < 4 && area.bottom - box.bottom < 16,
     };
   });
-  expect(around).toEqual({ beside: true, painted: expect.stringMatching(/^rgb\(/), strip: "none", middle: true });
+  expect(around).toEqual({ beside: false, above: true, painted: expect.stringMatching(/^rgb\(/), slim: true, middle: true });
   const rest = await latest.evaluate(element => getComputedStyle(element).backgroundColor);
 
   // The reading position comes back with a reload, and so does the way on.
