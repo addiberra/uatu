@@ -44,6 +44,9 @@ src/
 │                   history pages into the displayed conversation);
 │                   history-position names where an older-history page
 │                   continues, valid while the conversation only grows;
+│                   choices-below cues the choices of a waiting question
+│                   that run on below its answer row; prompt-snippet is a
+│                   prompt's opening words on one line;
 │                   ansi renders tool output as terminal text against the
 │                   terminal's palette; media-viewer opens attachments and
 │                   visuals in zoom/'s shared viewer behind the blob:/same-
@@ -225,6 +228,10 @@ src/
 │                   (incremental disk-write projection and windowed list),
 │                   ignored-visibility (Files options), panes
 │                   shell/render, change-overview, git-log, files-filter,
+│                   file-match (paints the part of a name the filter
+│                   matched), file-row-look (a file row's icon, Git letter
+│                   and colours outside the tree), shortcuts (the
+│                   keyboard shortcuts panel),
 │                   search-pane (⇧⌘F project search: pane + result model +
 │                   open-and-jump), pane-stack (the pure height allocation
 │                   with per-pane minimums); in touch mode the whole pane

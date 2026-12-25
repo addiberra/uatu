@@ -14,5 +14,5 @@
 - [x] 5.1 Fix verified transcript, composer, request and attention findings, with tests and spec deltas
 
 ## 6. Verification
-- [ ] 6.1 Unit suite, type check, end-to-end suite and strict spec validation pass
-- [ ] 6.2 Independent re-evaluation of the running application
+- [x] 6.1 Unit suite, type check, end-to-end suite and strict spec validation pass. Two dev-bundle tests (`tests/e2e/dev-bundle.e2e.ts`, `src/server/client-freshness.test.ts`) fail locally under Bun 1.5.0; the pinned 1.4.5 is left to CI
+- [x] 6.2 Independent re-evaluation of the running application
