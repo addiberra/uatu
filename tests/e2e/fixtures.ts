@@ -243,7 +243,7 @@ export async function waitForPreviewToSettle(page: Page): Promise<void> {
 export function sidebarPanesFitVisibleHeight(page: Page): () => Promise<boolean> {
   return async () =>
     page.evaluate(() => {
-      const body = document.querySelector<HTMLElement>(".sidebar-body");
+      const body = document.querySelector<HTMLElement>(".pane-stack");
       const panes = Array.from(document.querySelectorAll<HTMLElement>(".sidebar-pane:not([hidden])"));
       if (!body || panes.length === 0) {
         return false;

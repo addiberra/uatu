@@ -19,7 +19,7 @@ async function boot(page: Page, request: APIRequestContext, body: Record<string,
 }
 
 for (const size of [{ width: 1440, height: 700 }, { width: 800, height: 700 }, { width: 640, height: 450 }]) {
-  test(`every open pane keeps a useful height at ${size.width}x${size.height}, and the sidebar scrolls to the rest`, async ({ page, request }) => {
+  test(`every open pane keeps a useful height at ${size.width}x${size.height}, and the panes scroll to the rest under the header`, async ({ page, request }) => {
     await page.setViewportSize(size);
     await boot(page, request, { git: true });
     if (size.width <= 900) await page.locator("#sidebar-expand").click();
@@ -34,12 +34,12 @@ for (const size of [{ width: 1440, height: 700 }, { width: 800, height: 700 }, {
     delete panes["git-log"];
     expectMinimums(panes);
     expect(await page.locator("#git-log").evaluate(body => body.clientHeight)).toBeGreaterThan(50);
-    const sidebar = page.locator(".sidebar");
-    expect(await sidebar.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+    expect(await page.locator(".sidebar-body").evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
     // One scroller: its end is the last pane's.
     await page.locator('[data-pane-id="search"] .pane-header').hover();
     await page.mouse.wheel(0, 5000);
     await expect(page.locator('[data-pane-hide="git-log"]')).toBeInViewport();
+    await expect(page.locator(".sidebar-header")).toBeInViewport({ ratio: 1 });
   });
 }
 

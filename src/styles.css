@@ -530,8 +530,8 @@ html[data-ui-mode="desktop"][data-desktop-occluded]:not(.uatu-desktop-host) .ter
   padding: 0.75rem var(--sidebar-inset) 0;
   border-right: 0;
   background: var(--surface);
-  /* Panes at their least height (.pane-stack) scroll here where they do not
-     fit; everywhere else there is nothing to scroll. */
+  /* The panes scroll under the header (.sidebar-body). This scrolls only
+     where text is so large that the header leaves them no room. */
   overflow: hidden auto;
   min-height: 0;
   position: relative;
@@ -2675,15 +2675,15 @@ html[data-ui-mode="touch"] .search-clear {
   min-height: 0;
   margin-inline: -0.35rem;
   overflow-y: auto;
-  /* The fade below is shallower than a row, and a focused or an opened row
-     stops clear of it. */
-  --search-fade: 1rem;
+  /* As deep as a row, so a list cut between two rows shows it too; a focused
+     or an opened row stops clear of it. */
+  --search-fade: 1.5rem;
   scroll-padding-bottom: var(--search-fade);
 }
 
 /* The list goes on: its last lines fade (shared/overflow-cue.ts). */
 .search-results[data-overflow-below] {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--search-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - min(var(--search-fade), 30%)), transparent);
 }
 
 .search-file {
@@ -4990,8 +4990,11 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 }
 
 .sidebar-body {
-  flex: 1 1 auto;
-  overflow: hidden;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 9rem;
+  overflow: hidden auto;
   margin: 0 calc(-1 * var(--sidebar-inset));
 }
 
@@ -4999,7 +5002,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   display: flex;
   flex-direction: column;
   gap: 0;
-  height: 100%;
+  height: 0;
   /* Every open pane at its useful minimum (sidebar/panes.ts). A sidebar with
      less room than that scrolls. */
   min-height: var(--pane-stack-least, 0px);
@@ -5011,6 +5014,8 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
   flex-direction: column;
   min-height: 0;
   flex: 1 1 0;
+/* Panes at their least height (.pane-stack) scroll here where they do not
+   fit, so the header above them stays whole. */
   border: 0;
   border-top: 1px solid var(--border-soft);
   border-radius: 0;
@@ -5019,6 +5024,7 @@ html[data-ui-mode="touch"] .preview-header[data-width] #preview-title {
 }
 
 .sidebar-pane:last-child {
+  flex: 1 0 auto;
   border-bottom: 1px solid var(--border-soft);
 }
 
@@ -12513,7 +12519,9 @@ html[data-ui-mode="touch"] .sidebar-body {
    or a media dock's reservation), the stack scrolls instead of clipping the
    expanded pane to nothing. */
 html[data-ui-mode="touch"] .pane-stack {
-  height: 100%;
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
   max-height: none;
   overflow-x: hidden;
   overflow-y: auto;

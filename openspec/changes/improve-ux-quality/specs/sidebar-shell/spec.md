@@ -142,6 +142,7 @@ In desktop mode at 900 CSS pixels and below, Preview SHALL be visible and fill t
 #### Scenario: Dismissing the drawer
 - **WHEN** the drawer is open and the user presses Escape, presses outside it, or uses its close control
 - **THEN** it closes and focus returns to the rail's expand control
+- **AND** in Search's or the filename filter's field, Escape clears a query first; in Search's empty field focus returns to where the search was opened from
 
 #### Scenario: Choosing a file closes the drawer
 - **WHEN** the user opens a document, a search result or a commit from the drawer
@@ -153,8 +154,9 @@ In desktop mode at 900 CSS pixels and below, Preview SHALL be visible and fill t
 - **THEN** the work area behind it is dimmed and takes no focus or input
 
 #### Scenario: A short or zoomed window
-- **WHEN** the drawer is taller than the window
-- **THEN** the drawer scrolls as one, and every open pane keeps its minimum
+- **WHEN** the open panes need more height than the drawer has
+- **THEN** the panes scroll under the drawer's header, which stays whole with its logo and title, and every open pane keeps its minimum
+- **AND** opening the drawer or moving focus in it does not scroll the header; only where large text makes the header itself leave no room for the panes does the drawer scroll as one
 
 #### Scenario: Widening the window
 - **WHEN** the window grows past 900 pixels
@@ -424,7 +426,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 #### Scenario: Requests that do not fit shrink toward the minimums
 - **WHEN** the expanded panes' stored heights exceed the stack
 - **THEN** each pane keeps at least its minimum and the space above the minimums is shared in proportion to the stored heights
-- **AND** when even the minimums do not fit, each pane keeps its own and the sidebar scrolls, its header included
+- **AND** when even the minimums do not fit, each pane keeps its own and the panes scroll under the sidebar's header, which stays in view
 
 #### Scenario: Requests that fit
 - **WHEN** the expanded panes' stored heights fit the stack
@@ -452,7 +454,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 
 #### Scenario: Files comes first in a stack nobody has sized
 - **WHEN** Change Overview, Files and Git Log or Usage are shown and the user has resized none of them
-- **THEN** Files gets a comfortable height, about seven rows, before the panes beside it get more than their minimum, also where that makes the sidebar scroll
+- **THEN** Files gets a comfortable height, about seven rows, before the panes beside it get more than their minimum, also where that makes the panes scroll
 - **AND** the minimum of a Change Overview nobody has resized is the height of its content
 
 #### Scenario: Search without a query
@@ -460,7 +462,7 @@ Every expanded pane SHALL keep its fixed chrome (header and any toolbar) plus a 
 - **THEN** it takes its header and input only, and has no divider of its own
 - **WHEN** a query shows results
 - **THEN** Search and Files keep usable heights and the other panes, except Change Overview, give way, until the user resizes them or asks for Files
-- **AND** Search's results have a comfortable height, about seven rows, also in a short window, where the sidebar scrolls
+- **AND** Search's results have a comfortable height, about seven rows, also in a short window, where the panes scroll
 - **AND** Search takes the height Files has no rows for, which depends on Files' rows alone, so it does not change with the results
 
 #### Scenario: Files asked for by name
