@@ -4832,11 +4832,11 @@ html[data-ui-mode="touch"] .preview-header[data-width] .wrap-control .view-segme
   inset-inline: 3px;
 }
 
-html[data-ui-mode="touch"] :is(.preview-header[data-width="narrow"] #diff-navigation, .preview-header[data-width="tight"] .preview-action-bar) {
+html[data-ui-mode="touch"] :is(.preview-header[data-width="narrow"] #diff-navigation, .preview-header[data-width="tight"]:has(#diff-navigation:not([hidden])) .preview-action-bar) {
   gap: 0;
 }
 
-html[data-ui-mode="touch"] :is(.preview-header[data-width="narrow"] #diff-navigation, .preview-header[data-width="tight"] .preview-action-bar) .action-icon::before {
+html[data-ui-mode="touch"] :is(.preview-header[data-width="narrow"] #diff-navigation, .preview-header[data-width="tight"]:has(#diff-navigation:not([hidden])) .preview-action-bar) .action-icon::before {
   inset-inline: 2px;
 }
 
