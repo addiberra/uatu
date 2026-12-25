@@ -824,6 +824,7 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
       return [line, buttons[index]!];
     });
     menu.append(...withLines(options.items, options.items.map(item => itemButton(item))));
+    let fit = () => {};
     const setItems = (items: WorktreeMenuItem[]) => {
       if (!menu.isConnected) return;
       const hadFocus = menu.contains(document.activeElement);
@@ -838,13 +839,37 @@ export function installWorktreeDialog<T extends Record<string, unknown>>(
         const at = menu.children[index];
         if (at !== node) menu.insertBefore(node, at ?? null);
       });
+      fit();
       if (hadFocus && !menu.contains(document.activeElement)) next[0]!.focus();
     };
     (options.container ?? document.body).append(menu);
     const rect = anchor.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(rect.right, innerWidth - 8) - menu.offsetWidth)}px`;
-    // Clear of the home indicator too: the switcher's sheet opens it low.
-    menu.style.top = `clamp(8px, ${rect.bottom + 4}px, calc(${innerHeight - menu.offsetHeight - 8}px - var(--usable-bottom, 0px)))`;
+    // Under the button, clear of the home indicator too (the switcher's sheet
+    // opens it low); above it where that does not fit; beside it, or scrolling
+    // on the roomier side, where neither does. Never over the button. The
+    // stylesheet knows the insets, so whether it fits is read off the result.
+    const top = "calc(8px + var(--usable-top, 0px) + var(--titlebar-inset, 0px))";
+    const bottom = (height: number) => `calc(${innerHeight - height - 8}px - var(--usable-bottom, 0px))`;
+    const above = () => `max(${top}, ${rect.top - 4 - menu.offsetHeight}px)`;
+    let opensUp = false;
+    menu.style.top = `min(${rect.bottom + 4}px, ${bottom(menu.offsetHeight)})`;
+    if (menu.getBoundingClientRect().top < rect.bottom + 3) {
+      menu.style.top = above();
+      opensUp = menu.getBoundingClientRect().bottom <= rect.top - 3;
+      if (!opensUp && rect.left - 4 - menu.offsetWidth >= 8) {
+        menu.style.left = `${rect.left - 4 - menu.offsetWidth}px`;
+        menu.style.top = `max(${top}, ${bottom(menu.offsetHeight)})`;
+      } else if (!opensUp) {
+        opensUp = rect.top > innerHeight - rect.bottom;
+        menu.style.boxSizing = "border-box";
+        menu.style.overflowY = "auto";
+        menu.style.maxHeight = opensUp ? `calc(${rect.top - 4}px - ${top})` : `calc(${bottom(0)} - ${rect.bottom + 4}px)`;
+        menu.style.top = opensUp ? above() : `${rect.bottom + 4}px`;
+      }
+    }
+    // A new list grows or shrinks away from the button.
+    fit = () => { if (opensUp) menu.style.top = above(); };
     options.onOpen?.(menu, setItems, close);
     menu.querySelector("button")!.focus();
     menu.addEventListener("keydown", event => {
