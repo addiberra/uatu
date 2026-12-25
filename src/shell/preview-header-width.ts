@@ -44,11 +44,11 @@ export function syncPreviewHeaderWidth(): void {
   const narrow = finger ? NARROW_WIDTH_COARSE : NARROW_WIDTH;
   stamp(header, "width", width >= narrow ? null : width >= (finger ? TIGHT_WIDTH_COARSE : TIGHT_WIDTH) ? "narrow" : "tight");
   stamp(header, "toolbar", !finger || width >= FULL_TOOLBAR_COARSE ? null : "short");
-  // What a finger's title leaves for the document's actions at its row's end.
+  // What a narrow header's title leaves for the document's actions at its row's end.
   const actions = header.querySelector<HTMLElement>("#preview-action-bar");
   const shown = Array.from(actions?.children ?? []).filter((child): child is HTMLElement => (child as HTMLElement).offsetWidth > 0);
   const last = shown.at(-1);
-  const taken = finger && header.dataset.width === "narrow" && last ? `${last.offsetLeft + last.offsetWidth - shown[0]!.offsetLeft + 8}px` : "0px";
+  const taken = header.dataset.width === "narrow" && last ? `${last.offsetLeft + last.offsetWidth - shown[0]!.offsetLeft + 8}px` : "0px";
   if (header.style.getPropertyValue("--preview-actions-width") !== taken) header.style.setProperty("--preview-actions-width", taken);
   // How much of a stacked header may scroll away under its title: the rows
   // between the title and the toolbar (styles.css, .preview-heading). On the
