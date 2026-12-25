@@ -420,10 +420,16 @@ export function renderCodeAsHtml(source: string, language: string | undefined): 
     return `<pre class="uatu-source-pre"><code class="hljs">${escapeHtml(source)}</code></pre>`;
   }
 
-  const highlighted = highlightSource(source, language);
+  const frontMatter = language === "markdown" ? source.match(FRONTMATTER_PATTERN) : null;
+  const highlighted = highlightSource(source.slice(frontMatter?.[0].length ?? 0), language);
   const classAttribute = highlighted.language
     ? ` class="hljs language-${escapeAttribute(highlighted.language)}"`
     : ' class="hljs"';
+  if (frontMatter) {
+    // Its own language: to Markdown the closing fence underlines a heading.
+    const language = frontMatter[1] === "---" ? "yaml" : "ini";
+    return `<pre class="uatu-source-pre"><code${classAttribute}>${highlightSource(frontMatter[0], language).value}${highlighted.value}</code></pre>`;
+  }
   return `<pre class="uatu-source-pre"><code${classAttribute}>${highlighted.value}</code></pre>`;
 }
 
