@@ -1,6 +1,6 @@
 // The Hub's own pages: the dashboard's row actions and dialogs, the login
 // form after a refusal, and what Settings and Add workspace name and offer.
-import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -146,10 +146,20 @@ test("stopping, starting and removing by keyboard keep the user's place, and a s
   // More leads to where credentials are assigned.
   await chooseMore(section(page, "gamma"), "Assign credentials");
   await expect(page).toHaveURL(`${hub.origin}/settings?assign=gamma#workspace-assignments`);
+  // With none stored there is nothing to assign: it lands on storing one, and
+  // the form follows, on that workspace.
+  const generate = page.locator("#credentials-pane summary", { hasText: "Generate SSH key" });
+  await expect(generate).toBeFocused();
+  await expect(generate).toBeInViewport();
+  await expect(page.locator("#workspace-assignments")).toBeHidden();
+  const stored = await hubContext.request.post(`${hub.origin}/api/hub/credentials/token`, { headers: { Origin: hub.origin }, data: { name: "forge", host: "forge.example", token: "example-token", capabilities: ["https-git"] } });
+  const { credential } = await stored.json() as { credential: { id: string } };
+  await page.reload();
   const workspace = page.locator(".workspace-assignment-form select").first();
   await expect(workspace).toHaveValue("gamma");
   await expect(workspace).toBeFocused();
   await expect(workspace).toBeInViewport();
+  await hubContext.request.post(`${hub.origin}/api/hub/credentials/${credential.id}/delete`, { headers: { Origin: hub.origin }, data: { confirm: true, unassign: true } });
 
   // The stopped page says the same, with the same link, and starts at once.
   await page.goto(`${hub.origin}/s/gamma/`);
@@ -305,17 +315,35 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(more).toBeFocused();
     await expect(page.locator(".add-section button.primary")).toHaveText(["Add workspace", "Create workspace", "Clone"]);
 
-    // The credential notice belongs to Clone, whose fields it is about.
-    const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
-    await expect(clone.locator("[data-shared-uid-warning]")).toBeHidden();
-    await clone.getByText("More options", { exact: true }).click();
-    await expect(clone.locator("[data-shared-uid-warning]")).toBeVisible();
-    await expect(page.locator("[data-shared-uid-warning]")).toHaveCount(1);
     await captureScreenshot(page, info, "add-workspace-folder");
 
     // The typed name is not asked for again, and the action in focus opens the
     // new workspace; Create stopped leaves it stopped.
-    await page.getByLabel("New folder name").fill("atlas demo");
+    // A name that cannot be used is refused at that field, before any dialog.
+    const newName = page.getByLabel("New folder name");
+    const create = page.getByRole("button", { name: "Create workspace", exact: true });
+    const problem = page.locator("#new-folder-error");
+    const refused = async (name: string, reason: string | RegExp) => {
+      await newName.fill(name);
+      await create.click();
+      await expect(problem).toHaveText(reason);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(newName).toBeFocused();
+      await expect(newName).toHaveAttribute("aria-invalid", "true");
+      await expect(newName).toHaveAccessibleDescription(reason);
+    };
+    await refused("", "Enter a name for the folder.");
+    for (const name of ["a/b", ".hidden"]) await refused(name, /^Use a plain folder name/);
+    await refused("nested", /^"nested" is already in this folder/);
+    // Under the field, with no button between, on a phone too.
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const [field, reason] = [(await newName.boundingBox())!, (await problem.boundingBox())!];
+      expect(reason.y - field.y - field.height, `${width}px`).toBeLessThan(16);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await newName.fill("atlas demo");
+    await expect(problem).toBeHidden();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Create workspace", exact: true });
     await expect(dialog).toContainText(path.join(root, "atlas demo"));
@@ -329,9 +357,10 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(page.locator("#browser-status")).toHaveText('"atlas demo" was added. It is stopped; press Start and open to use it.');
     await expect(page.getByRole("button", { name: "Start and open atlas demo", exact: true })).toBeFocused();
 
-    // A refused name brings its field back.
-    await page.getByLabel("New folder name").fill("atlas demo");
-    await page.getByRole("button", { name: "Create workspace", exact: true }).click();
+    // A name only the Hub can refuse (a file has it) brings its field back.
+    await writeFile(path.join(root, "taken"), "");
+    await newName.fill("taken");
+    await create.click();
     await page.keyboard.press("Enter");
     await expect(dialog.getByRole("alert")).toBeVisible();
     const name = dialog.getByLabel("Folder name", { exact: true });
@@ -418,12 +447,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(parent).toHaveAttribute("placeholder", /^e\.g\. /);
     await expect(parent).toHaveCSS("font-weight", "400");
     // A disclosure opens anywhere along its row.
-    const assignments = page.locator("#workspace-assignments");
-    const summary = assignments.locator("summary");
+    const generate = page.locator("details", { has: page.locator("#ssh-generate-form") });
+    const summary = generate.locator("summary");
     const row = (await summary.boundingBox())!;
     expect(row.height).toBeGreaterThanOrEqual(24);
     await summary.click({ position: { x: row.width - 5, y: 3 } });
-    await expect(assignments).toHaveAttribute("open", "");
+    await expect(generate).toHaveAttribute("open", "");
+    await expect(generate.getByLabel("Passphrase (required)", { exact: true })).toBeVisible();
 
     expect(await contrast(page.getByRole("button", { name: "Save default parent" }))).toBeGreaterThanOrEqual(4.5);
     await captureScreenshot(page, info, `settings-${colorScheme}`);
@@ -542,6 +572,7 @@ test("cloning asks for a URL first, offers only credentials there are, and leads
   await expect(clone.getByLabel("Folder name")).toBeVisible();
   await expect(clone.getByRole("combobox")).toHaveCount(0);
   await expect(clone).toContainText("No credentials are stored on this Hub.");
+  await expect(clone.locator("[data-shared-uid-warning]")).toBeHidden();
 
   // The folder is chosen in one place; the link goes there.
   await clone.getByRole("link", { name: "Change folder", exact: true }).click();
@@ -559,6 +590,10 @@ test("cloning asks for a URL first, offers only credentials there are, and leads
     await expect(options).toHaveText("More options1 stored credential fits this URL");
     await options.click();
     await expect(clone.getByLabel("Clone credential")).toBeVisible();
+    // The credential notice belongs to Clone, whose fields it is about, and
+    // comes with the first stored credential.
+    await expect(clone.locator("[data-shared-uid-warning]")).toBeVisible();
+    await expect(page.locator("[data-shared-uid-warning]")).toHaveCount(1);
     await expect(clone.getByLabel("Workspace authentication")).toBeVisible();
     // A token signs nothing, so there is no list for it.
     await expect(clone.getByLabel("Commit signing")).toBeHidden();
@@ -890,9 +925,12 @@ test("a stored credential is shown where it went, and Settings puts agent logins
   await page.goto(`${hub.origin}/settings`);
   const headings = await page.locator(".pane-header h2").allTextContents();
   expect(headings.indexOf("Agent accounts")).toBeLessThan(headings.indexOf("Credentials"));
+  // Nothing to share or to assign yet, so neither the notice nor the form.
   const note = page.locator("[data-shared-uid-warning]");
-  await note.getByText("Details", { exact: true }).click();
-  await expect(note.locator("[data-shared-uid-details]")).toBeVisible();
+  const assignments = page.locator("#workspace-assignments");
+  await expect(page.locator("#credentials")).toContainText("No credentials are stored.");
+  await expect(note).toBeHidden();
+  await expect(assignments).toBeHidden();
   await captureScreenshot(page, info, "settings-order");
   const form = page.locator("details", { has: page.locator("#token-form") });
   await form.locator("summary").click();
@@ -906,6 +944,12 @@ test("a stored credential is shown where it went, and Settings puts agent logins
     await expect(card).toBeInViewport({ ratio: 1 });
     await expect(page.locator("#hub-announcement")).toHaveText("Credential forge saved");
     await expect(form.getByLabel("Token", { exact: true })).toBeHidden();
+    await expect(assignments).toBeVisible();
+    // One disclosure, one sign for it: Details, without a triangle.
+    await expect(note.locator("summary")).toHaveCSS("list-style-type", "none");
+    await note.getByText("Details", { exact: true }).click();
+    await expect(note.locator("[data-shared-uid-details]")).toBeVisible();
+    await captureScreenshot(page, info, "settings-stored");
   } finally {
     const id = await card.getAttribute("data-credential-id");
     await hubContext.request.post(`${hub.origin}/api/hub/credentials/${id}/delete`, { headers: { Origin: hub.origin }, data: { confirm: true, unassign: true } });
@@ -952,6 +996,71 @@ test("a folder without Git says what adding it does, and a refused folder is mar
     await rm(root, { recursive: true, force: true });
   }
 });
+
+for (const size of [{ name: "desktop", width: 1440, height: 900, hasTouch: false }, { name: "phone", width: 390, height: 844, hasTouch: true }]) {
+  test.describe(size.name, () => {
+    test.use({ viewport: { width: size.width, height: size.height }, hasTouch: size.hasTouch, isMobile: size.hasTouch });
+    test("a long folder list scrolls in its own box, and its names show that they lead in", async ({ hub, hubContext }, info) => {
+      const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "uatu-many-")));
+      for (let i = 10; i < 50; i++) await mkdir(path.join(root, `folder-${i}`));
+      try {
+        const page = await hubContext.newPage();
+        await page.goto(`${hub.origin}/clone`);
+        await expect(page.locator("[data-current-folder]")).toBeVisible();
+        await page.getByLabel("Folder path", { exact: true }).fill(root);
+        await page.keyboard.press("Enter");
+        const list = page.getByRole("group", { name: "Folders in here", exact: true });
+        await expect(list.locator("[data-folder]")).toHaveCount(40);
+        // Forty folders or four, Create a workspace starts at about the first
+        // screen's end.
+        expect((await page.getByRole("heading", { name: "Create a workspace", exact: true }).boundingBox())!.y).toBeLessThan(size.height + 60);
+        await expect(list).toHaveAttribute("data-overflow-below", "");
+        await captureScreenshot(page, info, `folder-list-${size.name}`);
+        // A folder and a chevron around each name; the shown folder has none.
+        const first = list.getByRole("link", { name: "folder-10", exact: true });
+        await expect(first.locator("svg")).toHaveCount(2);
+        await expect(page.locator("[data-current-folder] :is(a, svg)")).toHaveCount(0);
+        await first.focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab");
+        await expect(first).toBeFocused();
+        await expect(first.locator("span")).toHaveCSS("text-decoration-line", "underline");
+        // Tab goes through the rows, each brought clear of the fade.
+        for (let i = 0; i < 24; i++) await page.keyboard.press("Tab");
+        const reached = list.getByRole("link", { name: "folder-18", exact: true });
+        await expect(reached).toBeFocused();
+        await expect(reached).toBeInViewport({ ratio: 1 });
+        // The list is scrolled now.
+        const scrolled = await list.evaluate(node => node.scrollTop);
+        expect(scrolled).toBeGreaterThan(0);
+        await page.route("**/api/hub/folders/create", async route => {
+          const { parent, name } = route.request().postDataJSON() as { parent: string; name: string };
+          await mkdir(path.join(parent, name));
+          await route.fulfill({ json: {} });
+        });
+        await page.getByLabel("New folder name").fill("folder-49-b");
+        await page.getByRole("button", { name: "Create folder only", exact: true }).click();
+        // The new folder's row is brought into the list's view, its end.
+        await expect(list.locator("[data-folder]")).toHaveCount(41);
+        await expect(list).not.toHaveAttribute("data-overflow-below");
+        expect(await list.evaluate(node => {
+          const [box, row] = [node.getBoundingClientRect(), node.lastElementChild!.getBoundingClientRect()];
+          return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+        })).toBe(true);
+        // Up and in again starts at the top.
+        if (size.hasTouch) await list.getByRole("link", { name: "folder-49", exact: true }).tap();
+        else await list.getByRole("link", { name: "folder-49", exact: true }).click();
+        await expect(page.locator("#browser")).toContainText("No folders in here.");
+        await expect(list).toHaveCount(0);
+        await page.getByRole("link", { name: "Parent folder", exact: true }).click();
+        await expect(list.locator("[data-folder]")).toHaveCount(41);
+        expect(await list.evaluate(node => node.scrollTop)).toBe(0);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    });
+  });
+}
 
 test("Copy path gives the whole path of a shortened row", async ({ hub, hubContext }) => {
   const page = await hubContext.newPage();
