@@ -11,6 +11,7 @@ import { DUO } from "./foldable-helpers";
 
 const prompt = { id: "message:u", type: "user_message", createdAt: 1, text: "Plan the release" };
 const reply = { id: "part:a", type: "assistant_message", createdAt: 2, completedAt: 2, markdown: "I will read the notes first." };
+const permission = { id: "permission:p", type: "permission", requestId: "p", createdAt: 3, status: "pending", action: "bash", resources: ["ls"] };
 const question = { id: "question:q", type: "question", requestId: "q", createdAt: 3, status: "pending", questions: [
   { header: "Cadence", prompt: "How often should the release train leave?", multiple: false, allowFreeForm: true, options: ["Weekly", "Every two weeks", "Monthly", "Quarterly", "On demand"].map(label => ({ label, description: `Leave ${label.toLowerCase()}, from the main line` })) },
 ] };
@@ -33,7 +34,7 @@ test("folded Duo, landscape: a waiting request opens at its title, and gives its
   await emulateDuoDevice(page);
   const permission = { id: "permission:p", type: "permission", requestId: "p", createdAt: 3, action: "bash", resources: ["git push origin docs"], status: "pending" };
   // A dated conversation, so the pinned day is in the way.
-  await boot(page, request, [prompt, { ...reply, markdown: `${reply.markdown}\n\n`.repeat(12) }, permission, question].map((item, index) => ({ ...item, createdAt: Date.UTC(2026, 8, 20, 10, index) })));
+  await boot(page, request, [{ ...prompt, createdAt: Date.now() - 2 }, { ...reply, createdAt: Date.now(), completedAt: Date.now(), markdown: `${reply.markdown}\n\n`.repeat(12) }, permission, question].map((item, index) => ({ ...item, createdAt: Date.UTC(2026, 8, 20, 10, index) })));
   const active = page.locator('.chat-request[data-request-state="needs-answer"]'), latest = page.locator("#chat-latest"), timeline = page.locator("#chat-timeline");
   const titled = async () => {
     const title = (await active.locator("summary").boundingBox())!, day = (await page.locator(".chat-day-separator").last().boundingBox())!;
@@ -167,3 +168,51 @@ for (const name of Object.keys(DUO) as (keyof typeof DUO)[]) {
     }
   });
 }
+
+test("folded Duo, landscape: the count of waiting conversations is a pill, inside a finger's target", async ({ page, request }) => {
+  await page.setViewportSize(DUO.foldedLandscape.viewport);
+  await emulateDuoDevice(page);
+  await boot(page, request, [prompt, reply]);
+  const seeded = await request.post("/__e2e/chat", { data: { action: "seed", title: "Waits", items: [prompt, permission] } });
+  expect(seeded.ok()).toBe(true);
+  const pill = page.locator("#chat-conversation-waiting");
+  await expect(pill).toBeVisible();
+  const { target, drawn } = await pill.evaluate(element => ({ target: element.getBoundingClientRect().height, drawn: parseFloat(getComputedStyle(element, "::before").height) }));
+  expect(target * DUO.foldedLandscape.rest).toBeGreaterThanOrEqual(35.9);
+  expect(drawn).toBeLessThan(target * 0.7);
+});
+
+// The corner radii in points, as duo-device.ts cuts them.
+for (const [name, display, points] of [["foldedLandscape", DUO.foldedLandscape, 59], ["unfoldedLandscape", DUO.unfoldedLandscape, 55]] as const) {
+  test(`iPhone Duo, ${name}: the message box and the header clear the glass's curve`, async ({ page, request }) => {
+    await page.setViewportSize(display.viewport);
+    await emulateDuoDevice(page);
+    await boot(page, request, [prompt, reply]);
+    const clearance = await page.evaluate(({ width, height, radius }) => {
+      const outside = (x: number, y: number) => {
+        const cy = y < height / 2 ? radius : height - radius, inCorner = x < radius && (y < radius || y > height - radius);
+        return inCorner ? radius - Math.hypot(radius - x, y - cy) : Math.min(x, y, height - y, width - x);
+      };
+      const field = document.querySelector("#chat-composer")!.getBoundingClientRect();
+      const agent = document.querySelector("#chat-context")!.getBoundingClientRect();
+      return [outside(field.left, field.bottom), outside(agent.left, agent.top)];
+    }, { ...display.viewport, radius: points / display.rest });
+    for (const distance of clearance) expect(distance).toBeGreaterThanOrEqual(5);
+  });
+}
+
+// Between whole device pixels the browser may leave a line between the header
+// and the pinned day where scrolled text shows. It depends on the offset, so
+// this holds the cover to its place rather than hunting for the pixel.
+test("the day's pinned row is joined to the header by an opaque line", async ({ page, request }) => {
+  await page.setViewportSize(DUO.unfoldedLandscape.viewport);
+  await emulateDuoDevice(page);
+  await boot(page, request, [{ ...prompt, createdAt: Date.now() - 2 }, { ...reply, createdAt: Date.now(), completedAt: Date.now(), markdown: "A paragraph.\n\n".repeat(60) }]);
+  await expect(page.locator(".chat-day-separator")).toBeVisible();
+  const cover = await page.locator(".chat-transcript-area").evaluate(area => {
+    const style = getComputedStyle(area, "::before"), top = area.getBoundingClientRect().top + parseFloat(style.top);
+    const day = area.querySelector(".chat-day-separator")!.getBoundingClientRect(), header = document.querySelector(".chat-header")!.getBoundingClientRect();
+    return { overHeader: top < header.bottom, overDay: top + parseFloat(style.height) > day.top + 1, above: Number(style.zIndex) >= 1, painted: style.backgroundImage.includes("gradient") };
+  });
+  expect(cover).toEqual({ overHeader: true, overDay: true, above: true, painted: true });
+});

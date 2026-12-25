@@ -22,6 +22,7 @@
 // shell/reading-anchor.ts keeps the reader's place from the one to the other.
 
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
+import { chatUsefulHeight, rootFontSize } from "../chat/surface";
 import { screenViewport, takesText } from "../shared/visual-viewport";
 import { syncPreviewHeaderWidth } from "./preview-header-width";
 import { settleReading } from "./reading-anchor";
@@ -207,6 +208,7 @@ function measure(): SplitInput & { windowHeight: number; visualTop: number } {
   const ratios = dragPosition === null || !current?.roomy
     ? appState.touchSplitRatios
     : { ...appState.touchSplitRatios, [current.roomy]: dragPosition / (current.roomy === "side" ? screen.layoutWidth : screen.restLayoutHeight) };
+  const restScale = Number.parseFloat(document.documentElement.style.getPropertyValue("--rest-scale")) || 1;
   return {
     mode: uiMode(),
     activeTab: activeTab(),
@@ -219,7 +221,9 @@ function measure(): SplitInput & { windowHeight: number; visualTop: number } {
     windowHeight: keyboard ? screen.height + screen.occludedBottom : screen.layoutHeight,
     visualTop,
     insets: readInsets(),
-    restScale: Number.parseFloat(document.documentElement.style.getPropertyValue("--rest-scale")) || 1,
+    restScale,
+    // Chat's rows are sized in points, so on a page resting below scale 1 they take more pixels.
+    primaryMinHeight: activeTab() === "chat" ? chatUsefulHeight(rootFontSize() / restScale) : undefined,
     tabBar: { placement: edges.tabBar, size: bar, restSize: restingBarSize(screen.restLayoutHeight) },
     choice: appState.touchSplitChoice,
     ratios,

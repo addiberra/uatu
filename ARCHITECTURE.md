@@ -217,8 +217,9 @@ with an "already answered" note. The Hub dashboard's Needs your answer
 is the same link, and its Working goes to `/s/<ws>/?working=1`, for which Chat
 picks the running conversation from its own inventory. The `activity` summary itself stays four
 booleans. The same class passes the page's own workspace on to Chat, whose
-collapsed strip and touch tab say that a conversation waits before Chat has
-opened. Once it has, `conversationIds` is read with every inventory: a request
+collapsed strip, sidebar and rail toggles and touch tab say that a conversation
+waits or works, or that a reply is new, before Chat has opened
+(`renderConversationInventoryAwareness` draws all four from one state). Once it has, `conversationIds` is read with every inventory: a request
 raised or answered ticks the inventory stream, and the chooser marks those
 conversations. The first opening of Chat goes to a waiting one, except on a
 reload; later requests only mark.

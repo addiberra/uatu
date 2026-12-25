@@ -48,7 +48,7 @@ const FRACTION_CEIL = 0.85;
 
 // The transcript keeps at least this much height, and at least the share of
 // the panel its own minimum takes (styles.css, `.chat-transcript-area`).
-const CHAT_TRANSCRIPT_MIN_HEIGHT = 96;
+export const CHAT_TRANSCRIPT_MIN_HEIGHT = 96;
 const CHAT_TRANSCRIPT_MIN_SHARE = 0.35;
 const CHAT_TRANSCRIPT_MIN_CAP_REM = 12;
 

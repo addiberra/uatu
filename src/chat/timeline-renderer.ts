@@ -2245,12 +2245,12 @@ function renderQuestion(item: QuestionRequest, open: boolean, active: boolean, o
     const choices = [...question.options.map(option => `${escapeHtml(option.label)}${option.description ? ` <small>${escapeHtml(option.description)}</small>` : ""}`), ...question.allowFreeForm ? ["Your own answer"] : []];
     return `<div class="chat-question-upcoming"><p>${escapeHtml(question.prompt || question.header)}</p>${choices.length ? `<ul>${choices.map(choice => `<li>${choice}</li>`).join("")}</ul>` : ""}</div>`;
   }).join("") : "";
-  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Declines this question set — the agent is told and continues without answers">Reject</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `${upcoming}<p class="chat-request-outcome">Answer the first request before this one.</p>` : resolvedBody;
+  const body = pending && active ? `<form data-question-form>${tabs}${questions}<div class="chat-request-actions"><button type="submit" data-question-primary class="chat-primary-button">${stepped ? "Next" : "Answer"}</button><button type="button" data-question-reject title="Decline to answer; the agent is told">Decline</button><span class="chat-question-needs" data-question-needs id="${escapeHtmlAttribute(panelId(0))}-needs"></span></div></form>` : pending ? `${upcoming}<p class="chat-request-outcome">Answer the first request before this one.</p>` : resolvedBody;
   const state = requestState(item.status, active);
   // What was chosen, not only that something was; a set of questions names each.
   const answered = answers.length === 0 ? "Answered"
     : `Answered: ${item.questions.map((question, index) => stepped ? `${questionStepLabel(question)}: ${answerText(index)}` : answerText(index)).join(" · ")}`;
-  const summaryTrace = state === "resolved" ? ` <span class="chat-request-trace">${item.outcome?.kind === "rejected" ? "Rejected" : escapeHtml(answered)}</span>` : requestBadge(state);
+  const summaryTrace = state === "resolved" ? ` <span class="chat-request-trace">${item.outcome?.kind === "rejected" ? "Declined" : escapeHtml(answered)}</span>` : requestBadge(state);
   // A dialog or elicitation says who is asking above the form, offers the
   // link it wants opened as a real link, and keeps the request as received
   // behind a collapsed "Raw request" for a reader auditing what an MCP

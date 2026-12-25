@@ -52,7 +52,7 @@ export function conversationMark(conversation: ConversationSummary, awaiting: bo
 }
 
 /** Whether an agent works in it, its background tasks included. */
-export function conversationRuns(conversation: ConversationSummary): boolean {
+export function conversationRuns(conversation: Pick<ConversationSummary, "status">): boolean {
   return isLiveConversationStatus(conversation.status) || conversation.status === "background";
 }
 
@@ -93,13 +93,20 @@ export function renderWaitingElsewhere(root: Document, waiting: readonly Convers
   button.title = label;
 }
 
-/** `awaiting` is how many conversations here wait on the user, or only that some do while the list still loads. */
-export function renderConversationInventoryAwareness(root: Document, count: number, awaiting: number | boolean = false): void {
+/** What a closed Chat reports about its replies: one runs, or one ended unseen. */
+export type ChatReplyState = "working" | "finished" | null;
+
+const REPLY_WORDS = { working: "Working", finished: "New reply" } as const;
+
+/** `awaiting` is how many conversations here wait on the user, or only that some do while the list still loads.
+ *  A waiting one is all the ways into Chat then say about replies. */
+export function renderConversationInventoryAwareness(root: Document, count: number, awaiting: number | boolean = false, reply: ChatReplyState = null): void {
   const waiting = Boolean(awaiting);
   const unseenCount = normalizedCount(count);
   const hasUnseen = unseenCount > 0;
   const countLabel = hasUnseen ? conversationCountLabel(unseenCount) : "";
-  const attention = [waiting ? "a conversation needs your answer" : "", countLabel].filter(Boolean).join(", ");
+  const replyWords = waiting || !reply ? "" : REPLY_WORDS[reply];
+  const attention = [waiting ? "a conversation needs your answer" : replyWords.toLowerCase(), countLabel].filter(Boolean).join(", ");
   const visibleCount = root.querySelector<HTMLButtonElement>("#chat-conversation-unseen-count");
   const visibleNumber = visibleCount?.querySelector<HTMLElement>(".chat-conversation-unseen-number");
   const touchTab = root.querySelector<HTMLElement>("#touch-tab-chat");
@@ -118,9 +125,11 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
     }
   }
   const toggles = Array.from(root.querySelectorAll<HTMLElement>(".chat-panel-toggle"));
+  // One mark per control, for what matters most: its shape says which.
+  const mark = waiting ? "waiting" : reply ?? (hasUnseen ? "finished" : null);
   for (const entry of [touchTab, expandStrip, ...toggles]) {
-    entry?.toggleAttribute("data-chat-inventory-attention", hasUnseen || waiting);
-    entry?.toggleAttribute("data-chat-waiting", waiting);
+    if (mark) entry?.setAttribute("data-chat-mark", mark);
+    else entry?.removeAttribute("data-chat-mark");
   }
   touchTab?.setAttribute("aria-label", attention ? `Chat, ${attention}` : "Chat");
   const expandLabel = attention ? `Open chat panel, ${attention}` : "Open chat panel";
@@ -128,10 +137,10 @@ export function renderConversationInventoryAwareness(root: Document, count: numb
   expandStrip?.setAttribute("title", expandLabel);
   for (const toggle of toggles) toggle.setAttribute("aria-label", attention ? `Chat, ${attention}` : "Chat");
   syncChatEntryNames(root);
-  const stripWaiting = expandStrip?.querySelector<HTMLElement>(".chat-expand-waiting");
-  if (stripWaiting) {
-    stripWaiting.hidden = !waiting;
-    stripWaiting.textContent = !waiting ? "" : typeof awaiting === "number" && awaiting > 1 ? `${awaiting} waiting` : "Needs your answer";
+  const stripState = expandStrip?.querySelector<HTMLElement>(".chat-expand-state");
+  if (stripState) {
+    stripState.textContent = !waiting ? replyWords : typeof awaiting === "number" && awaiting > 1 ? `${awaiting} waiting` : "Needs your answer";
+    stripState.hidden = !stripState.textContent;
   }
 }
 

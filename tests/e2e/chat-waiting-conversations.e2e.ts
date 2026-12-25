@@ -33,7 +33,7 @@ test.describe("a conversation that waits on the reader", () => {
     await open(page, request);
     const strip = page.locator("#chat-expand");
     await expect(strip).toHaveAttribute("aria-label", "Open chat panel, a conversation needs your answer");
-    await expect(strip.locator(".chat-inventory-attention")).toBeVisible();
+    await expect(strip.locator(".chat-entry-mark")).toBeVisible();
     await captureScreenshot(page, testInfo, "chat-strip-waiting");
     await openChatPanel(page);
     await expect(page.locator("#chat-conversation-select")).toHaveValue(waiting);

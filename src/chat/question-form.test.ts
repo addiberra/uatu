@@ -8,7 +8,7 @@ beforeAll(() => {
   (globalThis as Record<string, unknown>).document = dom.document;
 });
 
-const { collectQuestionAnswers, showQuestionPanel, syncQuestionControl, syncQuestionForm } = await import("./question-form");
+const { collectQuestionAnswers, customFieldForKey, markQuestionMissing, showQuestionPanel, syncQuestionControl, syncQuestionForm } = await import("./question-form");
 const { TimelineRenderer } = await import("./timeline-renderer");
 
 const choice = (overrides: Partial<StructuredQuestion> = {}): StructuredQuestion => ({
@@ -50,6 +50,39 @@ function renderForm(questions: StructuredQuestion[] = [choice()], owner = "paren
 }
 
 describe("question form interactions", () => {
+  test("keys that answer go from the own-answer choice to its field; keys that pass it do not", () => {
+    for (const multiple of [false, true]) {
+      const form = renderForm([choice({ multiple })]);
+      const toggle = form.querySelector<HTMLInputElement>("[data-question-custom-toggle]")!;
+      const field = (key: string, held = {}) => customFieldForKey({ key, target: toggle, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, ...held } as unknown as KeyboardEvent);
+      expect(field("a")).toBeNull();
+      toggle.checked = true;
+      const input = form.querySelector<HTMLInputElement>("[data-question-custom-input]")!;
+      expect(["a", "É", "Enter"].map(key => field(key) === input)).toEqual([true, true, true]);
+      // Space unticks a checkbox; on a radio it can only mean "this one".
+      expect(field(" ") === input).toBe(!multiple);
+      expect(["ArrowDown", "Tab", "Escape", "Shift"].map(key => field(key))).toEqual([null, null, null, null]);
+      expect(field("c", { ctrlKey: true })).toBeNull();
+    }
+  });
+
+  test("an empty own answer is said at its field, and another choice takes that back", () => {
+    const form = renderForm();
+    const toggle = form.querySelector<HTMLInputElement>("[data-question-custom-toggle]")!;
+    const input = form.querySelector<HTMLInputElement>("[data-question-custom-input]")!;
+    toggle.checked = true;
+    syncQuestionControl(toggle);
+    expect(markQuestionMissing(form, 0) === input).toBe(true);
+    const note = form.querySelector("[data-question-missing]")!;
+    expect([note.textContent, input.getAttribute("aria-invalid"), input.getAttribute("aria-describedby")]).toEqual(["Type your answer.", "true", note.id]);
+    expect(form.querySelector(".is-missing")).toBeNull();
+    const option = form.querySelector<HTMLInputElement>("[data-question-provider-option]")!;
+    option.checked = true;
+    syncQuestionControl(option);
+    expect(form.querySelector("[data-question-missing]")).toBeNull();
+    expect(input.hasAttribute("aria-invalid")).toBe(false);
+  });
+
   // The primary button is marked unavailable, never disabled: pressed anyway,
   // the submit path jumps to the missing panel and says what is still owed
   // (GitHub #520 critique — a greyed button named nobody).

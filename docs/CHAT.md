@@ -1287,7 +1287,8 @@ explanation and retains its reference. SVG Source and Copy source remain
 available. Browser preview failures do not recapture the workspace file.
 
 **Latest** shows whenever the conversation is not at its end, and is filled
-while there is something you have not seen. On touch devices, tapping it while
+while there is something you have not seen. It floats at the transcript's
+corner and takes no room from it. On touch devices, tapping it while
 drafting returns to the newest messages without changing your draft or
 dismissing composer focus.
 

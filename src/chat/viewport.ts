@@ -3,7 +3,7 @@ import { onUiModeChange } from "../shell/ui-mode";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
 import { isPageZoomed, screenViewport } from "../shared/visual-viewport";
 import { EMERGENCY_READING } from "./work-budget";
-import { stampChatTight } from "./surface";
+import { CHAT_TRANSCRIPT_MIN_HEIGHT, stampChatTight } from "./surface";
 
 /** A restored page reports its final metrics a moment after the transition. */
 const RESYNC_SETTLE_MS = 250;
@@ -448,11 +448,13 @@ export class ChatViewportController {
     const composerCss = getComputedStyle(this.composer);
     // The composer without its input row; the room is what the band leaves that row.
     const rest = this.composer.getBoundingClientRect().height - Math.max(inputBox.height, beside) + px(composerCss.marginTop) + px(composerCss.marginBottom);
+    // With no keyboard up a draft stops growing while the transcript still reads.
+    const reading = this.keyboardVisible ? 0 : CHAT_TRANSCRIPT_MIN_HEIGHT - EMERGENCY_READING;
     // The fallback is decided with the short states' block padding in place
     // (touch CSS drops it under the fallback), so dropping it cannot undo it.
     const padBlock = typeof composerCss.getPropertyValue === "function" ? composerCss.getPropertyValue("--chat-composer-pad-block") : "";
     const decided = padBlock ? rest - px(composerCss.paddingTop) - px(composerCss.paddingBottom) + 2 * px(padBlock) : rest;
-    return { twoLines, oneLine: !chatInputTwoLinesFit(band, others + decided + Math.max(twoLines, beside)), oneLineHeight: line + chrome, room: band - others - rest, rest };
+    return { twoLines, oneLine: !chatInputTwoLinesFit(band, others + decided + Math.max(twoLines, beside)), oneLineHeight: line + chrome, room: band - others - rest - reading, rest };
   }
 
   /**
