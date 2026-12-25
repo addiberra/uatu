@@ -1,6 +1,7 @@
 // The Hub's own pages: the dashboard's row actions and dialogs, the login
 // form after a refusal, and what Settings and Add workspace name and offer.
 import { chmod, mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -313,7 +314,7 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await captureScreenshot(page, info, "add-workspace-folder");
 
     // The typed name is not asked for again, and the action in focus opens the
-    // new workspace; Create only leaves it stopped.
+    // new workspace; Create stopped leaves it stopped.
     await page.getByLabel("New folder name").fill("atlas demo");
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog", { name: "Create workspace", exact: true });
@@ -323,7 +324,7 @@ test("Add workspace goes straight to a typed folder, up by its whole row, and cr
     await expect(dialog.getByRole("button", { name: "Create and open", exact: true })).toBeFocused();
     await expect(dialog.getByRole("button", { name: "Create and open", exact: true })).toHaveClass(/primary/);
     await captureScreenshot(page, info, "create-workspace");
-    await dialog.getByRole("button", { name: "Create only", exact: true }).click();
+    await dialog.getByRole("button", { name: "Create stopped", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator("#browser-status")).toHaveText('"atlas demo" was added. It is stopped; press Start and open to use it.');
     await expect(page.getByRole("button", { name: "Start and open atlas demo", exact: true })).toBeFocused();
@@ -571,6 +572,73 @@ test("cloning asks for a URL first, offers only credentials there are, and leads
   }
 });
 
+for (const size of [{ name: "desktop", width: 1440, height: 900 }, { name: "Duo, folded on its side", width: 905, height: 621 }, { name: "phone", width: 390, height: 844 }]) {
+  test(`${size.name}: a clone shows itself as it runs, and its failure is said at the address`, async ({ hub, hubContext }, info) => {
+    const page = await hubContext.newPage();
+    await page.setViewportSize(size);
+    await page.goto(`${hub.origin}/clone`);
+    const clone = page.getByRole("region", { name: "Clone a repository", exact: true });
+    const url = clone.getByLabel("Git URL");
+    const panel = clone.locator("#clone-panel");
+    const phase = clone.locator("#clone-phase");
+    const problem = clone.locator("#clone-form-error");
+    // Into a folder of the test's own.
+    const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "uatu-clone-")));
+    await page.getByLabel("Folder path", { exact: true }).fill(root);
+    await page.keyboard.press("Enter");
+    await expect(clone.locator("[data-browse-target]")).toHaveText(root);
+
+    // What Git could only read as a path, with nothing there, starts nothing.
+    await url.fill("not a url");
+    await page.keyboard.press("Enter");
+    await expect(problem).toContainText("This is not a Git address");
+    await expect(problem).toBeInViewport({ ratio: 1 });
+    await expect(url).toBeFocused();
+    await expect(url).toHaveAttribute("aria-invalid", "true");
+    await expect(panel).toBeHidden();
+    await captureScreenshot(page, info, `clone-refused-${size.width}`);
+
+    // A host that takes the connection and says nothing keeps a clone running.
+    const sockets = new Set<net.Socket>();
+    const server = net.createServer(socket => { sockets.add(socket); socket.on("error", () => {}); });
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const address = `git://127.0.0.1:${(server.address() as net.AddressInfo).port}/quiet.git`;
+    const within = () => panel.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight + 1; });
+    try {
+      await url.fill(address);
+      await expect(problem).toBeHidden();
+      await page.keyboard.press("Enter");
+      await expect(phase).toHaveText("Cloning…");
+      await expect(panel).toBeFocused();
+      await expect.poll(within).toBe(true);
+      await expect(clone.getByText("Available for any Git or SSH prompt.")).toBeVisible();
+      await captureScreenshot(page, info, `clone-running-${size.width}`);
+      await clone.getByRole("button", { name: "Cancel", exact: true }).click();
+      await expect(phase).toHaveText("Clone cancelled.");
+      await expect(phase).not.toHaveCSS("color", "rgb(207, 34, 46)");
+      await expect(panel).toBeFocused();
+      await expect(clone.getByText("Available for any Git or SSH prompt.")).toBeHidden();
+    } finally {
+      for (const socket of sockets) socket.destroy();
+      await new Promise(resolve => server.close(resolve));
+    }
+
+    // Nobody listens there now: Git says so, and so does the field.
+    await url.press("Enter");
+    await expect(phase).toHaveText("Clone failed.");
+    await expect(phase).toHaveCSS("color", "rgb(207, 34, 46)");
+    await expect(problem).toHaveText("The host in this address did not answer. Check the address.");
+    await expect(url).toBeFocused();
+    await expect(url).toHaveAttribute("aria-invalid", "true");
+    await expect(url).toHaveValue(address);
+    await expect(url).toBeInViewport({ ratio: 1 });
+    await expect(problem).toBeInViewport({ ratio: 1 });
+    await expect(clone.getByText("Available for any Git or SSH prompt.")).toBeHidden();
+    await captureScreenshot(page, info, `clone-failed-${size.width}`);
+    await rm(root, { recursive: true, force: true });
+  });
+}
+
 for (const input of ["mouse", "touch"] as const) {
   test(`${input}: a credential's purposes and Start after clone are whole rows to press`, async ({ hub, browser }) => {
     const context = await browser.newContext({ viewport: { width: input === "touch" ? 820 : 1440, height: 1180 }, hasTouch: input === "touch" });
@@ -681,9 +749,9 @@ test("the add and create dialogs lead with opening, on one line on a phone", asy
     expect(new Set(await buttons.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top))).size).toBe(1);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   };
-  await oneLine("Create workspace", ["Cancel", "Create only", "Create and open"]);
+  await oneLine("Create workspace", ["Cancel", "Create stopped", "Create and open"]);
   await page.locator("#browser").getByRole("button", { name: /^Add workspace for/ }).first().click();
-  await oneLine("Add workspace", ["Cancel", "Add only", "Add and open"]);
+  await oneLine("Add workspace", ["Cancel", "Add stopped", "Add and open"]);
 });
 
 for (const { name, size } of [{ name: "iPhone Duo, folded on its side", size: null }, { name: "a short desktop window", size: { width: 1280, height: 600 } }]) {
@@ -787,6 +855,103 @@ for (const name of ["folded", "foldedLandscape", "unfoldedLandscape", "unfoldedP
     });
   });
 }
+
+test("a menu near the bottom opens clear of its button, whose row stays marked", async ({ hub, hubContext }, info) => {
+  const page = await hubContext.newPage();
+  for (const size of [{ width: 905, height: 621 }, { width: 844, height: 390 }, { width: 390, height: 500 }]) {
+    await page.setViewportSize(size);
+    await page.goto(`${hub.origin}/`);
+    const row = page.locator(".workspace-row").last();
+    const more = row.locator("[data-control=more]");
+    const plain = await row.evaluate(node => getComputedStyle(node).backgroundColor);
+    // The row at the bottom of the window.
+    await more.evaluate(node => node.scrollIntoView({ block: "end" }));
+    await more.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toHaveAccessibleName(/^Actions for /);
+    const [button, box] = [(await more.boundingBox())!, (await menu.boundingBox())!];
+    const apart = box.y + box.height <= button.y || box.y >= button.y + button.height || box.x + box.width <= button.x || box.x >= button.x + button.width;
+    expect(apart, `${size.width}x${size.height}`).toBe(true);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    expect(await row.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe(plain);
+    await captureScreenshot(page, info, `menu-last-row-${size.width}`);
+    // Its last item can still be reached.
+    await page.keyboard.press("End");
+    await expect(menu.getByRole("menuitem").last()).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+  }
+});
+
+test("a stored credential is shown where it went, and Settings puts agent logins before credentials", async ({ hub, hubContext }, info) => {
+  const page = await hubContext.newPage();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${hub.origin}/settings`);
+  const headings = await page.locator(".pane-header h2").allTextContents();
+  expect(headings.indexOf("Agent accounts")).toBeLessThan(headings.indexOf("Credentials"));
+  const note = page.locator("[data-shared-uid-warning]");
+  await note.getByText("Details", { exact: true }).click();
+  await expect(note.locator("[data-shared-uid-details]")).toBeVisible();
+  await captureScreenshot(page, info, "settings-order");
+  const form = page.locator("details", { has: page.locator("#token-form") });
+  await form.locator("summary").click();
+  await form.getByLabel("Name", { exact: true }).fill("forge");
+  await form.getByLabel("Provider host").fill("forge.example");
+  await form.getByLabel("Token", { exact: true }).fill("example-token");
+  await page.keyboard.press("Enter");
+  const card = page.locator("[data-credential-id]", { hasText: "forge" });
+  try {
+    await expect(card.locator("summary").first()).toBeFocused();
+    await expect(card).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#hub-announcement")).toHaveText("Credential forge saved");
+    await expect(form.getByLabel("Token", { exact: true })).toBeHidden();
+  } finally {
+    const id = await card.getAttribute("data-credential-id");
+    await hubContext.request.post(`${hub.origin}/api/hub/credentials/${id}/delete`, { headers: { Origin: hub.origin }, data: { confirm: true, unassign: true } });
+  }
+});
+
+test("a folder without Git says what adding it does, and a refused folder is marked", async ({ hub, hubContext }, info) => {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "uatu-plain-")));
+  await mkdir(path.join(root, "notes"));
+  try {
+    const page = await hubContext.newPage();
+    await page.goto(`${hub.origin}/clone`);
+    await page.getByLabel("Folder path", { exact: true }).fill(root);
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: "Add workspace for notes", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Add workspace", exact: true });
+    await expect(dialog).toContainText("This folder is not a Git repository");
+    await captureScreenshot(page, info, "add-without-git");
+    // Declining the question changes nothing and leaves the focus in place.
+    await dialog.getByRole("button", { name: "Add stopped", exact: true }).click();
+    await page.getByRole("dialog", { name: "Initialize a Git repository?" }).getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Add stopped", exact: true })).toBeFocused();
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+
+    // The test Hub has no folder manager; the page's part is what counts here.
+    await page.route("**/api/hub/folders/create", async route => {
+      const { parent, name } = route.request().postDataJSON() as { parent: string; name: string };
+      const made = await mkdir(path.join(parent, name)).then(() => true, () => false);
+      await route.fulfill({ status: made ? 200 : 409, json: made ? {} : { error: "it already exists" } });
+    });
+    const name = page.getByLabel("New folder name");
+    const only = page.getByRole("button", { name: "Create folder only", exact: true });
+    await name.fill("notes");
+    await only.click();
+    await expect(page.locator("#new-folder-error")).toContainText('Could not create "notes"');
+    await expect(name).toBeFocused();
+    await expect(name).toHaveAttribute("aria-invalid", "true");
+    await name.fill("drafts");
+    await expect(page.locator("#new-folder-error")).toBeHidden();
+    await only.click();
+    await expect(page.locator("#new-folder-status")).toHaveText('Folder "drafts" created. It is in the list of folders above.');
+    await expect(only).toBeFocused();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("Copy path gives the whole path of a shortened row", async ({ hub, hubContext }) => {
   const page = await hubContext.newPage();
