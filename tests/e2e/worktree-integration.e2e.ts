@@ -33,7 +33,8 @@ async function ready(page: Page) {
 async function surface(page: Page, name: "Files" | "Preview" | "Terminal" | "Chat") {
   await ready(page);
   if (await page.locator("html").getAttribute("data-ui-mode") === "touch") {
-    await page.getByRole("tab", { name, exact: true }).click();
+    // The Terminal tab's name says when a shell wrote something out of view.
+    await page.getByRole("tab", { name: new RegExp(`^${name}(, new output)?$`) }).click();
   } else if (name === "Chat" && await page.locator("#chat-expand").isVisible()) {
     await page.locator("#chat-expand").click();
   } else if (name === "Terminal" && !await page.locator("#terminal-panel").isVisible()) {
