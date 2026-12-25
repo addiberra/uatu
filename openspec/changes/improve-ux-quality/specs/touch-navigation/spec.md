@@ -53,6 +53,27 @@ In touch mode the UI SHALL render a bottom tab bar — fixed to the bottom edge,
 - **THEN** it is 40px high, and at 600px of width or more each label stands beside its icon
 - **AND** in a narrower one the icons stand alone and the labels stay the tabs' names
 
+### Requirement: UI mode defaults by pointer type and persists per device
+The client SHALL resolve a UI mode — `touch` or `desktop` — at boot and stamp it on the document root: a per-device stored override wins when present; otherwise coarse-pointer devices (iPhone AND iPad) default to `touch` and fine-pointer devices to `desktop`.
+
+#### Scenario: Live mode switching changes layout without removing coarse-pointer input
+- **WHEN** a client renders or switches UI mode
+- **THEN** layout SHALL be keyed on the mode, while the terminal's keybar and the text-size controls SHALL show in touch mode with any pointer and in both modes on coarse-pointer devices
+- **AND** touch gestures (scroll routing, a pane header's drag and double tap) SHALL depend on the pointer, not on the mode
+- **AND** switching modes SHALL take effect live without a page reload and SHALL persist per device
+
+#### Scenario: iPad defaults to touch mode
+- **WHEN** the app boots on a coarse-pointer tablet with no stored mode override
+- **THEN** the UI renders in touch mode with the bottom tab bar
+
+#### Scenario: Desktop browsers are untouched
+- **WHEN** the app boots on a fine-pointer device with no stored override
+- **THEN** the UI renders the desktop layout with no tab bar and no mode chrome
+
+#### Scenario: Override survives reload
+- **WHEN** a coarse-pointer device has switched to desktop mode and reloads
+- **THEN** the UI boots straight into the desktop layout
+
 ### Requirement: The Files tab hosts the sidebar stack full-screen
 The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full-screen, with the same tree DOM and state as every other presentation of the tree — never a second tree instance. In touch mode the stack SHALL be a compact accordion: at most one pane expanded, taking the stack's remaining height, and every header one slim row whose title button toggles its pane. Desktop mode keeps its stack.
 
@@ -93,6 +114,10 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 #### Scenario: A short screen keeps the stack for the panes
 - **WHEN** the Files tab is shown on a touch screen 500px tall or less (an 844×390 phone in landscape)
 - **THEN** the brand is one row at most 48px tall (a small logo, the name and the status, no build badge; the switcher is the tab bar's button), and the expanded pane keeps the rest of the tab
+
+#### Scenario: Folded headers share a row on a short, wide screen
+- **WHEN** the Files tab is shown at least 600px wide and at most 700px tall, as on a folded iPhone Duo in landscape, and not in a side-by-side split
+- **THEN** the folded headers stand beside each other in one row above the expanded pane, which takes the height they save, and wrap when they do not fit
 
 #### Scenario: Every pane on a very short screen
 - **GIVEN** a 568×320 touch phone in landscape with all five panes shown, Files expanded
@@ -135,7 +160,8 @@ As a rail, each tab SHALL keep a touch target of at least 44 by 44 points, its l
 #### Scenario: The rail keeps the tab contract
 - **WHEN** the tab bar renders as a rail
 - **THEN** it has `role="tablist"` with a vertical orientation, one selected tab, and the same arrow-key, Home and End navigation
-- **AND** the Terminal unseen-output dot and the Chat attention mark still show
+- **AND** the Terminal unseen-output dot and the Chat attention mark still show, the dot in the colour that marks a running terminal elsewhere
+- **AND** while the dot shows, the tab's accessible name says that the terminal has new output
 - **AND** the switcher button stays outside the tablist and the arrow keys skip it
 
 #### Scenario: A short screen

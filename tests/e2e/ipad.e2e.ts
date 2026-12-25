@@ -13,6 +13,7 @@ import { expectStageTransform, readStageScale, readStageTransform } from "./tran
 import { afterAnimationFrames } from "./sync-helpers";
 import { diffNumberColumn } from "./diff-helpers";
 import { centreMiss } from "./touch-target-helpers";
+import { waitForTerminalReady } from "./terminal-helpers";
 import { tapDiagramOpen, touchPointer, touchSequence, viewerControlsGeometry } from "./media-viewer-helpers";
 
 function readStoredValue(page: import("@playwright/test").Page, suffix: string): Promise<string | null> {
@@ -278,6 +279,47 @@ test.describe("desktop guards", () => {
     await expect(page.locator("#rail-ui-mode-toggle")).toBeHidden();
     await expect(page.locator(".sidebar")).toBeVisible();
     await expect(page.locator(".preview-shell")).toBeVisible();
+  });
+});
+
+test.describe("touch layout chosen with a mouse", () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
+
+  test("the terminal has its keys and size steps and Preview its text size; the keys leave the terminal the focus", async ({ page, request }) => {
+    await request.post("/__e2e/reset");
+    const { token, enabled } = await request.get("/__e2e/terminal-token").then(response => response.json()) as { token: string; enabled: boolean };
+    test.skip(!enabled, "terminal backend unavailable on this platform");
+    await page.goto(`/?t=${encodeURIComponent(token)}`);
+    const size = page.locator("#preview-text-size");
+    await expect(page.locator("#connection-state .connection-label")).toHaveText("Connected");
+    await expect(size).toBeHidden();
+    await page.locator("#rail-ui-mode-toggle").click();
+    await expect(size).toBeVisible();
+
+    await page.locator("#touch-tab-terminal").click();
+    await waitForTerminalReady(page);
+    const keys = page.locator("#terminal-keybar");
+    await expect(page.locator("#terminal-font-increase")).toBeVisible();
+    const input = page.locator(".terminal-pane[data-active] textarea");
+    const text = () => page.locator(".terminal-pane[data-active] .xterm-rows").textContent();
+    await input.focus();
+    await page.keyboard.type("echo mouse-one-key");
+    await keys.getByRole("button", { name: "Control C", exact: true }).click();
+    await expect.poll(text).toContain("^C");
+    await expect(input).toBeFocused();
+    await keys.getByRole("button", { name: "Control modifier", exact: true }).click();
+    await expect(input).toBeFocused();
+    await keys.getByRole("button", { name: "Control modifier", exact: true }).click();
+    await page.keyboard.type("echo typed-$((40+2))\n");
+    await expect.poll(text).toContain("typed-42");
+
+    // Back in the desktop layout the mouse has none of them.
+    await page.locator("#touch-tab-files").click();
+    await page.locator("#ui-mode-toggle").click();
+    await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "desktop");
+    await expect(size).toBeHidden();
+    await expect(keys).toBeHidden();
+    await expect(page.locator("#terminal-font-increase")).toBeHidden();
   });
 });
 

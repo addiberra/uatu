@@ -185,12 +185,13 @@ The control that toggles the terminal panel's visibility SHALL be located in the
 
 ### Requirement: Touch devices get a terminal keybar
 
-Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-C/D/Z, arrows, Page Up/Down, Home, End, Paste, sticky Ctrl, and terminal switching. Keys SHALL use the focused PTY's typed-input path. Keybar actions MUST preserve terminal focus except the switcher, which takes focus while open and returns it on dismissal. The row SHALL NOT appear on fine-pointer devices, SHALL sit above a home-indicator inset, and SHALL disable switching with other non-selection keys during Select.
+The terminal SHALL show a keybar in touch mode and on coarse-pointer devices, with at least Escape, Tab, Control-C/D/Z, arrows, Page Up/Down, Home, End, Paste, sticky Ctrl, and terminal switching. Keys SHALL use the focused PTY's typed-input path. Keybar actions MUST preserve terminal focus except the switcher, which takes focus while open and returns it on dismissal. It SHALL NOT appear in desktop mode with a fine pointer, SHALL sit above a home-indicator inset, and SHALL disable switching with other non-selection keys during Select.
 
 #### Scenario: The keybar's look and paging
 - **WHEN** the keybar shows in either theme
 - **THEN** it has the terminal's dark colours, its page keys read `pgup` and `pgdn`, and its keys are at least 36 points wide and 44 tall, or 36 tall on a screen at most 500px high
-- **AND** a key that the row's edge cuts fades there
+- **AND** a key that the row's edge cuts fades out before the edge
+- **AND** the panel's header, frame and first key stand clear of a rounded screen corner that no inset covers
 - **AND** when the keys do not fit, a paging control has a place of its own beside them, never over a key and at least 44px wide, and moves by whole keys; at the end it leads back to the first keys
 
 #### Scenario: Sticky Ctrl exposes and consumes its single-shot latch
@@ -265,8 +266,12 @@ Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-
 - **THEN** the latch is released and the next typed character reaches the PTY unmodified
 
 #### Scenario: Desktop layouts are unchanged
-- **WHEN** the terminal panel renders on a fine-pointer device
+- **WHEN** the terminal panel renders in desktop mode on a fine-pointer device
 - **THEN** no keybar row is shown
+
+#### Scenario: Touch mode used with a mouse
+- **WHEN** a fine-pointer browser runs touch mode and the user clicks a key of the keybar
+- **THEN** the key's sequence reaches the PTY and the terminal keeps keyboard focus
 
 #### Scenario: The row says that more keys follow
 - **WHEN** the keys do not all fit, as on a 390px phone
@@ -274,7 +279,7 @@ Coarse-pointer terminals SHALL show a keybar with at least Escape, Tab, Control-
 - **AND** at the end of the row, or when every key fits, that control is not shown
 
 ### Requirement: Touch devices can adjust the terminal font size at runtime
-Coarse-pointer panel headers SHALL offer decrease/increase font-size controls that immediately update and refit every xterm pane without PTY reconnection. The default SHALL be 13 CSS pixels, or as many as make at least 12 points where the page rests below scale 1. A chosen size SHALL persist per device in place of the default, within fixed bounds; stepping back to the default SHALL clear it. Controls SHALL NOT appear on fine-pointer devices.
+Panel headers SHALL, in touch mode and on coarse-pointer devices, offer decrease/increase font-size controls that immediately update and refit every xterm pane without PTY reconnection. The default SHALL be 13 CSS pixels, or as many as make at least 12 points where the page rests below scale 1. A chosen size SHALL persist per device in place of the default, within fixed bounds; stepping back to the default SHALL clear it. Controls SHALL NOT appear in desktop mode with a fine pointer.
 
 #### Scenario: Font adjustments clamp and return to the configured default
 - **WHEN** a coarse-pointer user steps the font size to a bound or back to the default
@@ -296,7 +301,7 @@ Coarse-pointer panel headers SHALL offer decrease/increase font-size controls th
 - **AND** a size the user chose there or before is kept as chosen
 
 #### Scenario: Desktop header is unchanged
-- **WHEN** the terminal panel renders on a fine-pointer device
+- **WHEN** the terminal panel renders in desktop mode on a fine-pointer device
 - **THEN** no font-size controls are shown
 
 ## ADDED Requirements

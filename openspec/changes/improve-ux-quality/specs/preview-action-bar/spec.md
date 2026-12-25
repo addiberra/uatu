@@ -46,7 +46,7 @@ When the preview header itself is narrow, it SHALL stack its heading above its c
 - **THEN** the type is left out before a folder of the path is shortened, and the facts on their own line are unaffected
 
 ### Requirement: Touch devices can adjust the preview text size
-On coarse-pointer devices the preview action bar SHALL provide a text-size control (`Aa`) that opens decrease and increase steps with the current size between them, and stays open while they are used. The size SHALL be a button that returns to 100%. They SHALL scale the document only, by a bounded scale (roughly 85% to 150%) with reflow, not a zoom. The step SHALL persist per device. A diff SHALL follow the scale. Fine-pointer devices SHALL NOT show the control.
+In touch mode and on coarse-pointer devices the preview action bar SHALL provide a text-size control (`Aa`) that opens decrease and increase steps with the current size between them, and stays open while they are used. The size SHALL be a button that returns to 100%. They SHALL scale the document only, by a bounded scale (roughly 85% to 150%) with reflow, not a zoom. The step SHALL persist per device. A diff SHALL follow the scale. Desktop mode with a fine pointer SHALL NOT show it.
 
 #### Scenario: Larger reading text on a phone
 - **WHEN** a user on a coarse-pointer device opens the text-size control and taps increase twice
@@ -74,7 +74,7 @@ On coarse-pointer devices the preview action bar SHALL provide a text-size contr
 - **THEN** the size does not change and the control communicates it is at its limit
 
 #### Scenario: Desktop action bar is unchanged
-- **WHEN** the action bar renders on a fine-pointer device
+- **WHEN** the action bar renders in desktop mode on a fine-pointer device
 - **THEN** no text-size controls are shown
 
 ## ADDED Requirements
