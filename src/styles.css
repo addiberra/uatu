@@ -8647,9 +8647,8 @@ html[data-ui-mode="desktop"][data-chat-overlay] .chat-resizer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 1rem;
-  row-gap: 0.4rem;
-  padding: 1rem 1.5rem 0.8rem;
+  gap: 0.4rem 0.75rem;
+  padding: 1rem 1rem 0.8rem;
   border-bottom: 1px solid var(--border-soft);
   background: var(--surface-raised);
 }
@@ -10781,6 +10780,19 @@ html:not([data-chat-answering]) .chat-timeline { isolation: isolate; }
   color: white;
 }
 
+/* What is below is still being written. */
+.chat-latest[data-live]::before {
+  content: "";
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: 0.35rem;
+  border-radius: 50%;
+  vertical-align: 0.1em;
+  background: var(--accent);
+}
+.chat-latest[data-live][data-unseen]::before { background: currentColor; }
+
 :is(.chat-transcript-area, .chat-drilldown) {
   --chat-latest-strip: 0px;
 }
@@ -11307,8 +11319,9 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
   cursor: pointer;
 }
 
+/* The model's name takes what the other two leave at their shortest. */
 .chat-configuration-summary {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   display: block;
   min-width: 0;
   overflow: hidden;
@@ -11317,16 +11330,16 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
 
 .chat-configuration-details:not([hidden]) {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.3rem;
   color: var(--text-subtle);
 }
 
 .chat-configuration-detail {
   display: inline-flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.28rem;
 }
 
 .chat-configuration-detail[hidden] {
@@ -11335,31 +11348,43 @@ html[data-ui-mode="desktop"][data-chat-tight] .chat-composer-actions > .chat-con
 
 .chat-configuration-detail::before {
   content: "·";
-  color: var(--border-medium);
+}
+
+/* In a narrow trigger the reasoning gives way first, to its symbol, which
+   still says that a level is set: its box grows from the symbol's width, and
+   the word that finds no room there wraps to a line that is cut off. Then the
+   model's name is shortened, and last the symbol goes. Never the mode:
+   whether the agent plans or builds decides what the next message does. */
+.chat-configuration-reasoning:not([hidden]) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  width: calc(0.5em + 0.28rem + 14px);
+  max-width: max-content;
+  height: 1lh;
+  overflow: hidden;
 }
 
 .chat-configuration-reasoning svg {
   display: block;
+  flex: 0 0 auto;
 }
 
-/* In a narrow trigger the model's name gives way first, then the reasoning:
-   to its word, to its symbol, which still says that a level is set, and to
-   nothing. Never the mode: whether the agent plans or builds decides what the
-   next message does. */
-@container (min-width: 10rem) and (max-width: 13.99rem) {
-  .chat-configuration-reasoning svg {
-    display: none;
+/* Too narrow for both, the word takes the symbol's place: it stands over it. */
+@container (max-width: 13.99rem) {
+  .chat-configuration-reasoning > span {
+    margin-left: calc(-14px - 0.28rem);
+    background: var(--surface);
   }
 }
-@container (max-width: 9.99rem) {
-  .chat-configuration-reasoning > span {
-    display: none;
-  }
+@container (max-width: 8.99rem) {
+  .chat-configuration-details:not([hidden]) { gap: 0.25rem; }
+  .chat-configuration-reasoning:not([hidden]) { width: 14px; }
+  .chat-configuration-reasoning::before { display: none; }
 }
 @container (max-width: 6.99rem) {
-  .chat-configuration-reasoning {
-    display: none;
-  }
+  .chat-configuration-reasoning:not([hidden]) { display: none; }
 }
 
 /* "Auto" alone could be a mode: where there is room it says of what. */
@@ -12208,25 +12233,16 @@ html[data-ui-mode="touch"] .chat-surface .markdown-body li + li {
 }
 
 .chat-inline-file-ref {
+  --file-ref-reach: max(0px, (24px - 1lh) / 2);
   position: relative;
-}
-
-.chat-inline-file-ref::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: max(100%, 24px);
-  transform: translateY(-50%);
+  padding-block: var(--file-ref-reach);
+  margin-block: calc(-1 * var(--file-ref-reach));
 }
 
 html[data-ui-mode="touch"] .chat-inline-file-ref {
+  --file-ref-reach: max(0px, (28px / var(--rest-scale, 1) - 1lh) / 2);
   line-height: inherit;
   vertical-align: baseline;
-}
-
-html[data-ui-mode="touch"] .chat-inline-file-ref::before {
-  height: max(100%, calc(28px / var(--rest-scale, 1)));
 }
 
 html[data-ui-mode="touch"] .chat-file-change button {
@@ -15581,7 +15597,7 @@ html[data-ui-mode="touch"] .chat-composer textarea { grid-area: input; width: 10
 html[data-ui-mode="touch"] .chat-composer-notices { grid-area: notices; min-width: 0; }
 html[data-ui-mode="touch"] .chat-composer-actions { grid-area: actions; align-self: center; display: flex; flex-wrap: nowrap; align-items: center; width: 100%; min-width: 0; min-height: var(--touch-target); gap: 8px; margin-top: 0.25rem; }
 html[data-ui-mode="touch"] #chat-attach { display: inline-flex; flex: 0 0 var(--touch-target); width: var(--touch-target); height: var(--touch-target); align-items: center; justify-content: center; }
-html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: var(--touch-target); min-height: var(--touch-target); padding: 3px 18px 3px 6px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+html[data-ui-mode="touch"] #chat-configuration-trigger { display: flex; flex: 1 1 0; width: 0; min-width: var(--touch-target); min-height: var(--touch-target); padding: 3px 24px 3px 8px; position: relative; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
 html[data-ui-mode="touch"] #chat-configuration-trigger::after { position: absolute; right: 8px; top: 50%; width: 6px; height: 6px; margin: -5px 0 0; }
 html[data-ui-mode="touch"] #chat-configuration-done { flex: 0 0 auto; display: grid; place-items: center; width: var(--touch-target); height: var(--touch-target); padding: 0; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-subtle); }
 html[data-ui-mode="touch"] #chat-configuration-trigger > :is(.chat-configuration-summary, .chat-configuration-details) { display: none; }
@@ -15589,9 +15605,9 @@ html[data-ui-mode="touch"] :is(.chat-inline-configuration, .chat-inline-context)
 /* The model gives way first; what then does not fit, the reasoning before the
    mode, wraps to a second line the box does not show. */
 html[data-ui-mode="touch"] .chat-inline-configuration { display: flex; flex-wrap: wrap; align-content: flex-start; height: max(16px, 1.2em); }
-/* A short basis it grows from: the line breaks by what the model's name needs
-   at least, not by all of it. */
-.chat-inline-lead { display: flex; flex: 1 1 7em; min-width: 0; max-width: max-content; }
+/* A basis it grows from: the reasoning gives way to a name of common length,
+   and a very long one is shortened instead. */
+.chat-inline-lead { display: flex; flex: 1 1 14em; min-width: 0; max-width: max-content; }
 .chat-inline-model { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-inline-part { flex: 0 0 auto; white-space: pre; }
 html[data-ui-mode="touch"] .chat-inline-context { color: var(--accent); }
@@ -15726,6 +15742,10 @@ html[data-ui-mode="touch"][data-chat-composer-row]:not([data-chat-compact]) .cha
 html[data-ui-mode="touch"][data-chat-composer-row][data-chat-compact] .chat-composer:has(.chat-composer-notices > :is(#chat-action-feedback, #chat-composer-error, .chat-worker-dismissal-notice[data-feedback]):not([hidden])) {
   grid-template-columns: minmax(140px, 1fr) minmax(140px, 25%) minmax(300px, auto);
   grid-template-areas: "attachments attachments attachments" "input notices actions";
+}
+/* At rest the message field needs its placeholder's room, the controls theirs. */
+html[data-ui-mode="touch"][data-chat-composer-row][data-chat-low]:not([data-chat-wide-short]) .chat-composer:not(:has(.chat-composer-notices > :not([hidden]))) {
+  grid-template-columns: minmax(140px, 1fr) minmax(360px, 1.75fr);
 }
 /* With the keyboard open in short landscape, the image count joins that row
    just before Attach instead of taking a row of its own. */

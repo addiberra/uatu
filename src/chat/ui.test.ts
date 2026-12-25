@@ -2127,9 +2127,11 @@ describe("chat reversible-history composer", () => {
       cardHeight = 600;
       observers.find(value => value.targets.includes(timeline))!.resize();
       if (paused) await frames();
-      else await waitUntil(() => timeline.scrollTop === extent() - 400);
+      // Following keeps the top of a request taller than the view in it.
+      const following = target === "parent" ? extent() - cardHeight : extent() - 400;
+      if (!paused) await waitUntil(() => timeline.scrollTop === following);
       expect(latest.hidden).toBe(!paused);
-      expect(timeline.scrollTop).toBe(paused ? 650 : 2200);
+      expect(timeline.scrollTop).toBe(paused ? 650 : following);
       if (paused) expect(row().getBoundingClientRect().top).toBe(readingTop);
     } finally {
       window.dispatchEvent(new window.Event("pagehide"));

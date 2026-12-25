@@ -284,6 +284,9 @@ for (const hybrid of [false, true]) test(`a narrow Chat keeps model and mode rea
     }
   };
   await readable(["#chat-configuration-summary", "#chat-configuration-mode-summary"]);
+  // The mode follows the model's name directly; what is left over stands before the arrow.
+  const gap = await page.locator("#chat-configuration-details").evaluate(element => element.getBoundingClientRect().left - document.querySelector("#chat-configuration-summary")!.getBoundingClientRect().right);
+  expect(gap).toBeLessThan(12);
   const trigger = (await page.locator("#chat-configuration-trigger").boundingBox())!;
   const send = (await page.locator("#chat-send").boundingBox())!;
   // One row, which keeps the composer low.
@@ -323,6 +326,8 @@ test.describe("touch", () => {
     }));
     for (const hit of hits) expect(hit[1]).toBe(true);
     expect(hits[0]).toEqual([true, true, true]);
+    // It is drawn that high, too, so what a finger may press is what the page reports.
+    for (const height of await names.evaluateAll(all => all.map(element => element.getBoundingClientRect().height))) expect(height).toBeGreaterThanOrEqual(28);
   });
 
   test("Back from a file opened in Chat returns to the conversation, and Forward to the file", async ({ page, request }) => {

@@ -985,13 +985,18 @@ export function initChat(api = new ChatApiClient()): void {
     anchor, position: anchor, measure: (includeItems, preserveAnchor, preferredItemId) => includeItems ? geometry(preserveAnchor, preferredItemId) : extentsOf(timeline), active: chatSurfaceActive,
     pendingRender: () => renderFrame !== null ? "frame" : incrementalTimer !== null ? "timer" : undefined,
     followMotion: scrollFollowMotion,
+    followStop: () => {
+      const key = requestsJump?.dataset.requestTarget;
+      return key && observedRequestCard instanceof HTMLElement && onlyRequestsFollow(items, observedRequestCard)
+        ? { key, element: observedRequestCard } : null;
+    },
     onChange: () => {
       const id = projection?.conversationId ?? (hasSelectedConversation ? presentation.selectedId : undefined);
       if (id) {
         retainParentPosition(id);
         save();
       }
-      syncLatest(latestButton, timeline, anchor);
+      syncParentLatest();
       syncPromptRailActive();
     },
   });
@@ -1015,7 +1020,7 @@ export function initChat(api = new ChatApiClient()): void {
     pendingRender: () => childRenderFrame !== null ? "frame" : childIncrementalTimer !== null ? "timer" : undefined,
     followMotion: scrollFollowMotion,
     onChange: () => {
-      if (childLatest) syncLatest(childLatest, drilldownTimeline, childAnchor);
+      if (childLatest) syncLatest(childLatest, drilldownTimeline, childAnchor, isLiveConversationStatus(child?.projection?.status));
     },
   }) : null;
   childLatest?.addEventListener("click", () => childScroll?.latest());
@@ -1668,6 +1673,7 @@ export function initChat(api = new ChatApiClient()): void {
         requestAwayTimer = null;
         requestTargetAway = true;
         syncRequestsJumpVisibility();
+        syncParentLatest();
       }, 300);
     }
   };
@@ -1683,6 +1689,13 @@ export function initChat(api = new ChatApiClient()): void {
     const buried = Boolean(drilldown && !drilldown.hidden) && Boolean(observedRequestCard && items.contains(observedRequestCard));
     requestsJump.hidden = outstandingCount === 0 || !buried && (requestTargetVisible || !requestTargetAway);
   };
+  /** The request on screen is the latest there is: a way to it would only take
+   * room from its choices. */
+  function syncParentLatest(): void {
+    const atRequest = outstandingCount > 0 && (requestTargetVisible || !requestTargetAway)
+      && observedRequestCard !== null && onlyRequestsFollow(items!, observedRequestCard);
+    syncLatest(latestButton!, timeline!, anchor, isLiveConversationStatus(projection?.status), atRequest);
+  }
   /**
    * One observer, on the card the pill currently points at. It is torn down
    * and rebuilt whenever that element changes — a new target, a re-rendered
@@ -1719,6 +1732,7 @@ export function initChat(api = new ChatApiClient()): void {
         && (entry.intersectionRatio >= 0.5
           || (entry.rootBounds ? entry.intersectionRect.height >= entry.rootBounds.height / 2 : false)));
       syncRequestsJumpVisibility();
+      syncParentLatest();
     }, { root: timeline, threshold: Array.from({ length: 21 }, (_, index) => index / 20) });
     requestObserver.observe(card);
   };
@@ -1759,7 +1773,7 @@ export function initChat(api = new ChatApiClient()): void {
   // performed before it straight back to where the timeline was pinned. The
   // close performs the parked jump instead, after its own scroll restore.
   let pendingRequestJump: string | null = null;
-  const jumpToRequestCard = (id: string) => {
+  const jumpToRequestCard = (id: string, align: RevealOptions["align"] = "center") => {
     const conversationId = projection?.conversationId, selection = selectionGeneration;
     const focus = document.activeElement;
     parentScroll.reveal(() => {
@@ -1788,7 +1802,7 @@ export function initChat(api = new ChatApiClient()): void {
       focusTarget.focus?.({ preventScroll: true });
       return projection?.conversationId === conversationId && selection === selectionGeneration
         && items.contains(focusTarget) && document.activeElement === focusTarget ? card : null;
-    }, { align: "center" });
+    }, { align });
   };
   requestsJump?.addEventListener("click", () => {
     const id = requestsJump.dataset.requestTarget;
@@ -2304,7 +2318,7 @@ export function initChat(api = new ChatApiClient()): void {
     syncPromptRail();
     syncEmptyState();
     parentScroll.request(newContent);
-    syncLatest(latestButton, timeline, anchor);
+    syncParentLatest();
     syncControls();
     for (const node of dirty) {
       decorateFileLinks(node);
@@ -4700,7 +4714,8 @@ export function initChat(api = new ChatApiClient()): void {
     if (focus && focus !== document.body && !focus.closest(`[data-chat-item-id="${CSS.escape(itemId)}"]`)) return;
     if (inChild) { drilldownTimeline?.focus({ preventScroll: true }); return; }
     const next = activeInteractionRequests(source.items, conversationId)[0];
-    if (next) jumpToRequestCard(next.id);
+    // Following brings the next request into view by itself, and goes on after it.
+    if (next) jumpToRequestCard(next.id, anchor.isPinned() ? "nearest" : "center");
     else focusConversation();
   }
 
@@ -6806,14 +6821,30 @@ function disableCard(itemId: string, disabled: boolean): void {
   document.querySelectorAll<HTMLButtonElement | HTMLInputElement>(`[data-chat-item-id="${CSS.escape(itemId)}"] button, [data-chat-item-id="${CSS.escape(itemId)}"] input`).forEach(control => { control.disabled = disabled; });
 }
 
+/** Whether nothing but further requests stands after a request's card. */
+function onlyRequestsFollow(items: HTMLElement, card: Element): boolean {
+  if (card.parentElement !== items) return false;
+  for (let next = card.nextElementSibling; next; next = next.nextElementSibling) {
+    if (!next.matches(".chat-request")) return false;
+  }
+  return true;
+}
+
 /**
  * The way to the end shows whenever the reader is not there, also right after
  * a restored position, and says so louder when something arrived unseen.
  */
-function syncLatest(button: HTMLButtonElement, scroller: HTMLElement, anchor: TimelineAnchorController): void {
+function syncLatest(button: HTMLButtonElement, scroller: HTMLElement, anchor: TimelineAnchorController, live: boolean, atRequest = false): void {
   const unseen = anchor.hasUnseen();
   button.toggleAttribute("data-unseen", unseen);
-  button.hidden = !unseen && (anchor.isPinned() || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1);
+  button.toggleAttribute("data-live", live);
+  const state = live ? "the reply is still being written" : unseen ? "there is something new" : "";
+  const name = `${button.id === "chat-latest" ? "Jump to latest messages" : "Latest in subagent"}${state ? `: ${state}` : ""}`;
+  if (button.title !== name) {
+    button.title = name;
+    button.setAttribute("aria-label", name);
+  }
+  button.hidden = atRequest || !unseen && (anchor.isPinned() || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1);
 }
 
 /** Grows the input with its draft up to the viewport controller's touch cap,

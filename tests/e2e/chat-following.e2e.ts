@@ -92,6 +92,16 @@ test("Latest shows whenever the transcript is not at its end, stands in its own 
 
   await control(request, { action: "item", conversationId, item: { id: "part:late", type: "assistant_message", createdAt: 90, markdown: "Arrived below." } });
   await expect(latest).toHaveAttribute("data-unseen", "");
+  await expect(latest).toHaveAccessibleName("Jump to latest messages: there is something new");
+  // While the reply runs it says that instead, with a dot, and stays where it is.
+  const place = (await latest.boundingBox())!;
+  await control(request, { action: "status", conversationId, status: "running" });
+  await expect(latest).toHaveAccessibleName("Jump to latest messages: the reply is still being written");
+  expect(await latest.evaluate(element => getComputedStyle(element, "::before").width)).not.toBe("auto");
+  const running = (await latest.boundingBox())!;
+  expect([running.x + running.width, running.y]).toEqual([place.x + place.width, place.y]);
+  await control(request, { action: "status", conversationId, status: "idle" });
+  await expect(latest).toHaveAccessibleName("Jump to latest messages: there is something new");
   expect(await latest.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(rest);
   await latest.click();
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(2);

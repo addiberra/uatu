@@ -120,7 +120,12 @@ test.describe("desktop chat panel layout", () => {
     await openChatPanel(page);
     for (const [width, height] of [[720, 450], [400, 350]] as const) {
       await page.setViewportSize({ width, height });
-      await page.locator("html[data-chat-panel=collapsed]").waitFor();
+      // The second size finds the panel collapsed already, so that alone says
+      // nothing: the page is read once it is laid out in the window it has now.
+      await expect.poll(() => page.evaluate(() => {
+        const box = document.getElementById("chat-surface")!.getBoundingClientRect();
+        return document.documentElement.dataset.chatPanel === "collapsed" && Math.round(box.right) === innerWidth && box.bottom <= innerHeight;
+      })).toBe(true);
       const shown = await page.evaluate(() => {
         const chat = document.getElementById("chat-surface")!;
         const box = chat.getBoundingClientRect();
