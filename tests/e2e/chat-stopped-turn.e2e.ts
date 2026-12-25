@@ -56,6 +56,21 @@ test("a stopped reply keeps its marker, its tool reads stopped, and the composer
   await expect(marker).toHaveText("Stopped");
 });
 
+test("a worker that a stop left running says that it still works", async ({ page, request }) => {
+  const id = await running(page, request);
+  const task = { id: "bg:1", type: "background_task", taskId: "1", taskType: "agent", status: "running", description: "Check contrast", createdAt: 4 };
+  await control(request, { action: "item", conversationId: id, item: task });
+  const label = page.locator("#chat-compact-workers-label"), summary = page.locator("#chat-compact-workers > summary");
+  await expect(label).toHaveText("1 working");
+  await page.locator("#chat-stop").click();
+  await expect(page.locator("#chat-items .chat-turn-status")).toHaveText("Stopped");
+  await expect(label).toHaveText("1 still working");
+  await expect(summary).toHaveAccessibleName(/Stop ended the reply, not its workers/);
+  await control(request, { action: "item", conversationId: id, item: { ...task, status: "completed" } });
+  await expect(label).toHaveText("1 finished");
+  await expect(summary).toHaveAttribute("title", "");
+});
+
 test("the button and the hint name what the message will do", async ({ page, request }) => {
   const id = await running(page, request, ["models"]);
   const send = page.locator("#chat-send"), hint = page.locator("#chat-keyboard-hint");

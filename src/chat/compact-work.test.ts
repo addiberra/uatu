@@ -335,6 +335,7 @@ test("worker summaries describe only visible work without losing terminal outcom
   expect(workerSummary(workers.filter(worker => worker.state === "working"))).toBe("1 working");
   expect(workerSummary(workers.filter(worker => worker.state !== "working"))).toBe("2 finished");
   expect(workerSummary(workers)).toBe("1 working · 2 finished");
+  expect(workerSummary(workers, true)).toBe("1 still working · 2 finished");
   expect(workerSummary([])).toBe("No workers");
 });
 

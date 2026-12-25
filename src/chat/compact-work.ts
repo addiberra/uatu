@@ -169,10 +169,11 @@ export function compactWorkers(items: readonly ConversationItem[]): CompactWorke
   });
 }
 
-export function workerSummary(workers: readonly CompactWorker[]): string {
+/** `replyStopped`: the reply that launched them was stopped, which does not stop them. */
+export function workerSummary(workers: readonly CompactWorker[], replyStopped = false): string {
   const count = (state: CompactWorker["state"]) => workers.filter(worker => worker.state === state).length;
   const working = count("working");
   const unknown = count("unknown");
   const finished = workers.filter(worker => !workerIsActive(worker.state)).length;
-  return [working && `${working} working`, unknown && `${unknown} unresolved`, finished && `${finished} finished`].filter(Boolean).join(" · ") || "No workers";
+  return [working && `${working} ${replyStopped ? "still working" : "working"}`, unknown && `${unknown} unresolved`, finished && `${finished} finished`].filter(Boolean).join(" · ") || "No workers";
 }
