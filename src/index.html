@@ -386,7 +386,8 @@
         </div>
         </div>
 
-        <div class="sidebar-body pane-stack">
+        <div class="sidebar-body">
+        <div class="pane-stack">
           <section class="sidebar-pane" data-pane-id="change-overview">
             <header class="pane-header">
               <h2>Change Overview</h2>
@@ -544,6 +545,7 @@
             </div>
             <div class="pane-resizer" data-pane-resizer="usage" role="separator" aria-orientation="horizontal" aria-label="Resize Usage"></div>
           </section>
+        </div>
         </div>
 
         <!-- After a pane is hidden: its way back, for a while (sidebar/panes.ts). -->
@@ -1711,14 +1713,14 @@
             <input
               id="switcher-search"
               type="search"
-              placeholder="Search"
+              placeholder="Find a workspace"
               autocomplete="off"
               spellcheck="false"
               role="combobox"
               aria-autocomplete="list"
               aria-expanded="false"
               aria-controls="switcher-checkouts"
-              aria-label="Search workspaces"
+              aria-label="Find a workspace"
             />
           </div>
           <div class="switcher-scroll">

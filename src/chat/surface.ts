@@ -191,7 +191,7 @@ export function chatPanelFixedHeight(): number {
   return fixed;
 }
 
-const rootFontSize = () => (typeof getComputedStyle === "function" && parseFloat(getComputedStyle(document.documentElement).fontSize)) || 16;
+export const rootFontSize = () => (typeof getComputedStyle === "function" && parseFloat(getComputedStyle(document.documentElement).fontSize)) || 16;
 
 /** Writes whether the desktop panel is a short one, and says whether that is
  *  new. A collapsed panel has no height, and keeps what it was. */

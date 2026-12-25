@@ -125,8 +125,13 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     // An invalid name cannot be submitted.
     await dialog.getByLabel("New branch name", { exact: true }).fill("--force");
     await expect(create).toBeDisabled();
+    // Where the files will be, before they are written.
+    const destination = dialog.locator("[data-destination]");
+    await expect(destination).toHaveText(new RegExp(`^Creates a folder in /.+/${parentId}\\.worktrees$`));
     await dialog.getByLabel("New branch name", { exact: true }).fill("feature/dialog");
     await expect(create).toBeEnabled();
+    await expect(destination).toHaveText(new RegExp(`^Creates /.+/${parentId}\\.worktrees/feature-dialog$`));
+    const announced = (await destination.textContent())!.replace("Creates ", "");
     await captureScreenshot(page, info, `worktree-ui-${label}-create-new`);
     await create.click();
 
@@ -136,6 +141,8 @@ for (const touch of [false, true]) test.describe(touch ? "worktree dialog on tou
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const toast = page.locator("[data-worktree-confirmation]");
     await expect(toast).toContainText("Created feature/dialog");
+    const { workspaces } = await (await hubContext.request.get(`${hub.origin}/api/hub/state`)).json() as { workspaces: { path: string }[] };
+    expect(workspaces.map(workspace => workspace.path)).toContain(announced);
     await expect(toast).toHaveAttribute("data-tone", "success");
     const toastBox = (await toast.boundingBox())!;
     const viewport = page.viewportSize()!;

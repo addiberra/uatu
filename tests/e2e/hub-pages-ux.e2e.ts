@@ -178,6 +178,26 @@ test("stopping, starting and removing by keyboard keep the user's place, and a s
   expect(back.ok(), await back.text()).toBe(true);
 });
 
+test("Remove from UatuCode is last in More, after a line, and says what a running workspace needs first", async ({ hub, hubContext }) => {
+  const page = await hubContext.newPage();
+  await page.goto(`${hub.origin}/`);
+  const more = section(page, "alpha").getByRole("button", { name: "More actions for alpha", exact: true });
+  await more.click();
+  const menu = page.getByRole("menu", { name: "Actions for alpha" });
+  const remove = menu.getByRole("menuitem", { name: "Remove from UatuCode", exact: true });
+  await expect(menu.locator(":scope > *").last()).toHaveText("Remove from UatuCodeStop the workspace first");
+  await expect(menu.locator(":scope > *").nth(-2)).toHaveRole("separator");
+  await expect(remove).toBeDisabled();
+  await expect(remove).toHaveAccessibleDescription("Stop the workspace first");
+  // The keyboard reaches it and hears why; it does nothing.
+  await page.keyboard.press("End");
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+});
+
 test.describe("touch", () => {
   test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
   for (const width of [390, 820]) {
@@ -349,9 +369,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     const before = await links();
     // The answers stand in for a store that is down, then back.
     let available = false;
-    await page.route(url => url.pathname === "/api/hub/settings/workspace-defaults", route => route.fulfill(available
-      ? { json: { configured: null, effective: "/srv", configuredAvailable: true } }
-      : { status: 503, json: { error: "unavailable" } }));
+    let configured: string | null = null;
+    await page.route(url => url.pathname === "/api/hub/settings/workspace-defaults", route => {
+      if (route.request().method() === "POST") configured = route.request().postDataJSON().defaultWorkspaceParent;
+      return route.fulfill(available
+        ? { json: { configured, effective: "/srv", configuredAvailable: true } }
+        : { status: 503, json: { error: "unavailable" } });
+    });
     await page.goto(`${hub.origin}/settings`);
     await expect(page.getByRole("button", { name: "Manage notifications", exact: true })).toBeVisible();
     expect(await links()).toEqual(before);
@@ -377,6 +401,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     available = true;
     await page.keyboard.press("Enter");
     await expect(parent).toBeEnabled();
+    await expect(parent).toBeFocused();
+    // With no default saved there is nothing to clear.
+    const clear = page.getByRole("button", { name: "Clear", exact: true });
+    await expect(defaults).toContainText("No default configured");
+    await expect(clear).toBeDisabled();
+    await parent.fill("/srv/workspaces");
+    await page.getByRole("button", { name: "Save default parent" }).click();
+    await expect(defaults).toContainText("Configured default");
+    await clear.click();
+    await expect(defaults).toContainText("No default configured");
+    await expect(clear).toBeDisabled();
     await expect(parent).toBeFocused();
     // An example does not look like a value.
     await expect(parent).toHaveAttribute("placeholder", /^e\.g\. /);
