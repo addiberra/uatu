@@ -848,7 +848,7 @@ export const agentAccountsPaneStyle = `
 .agent-device-code-value { font-family: var(--mono-font-family); font-size: 1.6rem; font-weight: 700; letter-spacing: 0.08em; color: var(--text-strong); user-select: all; }
 .agent-attempt > button, .agent-account-logout > button { justify-self: start; }
 .agent-account-logout { display: grid; gap: 0.35rem; }
-.agent-accounts-pane code, #agent-accounts code { font-family: var(--mono-font-family); font-size: 0.92em; }
+.agent-accounts-pane code, #agent-accounts code { font-family: var(--mono-font-family); font-size: max(0.92em, 0.72rem); }
 .agent-account-card .credential-head { flex-wrap: nowrap; align-items: center; }
 .agent-account-card .credential-head strong { flex: 1 1 auto; }
 @container (max-width: 30rem) {
