@@ -297,7 +297,7 @@ export function renderedDocumentStubFromMeta(meta: DocumentMeta): RenderedDocume
   };
 }
 
-// Unified / Split among the view options: offered with a diff drawn in rows,
+// Unified / Side by side among the view options: offered with a diff drawn in rows,
 // where two columns fit.
 const styleControl = document.querySelector<HTMLElement>("#diff-style-control");
 

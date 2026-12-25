@@ -3,6 +3,7 @@
 // out). Not container queries: with one, WebKit lays the page out in the middle
 // of a document refresh and clamps the scroll position of a reader near the end.
 
+import { previewScrollRoot, scrollportRect } from "./preview-scroll-root";
 import { coarsePointer, uiMode } from "./ui-mode";
 
 // Pane widths. Up to the first the preview is laid out as on a phone, without
@@ -73,10 +74,57 @@ export function syncPreviewHeaderWidth(): void {
   }
 }
 
+/**
+ * How far a scroller must still go for a stacked header to be compact, while it
+ * is part way there: its rows are cut then. 0 where it is whole, compact, or
+ * does not compact at all, and where the document is too short to get there.
+ */
+function untilCompact(header: HTMLElement, scroller: HTMLElement): number {
+  if (scroller.scrollTop <= 0) return 0;
+  const left = header.getBoundingClientRect().top - scrollportRect(scroller).top - parseFloat(getComputedStyle(header).top);
+  return left > 0.5 ? left : 0;
+}
+
+/** Bring a header that a scroll left part way to the nearer of its two shapes. */
+export function settlePreviewHeader(behavior: ScrollBehavior = "instant"): void {
+  const header = document.querySelector<HTMLElement>(".preview-header");
+  if (!header || header.offsetWidth === 0) return;
+  const scroller = previewScrollRoot();
+  const left = untilCompact(header, scroller);
+  if (left === 0) return;
+  const { scrollTop } = scroller;
+  const compact = Math.ceil(scrollTop + left);
+  const reachable = compact <= scroller.scrollHeight - scroller.clientHeight;
+  scroller.scrollTo({ top: reachable && left < scrollTop ? compact : 0, behavior });
+}
+
+// A finger on the screen has not finished its scroll, nor has a page that
+// still moves.
+const REST_MS = 150;
+
+function settleAtRest(): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let touching = false;
+  const wait = (): void => {
+    clearTimeout(timer);
+    if (touching || uiMode() !== "touch") return;
+    timer = setTimeout(() => settlePreviewHeader(matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"), REST_MS);
+  };
+  const options = { capture: true, passive: true };
+  document.addEventListener("scroll", wait, options);
+  for (const type of ["touchstart", "touchend", "touchcancel"]) {
+    document.addEventListener(type, event => {
+      touching = (event as TouchEvent).touches.length > 0;
+      wait();
+    }, options);
+  }
+}
+
 export function attachPreviewHeaderWidth(): void {
   const header = document.querySelector<HTMLElement>(".preview-header");
   if (!header) return;
   syncPreviewHeaderWidth();
+  settleAtRest();
   // One frame later: what is stamped changes the size of boxes that this and
   // other observers watch, and answered at once those changes would come back
   // as resizes the browser cannot deliver in the same frame.

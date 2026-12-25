@@ -667,10 +667,15 @@ test.describe("touch terminal tab", () => {
 
     await gate.open();
     await expect(page.locator("#touch-tab-terminal")).toHaveAttribute("data-badge", "");
+    // Said in the name, in the colour the desktop sidebar gives a terminal running out of view.
+    await expect(page.getByRole("tab", { name: "Terminal, new output", exact: true })).toBeVisible();
+    const success = await page.evaluate(() => { const probe = document.createElement("i"); probe.style.color = "var(--success)"; document.body.append(probe); const colour = getComputedStyle(probe).color; probe.remove(); return colour; });
+    await expect(page.locator("#touch-tab-terminal .touch-tab-badge")).toHaveCSS("background-color", success);
 
     // Activating the tab clears the dot.
     await page.locator("#touch-tab-terminal").click();
     await expect(page.locator("#touch-tab-terminal")).not.toHaveAttribute("data-badge", "");
+    await expect(page.getByRole("tab", { name: "Terminal", exact: true })).toBeVisible();
     await expect.poll(() => host.locator(".xterm").textContent()).toContain("badge-ping");
   });
 
@@ -1034,6 +1039,27 @@ test.describe("touch phone in landscape", () => {
     const preview = (await page.locator("#touch-tab-preview").boundingBox())!;
     await page.touchscreen.tap(preview.x + preview.width / 2, bar.y - 4);
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
+  });
+
+  test("the folded panes' headers share one row above the open pane", async ({ page }) => {
+    await page.locator("#touch-tab-files").tap();
+    await page.getByRole("button", { name: "Search in files", exact: true }).tap();
+    await page.locator('[data-pane-toggle="files"]').tap();
+    const box = async (id: string) => (await page.locator(`[data-pane-id="${id}"]`).boundingBox())!;
+    const [overview, search, files, stack] = [await box("change-overview"), await box("search"), await box("files"), (await page.locator(".pane-stack").boundingBox())!];
+    expect(search.y).toBe(overview.y);
+    expect(search.x).toBeGreaterThanOrEqual(overview.x + overview.width - 1);
+    expect(files.y).toBeCloseTo(overview.y + overview.height, 0);
+    expect(files.width).toBeCloseTo(stack.width, 0);
+    // Each header is still a finger tall, whole, and opens its pane.
+    for (const id of ["change-overview", "search"]) {
+      expect((await box(id)).height).toBeGreaterThanOrEqual(44);
+      expect(await page.locator(`[data-pane-toggle="${id}"]`).evaluate(title => title.scrollWidth <= title.clientWidth)).toBe(true);
+    }
+    await page.locator('[data-pane-toggle="change-overview"]').tap();
+    await expect(page.locator('[data-pane-toggle="change-overview"]')).toHaveAttribute("aria-expanded", "true");
+    expect((await box("files")).y).toBe((await box("search")).y);
+    expect((await box("change-overview")).y).toBeGreaterThan((await box("search")).y);
   });
 
   test("the Files tab's brand is one slim row without the build badge", async ({ page }) => {

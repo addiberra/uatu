@@ -90,8 +90,15 @@ function touchExpandedShown(): PaneId | null {
 
 // Desktop: Files, once the user asks for it by name, gets the room, and the
 // panes beside it their least, until another pane is asked for or a size is
-// set. The sizes the user set before stay stored.
+// set. The sizes the user set before stay stored. Where its rows have a
+// comfortable height already, nothing moves.
 let filesRequested = false;
+
+function filesHasRoom(): boolean {
+  const files = document.querySelector<HTMLElement>('[data-pane-id="files"]');
+  const height = files?.getBoundingClientRect().height ?? 0;
+  return height > 0 && height - paneChromeHeight(files!) >= COMFORTABLE_CONTENT_PX;
+}
 
 export function releaseFilesRequest(): void {
   if (!filesRequested) return;
@@ -151,7 +158,7 @@ function setPaneVisible(id: PaneId, visible: boolean): void {
 // menu), leaving every other pane's stored state alone on desktop.
 export function revealPane(id: PaneId): void {
   if (appState.panes[id].visible && !paneCollapsed(id)) {
-    filesRequested = id === "files";
+    filesRequested = id === "files" && (filesRequested || !filesHasRoom());
     schedulePaneHeightNormalization();
     return;
   }
@@ -766,6 +773,23 @@ function paneRequest(id: PaneId, element: HTMLElement, stored: number | null | u
   return { id, requested: Math.min(content, limit), minimum };
 }
 
+// Beside a Files asked for, Search is down to a few lines: the last one is
+// whole. What the pane needs for that, Files gives.
+function wholeSearchRows(fit: StackFit, heights: ReadonlyMap<PaneId | string, number>): Map<PaneId, number> {
+  const search = fit.panes.find(pane => pane.id === "search")?.element;
+  if (!search || !filesRequested || !fit.comfortable || fit.growId !== "files") return new Map();
+  search.style.flex = `0 0 ${Math.round(heights.get("search") ?? 0)}px`;
+  const results = search.querySelector<HTMLElement>("#search-results")!;
+  const foot = results.getBoundingClientRect().top + results.clientHeight;
+  for (const row of results.querySelectorAll<HTMLElement>(".search-file-path, .search-hit")) {
+    const box = row.getBoundingClientRect();
+    if (box.bottom <= foot + 0.5) continue;
+    const more = box.top < foot - 0.5 ? Math.ceil(box.bottom - foot) : 0;
+    return new Map([["search", more], ["files", -more]]);
+  }
+  return new Map();
+}
+
 const UNSEEN_FOOT_PX = 24;
 
 function normalizePaneHeightsToStack() {
@@ -781,11 +805,12 @@ function normalizePaneHeightsToStack() {
     fit = measureStackFit() ?? fit;
   }
   const heights = allocatePaneHeights(fit.panes.map(pane => pane.request), fit.available, fit.growId);
+  const wholeRows = wholeSearchRows(fit, heights);
   let resizedInUse: HTMLElement | null = null;
   // The fit is the DOM's alone: the stored heights stay what the user asked
   // for, so a window shrunk and then restored gets them back.
   for (const pane of fit.panes) {
-    const flex = `0 0 ${Math.round(heights.get(pane.id) ?? 0)}px`;
+    const flex = `0 0 ${Math.round(heights.get(pane.id) ?? 0) + (wholeRows.get(pane.id) ?? 0)}px`;
     if (pane.element.style.flex === flex) continue;
     pane.element.style.flex = flex;
     // Where the panes scroll, the one being used stays in view as it is resized.

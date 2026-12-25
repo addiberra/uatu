@@ -134,7 +134,9 @@ Activating the switcher SHALL open one labelled modal dialog titled `Switch`: a 
 
 #### Scenario: A sheet beside a rail
 - **WHEN** the switcher opens where the tab bar is a rail inside a wide side inset, on a screen more than 500 CSS px tall
-- **THEN** the sheet has the bounds of the Chat picker's sheet: it keeps clear of the rail's side and of the home indicator, with every corner rounded
+- **THEN** the sheet has the bounds of the Chat picker's sheet: it keeps clear of the rail's side and of the home indicator
+- **AND** where the screen's lower corners would not cut it, as on a folded iPhone Duo held upright, it stands on the bottom edge with only its top corners rounded, like the sheet above a bottom bar
+- **AND** where they would, as in landscape, it floats with every corner rounded
 
 #### Scenario: Whose checkouts these are
 - **WHEN** a repository's group carries a visible heading

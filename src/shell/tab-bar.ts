@@ -209,11 +209,14 @@ export function setTerminalTabAvailable(available: boolean): void {
   }
 }
 
-/** Show or clear the Terminal tab's unseen-output dot. Cleared implicitly on
+/** Show or clear the Terminal tab's unseen-output dot, in its name too. Cleared implicitly on
  *  activation by the caller (terminal/panel.ts). */
 export function setTerminalTabBadge(on: boolean): void {
   const terminalButton = tabButtons.find(button => button.dataset.tab === "terminal");
-  terminalButton?.toggleAttribute("data-badge", on);
+  if (!terminalButton || terminalButton.hasAttribute("data-badge") === on) return;
+  terminalButton.toggleAttribute("data-badge", on);
+  if (on) terminalButton.setAttribute("aria-label", "Terminal, new output");
+  else terminalButton.removeAttribute("aria-label");
 }
 
 /** Wires the touch tab bar. Returns a teardown that removes every listener

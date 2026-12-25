@@ -378,7 +378,7 @@ export function setupTerminalPanel(
   // pane's input path (composes the next keystroke, then releases).
   const stickyCtrl = createStickyCtrl();
 
-  // Touch keybar (visible on coarse pointers only, CSS-gated): control
+  // Touch keybar (touch mode, or a coarse pointer; CSS-gated): control
   // sequences software keyboards can't type, sent to the focused pane.
   const keybarContainer = document.getElementById("terminal-keybar");
   if (keybarContainer) {
@@ -2158,7 +2158,7 @@ export function setupTerminalPanel(
     }
   });
 
-  // Font-size stepper (coarse-pointer only, CSS-gated like the keybar).
+  // Font-size stepper (CSS-gated like the keybar).
   const fontDecreaseButton = document.getElementById("terminal-font-decrease");
   const fontIncreaseButton = document.getElementById("terminal-font-increase");
   fontDecreaseButton?.addEventListener("click", () => stepFontSize(-1));

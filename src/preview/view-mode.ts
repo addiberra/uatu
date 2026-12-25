@@ -269,9 +269,24 @@ let diffCarriedTo: string | null = null;
 // The change list trails a write by a moment.
 const CHANGE_LIST_SETTLES_MS = 60_000;
 
+// The view the tab left its document in (tab-place.ts), until the page's first
+// document opens. Like Source for a search result, it is not the reader's choice.
+let leftIn: { documentId: string; view: ViewMode } | null = null;
+
+export function openInView(documentId: string, view: ViewMode): void {
+  leftIn = { documentId, view };
+}
+
 // Called as another file is about to load. A reload keeps the view on screen.
 export function openViewFor(documentId: string): void {
   diffCarriedTo = null;
+  const left = leftIn;
+  leftIn = null;
+  // Left in Diff, whether there is still one to read is asked anew.
+  if (left?.documentId === documentId && left.view !== "diff") {
+    appState.viewMode = left.view;
+    return;
+  }
   const doc = findDocumentById(documentId);
   if (!doc) return;
   let change = listedChange(documentId, appState.repositories, appState.compareTarget);

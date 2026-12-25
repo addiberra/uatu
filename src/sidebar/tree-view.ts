@@ -255,7 +255,8 @@ export class TreeView {
     Object.assign(this.container.style, TREE_THEMES[scheme]);
     // The sidebar's own surface: the palette's gray is not one of the app's.
     this.container.style.setProperty("--trees-bg-override", "var(--surface)");
-    this.container.style.setProperty("--trees-git-ignored-color-override", "var(--trees-fg-muted)");
+    // Quieter than a tracked file's name, and still 4.5:1 on the surface.
+    this.container.style.setProperty("--trees-git-ignored-color-override", scheme === "light" ? "#737378" : "var(--trees-fg-muted)");
     // The row's Options button is as wide as its lane; 18px is the default.
     this.container.style.setProperty("--trees-action-lane-width-override", "24px");
     for (const [name, value] of Object.entries(TREE_TEXT_COLORS[scheme])) this.container.style.setProperty(name, value);
@@ -457,6 +458,8 @@ export class TreeView {
             if (listing === "failed") return { text: "Couldn't list", title: "Listing this ignored folder failed. Collapse and expand it to try again." };
             const doc = this.documentsByPath.get(row.path);
             if (!doc) return null;
+            // Read by assistive technology as a part of the row's name.
+            if (row.path === this.followOverridePath) return { text: "not changed", title: "Open file, not changed" };
             const playing = fileKey(doc) === this.playingKey;
             const latest = row.path === this.latestPath;
             const age = ageNow() - doc.mtimeMs < 86_400_000 ? relativeWriteAge(doc.mtimeMs) : "";
@@ -704,6 +707,7 @@ export class TreeView {
         if (doc && this.eligible(doc)) wanted.add(path);
       }
     }
+    const overridden = this.followOverridePath;
     this.followOverridePath = this.currentSelectedPath && !wanted.has(this.currentSelectedPath) ? this.currentSelectedPath : null;
     if (this.currentSelectedPath) wanted.add(this.currentSelectedPath);
     const added = [...wanted].filter(path => !this.renderedPaths.has(path));
@@ -724,6 +728,7 @@ export class TreeView {
       this.applyFollowOverrideAttribute();
       this.syncDocumentSelection(this.requestedDocumentId, this.currentSelectedPath, false);
     });
+    if (overridden !== this.followOverridePath) this.repaintRows();
     return true;
   }
 
@@ -1397,7 +1402,7 @@ export class TreeView {
     // pointer click. Keep the ring for keyboard navigation only, so clicking
     // a folder (which merely toggles it) leaves no selected-looking row.
     // Library styles live in cascade layers; this unlayered rule wins.
-    style.textContent = `[data-uatu-filter-reveal="true"] { opacity: 0.55; font-style: italic; }
+    style.textContent = `[data-uatu-filter-reveal="true"] { font-style: italic; }
 [data-type="item"][data-item-focused="true"]:not(:focus-visible)::before { outline: none; }
 /* The age keeps its width; a long name gives way first. */
 [data-item-section="decoration"] { flex: 1 0 auto; }

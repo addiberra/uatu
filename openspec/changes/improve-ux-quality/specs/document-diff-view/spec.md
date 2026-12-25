@@ -32,16 +32,36 @@ When the reader chooses Diff for a file that is `unsupported-no-git`, `unchanged
 - **THEN** that file opens in Rendered, or in Source when it has no Rendered view
 - **AND** the stored preference remains Diff, so the next changed file opens in Diff
 
+### Requirement: Diff view skips grammar highlighting above a size threshold
+
+Diff SHALL export the test-overridable module-level byte constant `DIFF_MAX_HIGHLIGHT_BYTES` below the existing Pierre cutoffs. Text diffs meeting that threshold but below Pierre cutoffs SHALL use plaintext Pierre rendering with preserved diff interactions and a size explanation.
+
+#### Scenario: Highlight-size calculation preserves Pierre interactions without tokenization
+- **WHEN** patch bytes plus any blob sizes meet or exceed `DIFF_MAX_HIGHLIGHT_BYTES` but remain under `DIFF_MAX_BYTES` / `DIFF_MAX_LINES`
+- **THEN** `@pierre/diffs` SHALL force plaintext with no grammar tokenization, preserving diff structure, word-level diffing, expand-context chevrons, Unified/Side by side, and Wrap
+- **AND** a one-line notice SHALL explain disabled highlighting for size, consistent with lightweight fallback
+- **AND** the byte threshold SHALL be an exported module-level constant below the existing cutoffs and overridable by tests
+
+#### Scenario: A large-but-renderable diff renders via Pierre without grammar highlighting
+- **WHEN** the diff endpoint returns a text payload whose size meets the highlight threshold but stays under the Pierre cutoffs
+- **THEN** the diff renders via `@pierre/diffs` with the plaintext language
+- **AND** word-level diffing, chevrons, and the Unified / Side by side toggle remain functional
+- **AND** a one-line notice explains that highlighting was disabled
+
+#### Scenario: Diffs under the highlight threshold keep syntax highlighting
+- **WHEN** the diff endpoint returns a text payload under the highlight threshold
+- **THEN** the diff renders with syntax-aware highlighting as before
+
 ## ADDED Requirements
 
-### Requirement: Diff offers Unified and Split
+### Requirement: Diff offers Unified and Side by side
 
-Pierre-path Diff SHALL offer a Unified/Split toggle among the header's view options, with one global persisted preference, default Unified. Changing it MUST rerender from cached payload without a network round-trip or full document reload; fallback and non-Diff views SHALL omit it. Without room for two columns, Diff SHALL render Unified and hide the toggle, keeping the stored preference.
+Pierre-path Diff SHALL offer a Unified/Side by side toggle among the header's view options, with one global persisted preference, default Unified. Changing it MUST rerender from cached payload without a network round-trip or full document reload; fallback and non-Diff views SHALL omit it. Without room for two columns, Diff SHALL render Unified and hide the toggle, keeping the stored preference.
 
 #### Scenario: The layout choice uses shared styling and independent persistence
 - **WHEN** a Pierre-path Diff renders
 - **THEN** its two-segment toggle SHALL have the view chooser's style
-- **AND** Unified SHALL stack deletions above additions in classic Git shape; Split SHALL place deletions left and additions right
+- **AND** Unified SHALL stack deletions above additions in classic Git shape; Side by side SHALL place deletions left and additions right
 - **AND** one global preference SHALL persist in `localStorage` under a key distinct from `uatu:view-mode` and `uatu:view-layout`, defaulting Unified on first visit
 - **WHEN** a segment is clicked
 - **THEN** persistence MUST update immediately and the active diff MUST rerender in place using cached payload without fetch or full reload
@@ -50,31 +70,31 @@ Pierre-path Diff SHALL offer a Unified/Split toggle among the header's view opti
 #### Scenario: First visit defaults to Unified
 - **WHEN** the user opens the Diff view for the first time on a fresh `localStorage`
 - **AND** the diff renders via Pierre (not a fallback path)
-- **THEN** a two-segment toggle is rendered with Unified active and Split inactive
+- **THEN** a two-segment toggle is rendered with Unified active and Side by side inactive
 
-#### Scenario: Clicking Split re-renders the diff in place
-- **WHEN** the user clicks the Split segment of the toggle while a diff is rendered
-- **THEN** the toggle indicates Split as active
+#### Scenario: Clicking Side by side re-renders the diff in place
+- **WHEN** the user clicks the Side by side segment of the toggle while a diff is rendered
+- **THEN** the toggle indicates Side by side as active
 - **AND** the active diff re-renders with Pierre's side-by-side layout using the already-cached payload
 - **AND** no new fetch is made against `/api/document/diff`
 
 #### Scenario: Diff-style preference persists across reload
-- **WHEN** the user clicks Split
+- **WHEN** the user clicks Side by side
 - **AND** reloads the page
 - **AND** re-opens the Diff view
-- **THEN** the toggle indicates Split as active and the diff renders side-by-side
+- **THEN** the toggle indicates Side by side as active and the diff renders side-by-side
 
 #### Scenario: Fallback paths do not render the toggle
 - **WHEN** the Diff view renders an `unsupported-no-git`, `unchanged`, `binary`, or large-diff lightweight-fallback state
-- **THEN** no Unified / Split toggle is rendered
+- **THEN** no Unified / Side by side toggle is rendered
 
 #### Scenario: Toggle does not appear outside the Diff view
 - **WHEN** the active view-mode is Rendered or Source for any document
-- **THEN** no Unified / Split toggle is rendered
+- **THEN** no Unified / Side by side toggle is rendered
 
-#### Scenario: A phone shows Split as Unified
-- **WHEN** the stored preference is Split and the preview is too narrow for Source and Rendered side by side
-- **THEN** the diff renders unified and the toggle is hidden
+#### Scenario: A phone shows Side by side as Unified
+- **WHEN** the stored preference is Side by side and the preview is too narrow for Source and Rendered side by side
+- **THEN** the diff renders unified and the toggle is hidden, below about 50 times the root text size (44 in a window less than 40 high)
 - **WHEN** the preview is wide enough again
 - **THEN** the diff renders side by side without user action
 
@@ -108,7 +128,7 @@ Every added row SHALL carry a plus and every removed row a minus beside its code
 - **THEN** there is one column of numbers
 
 ### Requirement: Diff rows read in order to assistive technology
-Each diff row SHALL be read as its change, its line number and its code, in the order of the file. The number columns SHALL be hidden from assistive technology. In Split, each side SHALL be a group named for its version.
+Each diff row SHALL be read as its change, its line number and its code, in the order of the file. The number columns SHALL be hidden from assistive technology. In Side by side, each side SHALL be a group named for its version.
 
 #### Scenario: Reading a changed line
 - **WHEN** a screen reader reads a replaced line 3
@@ -133,4 +153,4 @@ While a diff with changed rows is shown, the view options SHALL offer Previous c
 
 **Reason**: The settings of a view sat in three places: in the toolbar, above the panes and inside the diff.
 
-**Migration**: `Diff offers Unified and Split` replaces it, among the header's view options.
+**Migration**: `Diff offers Unified and Side by side` replaces it, among the header's view options.

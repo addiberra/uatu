@@ -5,7 +5,7 @@
 //
 // The step math is pure so bounds/persistence are unit-testable; the init
 // half wires the action bar's Text size button and the two steps under it
-// (CSS-shown on coarse pointers only).
+// (CSS-shown in touch mode and on coarse pointers).
 
 import { presentationLocalStorage } from "../shell/presentation-storage";
 

@@ -9,6 +9,7 @@ import { promises as fs } from "node:fs";
 import { workspacePath } from "./config";
 import { expect, standardBeforeEach, test } from "./fixtures";
 import { PHONE, onDisplay } from "./foldable-helpers";
+import { openTreeFile } from "./tree-helpers";
 import { chooseLayout } from "./view-helpers";
 
 const LONG = [
@@ -213,6 +214,32 @@ test.describe("desktop", () => {
     await rest();
     await away("/long.adoc#_part_5");
     await expect.poll(async () => Math.abs(await below(page, "Part 5"))).toBeLessThan(80);
+  });
+
+  test("a new page in the same tab shows the view that was left, and the choice for other files stands", async ({ page, request }) => {
+    // The needle is far from the change, so its diff does not show it.
+    const other = `# Other\n\nThe needle is here.\n\n${"Text.\n\n".repeat(40)}`;
+    await open(page, request, { git: true, extras: { "other.md": other, "third.md": "# Third\n" }, dirty: { "long.md": CHANGED, "other.md": `${other}\nMore.\n`, "third.md": "# Third\n\nMore.\n" } });
+    await choose(page, "diff");
+    await page.keyboard.press("ControlOrMeta+Shift+f");
+    await page.locator("#search-query").fill("needle");
+    await page.locator(".search-hit").first().click();
+    await expect(page.locator("#preview-path")).toHaveText("other.md");
+    await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
+    // The choice of Diff is saved a moment later.
+    await page.evaluate(() => new Promise(done => setTimeout(done, 600)));
+
+    await page.goto("about:blank");
+    await page.goto("/other.md");
+    await expect(page.locator("#preview > pre.uatu-source-pre")).toBeVisible();
+    await expect(page.locator("#view-source")).toHaveAttribute("aria-checked", "true");
+    await openTreeFile(page, "third.md");
+    await expect(page.locator("#preview-path")).toHaveText("third.md");
+    await expect(page.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
+    // Another tab has not left it in any view.
+    const tab = await page.context().newPage();
+    await tab.goto("/other.md");
+    await expect(tab.locator("#view-diff")).toHaveAttribute("aria-checked", "true");
   });
 
   test("the arrow keys change the view without losing the place", async ({ page, request }) => {

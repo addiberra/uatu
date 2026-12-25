@@ -12,4 +12,10 @@ describe("shortcutsHtml", () => {
     expect(shortcutsHtml({ mac: false, terminal: true })).toContain("Split the terminal");
     expect(shortcutsHtml({ mac: false, terminal: false })).not.toContain("the terminal</dt>");
   });
+
+  test("groups them by area", () => {
+    const areas = (terminal: boolean) => [...shortcutsHtml({ mac: false, terminal }).matchAll(/<h4>(.*?)<\/h4>/g)].map(match => match[1]);
+    expect(areas(true)).toEqual(["Everywhere", "Files", "Preview", "Chat", "Terminal"]);
+    expect(areas(false)).toEqual(["Everywhere", "Files", "Preview", "Chat"]);
+  });
 });

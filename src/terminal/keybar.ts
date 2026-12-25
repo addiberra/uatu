@@ -1,5 +1,5 @@
 // Touch keybar — the terminal keys a software keyboard cannot produce. On
-// coarse-pointer devices (iPad and iPhone) there is no Ctrl, no Esc, no
+// touch devices (iPad and iPhone) there is no Ctrl, no Esc, no
 // arrow cluster, and no paging keys, which makes a shell — and every TUI in
 // it — undrivable. Sequence keys send raw control sequences straight down
 // the focused pane's PTY via TerminalPanelHandle.sendInput, exactly as
@@ -7,8 +7,8 @@
 // (clipboard read from semantic button activation) and a single-shot sticky Ctrl
 // latch (see sticky-ctrl.ts).
 //
-// Visibility is CSS-owned (`@media (pointer: coarse)` in styles.css), so
-// desktop layouts never see the bar and no JS sniffing is involved.
+// Visibility is CSS-owned (styles.css): shown in touch mode with any pointer
+// and in desktop mode on a coarse one. No JS sniffing is involved.
 
 import { attachOverflowCue } from "../shared/overflow-cue";
 import type { StickyCtrlController } from "./sticky-ctrl";
@@ -145,7 +145,9 @@ export function initTerminalKeybar(deps: KeybarDeps): void {
       button.setAttribute("aria-haspopup", "dialog");
       syncSwitchButton();
     }
-    // Keep focus in xterm on press so the software keyboard stays open.
+    // Keep focus in xterm on press so the software keyboard stays open. A
+    // mouse moves focus on mousedown.
+    button.addEventListener("mousedown", event => event.preventDefault());
     button.addEventListener("pointerdown", event => {
       event.preventDefault();
       switch (item.kind) {
@@ -233,9 +235,15 @@ function initMoreKeysCue(container: HTMLElement, keys: HTMLElement): void {
     more.textContent = atEnd() ? "‹" : "›";
     more.title = name;
     more.setAttribute("aria-label", name);
+    // The fade covers what shows of the key the edge cuts, from its own edge.
+    const end = keys.getBoundingClientRect().right;
+    const cut = Array.from(keys.children, key => key.getBoundingClientRect()).find(key => key.left < end && key.right > end + 1);
+    if (cut) keys.style.setProperty("--overflow-end", `${Math.ceil(end - cut.left)}px`);
+    else keys.style.removeProperty("--overflow-end");
   };
   // Keep focus in xterm on press so the software keyboard stays open.
   more.addEventListener("pointerdown", event => event.preventDefault());
+  more.addEventListener("mousedown", event => event.preventDefault());
   more.addEventListener("click", () => {
     if (atEnd()) {
       keys.scrollTo({ left: 0, behavior: "smooth" });
