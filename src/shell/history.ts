@@ -12,7 +12,7 @@ import { carryNotificationTarget } from "../chat/notification-navigation";
 import { findDocumentById, findDocumentByRelativePath } from "./storage";
 import { loadDocument } from "../preview/mount";
 import { restoreDocumentScroll } from "../preview/scroll-memory";
-import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
+import { renderDocumentNotFound, renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setFollowEnabled, syncFollowToggle } from "./follow";
 import { defaultDocumentId, isPreviewableFile } from "../shared/types";
@@ -23,6 +23,7 @@ import {
   commitPreviewParamsFromUrl,
 } from "./url";
 import { previewScrollRoot } from "./preview-scroll-root";
+import { goTo } from "./reading-anchor";
 import { setSessionUrl } from "./hub-return";
 import { followChatReturn } from "./chat-return";
 
@@ -104,7 +105,7 @@ export function scrollToFragment(rawId: string) {
   for (const candidate of candidates) {
     const element = previewElement.querySelector(`[id="${cssEscape(candidate)}"]`);
     if (element instanceof HTMLElement) {
-      element.scrollIntoView({ behavior: "smooth", block: "start" });
+      goTo(element);
       return;
     }
   }
@@ -257,6 +258,6 @@ export function attachPopstateHandler() {
     setSelectedId(null);
     setPreviewMode({ kind: "empty" });
     renderSidebar();
-    renderEmptyPreview("Document not found", `Document not found at ${urlRelativePath}.`);
+    renderDocumentNotFound(urlRelativePath);
   });
 }

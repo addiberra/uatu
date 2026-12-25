@@ -16,6 +16,7 @@ import { revealChatRange } from "./chat-reveal";
 import { DEFAULT_MATCH_OPTIONS, type MatchOptions } from "./matcher";
 import { createPreviewEngine } from "./preview-engine";
 import { previewScrollRoot } from "../shell/preview-scroll-root";
+import { readingPlaced, settleReading } from "../shell/reading-anchor";
 import { setActiveTab } from "../shell/tab-bar";
 import { expandChatPanel } from "../chat/surface";
 import { currentFloatingShellOutput, revealShellOutputMatch, shellOutputWindow } from "../chat/shell-output-window";
@@ -282,6 +283,7 @@ function isWithinPreview(node: Node): boolean {
 // hiding or moving it leaves a reader who has scrolled on the same text; at the
 // top the text makes room, or the bar would lie over its first lines.
 function keepText(change: () => void): void {
+  settleReading();
   const panes = [...previewElement.querySelectorAll<HTMLElement>(":scope > .preview-pane")];
   const boxes = panes.length > 0 ? panes.map(pane => ({ box: pane, scroller: pane })) : [{ box: previewElement, scroller: previewScrollRoot() }];
   const read = boxes.filter(({ scroller }) => scroller.scrollTop > 0).map(entry => ({ ...entry, top: entry.box.getBoundingClientRect().top, scrolled: entry.scroller.scrollTop }));
@@ -292,6 +294,8 @@ function keepText(change: () => void): void {
     const moved = box.getBoundingClientRect().top - top + (box === scroller ? 0 : scroller.scrollTop - scrolled);
     scroller.scrollTop = scrolled + moved;
   }
+  // The strip has moved the line they read from, not them.
+  readingPlaced();
 }
 
 // Open the bar against `target`. Reopening against a different surface swaps

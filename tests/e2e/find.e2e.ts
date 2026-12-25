@@ -164,11 +164,13 @@ test("an open bar covers none of a short document, and moves no text the reader 
 
   // Scrolled, in one view and in both panes of Both.
   await page.setViewportSize({ width: 1280, height: 320 });
-  for (const view of ["rendered", "both"]) {
+  for (const [view, rested] of [["rendered", false], ["both", false], ["rendered", true], ["both", true]] as const) {
     await page.locator(`#view-${view}`).click();
     const pane = view === "both" ? "#preview .preview-pane-rendered" : ".preview-shell";
     await expect(page.locator(pane)).toBeVisible();
     await page.locator(pane).evaluate(scroller => { scroller.scrollTop = 60; });
+    // In the middle of a scroll, and long after one.
+    if (rested) await page.waitForTimeout(300);
     const paragraph = view === "both" ? `${pane} p` : "#preview p";
     const read = await top(paragraph);
     await openFind(page);

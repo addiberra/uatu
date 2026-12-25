@@ -8,7 +8,7 @@ import {
   type MermaidThemeInputs,
 } from "../render/preview";
 import { activeColorScheme, onColorSchemeChange } from "../shell/theme";
-import { keepReading } from "../shell/split";
+import { keepReading } from "../shell/reading-anchor";
 import { onUiModeChange } from "../shell/ui-mode";
 
 // A diagram above the reader takes another height than its slot had.

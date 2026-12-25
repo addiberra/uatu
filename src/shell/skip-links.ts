@@ -2,7 +2,9 @@
 // focused (index.html, `.skip-links`). Each brings its surface on screen the
 // way its own control does and puts focus in it.
 
+import { applyFilesPaneFilter } from "../sidebar/files-filter";
 import { revealPane } from "../sidebar/panes";
+import { openSearchPane } from "../sidebar/search-pane";
 import { expandChatPanel, showWork } from "../chat/surface";
 import { focusPreview, setSidebarCollapsed } from "./sidebar-visibility";
 import { revealPreviewSurface, setActiveTab } from "./tab-bar";
@@ -60,6 +62,23 @@ function showFiles(): void {
   focusFirst(...(coarse ? [] : ["#files-query"]), "#files-pane-filter [aria-checked=true]");
 }
 
+/** Files with its filename filter set, among all files. */
+function findInFiles(name: string): void {
+  if (uiMode() === "touch") setActiveTab("files");
+  else setSidebarCollapsed(false);
+  revealPane("files");
+  applyFilesPaneFilter("all");
+  const query = document.querySelector<HTMLInputElement>("#files-query");
+  if (!query) return;
+  // Touch mode shows the field once it is opened, and a finger's keyboard would
+  // cover what it finds.
+  if (query.getClientRects().length === 0) document.getElementById("files-query-toggle")?.click();
+  query.value = name;
+  query.dispatchEvent(new Event("input", { bubbles: true }));
+  if (window.matchMedia?.("(pointer: coarse)").matches) query.blur();
+  else query.focus({ preventScroll: true });
+}
+
 export function initSkipLinks(): void {
   document.querySelector("#rail-files")?.addEventListener("click", showFiles);
   const onClick = (event: Event) => {
@@ -70,8 +89,11 @@ export function initSkipLinks(): void {
     TARGETS[target]?.();
   };
   document.querySelector(".skip-links")?.addEventListener("click", onClick);
-  // An empty workspace's Preview offers Chat and Terminal (preview/empty.ts).
+  // What a Preview without a document offers (preview/empty.ts).
   document.querySelector("#preview")?.addEventListener("click", event => {
-    if ((event.target as Element).closest(".new-workspace-actions")) onClick(event);
+    const { skipTo, findFile, searchText } = (event.target as Element).closest<HTMLElement>(".empty-actions button")?.dataset ?? {};
+    if (skipTo) onClick(event);
+    if (findFile) findInFiles(findFile);
+    if (searchText) openSearchPane(searchText);
   });
 }

@@ -266,7 +266,7 @@ test("task checkboxes are named by their task", async ({ page, request }) => {
 
 test("Both says what it shows, is the only marked view, and a view's button leaves it", async ({ page, request }, testInfo) => {
   await openReading(page, request);
-  await page.getByRole("radio", { name: "Both, Source and Rendered together" }).click();
+  await page.getByRole("radio", { name: "Both, Source and Rendered" }).click();
   await expect(page.locator("#preview")).toHaveClass(/is-split-h/);
   await expect(page.getByRole("radiogroup", { name: "Arrange Source and Rendered" })).toBeVisible();
   await expect(page.locator("#view-control .is-active")).toHaveText(["Both"]);

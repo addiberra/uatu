@@ -116,11 +116,21 @@ export function attachCopyButtons(container: HTMLElement) {
   });
 }
 
-export function flashCopyButton(button: HTMLButtonElement, label: string, modifier: string) {
+function flashCopyButton(button: HTMLButtonElement, label: string, modifier: string) {
   button.textContent = label;
   button.classList.add(modifier);
+  announceCopy(modifier === "is-copied");
   window.setTimeout(() => {
     button.textContent = "Copy";
     button.classList.remove(modifier);
   }, 1500);
+}
+
+/** Says what a Copy button shows for a moment, to a reader who cannot see it. */
+export function announceCopy(copied: boolean): void {
+  const status = document.getElementById("copy-status");
+  if (!status) return;
+  // Emptied first: a second Copy is news too.
+  status.textContent = "";
+  requestAnimationFrame(() => { status.textContent = copied ? "Copied to clipboard" : "Could not copy to clipboard"; });
 }

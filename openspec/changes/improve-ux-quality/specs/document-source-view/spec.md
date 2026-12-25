@@ -281,6 +281,7 @@ Where stacked panes would each be lower than 160 px, Both SHALL show one pane ov
 #### Scenario: Chat and the terminal are open in a small window
 - **WHEN** Both is shown in an 800 × 700 window with Chat and the bottom terminal open
 - **THEN** one pane is shown, with **Show Source** or **Show Rendered** among the view options
+- **AND** Both's name and tooltip say that Source and Rendered show one at a time, and the tooltip why
 - **WHEN** the terminal is closed
 - **THEN** both panes are shown and the button is gone
 

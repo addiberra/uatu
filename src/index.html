@@ -732,6 +732,7 @@
                 <span id="preview-stale" class="preview-stale" role="status"></span>
                 <span id="preview-updated" class="preview-updated" hidden>Updated</span>
                 <span id="preview-reload-status" class="sr-only" role="status"></span>
+                <span id="copy-status" class="sr-only" role="status"></span>
                 <span id="preview-reload-notice" class="preview-reload-notice" hidden>
                   <span class="preview-reload-message"></span>
                   <button type="button" class="preview-reload-retry" aria-label="Retry loading this file" hidden>Retry</button>
@@ -746,7 +747,7 @@
               class="view-control"
               role="radiogroup"
               aria-label="View"
-              title="Switch between Rendered, Source, both together, and Diff view"
+              title="Switch between Rendered, Both, Source and Diff view"
               hidden
             >
               <button
@@ -765,8 +766,8 @@
                 role="radio"
                 aria-checked="false"
                 data-view-value="both"
-                aria-label="Both, Source and Rendered together"
-                title="Source and Rendered together"
+                aria-label="Both, Source and Rendered"
+                title="Both Source and Rendered"
               >Both</button>
               <button
                 id="view-source"
@@ -810,6 +811,12 @@
                     fill="currentColor"
                     d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"
                   />
+                </svg>
+                <svg class="copy-result copy-result-copied" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 8.5l3.5 3.5L13 4.5" />
+                </svg>
+                <svg class="copy-result copy-result-failed" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                  <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 4l8 8M12 4l-8 8" />
                 </svg>
               </button>
               <button

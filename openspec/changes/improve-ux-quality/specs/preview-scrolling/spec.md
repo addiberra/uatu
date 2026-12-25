@@ -1,5 +1,41 @@
 ## ADDED Requirements
 
+### Requirement: Another size of the Preview leaves the text being read in place
+When anything but the reader's scrolling gives the Preview another width or height, the text at the top of its visible document SHALL stay at the same place on screen, in Rendered, Source, Diff and both panes of Both. The place SHALL come from the reader's own scrolling, never from where a reflow left them, so repeated changes do not add up. The reader's scroll SHALL win at any moment, and a document at its top SHALL stay there.
+
+#### Scenario: Chat opens and closes, again and again
+- **WHEN** the reader is at a heading in the middle of a long document and opens and closes Chat six times, with or without a docked outline
+- **THEN** the heading is within 3 px of where it was after each step
+
+#### Scenario: Every other cause
+- **WHEN** the sidebar, the terminal at either dock, the outline, the window, a split or the text size changes the Preview's size, or a divider beside it is dragged
+- **THEN** the heading, or the line of a paragraph the reader is in the middle of, stays in place, in each frame of a drag
+
+#### Scenario: Late layout
+- **WHEN** a diagram or an image above the text gets its size after the reader has scrolled
+- **THEN** the text stays in place
+- **WHEN** a panel opens during the jump to a heading
+- **THEN** the jump ends at that heading
+
+#### Scenario: Too short to scroll that far
+- **WHEN** the reader is near the end and a much wider Preview makes the document too short for their place, and the Preview then gets its width back
+- **THEN** the text they were reading is where it was
+
+#### Scenario: The panes of Both
+- **WHEN** Chat opens beside Both with its panes scrolled
+- **THEN** each pane keeps the text at its own top, and linked scrolling moves neither
+
+### Requirement: A match or heading in view stays in view in a lower Preview
+While the reader has the current search match, or the heading they last jumped to, in view, a change that makes the Preview less high SHALL keep it in view, by the least scrolling that shows it.
+
+#### Scenario: A split takes half the height
+- **WHEN** a match is visible in the lower half of the Preview on a tablet and the reader turns the split on
+- **THEN** the match is whole in the Preview pane
+
+#### Scenario: The reader has scrolled on
+- **WHEN** the match is out of view before the Preview's height changes
+- **THEN** the text at the top stays, and the match is not brought back
+
 ### Requirement: Focus in the pinned header keeps the reading position
 Moving the keyboard focus to a control in the pinned preview header, its view options or the find bar SHALL NOT scroll the document: they are in view already.
 

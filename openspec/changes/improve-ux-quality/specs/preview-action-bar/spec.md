@@ -7,7 +7,7 @@ When the preview header itself is narrow, it SHALL stack its heading above its c
 #### Scenario: Stack at a width-based breakpoint without losing controls
 - **WHEN** the header is below the breakpoint chosen so portrait phones stack but landscape phones do not, regardless of pointer type
 - **THEN** the heading appears first in a column, followed by the view chooser and the view options, on one row while they fit it
-- **AND** the document's actions follow the chooser or, in touch mode, stand at the end of the title's row
+- **AND** the document's actions stand at the end of the title's row, or follow the chooser in the narrowest header of desktop mode
 - **AND** every control MUST stay visible and tappable, the toolbar MUST NOT crush or clip the title, and the header MUST NOT overflow horizontally
 
 #### Scenario: Preserve header treatment while changing row layout
@@ -26,7 +26,11 @@ When the preview header itself is narrow, it SHALL stack its heading above its c
 
 #### Scenario: Preview squeezed by a neighbour
 - **WHEN** the sidebar, Chat or a right-docked terminal leaves the header narrow in a wide window
-- **THEN** the toolbar takes a row of its own and nothing in the header overlaps
+- **THEN** the title has its row to itself but for the document's actions, and nothing in the header overlaps
+
+#### Scenario: Both beside Chat in a small window
+- **WHEN** Both is shown in an 800 × 700 window with Chat open
+- **THEN** the view chooser, Wrap and the button for the other pane share one row, and the header is lower than 135 px
 
 #### Scenario: Split layouts
 - **WHEN** Stacked or Side by side is shown in a narrow preview
@@ -95,6 +99,14 @@ Copy-source SHALL be offered in every view of a document. The outline toggle SHA
 #### Scenario: No document
 - **WHEN** a commit view or the empty state is shown
 - **THEN** neither button is shown
+
+### Requirement: Copy-source shows and tells its result
+After the preview header's Copy, its button SHALL show a check mark, or a cross where the copy failed, for about 1.5 seconds, and a status region SHALL say it. The result MUST NOT be a change of colour alone. A code block's Copy SHALL be said there too.
+
+#### Scenario: Copied
+- **WHEN** the reader presses Copy in the preview header
+- **THEN** the button shows a check mark and `Copied to clipboard` is announced
+- **AND** the button then shows its usual drawing again
 
 ### Requirement: Preview controls are large enough to hit
 In touch mode every control in the preview header, the view options included, SHALL take a tap across at least 44 × 44 points of its own, not shared with a neighbour; where the page rests below scale 1, as on an iPhone Duo, at least 36 points of height SHALL do. Its text and the header's SHALL be at least 11 points. In desktop mode each control SHALL be at least 24 px in both directions.

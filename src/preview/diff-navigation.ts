@@ -3,6 +3,7 @@
 
 import { shortcutsHeld } from "../shared/shortcut-hold";
 import { previewScrollRoot, scrollportRect } from "../shell/preview-scroll-root";
+import { readingPlaced } from "../shell/reading-anchor";
 import { groupChanges, stepChange, type Span } from "./diff-changes";
 
 const navigationMaybe = document.querySelector<HTMLElement>("#diff-navigation");
@@ -66,6 +67,7 @@ function goToChange(direction: 1 | -1): void {
     ? (lastJump.index + direction + changes.length) % changes.length
     : stepChange(changes, line, direction);
   root.scrollTop += changes[index]!.top - line;
+  readingPlaced();
   lastJump = { host, scrollTop: root.scrollTop, index, total: changes.length };
   showCount(changes.length, index);
   status.textContent = `Change ${index + 1} of ${changes.length}`;

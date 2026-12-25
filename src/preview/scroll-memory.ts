@@ -3,6 +3,7 @@
 // page opens at is tab-place.ts's.
 
 import { previewScrollRoot } from "../shell/preview-scroll-root";
+import { readingPlaced } from "../shell/reading-anchor";
 import { appState } from "../shell/state";
 
 type LeftAt = { view: string; layout: string; top: number };
@@ -30,5 +31,6 @@ export function restoreDocumentScroll(documentId: string): boolean {
   const left = leftAt.get(documentId);
   if (!left || left.view !== appState.viewMode || left.layout !== appState.viewLayout) return false;
   previewScrollRoot().scrollTo({ top: left.top, behavior: "instant" });
+  readingPlaced();
   return true;
 }

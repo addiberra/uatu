@@ -139,9 +139,11 @@ src/
 │                   rounded corner, the status cluster's corner; screen-edges-stamp
 │                   writes it to <html>), split (touch
 │                   mode's split view: Preview beside the active tab on a
-│                   roomy viewport, with its control, divider and
-│                   reading-position carry; split-layout holds its pure
-│                   rules), scroll-clamp (puts back a window the platform
+│                   roomy viewport, with its control and divider;
+│                   split-layout holds its pure rules), reading-anchor (what
+│                   is at the top of the Preview stays there whenever the
+│                   Preview changes size; the one owner of that place, for
+│                   every scroller and both panes of Both), scroll-clamp (puts back a window the platform
 │                   left scrolled past its document), switcher (the
 │                   workspace switcher: the tab bar's fifth button, the
 │                   desktop chip, one dialog saying where you work;

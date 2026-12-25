@@ -323,11 +323,14 @@ test.describe("unfolded iPhone Duo in landscape: working in the split", () => {
     await page.locator("#outline-toggle").click();
     await expect(page.locator(".uatu-outline")).toBeVisible();
     expect(await underInsets(page, display, undefined, { overlay: true })).toEqual([]);
-    // It is as wide as the pane and uses that width: its close button is at the pane's right edge.
+    // It is at the pane's right edge, and the header and the text's beginning stay in view.
     const pane = await box(page, ".preview-shell");
-    expect((await box(page, ".uatu-outline")).right).toBeCloseTo(pane.right, 0);
-    expect((await box(page, ".uatu-outline-close")).right).toBeGreaterThan(pane.right - 32);
-    expect((await box(page, ".uatu-outline-filter")).right).toBeGreaterThan(pane.right - 32);
+    await expect(page.locator(".uatu-outline")).toHaveAttribute("data-presentation", "popover");
+    expect((await box(page, ".uatu-outline")).right).toBeGreaterThan(pane.right - 32);
+    expect((await box(page, ".uatu-outline")).left).toBeGreaterThan(pane.left + 160);
+    expect((await box(page, ".uatu-outline")).top).toBeGreaterThanOrEqual((await box(page, ".preview-header")).bottom);
+    expect((await box(page, ".uatu-outline-close")).right).toBeGreaterThan(pane.right - 48);
+    expect((await box(page, ".uatu-outline-filter")).right).toBeGreaterThan(pane.right - 48);
     await captureScreenshot(page, testInfo, "split-landscape-outline");
     const entry = page.locator(".uatu-outline-link", { hasText: "Section 12" });
     await entry.scrollIntoViewIfNeeded();
