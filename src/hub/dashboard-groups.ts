@@ -1,5 +1,5 @@
 /** Capability-scoped presentation; rows retain their existing action handlers. */
-export function createDashboardGroups(openMenu?: (options: { label: string; items: { label: string; danger?: boolean; choose: () => void }[] }, anchor: HTMLElement) => unknown) {
+export function createDashboardGroups(openMenu?: (options: { label: string; items: { label: string; danger?: boolean; divided?: boolean; unavailable?: string; choose: () => void }[] }, anchor: HTMLElement) => unknown) {
   type Workspace = { id: string; displayName?: string; branch?: string; detached?: boolean; parentId?: string; repositoryId?: string; running: boolean; createWorktree?: boolean; availability?: "missing" | "replaced" };
   const expanded = new Map<string, boolean>();
   const make = (tag: string, text = "", className = "") => {
@@ -25,6 +25,10 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
     more.setAttribute("aria-haspopup", "menu");
     more.setAttribute("aria-expanded", "false");
     for (const button of buttons) { button.remove(); button.standIn = more; }
+    // What takes something away comes last, after a line; Remove at the end.
+    const weight = (button: HTMLElement) => /^Remove /.test(labelOf(button)) ? 2 : /^Delete /.test(labelOf(button)) ? 1 : 0;
+    const listed = [...buttons].sort((a, b) => weight(a) - weight(b));
+    const line = listed.find(button => weight(button) > 0);
     for (const button of tucks) button.classList.add("tucks");
     more.onclick = () => openMenu?.({
       label: `Actions for ${name}`,
@@ -32,9 +36,11 @@ export function createDashboardGroups(openMenu?: (options: { label: string; item
         label: button.classList.contains("danger") ? `${button.textContent} workspace` : button.textContent!,
         danger: button.classList.contains("danger"),
         choose: () => { more.focus({ preventScroll: true }); button.standIn = more; button.click(); delete button.standIn; },
-      })), ...buttons.map(button => ({
+      })), ...listed.map(button => ({
         label: button.textContent!,
         danger: button.classList.contains("danger"),
+        divided: button === line,
+        unavailable: button.dataset.unavailable,
         // Focused first, so a dialog the action opens hands focus back here.
         choose: () => { more.focus({ preventScroll: true }); button.click(); },
       }))],

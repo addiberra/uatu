@@ -4,7 +4,7 @@
 // owns the closure that mutates panel state — every UI handler funnels
 // through its named methods so persistence and refit happen consistently.
 
-import { CHAT_PREVIEW_MIN_WIDTH, chatPanelFixedHeight, chatPanelComfortableHeight, chatPanelMinimumHeight, onChatPanelMinimumChange, setWorkCover } from "../chat/surface";
+import { CHAT_PREVIEW_MIN_WIDTH, chatPanelFixedHeight, chatPanelComfortableHeight, chatPanelMinimumHeight, onChatPanelMinimumChange, rootFontSize, setWorkCover } from "../chat/surface";
 import { initSeparator } from "../shared/separator";
 import { appUrl } from "../shared/app-url";
 import { MEDIA_LAYOUT_EVENT, mediaDockHeight } from "../media/layout";
@@ -101,8 +101,13 @@ function writeTerminalVisiblePreference(visible: boolean): void {
 // and part of its transcript above a bottom dock, and one readable column
 // stays beside a right dock. The line itself takes a few pixels.
 const RESIZER_THICKNESS = 4;
-// Preview's title and a few lines under it, where Chat asks for less.
+// Preview's title and a few lines under it: below this and the terminal's own
+// least height, the window shows one of the two.
 const PREVIEW_MIN_HEIGHT = 200;
+// What Preview keeps while the terminal can give it: its header,
+// which grows with the text, and a piece of the document one can read in.
+const PREVIEW_USEFUL_DOCUMENT_HEIGHT = 180;
+const PREVIEW_HEADER_REM = 5.5;
 // The minimized header strip leaves Chat its header, its composer and a line
 // of the transcript with the jump button over it.
 const CHAT_LINE_HEIGHT = 48;
@@ -113,10 +118,14 @@ function bottomDockRoom(work: number): number {
   return stack.clientHeight - RESIZER_THICKNESS - Math.max(PREVIEW_MIN_HEIGHT, work);
 }
 
-// The terminal ends where Chat still has a transcript to read. A window short
-// of that takes the terminal down to its smallest height first.
+function previewUsefulHeight(): number {
+  return PREVIEW_USEFUL_DOCUMENT_HEIGHT + PREVIEW_HEADER_REM * rootFontSize();
+}
+
+// The terminal ends where Preview still has a document and Chat a transcript to
+// read. A window short of that takes the terminal down to its smallest height first.
 function clampTerminalHeight(value: number): number {
-  return clampTerminalHeightShared(value, window.innerHeight, bottomDockRoom(chatPanelComfortableHeight()));
+  return clampTerminalHeightShared(value, window.innerHeight, bottomDockRoom(Math.max(previewUsefulHeight(), chatPanelComfortableHeight())));
 }
 
 function clampTerminalWidth(value: number): number {
@@ -557,10 +566,22 @@ export function setupTerminalPanel(
     const hadFocus = panel!.contains(document.activeElement);
     panel!.toggleAttribute("data-gives-way", givesWay);
     resizer!.toggleAttribute("data-gives-way", givesWay);
-    const shown = String(!givesWay && !panel!.hasAttribute("hidden"));
-    toggle!.setAttribute("aria-pressed", shown);
-    railTerminalToggle?.setAttribute("aria-pressed", shown);
+    syncToggles();
     if (givesWay && hadFocus) restoreFocusOrigin();
+  }
+
+  // Pressed only while the terminal itself shows. Minimized it runs on out of
+  // view, which the buttons say with a dot and in their tooltip.
+  function syncToggles(): void {
+    const mounted = !panel!.hasAttribute("hidden");
+    const minimized = mounted && effectiveDisplayMode() === "minimized";
+    for (const button of [toggle!, railTerminalToggle]) {
+      if (!button) continue;
+      button.setAttribute("aria-pressed", String(mounted && !minimized));
+      button.toggleAttribute("data-running", minimized);
+      const shortcut = button.title.slice(button.title.lastIndexOf("("));
+      button.title = `${minimized ? "Restore the running terminal" : button === toggle ? "Toggle terminal panel" : "Toggle terminal"} ${shortcut}`;
+    }
   }
 
   function syncPanelLayout(): void {
@@ -718,6 +739,7 @@ export function setupTerminalPanel(
     // Only the normal size has a boundary to move.
     resizer!.tabIndex = display === "normal" ? 0 : -1;
     syncViewportSizer();
+    syncToggles();
     syncStripRoom();
     syncWorkCover();
   }
@@ -1886,8 +1908,6 @@ export function setupTerminalPanel(
       if (focusOnShow) rememberFocusOrigin();
       panel!.removeAttribute("hidden");
       resizer!.removeAttribute("hidden");
-      toggle!.setAttribute("aria-pressed", "true");
-      railTerminalToggle?.setAttribute("aria-pressed", "true");
       // Restore display mode and dock from persisted state on each show.
       applyDockToDom();
       writePanelSize();
@@ -1927,8 +1947,7 @@ export function setupTerminalPanel(
       panel!.setAttribute("hidden", "");
       resizer!.setAttribute("hidden", "");
       crowdedFront = null;
-      toggle!.setAttribute("aria-pressed", "false");
-      railTerminalToggle?.setAttribute("aria-pressed", "false");
+      syncToggles();
       syncViewportSizer();
       syncWorkCover();
       // Detach every pane on hide. The PTYs keep running server-side, so a

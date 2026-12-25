@@ -50,7 +50,7 @@ The Hub SHALL create ordinary linked worktrees from explicit new-local, existing
 - **WHEN** a parent fork is opened
 - **THEN** it SHALL offer From a new branch, From an existing branch, and Add existing worktree, the latter listing only Git-listed checkouts of that repository not registered by Uatu
 - **AND** new creation SHALL show the title `New worktree in <repository>`, New branch name, Create from, and Create worktree/Cancel; Create from and Existing's Branch SHALL share accessible editable fuzzy local/remote semantics, badges, qualified refs, keyboard/touch, and empty results
-- **AND** both dialogs SHALL be client-rendered from published worktree JSON with these roles, labels, copy, and keyboard behavior, no destination/settings/details/ownership/extra metadata, and compact viewport-safe expanded lists with safely reachable buttons
+- **AND** both dialogs SHALL be client-rendered from published worktree JSON with these roles, labels, copy, and keyboard behavior, no settings/details/ownership/extra metadata, and compact viewport-safe expanded lists with safely reachable buttons
 
 #### Scenario: Branch lists default conservatively and exclude occupied targets
 - **WHEN** Create from initially opens
@@ -85,6 +85,7 @@ The Hub SHALL create ordinary linked worktrees from explicit new-local, existing
 - **WHEN** a new checkout is created from the selected repository and explicit branch mode
 - **THEN** it SHALL use a new local branch from the selected starting branch, an existing local branch, or a new local tracking branch from the selected remote ref
 - **AND** destination SHALL be predetermined sibling `<main-folder>.worktrees/<safe-branch-folder>`
+- **AND** the dialog SHALL say where that is before anything is written: the folder new worktrees go in, and once a branch is named or chosen the full path, without a further request
 - **AND** sanitized collisions SHALL be deterministic without overwrite, refusing if the disambiguated destination remains occupied
 
 #### Scenario: Existing child workspace names reflect the current local branch

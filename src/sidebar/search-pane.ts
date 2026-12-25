@@ -23,7 +23,7 @@ import {
   type SearchSummaryState,
   type SearchToggles,
 } from "./search-model";
-import { setSidebarCollapsed } from "../shell/sidebar-visibility";
+import { closeSidebarDrawer, setSidebarCollapsed } from "../shell/sidebar-visibility";
 import { revealFilesSurface } from "../shell/tab-bar";
 import { attachOverflowCue, syncOverflowCue } from "../shared/overflow-cue";
 import { detectIsMac } from "../terminal/clipboard";
@@ -716,11 +716,17 @@ export function initSearchPane(): void {
   queryInput.addEventListener("keydown", event => {
     if (event.key === "Escape") {
       // As in the filename filter: the query first, then the field, back to
-      // where the search was opened from.
+      // where the search was opened from. A drawer closes with it: the rail it
+      // was opened from takes focus only once it is uncovered.
       event.preventDefault();
       if (event.isComposing) return;
-      if (queryInput.value) clearSearch();
-      else if (searchOrigin?.isConnected && searchOrigin.getClientRects().length > 0) searchOrigin.focus({ preventScroll: true });
+      if (queryInput.value) {
+        clearSearch();
+        return;
+      }
+      const drawer = closeSidebarDrawer();
+      if (searchOrigin?.isConnected && searchOrigin.getClientRects().length > 0) searchOrigin.focus({ preventScroll: true });
+      else if (drawer) document.getElementById("sidebar-expand")?.focus({ preventScroll: true });
       else queryInput.blur();
       return;
     }

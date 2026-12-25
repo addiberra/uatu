@@ -57,6 +57,8 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 - **THEN** their controls SHALL be disabled with the reason and a Retry
 - **WHEN** that Retry fails too
 - **THEN** the message SHALL say that it is still unavailable and what to do next
+- **WHEN** no default workspace parent is saved
+- **THEN** Clear SHALL be disabled
 
 #### Scenario: Add workspace asks for each thing once
 - **WHEN** Add workspace is shown
@@ -411,6 +413,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 #### Scenario: Rare actions are in More
 - **WHEN** a checkout's row, main or linked, offers Rename workspace, Copy path, Assign credentials, Remove from UatuCode or Delete worktree
 - **THEN** they SHALL be in its labelled More menu, operable by keyboard, with focus back on More when the menu or a dialog it opened is dismissed
+- **AND** what takes something away SHALL come last there, after a line, with Remove from UatuCode at the end; for a running workspace it SHALL be listed as unavailable with `Stop the workspace first`
 - **AND** More and New worktree SHALL carry a caret, at every width, as they open a menu
 - **AND** a missing or replaced checkout SHALL keep Stop, Remove from UatuCode and Retry refresh in its row, at any width, under the warning
 
@@ -513,7 +516,7 @@ The workspace switcher SHALL focus on switching, on creating worktrees in the cu
 - **WHEN** From an existing branch is selected
 - **THEN** an editable fuzzy combobox covers all local/remote branches with badges and qualified names; picking fills the input exactly, edits clear selection and disable Create, reopening permits reviewing all refs, and arrows/Enter/Escape, focus, touch and empty results are supported
 - **AND** the adjacent Fetch remote branches icon explicitly refreshes cached refs, preserving query and a valid choice or invalidating a disappeared choice, with loading and inline errors; opening does not fetch
-- **AND** neither popup contains extra metadata/destination/configuration/ownership readouts; cancellation and no submission do not mutate
+- **AND** neither popup contains extra metadata/configuration/ownership readouts, only one line that names the folder it will create; cancellation and no submission do not mutate
 - **AND** clicking an initial local or remote row without typing commits the exact input value and enables successful Create
 
 #### Scenario: Preserve dashboard and existing lifecycle access

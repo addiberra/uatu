@@ -163,9 +163,10 @@ test("after a shrink, a resizer drag moves only its boundary, stops at the minim
   }).toBe(true);
 
   // A window too short for every minimum: each pane keeps exactly its own,
-  // the sidebar scrolls, and the drag moves nothing and stores nothing.
+  // the stack scrolls under the header, and the drag moves nothing and stores nothing.
   await page.setViewportSize({ width: 1280, height: 450 });
-  await expect.poll(() => page.locator(".sidebar").evaluate(sidebar => sidebar.scrollHeight - sidebar.clientHeight)).toBeGreaterThan(20);
+  await expect.poll(() => page.locator(".sidebar-body").evaluate(body => body.scrollHeight - body.clientHeight)).toBeGreaterThan(20);
+  expect(await page.locator(".sidebar").evaluate(sidebar => sidebar.scrollHeight - sidebar.clientHeight)).toBeLessThanOrEqual(1);
   await expect.poll(async () => { const { files } = await measurePanes(page); return Math.abs(files!.height - files!.minimum); }).toBeLessThanOrEqual(1);
   expectMinimums(await measurePanes(page));
   await resizer.scrollIntoViewIfNeeded();

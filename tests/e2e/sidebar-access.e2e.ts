@@ -682,3 +682,47 @@ test("Follow brings the row of the file it opens into view, unless the pointer i
   await page.waitForTimeout(300);
   expect(await inView("probe-70.md")).toBe(false);
 });
+
+for (const size of [{ width: 800, height: 700 }, { width: 640, height: 450 }]) {
+  test(`${size.width}x${size.height}: the drawer keeps its header whole, and Escape in Search clears, then closes it`, async ({ page, request }) => {
+    await page.setViewportSize(size);
+    await boot(page, request);
+    const sidebar = page.locator("#sidebar");
+    const query = page.locator("#search-query");
+    const opener = page.locator("#rail-search");
+    await opener.click();
+    await expect(query).toBeFocused();
+    await page.keyboard.type("the");
+    await expect(page.locator(".search-hit").first()).toBeVisible();
+
+    // Files comes forward with Search and Change Overview over it: the panes
+    // may scroll, the header does not.
+    await page.locator("#sidebar-collapse").click();
+    await page.locator("#rail-files").click();
+    await expect(page.locator("#files-query")).toBeFocused();
+    await expect(page.locator("#files-query")).toBeInViewport({ ratio: 1 });
+    await page.waitForTimeout(300);
+    await expect(sidebar.locator(".sidebar-header")).toBeInViewport({ ratio: 1 });
+    expect(await sidebar.evaluate(element => [element.scrollTop, element.scrollHeight - element.clientHeight])).toEqual([0, 0]);
+    if (size.height === 700) await expect(page.locator('[data-pane-id="change-overview"] .pane-header')).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(sidebar).toBeHidden();
+
+    await opener.click();
+    await expect(query).toHaveValue("the");
+    await page.keyboard.press("Escape");
+    await expect(query).toHaveValue("");
+    await expect(query).toBeFocused();
+    await expect(sidebar).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(sidebar).toBeHidden();
+    await expect(opener).toBeFocused();
+
+    // From the shortcut: back to what had the focus.
+    await page.locator("#rail-files").focus();
+    await page.keyboard.press("ControlOrMeta+Shift+f");
+    await expect(query).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#rail-files")).toBeFocused();
+  });
+}

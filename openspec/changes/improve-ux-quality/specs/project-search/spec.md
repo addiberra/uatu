@@ -48,7 +48,7 @@ With text in the query field, a `Clear search` control SHALL empty the query and
 #### Scenario: Escape goes back one step
 - **WHEN** a hit has focus and the user presses Escape
 - **THEN** the query field has focus and the query and results stand
-- **AND** Escape there clears the query, as `Clear search` does, and Escape in the empty field returns focus to where the search was opened from
+- **AND** Escape there clears the query, as `Clear search` does, and Escape in the empty field returns focus to where the search was opened from, and closes the sidebar's drawer where it is one
 
 ### Requirement: A search survives leaving the workspace
 The query, its match options and scope, and which result was opened SHALL be kept for the browser tab's session, per workspace. On return the pane SHALL search again once the files are indexed and the pane is shown. No matched text or file content SHALL be stored.
