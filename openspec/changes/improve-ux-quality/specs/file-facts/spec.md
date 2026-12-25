@@ -9,7 +9,7 @@ The facts strip SHALL be one line of constant height whatever it holds, leaving 
 
 #### Scenario: The preview gets wider
 - **WHEN** a file with uncommitted changes is shown in previews from 400 to 1100 px wide
-- **THEN** its author, its age and `uncommitted` are shown in each
+- **THEN** its author, its age and `uncommitted` are shown in each, but in the one-row header of a short touch screen, which shows those that have room beside the path
 
 #### Scenario: An ordinary save
 - **WHEN** Git answers within half a second of a save

@@ -8,6 +8,7 @@ import { gfm, gfmHtml } from "micromark-extension-gfm";
 import {
   highlightCodeBlocks,
   markdownSanitizeSchema,
+  decodeHtmlEntities,
   renderCodeAsHtml,
   renderMarkdownToHtml,
   SYNTAX_HIGHLIGHT_BYTES_LIMIT,
@@ -355,6 +356,17 @@ describe("renderMarkdownToHtml frontmatter", () => {
 });
 
 describe("renderCodeAsHtml", () => {
+  test("a Markdown file's front matter is highlighted as such, and its last line is no heading", () => {
+    const source = "---\ntitle: Guide\ntags: [a, b]\n---\n\n# Head\n";
+    const html = renderCodeAsHtml(source, "markdown");
+    expect(html).toContain('<span class="hljs-attr">tags:</span>');
+    expect(html.match(/hljs-section/g)).toHaveLength(1);
+    expect(html).toContain('<span class="hljs-section"># Head</span>');
+    expect(decodeHtmlEntities(html.replace(/<[^>]*>/g, ""))).toBe(source);
+    // Not at the very start, `---` is Markdown's own.
+    expect(renderCodeAsHtml(`\n${source}`, "markdown")).not.toContain("hljs-attr");
+  });
+
   test("emits language-X class for known languages", () => {
     const html = renderCodeAsHtml("const answer = 42;\n", "javascript");
     expect(html).toContain('<pre class="uatu-source-pre"><code class="hljs language-javascript">');

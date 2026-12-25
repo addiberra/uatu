@@ -1,5 +1,8 @@
+import { promises as fs } from "node:fs";
+
 import { expect, test } from "./fixtures";
 
+import { workspacePath } from "./config";
 import { treeRow } from "./tree-helpers";
 import { showGitLogPane, standardBeforeEach } from "./fixtures";
 import { captureScreenshot } from "./evidence";
@@ -153,4 +156,33 @@ test("the arrow keys, Home and End walk the commits, and Enter opens the focused
   await expect(commits.first()).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".commit-preview")).toBeVisible();
+});
+
+test("a commit's page has its message once and its files, each opening while it exists", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { git: true } });
+  await page.goto("/");
+  await showGitLogPane(page);
+  await page.locator("#git-log .commit-log a", { hasText: "add feature doc" }).click();
+  const commit = page.locator(".commit-preview");
+  await expect(page.locator("#preview-title")).toHaveText("add feature doc");
+  await expect(commit.locator("pre")).toHaveText("Full commit message body for review-load hover.");
+  await expect(commit.locator("h3")).toHaveText("1 changed file");
+  await expect(commit.locator("li")).toHaveText(/feature\.md\s*\+3 −0/);
+
+  // A subject alone is the title alone.
+  await page.locator("#git-log .commit-log a", { hasText: "initial fixture" }).click();
+  await expect(page.locator("#preview-title")).toHaveText("initial fixture");
+  await expect(commit.locator("li a").first()).toBeVisible();
+  await expect(commit.locator("pre")).toHaveCount(0);
+  await expect(commit).not.toContainText("initial fixture");
+
+  await page.goBack();
+  await commit.locator("li a", { hasText: "feature.md" }).click();
+  await expect(page.locator("#preview-path")).toHaveText("feature.md");
+  await page.goBack();
+  await fs.rm(workspacePath("feature.md"));
+  await expect(treeRow(page, "feature.md")).toHaveCount(0);
+  await page.reload();
+  await expect(commit.locator("li")).toContainText("feature.md");
+  await expect(commit.locator("li a")).toHaveCount(0);
 });

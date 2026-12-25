@@ -264,6 +264,13 @@ Single Source view and split Source panes SHALL display the active document's ve
 
 ## ADDED Requirements
 
+### Requirement: Source highlights front matter as such
+In Source, a leading `---` or `+++` block of a Markdown file SHALL be highlighted as YAML or TOML, and the Markdown after it as Markdown. The text SHALL stay the file's own.
+
+#### Scenario: Front matter ends in a list of tags
+- **WHEN** a Markdown file starts with a `---` block whose last line is `tags: [a, b]`
+- **THEN** that line looks like the other fields, not like a heading
+
 ### Requirement: Changing the view keeps the reading place
 Changing between Rendered, Both, Source and Diff SHALL keep the source line at the top of the visible document at the top. In Both, the pane the reader last scrolled SHALL say which line that is. A change of view and back without scrolling SHALL return to the exact position. A Diff that does not show the line SHALL open at the nearest line it shows.
 
@@ -281,7 +288,8 @@ Where stacked panes would each be lower than 160 px, Both SHALL show one pane ov
 #### Scenario: Chat and the terminal are open in a small window
 - **WHEN** Both is shown in an 800 × 700 window with Chat and the bottom terminal open
 - **THEN** one pane is shown, with **Show Source** or **Show Rendered** among the view options
-- **AND** Both's name and tooltip say that Source and Rendered show one at a time, and the tooltip why
+- **AND** that button also reads `one at a time`, without a further row in the header
+- **AND** Both's name and tooltip say the same, and the tooltip why
 - **WHEN** the terminal is closed
 - **THEN** both panes are shown and the button is gone
 

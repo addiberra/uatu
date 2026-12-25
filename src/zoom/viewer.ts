@@ -20,7 +20,7 @@ import { createVisualViewportSizer, type VisualViewportMetrics, type VisualViewp
 import { whileInert } from "../shared/while-inert";
 import { wheelDeltaToPixels } from "./wheel";
 import { viewerActionLabel, zoomStepFactor, type ZoomAction } from "./actions";
-import { announceLevelChange, createZoomStatus, zoomLevelLabel } from "./announce";
+import { announceLevelChange, announceSettledLevel, createZoomStatus, zoomLevelLabel } from "./announce";
 import { capturePointer, classifyPress, DOUBLE_TAP_MAX_GAP_MS, GestureTracker, pointerPoint, PressTravel } from "./gestures";
 import { devicePixelScale, naturalSize, rasterEnlarged, sameAspectRatio, zoomCarriesTo, type ImageKind, type MediaKind, type ZoomShape } from "./media";
 import { type CommitMode, gestureZoom, keyPan, markZoomLimits, panBy, RestCommit } from "./motion";
@@ -152,7 +152,7 @@ type ViewerInternals = {
   toolbar: HTMLDivElement;
   caption: HTMLParagraphElement;
   // The zoom level, relative to fit, shown in the toolbar; and the polite
-  // status region that announces a level a control or a key set.
+  // status region that announces a level a control, a key or a new size set.
   level: HTMLSpanElement;
   status: HTMLElement;
   buttons: {
@@ -686,10 +686,11 @@ function createViewer(): ViewerInternals {
   // the media is laid out for them (viewportChanged).
   const Observer = window.ResizeObserver;
   if (Observer) {
+    const resized = announceSettledLevel(status, () => internals.level.textContent ?? "");
     new Observer(() => {
       if (!dialog.open) return;
       syncOverflow(internals);
-      viewportChanged(internals);
+      resized(() => viewportChanged(internals));
     }).observe(viewport);
     // Fit keeps clear of the toolbar and the caption (fitBandsOf), so it
     // changes when either changes size: a toolbar wrapping into another row,
@@ -697,7 +698,7 @@ function createViewer(): ViewerInternals {
     // the new fit).
     const bands = new Observer(() => {
       syncOverflow(internals);
-      if (dialog.open) chromeChanged(internals);
+      if (dialog.open) resized(() => chromeChanged(internals));
     });
     bands.observe(toolbar);
     bands.observe(caption);

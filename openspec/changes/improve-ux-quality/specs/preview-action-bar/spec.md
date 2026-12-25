@@ -2,7 +2,7 @@
 
 ### Requirement: Narrow viewports stack the preview toolbar below the heading
 
-When the preview header itself is narrow, it SHALL stack its heading above its controls, whatever the window's width or pointer type. Wider, the title SHALL share a row with the toolbar, above one row for the path, the facts under it and the view options. Controls MUST stay visible and tappable without crushing the title or overflowing horizontally, while the header stays pinned and opaque.
+When the preview header itself is narrow, it SHALL stack its heading above its controls, whatever the window's width or pointer type. Wider, the title SHALL share a row with the toolbar, above one row for the path, the facts under it and the view options; a short touch screen SHALL have one row in all where the view has no options. Controls MUST stay visible and tappable without crushing the title or overflowing horizontally, while the header stays pinned and opaque.
 
 #### Scenario: Stack at a width-based breakpoint without losing controls
 - **WHEN** the header is below the breakpoint chosen so portrait phones stack but landscape phones do not, regardless of pointer type
@@ -23,6 +23,12 @@ When the preview header itself is narrow, it SHALL stack its heading above its c
 #### Scenario: Landscape phone and desktop keep the single-row header
 - **WHEN** the preview header renders wider than the breakpoint
 - **THEN** the title and the toolbar share one row, and the path and type, with the facts on a line under them, take one row below, beside the view options where the view has any
+
+#### Scenario: A short, wide touch screen
+- **WHEN** Rendered shows a document on a folded iPhone Duo or a phone in landscape
+- **THEN** the path, and the facts that have room whole, stand under the title beside the toolbar, and the header has the same height and place whether the document is scrolled or not
+- **WHEN** a view with options, such as Source with Wrap, or a reload notice is shown
+- **THEN** these take a second row and the view chooser and actions stay where they are
 
 #### Scenario: Preview squeezed by a neighbour
 - **WHEN** the sidebar, Chat or a right-docked terminal leaves the header narrow in a wide window

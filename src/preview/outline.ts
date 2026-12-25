@@ -31,6 +31,7 @@ import { tabBarBottomInset } from "../shell/tab-bar";
 import { copySourceButton, outlineToggleButton } from "./header";
 import { showPane } from "./both-panes";
 import { announceCopy } from "./code-block";
+import { continueFrom } from "./pinned-focus";
 import { outlineWouldSqueezeColumns } from "./layout";
 import { showHeadingSource } from "./link-scroll";
 import { collectHeadings, spyTriggerOffset, type OutlineHeading } from "./outline-headings";
@@ -631,6 +632,7 @@ function buildList(headings: OutlineHeading[]): void {
       if (coversDocument()) {
         setOpen(false);
       }
+      if (heading.element instanceof HTMLElement) continueFrom(heading.element);
     });
     list.appendChild(link);
   }
@@ -996,8 +998,10 @@ export function initOutline(): void {
   copySourceButton.addEventListener("click", () => void handleCopySource());
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && open) {
+      // Read on from a chosen heading, the focus stays in the document.
+      const reading = document.querySelector("#preview")?.contains(document.activeElement);
       setOpen(false);
-      outlineToggleButton.focus({ preventScroll: true });
+      if (!reading) outlineToggleButton.focus({ preventScroll: true });
     }
   });
 }

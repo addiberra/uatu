@@ -161,6 +161,11 @@ export type CommitLogEntry = {
   committedAtMs: number | null;
 };
 
+// What one commit changed, read when its page asks (/api/repositories/commit).
+// `lines` is null for a binary file. `files` is bounded; `total` is not.
+export type CommitFile = { path: string; lines: { added: number; removed: number } | null };
+export type CommitFiles = { files: CommitFile[]; total: number };
+
 export type RepositorySnapshot = {
   id: string;
   rootPath: string;

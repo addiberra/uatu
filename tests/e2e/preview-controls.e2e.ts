@@ -284,7 +284,7 @@ test.describe("desktop", () => {
     await filter.fill("section 9");
     await page.keyboard.press("Enter");
     await expect(outline).toBeHidden();
-    await expect(page.locator("#outline-toggle")).toBeFocused();
+    await expect(page.locator(".preview-pane-rendered h2", { hasText: "Section 9" })).toBeFocused();
     await expect.poll(async () => Math.abs(await offset(page.locator(".preview-pane-rendered"), "Section 9", "h2"))).toBeLessThan(80);
     // Chosen, it is closed for good, and opens anew with every heading.
     await page.locator("#view-rendered").click();
@@ -547,7 +547,8 @@ test.describe("desktop", () => {
     await expect(source).toBeHidden();
     expect((await rendered.boundingBox())!.height).toBeGreaterThan(200);
     await expect.poll(async () => Math.abs(await offset(rendered, "Section 4", "h2"))).toBeLessThan(60);
-    await expect(other).toHaveText("Show Source");
+    await expect(other).toHaveAccessibleName("Show Source, one at a time");
+    await expect(other.getByText("one at a time")).toBeVisible();
     await expect(page.getByRole("radio", { name: "Both, Source and Rendered, one at a time" })).toBeChecked();
     await expect(page.locator("#view-both")).toHaveAttribute("title", /one at a time/);
     await expect(page.locator("#link-scroll-toggle")).toBeHidden();
@@ -555,7 +556,7 @@ test.describe("desktop", () => {
     await expect(source).toBeVisible();
     await expect(rendered).toBeHidden();
     await expect.poll(async () => Math.abs(await offset(source, "## Section 4", ".uatu-cl"))).toBeLessThan(60);
-    await expect(other).toHaveText("Show Rendered");
+    await expect(other).toHaveAccessibleName("Show Rendered, one at a time");
     await page.setViewportSize({ width: 1000, height: 900 });
     await expect(source).toBeVisible();
     await expect(rendered).toBeVisible();
@@ -992,5 +993,42 @@ test.describe("touch", () => {
     await page.locator("#preview-text-increase").tap();
     await expect(page.locator("#preview table")).toBeVisible();
     await expect(page.locator("#preview [data-overflow-end]")).toHaveCount(0);
+  });
+});
+
+test("plain AsciiDoc and Markdown lists have one rhythm", async ({ page, request }) => {
+  const steps: Record<string, number[]> = {};
+  for (const [file, text] of [["list.md", "- one\n- two\n  - inner\n- three\n"], ["list.adoc", "* one\n* two\n** inner\n* three\n"]] as const) {
+    await open(page, request, file, { extras: { [file]: `${file.endsWith("md") ? "#" : "="} List\n\n${text}` } });
+    await expect(page.locator("#preview li")).toHaveCount(4);
+    steps[file] = await page.locator("#preview li").evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().top - items[0]!.getBoundingClientRect().top)));
+  }
+  expect(steps["list.adoc"]).toEqual(steps["list.md"]!);
+});
+
+test.describe("a short, wide touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test("on a folded Duo in landscape the header is one row, scrolled or not", async ({ page, request }) => {
+    await onDisplay(page, DUO.foldedLandscape);
+    await open(page, request, "long.md");
+    const header = page.locator(".preview-header");
+    const box = () => header.evaluate(element => { const { top, height } = element.getBoundingClientRect(); return { top: Math.round(top), height: Math.round(height) }; });
+    const atTop = await box();
+    expect(atTop.height).toBeLessThan(75);
+    await expect(page.locator("#preview-title")).toBeInViewport();
+    await expect(page.locator("#preview-path")).toBeInViewport();
+    const place = await page.locator("#view-control").boundingBox();
+    await scrollPageTo(page, 700);
+    expect(await box()).toEqual(atTop);
+    // A heading gone to lands just under it.
+    await page.locator("#outline-toggle").click();
+    await page.locator(".uatu-outline-link", { hasText: "Section 3" }).click();
+    await expect.poll(async () => Math.round((await page.locator("#preview h2", { hasText: "Section 3" }).boundingBox())!.y - atTop.top - atTop.height)).toBeLessThan(60);
+    expect((await page.locator("#preview h2", { hasText: "Section 3" }).boundingBox())!.y).toBeGreaterThanOrEqual(atTop.top + atTop.height);
+    // Source brings Wrap, on a second row: the chooser stays where it is.
+    await page.locator("#view-source").click();
+    await expect(page.locator("#wrap-toggle")).toBeVisible();
+    expect(await page.locator("#view-control").boundingBox()).toEqual(place);
   });
 });

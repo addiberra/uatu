@@ -30,7 +30,13 @@ function show(side: Side | null): void {
 function syncControl(): void {
   const side = shownPane();
   if (control) control.hidden = side === null;
-  if (button && side) button.textContent = `Show ${NAMES[other(side)]}`;
+  if (button && side) {
+    const [text, why] = [`Show ${NAMES[other(side)]}`, "one at a time"];
+    if (!button.firstElementChild) button.append(document.createElement("span"), document.createElement("small"));
+    button.firstElementChild!.textContent = text;
+    button.lastElementChild!.textContent = why;
+    button.setAttribute("aria-label", `${text}, ${why}`);
+  }
   // The view chooser says what Both shows here.
   if (!both) return;
   both.setAttribute("aria-label", side ? `${bothName}, one at a time` : bothName);
