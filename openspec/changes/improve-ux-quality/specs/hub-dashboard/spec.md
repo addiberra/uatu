@@ -454,7 +454,7 @@ Active groups SHALL be the sole worktree-capable dashboard layout, preserving or
 
 #### Scenario: The switcher offers + New in place of group-header forks
 - **WHEN** the workspace switcher (workspace-switcher) offers creation, in place of the old dropdown's per-repository group-header forks
-- **THEN** its **Other workspaces** heading carries a text **+ New worktree** button, named `New worktree in <repository>`, for the current repository's main checkout only, without the glyph; other repositories' forks remain on the dashboard
+- **THEN** its **Other workspaces** heading carries a text **+ New worktree in <repository>** button, named `New worktree in <repository>`, for the current repository's main checkout only, without the glyph; other repositories' forks remain on the dashboard
 
 #### Scenario: Main stops while a child runs
 - **WHEN** main Stop is activated

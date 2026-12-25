@@ -1218,6 +1218,25 @@ test.describe("touch", () => {
     await expect(html).toHaveAttribute("data-active-tab", "terminal");
   });
 
+  test("the footer leads to the desktop layout from any tab, with focus on the control that opens the switcher there", async ({ hub, hubContext }) => {
+    const page = await hubContext.newPage();
+    await openAtlas(hub, page);
+    await page.locator("#touch-tab-terminal").tap();
+    await openSwitcher(page, { tap: true });
+    const desktop = page.locator("#switcher-footer").getByRole("button", { name: "Switch to desktop layout", exact: true });
+    const box = (await desktop.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+    await desktop.tap();
+    await expect(page.locator("html")).toHaveAttribute("data-ui-mode", "desktop");
+    await expect(menu(page)).toBeHidden();
+    await expect(page.locator("#hub-toggle, #rail-switcher").and(page.locator(":focus"))).toHaveCount(1);
+    // Desktop has its own control for the way back; the footer needs none.
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await expect(page.locator("#switcher-footer [data-switcher-desktop]")).toHaveCount(0);
+  });
+
   test("a long repository name is cut in the status card; the branch and the state stay whole", async ({ hub, hubContext }) => {
     const page = await hubContext.newPage();
     await openAtlas(hub, page);

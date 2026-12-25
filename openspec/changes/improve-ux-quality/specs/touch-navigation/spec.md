@@ -93,6 +93,10 @@ The client SHALL resolve a UI mode — `touch` or `desktop` — at boot and stam
 - **AND** touch gestures (scroll routing, a pane header's drag and double tap) SHALL depend on the pointer, not on the mode
 - **AND** switching modes SHALL take effect live without a page reload and SHALL persist per device
 
+#### Scenario: The way back to the desktop layout
+- **WHEN** touch mode is on, on any tab of a workspace served by a Hub
+- **THEN** the workspace switcher's footer offers the Files tab's `Switch to desktop layout` too, and using it closes the switcher with focus on the control that opens it in the desktop layout
+
 #### Scenario: iPad defaults to touch mode
 - **WHEN** the app boots on a coarse-pointer tablet with no stored mode override
 - **THEN** the UI renders in touch mode with the bottom tab bar
@@ -148,7 +152,7 @@ The `Files` tab's surface SHALL be the existing sidebar pane stack rendered full
 
 #### Scenario: Folded headers share a row on a short, wide screen
 - **WHEN** the Files tab is shown at least 600px wide and at most 700px tall, as on a folded iPhone Duo in landscape, and not in a side-by-side split
-- **THEN** the folded headers stand beside each other in one row above the expanded pane, which takes the height they save, and wrap when they do not fit
+- **THEN** every pane's header, the expanded one's too, stands in one row above the expanded pane's content, which takes the height they save, and the headers wrap when they do not fit
 
 #### Scenario: Every pane on a very short screen
 - **GIVEN** a 568×320 touch phone in landscape with all five panes shown, Files expanded
@@ -203,8 +207,8 @@ As a rail, each tab SHALL keep a touch target of at least 44 by 44 points, its l
 
 #### Scenario: The rail beside the terminal
 - **WHEN** the terminal is the surface beside the rail, in the light or the dark theme
-- **THEN** the rail's labels, glyphs and the workspace's name take the colours that suit the terminal's dark ground, each label at a contrast of at least 4.5 to 1
-- **AND** beside any other surface, Preview in a side-by-side split included, they take the theme's own
+- **THEN** the rail, the status area above it and the glass below keep the theme's own ground and colours, as the bottom bar does and as beside any other surface, each label at a contrast of at least 4.5 to 1
+- **AND** the terminal's dark ground ends where the rail starts
 
 ### Requirement: Content stays clear of a rounded corner that no inset covers
 In an installed app on a device that reports a safe-area inset, where a top corner has a top inset under 18 points and a side inset under 16, the usable area SHALL start 18 points below the top edge. A display under 600 points on its short side SHALL start 22 points below, in landscape only. Surfaces and what opens over them SHALL keep controls and text below it; backgrounds MAY run to the edge. Elsewhere the top of the usable area SHALL be the top inset alone.

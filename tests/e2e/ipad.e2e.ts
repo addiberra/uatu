@@ -375,6 +375,20 @@ test.describe("narrow fine-pointer window", () => {
     await expect(offer(page)).toHaveCount(0);
   });
 
+  test("the open sidebar ends above the offer, so the last focused file is not under it", async ({ page }) => {
+    await resizeTo(page, 320, 600);
+    const bar = (await offer(page).boundingBox())!;
+    await page.getByRole("button", { name: "Show files", exact: true }).click();
+    await expect(page.locator("#files-query")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("End");
+    const row = page.locator("#tree [data-type=item]:focus");
+    await expect(row).toHaveCount(1);
+    const box = (await row.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 0.5);
+    expect(await centreMiss(row)).toBeNull();
+  });
+
   test("Switch lasts while the window is narrow: nothing is stored, widening returns to desktop, and so does a reload", async ({ page }) => {
     await resizeTo(page, 390, 844);
     await offer(page).getByRole("button", { name: "Switch" }).click();

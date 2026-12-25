@@ -119,3 +119,17 @@ export function nextListSelection<T>(keys: readonly T[], selected: T | null, key
   if (index === -1) return key === "ArrowDown" ? keys[0]! : keys.at(-1)!;
   return keys[(index + (key === "ArrowDown" ? 1 : keys.length - 1)) % keys.length]!;
 }
+
+// The workspace's name on the collapsed sidebar's rail: one line, or two that
+// meet at one of the name's own separators, as even as they get. A line that is
+// still too long is cut at its end (styles.css), never broken inside a word.
+export function railNameLines(name: string): string[] {
+  let best = [name];
+  let longest = Infinity;
+  for (const { index } of name.matchAll(/(?<=[-_./\s])(?=[^-_./\s])/g)) {
+    const lines = [name.slice(0, index), name.slice(index)];
+    const length = Math.max(lines[0]!.trimEnd().length, lines[1]!.length);
+    if (length < longest) [best, longest] = [lines, length];
+  }
+  return best;
+}

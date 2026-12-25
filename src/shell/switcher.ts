@@ -27,8 +27,8 @@ import { escapeHtml, escapeHtmlAttribute } from "../shared/html";
 import { createScreenViewportSizer, layoutViewportSize, type ScreenViewportSizer } from "../shared/visual-viewport";
 import { BUILD, formatBuildTime, shownBuildIdentifier } from "../shared/version";
 import { serverBuildIdentifier } from "./freshness";
-import { START_WORDS, middleTruncate, nextListSelection, switcherBadgeText, switcherSpokenName, type StartState, type SwitcherBadge } from "./switcher-model";
-import { uiMode } from "./ui-mode";
+import { START_WORDS, middleTruncate, nextListSelection, railNameLines, switcherBadgeText, switcherSpokenName, type StartState, type SwitcherBadge } from "./switcher-model";
+import { setUiMode, uiMode } from "./ui-mode";
 
 // What the Hub's part (hub-nav.ts) contributes.
 export type SwitcherHubFacts = {
@@ -216,7 +216,7 @@ function renderChrome(): void {
 
   if (rail) {
     const name = rail.querySelector<HTMLElement>(".rail-switcher-name");
-    if (name) name.textContent = middleTruncate(workspace, 18);
+    if (name && name.textContent !== workspace) name.innerHTML = railNameLines(workspace).map(line => `<span>${escapeHtml(line)}</span>`).join("");
     paintFace(rail, facts, spoken, true);
   }
 }
@@ -370,8 +370,8 @@ export function closeSwitcher(options: { restoreFocus?: boolean } = {}): void {
   for (const control of document.querySelectorAll(OPENERS)) control.setAttribute("aria-expanded", "false");
   if (options.restoreFocus !== false) {
     const opener = state.opener;
-    const fallback = defaultOpener();
-    for (const candidate of new Set([opener, fallback])) {
+    // The rail's face stands in for the chip of a collapsed sidebar.
+    for (const candidate of new Set([opener, defaultOpener(), $<HTMLElement>("#rail-switcher")])) {
       if (!candidate?.isConnected) continue;
       candidate.focus({ preventScroll: true });
       if (document.activeElement === candidate) break;
@@ -476,7 +476,8 @@ function wirePanel(panel: HTMLElement): void {
   panel.addEventListener("click", event => {
     const target = event.target as HTMLElement;
     if (target.closest("[data-switcher-close]")) { closeSwitcher(); return; }
-    if (target.closest("[data-switcher-start]")) hub?.startCurrent();
+    if (target.closest("[data-switcher-start]")) { hub?.startCurrent(); return; }
+    if (target.closest("[data-switcher-desktop]")) { setUiMode("desktop"); closeSwitcher(); }
   });
   const search = panel.querySelector<HTMLInputElement>("#switcher-search");
   search?.addEventListener("input", () => {
@@ -625,10 +626,13 @@ function renderFooter(panel: HTMLElement, current: SwitcherHub): void {
   const footer = panel.querySelector<HTMLElement>("#switcher-footer");
   if (!footer) return;
   const links = current.footerLinks();
-  footer.hidden = links.length === 0;
+  // Touch mode's way to the desktop layout, which its Files tab has too: the
+  // same control, reachable from every tab.
+  const desktop = touchMode() ? `<button type="button" class="switcher-footer-link" data-switcher-desktop aria-label="Switch to desktop layout" title="Switch to desktop layout">${document.querySelector(".mode-glyph-desktop")?.outerHTML ?? ""}Desktop</button>` : "";
+  footer.hidden = links.length === 0 && desktop === "";
   const built = formatBuildTime(BUILD.buildTime);
   const build = `<span class="switcher-build" title="Build identifier">${escapeHtml(shownBuildIdentifier(BUILD, serverBuildIdentifier()))}${built ? ` · built ${escapeHtml(built)}` : ""}</span>`;
-  const html = links.map(link => `<a class="switcher-footer-link" href="${escapeHtmlAttribute(link.href)}">${escapeHtml(link.label)}</a>`).join("") + build;
+  const html = links.map(link => `<a class="switcher-footer-link" href="${escapeHtmlAttribute(link.href)}">${escapeHtml(link.label)}</a>`).join("") + desktop + build;
   if (footer.dataset.html === html) return;
   footer.dataset.html = html;
   footer.innerHTML = html;

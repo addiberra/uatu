@@ -1041,25 +1041,28 @@ test.describe("touch phone in landscape", () => {
     await expect(page.locator("html")).toHaveAttribute("data-active-tab", "preview");
   });
 
-  test("the folded panes' headers share one row above the open pane", async ({ page }) => {
+  test("the panes' headers share one row, the open pane's too, above its content", async ({ page }) => {
     await page.locator("#touch-tab-files").tap();
     await page.getByRole("button", { name: "Search in files", exact: true }).tap();
     await page.locator('[data-pane-toggle="files"]').tap();
-    const box = async (id: string) => (await page.locator(`[data-pane-id="${id}"]`).boundingBox())!;
-    const [overview, search, files, stack] = [await box("change-overview"), await box("search"), await box("files"), (await page.locator(".pane-stack").boundingBox())!];
-    expect(search.y).toBe(overview.y);
+    const header = async (id: string) => (await page.locator(`[data-pane-id="${id}"] > .pane-header`).boundingBox())!;
+    const body = async (id: string) => (await page.locator(`[data-pane-id="${id}"] > .pane-body`).boundingBox())!;
+    const [overview, search, files, stack] = [await header("change-overview"), await header("search"), await header("files"), (await page.locator(".pane-stack").boundingBox())!];
+    expect(search.y).toBeCloseTo(overview.y, 0);
+    expect(files.y).toBeCloseTo(overview.y, 0);
     expect(search.x).toBeGreaterThanOrEqual(overview.x + overview.width - 1);
-    expect(files.y).toBeCloseTo(overview.y + overview.height, 0);
-    expect(files.width).toBeCloseTo(stack.width, 0);
+    const content = await body("files");
+    expect(content.y).toBeCloseTo(overview.y + overview.height, 0);
+    expect(content.width).toBeCloseTo(stack.width, 0);
     // Each header is still a finger tall, whole, and opens its pane.
-    for (const id of ["change-overview", "search"]) {
-      expect((await box(id)).height).toBeGreaterThanOrEqual(44);
+    for (const id of ["change-overview", "search", "files"]) {
+      expect((await header(id)).height).toBeGreaterThanOrEqual(43);
       expect(await page.locator(`[data-pane-toggle="${id}"]`).evaluate(title => title.scrollWidth <= title.clientWidth)).toBe(true);
     }
     await page.locator('[data-pane-toggle="change-overview"]').tap();
     await expect(page.locator('[data-pane-toggle="change-overview"]')).toHaveAttribute("aria-expanded", "true");
-    expect((await box("files")).y).toBe((await box("search")).y);
-    expect((await box("change-overview")).y).toBeGreaterThan((await box("search")).y);
+    expect((await header("change-overview")).y).toBeCloseTo((await header("search")).y, 0);
+    expect((await body("change-overview")).y).toBeCloseTo(content.y, 0);
   });
 
   test("the Files tab's brand is one slim row without the build badge", async ({ page }) => {

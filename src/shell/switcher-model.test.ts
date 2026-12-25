@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { distinguishingTails, matchesSearch, middleTruncate, nextListSelection, switcherBadgeLabel, switcherBadgeText, switcherSpokenName } from "./switcher-model";
+import { distinguishingTails, matchesSearch, middleTruncate, nextListSelection, railNameLines, switcherBadgeLabel, switcherBadgeText, switcherSpokenName } from "./switcher-model";
 
 describe("nextListSelection", () => {
   const rows = ["alpha", "beta", "gamma"];
@@ -22,6 +22,15 @@ describe("the switcher's words", () => {
     expect(middleTruncate("feat/switcher", 16)).toBe("feat/switcher");
     expect(middleTruncate("feature/a-very-long-branch-name", 16)).toBe("feature/…ch-name");
     expect(middleTruncate("feature/a-very-long-branch-name", 16)).toHaveLength(16);
+  });
+
+  test("the rail breaks a name at one of its own separators, never inside a word", () => {
+    expect(railNameLines("payments-api")).toEqual(["payments-", "api"]);
+    expect(railNameLines("atlas")).toEqual(["atlas"]);
+    expect(railNameLines("uatu-fix-ux-ui")).toEqual(["uatu-", "fix-ux-ui"]);
+    expect(railNameLines("documentation")).toEqual(["documentation"]);
+    expect(railNameLines("my notes").join("")).toBe("my notes");
+    expect(railNameLines("-draft-")).toEqual(["-", "draft-"]);
   });
 
   test("the spoken name says where you work, then the badge", () => {

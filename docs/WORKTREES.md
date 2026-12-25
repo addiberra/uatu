@@ -9,7 +9,7 @@ They are not security isolation.
 
 1. Open the workspace switcher: the chip above the file tree, or the last
    button in the touch tab bar. Both show the workspace name with its branch.
-2. Select **+ New worktree** in the **Other workspaces** heading. It belongs to the current
+2. Select **+ New worktree in ‹repository›** in the **Other workspaces** heading. It belongs to the current
    workspace's repository.
 3. Choose **From a new branch**, **From an existing branch**, or **Add existing
    worktree**.
