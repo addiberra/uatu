@@ -16,12 +16,17 @@ export function hiddenSides(box: { scrollLeft: number; scrollWidth: number; clie
   return { start: box.scrollLeft > 1, end: box.scrollLeft + box.clientWidth < box.scrollWidth - 1 };
 }
 
+/** Whether a list goes on below its box. Self-contained: the Hub's pages embed its source. */
+export function hidesBelow(box: { scrollTop: number; scrollHeight: number; clientHeight: number }): boolean {
+  return box.scrollTop + box.clientHeight < box.scrollHeight - 1;
+}
+
 /** Restamps an element whose content was replaced. */
 export function syncOverflowCue(element: HTMLElement): void {
   const { start, end } = hiddenSides(element);
   element.toggleAttribute("data-overflow-start", start);
   element.toggleAttribute("data-overflow-end", end);
-  element.toggleAttribute("data-overflow-below", element.scrollTop + element.clientHeight < element.scrollHeight - 1);
+  element.toggleAttribute("data-overflow-below", hidesBelow(element));
 }
 
 let resizes: ResizeObserver | null = null;

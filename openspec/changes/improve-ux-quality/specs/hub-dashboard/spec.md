@@ -82,7 +82,17 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 - **AND** no form SHALL show a credential list that offers only None; the clone section SHALL say so when no credentials are stored, with a link to store them
 - **AND** a listed folder's row SHALL show what it offers as a workspace and More, which SHALL hold Rename folder and a destructive-coloured Remove folder
 - **AND** each section SHALL have one filled button: the shown folder's own action, Create workspace, and Clone; the listed folders' actions and Create folder only SHALL be ordinary buttons
-- **AND** the create dialog SHALL NOT ask again for a folder name already typed, unless that name is refused
+- **AND** Create a workspace SHALL ask for the folder name once, on the page; its dialog SHALL show the resulting path and offer Create and open, Create stopped and the optional names and credentials
+
+#### Scenario: A folder name that cannot be used is refused where it was typed
+- **WHEN** Create workspace is pressed with an empty name, a name with a slash, a leading dot or invisible characters, or the name of a listed folder
+- **THEN** no dialog SHALL open; the reason SHALL stand directly under the page's name field, above any button that has dropped below it, and the field SHALL have focus
+- **WHEN** the Hub refuses the name after the dialog's Create, such as one a file has
+- **THEN** the dialog SHALL keep its choices and show a name field with focus and the reason under it
+
+#### Scenario: Generated keys say that they need a passphrase
+- **WHEN** a form generates an SSH or OpenPGP key
+- **THEN** its passphrase label SHALL say that it is required
 
 #### Scenario: Fields and chips are legible and named
 - **WHEN** either page renders in light or dark
@@ -99,7 +109,7 @@ Settings and Add workspace SHALL give every text field a visible label, group Ad
 
 #### Scenario: The credential notice shows that it opens
 - **WHEN** the shared-UID advisory is shown closed
-- **THEN** its line SHALL end in a visible Details cue that opens it
+- **THEN** its line SHALL end in a visible Details cue that opens it, without a disclosure triangle beside it
 
 #### Scenario: Signing out stands apart
 - **WHEN** a signed-in Hub page shows its navigation
@@ -130,13 +140,13 @@ The authenticated `/settings` page SHALL manage credential identity, readiness, 
 
 #### Scenario: Workspace assignments and tools are configured
 - **WHEN** `/settings` displays assignment management
-- **THEN** it SHALL be workspace-oriented and collapsed by default, with assigned workspaces listing authentication and signing credentials, role icons, and removal controls
+- **THEN** it SHALL be left out while no credential is stored and no workspace waits for a restart after a credential change, and otherwise be workspace-oriented and collapsed by default, with assigned workspaces listing authentication and signing credentials, role icons, and removal controls
 - **AND** one stable-layout form SHALL let any registered workspace receive separate authentication and signing credentials together, state default-replacement behavior, and keep the authentication-host control visible but disabled until authentication is selected
 - **WHEN** tooling is missing or incompatible
 - **THEN** it SHALL show an actionable explanation, detected path, optional absolute-path override, and Test action
 
 #### Scenario: Shared navigation and UID advice remain consistent
-- **WHEN** `/settings` or `/clone` is shown
+- **WHEN** `/settings` or `/clone` is shown and a credential is stored
 - **THEN** the shared-UID advisory SHALL appear, use one per-user browser dismissal key across both pages, and SHALL NOT require repeated confirmation during assignment
 
 #### Scenario: Shared navigation and dashboard contents are rendered
@@ -163,7 +173,7 @@ The authenticated `/settings` page SHALL manage credential identity, readiness, 
 
 #### Scenario: Workspace credential summaries govern start confirmation and unlock
 - **WHEN** running or stopped workspace rows are displayed
-- **THEN** they SHALL show neutral assigned authentication and signing credential names deduplicated by role, or `No credentials assigned` if both roles are empty, with a link to the workspace's assignment in Settings
+- **THEN** they SHALL show neutral assigned authentication and signing credential names deduplicated by role, or `No credentials assigned` if both roles are empty, with a link to the workspace's assignment in Settings, which while no credential is stored SHALL land on the ways to store one
 - **AND** the worktree-capable dashboard SHALL leave that text out while no workspace on the Hub has credentials assigned and none needs a restart for them
 - **AND** More SHALL offer **Assign credentials** for a workspace without any, whether or not the text is shown
 - **AND** neither link SHALL be on a linked worktree, which inherits its parent's credentials
@@ -214,6 +224,12 @@ The authenticated `/clone` page SHALL register workspaces through server-side di
 - **WHEN** a listed folder is chosen
 - **THEN** an unregistered repository SHALL open Add workspace, a registered stopped workspace SHALL offer Start, and a running one SHALL offer Open
 - **AND** adding a non-Git folder SHALL require explicit Git initialization confirmation before registration
+
+#### Scenario: Listed folders lead in and stay in their box
+- **WHEN** the browser lists folders
+- **THEN** each listed folder's name SHALL have a folder icon before it and a chevron after it, and be underlined on hover and keyboard focus; the shown folder's own name SHALL have none of these
+- **AND** a list taller than 20rem, or half of the window where that is less, SHALL scroll in its own box by touch, wheel and keyboard focus, with its last lines faded while more follows
+- **AND** a repaint of the same folder SHALL keep the list's place, and a folder just created SHALL be brought into the list's view
 
 #### Scenario: Clone options preserve explicit credential and startup intent
 - **WHEN** the user prepares `git clone <url>`
