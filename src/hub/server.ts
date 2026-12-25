@@ -42,7 +42,7 @@ import {
   readCredentialJson,
   type CredentialApiServices,
 } from "./credential-api";
-import { cloneTargetName, gitInit, probeGitRepository, validCloneFolderName } from "./git";
+import { cloneSourceCanExist, cloneTargetName, gitInit, probeGitRepository, validCloneFolderName } from "./git";
 import { FolderManagerError, reconcileRegisteredAliasPaths, type FolderManager } from "./folder-manager";
 import { clonePage, dashboardPage, loginPage, settingsPage, stoppedSessionPage } from "./pages";
 import { hubUserScope } from "./hub-return";
@@ -1080,7 +1080,7 @@ export function createHubFetchHandler(deps: HubDeps) {
     }
     const url = typeof body.url === "string" ? body.url.trim() : "";
     if (url === "" || cloneTargetName(url) === null) {
-      return json(400, { error: "a git clone URL is required" });
+      return json(400, { error: "a git clone URL is required", field: "url" });
     }
     const dest = typeof body.dest === "string" ? body.dest : "";
     if (dest === "" || !path.isAbsolute(dest)) {
@@ -1088,7 +1088,10 @@ export function createHubFetchHandler(deps: HubDeps) {
     }
     const requestedFolderName = typeof body.folderName === "string" ? body.folderName.trim() : "";
     if (requestedFolderName !== "" && !validCloneFolderName(requestedFolderName)) {
-      return json(400, { error: "checkout folder name must be a single folder name" });
+      return json(400, { error: "checkout folder name must be a single folder name", field: "folderName" });
+    }
+    if (!(await cloneSourceCanExist(url, path.resolve(dest)))) {
+      return json(400, { error: "This is not a Git address, and no repository was found on this machine under that name. Use an https or ssh address, or a folder's path.", field: "url" });
     }
     if (body.credentialId !== undefined && (typeof body.credentialId !== "string" || body.credentialId.trim() === "")) {
       return json(400, { error: "credentialId must be a non-empty string" });
