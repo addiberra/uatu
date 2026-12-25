@@ -5735,7 +5735,7 @@ html[data-ui-mode="touch"] .overview-details-toggle {
 }
 
 :is(.preview:not(.is-split), .preview-pane-rendered, .preview :where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble))
-  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .image-preview, .media-preview, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .new-workspace) {
+  > :not(:where(.sect0, .sect1, .sect2, .sect3, .sect4, .sect5, .sectionbody, #user-content-preamble), .mermaid, .image-preview, .media-preview, .uatu-source-pre, .uatu-diff-host, .uatu-diff-state, .commit-preview, .empty-message) {
   box-sizing: border-box;
   max-width: var(--prose-measure);
   margin-inline: auto;
@@ -5760,23 +5760,29 @@ html[data-ui-mode="touch"] .overview-details-toggle {
   min-height: 40vh;
 }
 
-.new-workspace {
+.empty-message {
   display: grid;
   justify-items: center;
   gap: 1rem;
   text-align: center;
 }
 
-.new-workspace p {
+.empty-message p {
   margin: 0;
   max-width: 28rem;
 }
 
-.new-workspace-actions {
+.empty-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.6rem;
+}
+
+/* It may carry a long file name. */
+.empty-actions button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Inline image preview. Centered, fits within the preview pane, retains its */
@@ -8047,7 +8053,7 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon):focu
   margin: 0;
 }
 
-:is(.uatu-diff-show-document, .new-workspace-actions button) {
+:is(.uatu-diff-show-document, .empty-actions button) {
   min-height: 32px;
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--border-medium);
@@ -8060,16 +8066,16 @@ html[data-ui-mode="touch"] :is(.view-segment, .preview-header .action-icon):focu
   cursor: pointer;
 }
 
-:is(.uatu-diff-show-document, .new-workspace-actions button):hover {
+:is(.uatu-diff-show-document, .empty-actions button):hover {
   border-color: var(--accent);
 }
 
-:is(.uatu-diff-show-document, .new-workspace-actions button):focus-visible {
+:is(.uatu-diff-show-document, .empty-actions button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .new-workspace-actions button) {
+html[data-ui-mode="touch"] :is(.uatu-diff-show-document, .empty-actions button) {
   min-height: var(--touch-target);
   font-size: max(0.82rem, var(--touch-label));
 }

@@ -8,7 +8,7 @@ import { hasLinkModifier } from "../shared/link-click";
 import { findDocumentById, findDocumentByRelativePath } from "../shell/storage";
 import { buildInPageAnchorUrl, clickedAnchor } from "./anchor-url";
 import { loadDocument } from "./mount";
-import { renderEmptyPreview } from "./empty";
+import { renderDocumentNotFound, renderEmptyPreview } from "./empty";
 import { renderSidebar } from "../sidebar/shell";
 import { syncFollowToggle } from "../shell/follow";
 import { pushSelection, scrollToFragment } from "../shell/history";
@@ -188,7 +188,7 @@ export function initCrossDocAnchorHandler() {
       setSessionUrl("push", null, resolved.pathname);
       syncFollowToggle();
       renderSidebar();
-      renderEmptyPreview("Document not found", `Document not found at ${relativePath}.`);
+      renderDocumentNotFound(relativePath);
       return;
     }
 

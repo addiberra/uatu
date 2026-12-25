@@ -175,7 +175,7 @@ test("direct-link to a doc outside the file-scoped session renders the single-fi
   await page.goto("/guides/setup.md");
 
   await expect(page.locator("#preview-title")).toHaveText("Single-file session");
-  await expect(page.locator("#preview-path")).toContainText("scoped to README.md");
+  await expect(page.locator("#preview")).toContainText("scoped to README.md");
   await expect(page.locator("#preview")).toHaveClass(/empty/);
 
   // Sidebar still shows only the scoped file.
@@ -250,8 +250,38 @@ test("popstate to a deleted document renders the document-not-found empty previe
   // popstate handler must fall through to the not-found empty preview.
   await page.goBack();
   await expect(page.locator("#preview-title")).toHaveText("Document not found");
-  await expect(page.locator("#preview-path")).toContainText("Document not found at README.md");
+  await expect(page.locator("#preview-path")).toHaveText("README.md");
   await expect(page.locator("#preview")).toHaveClass(/empty/);
+});
+
+test("an address without a document says so once and helps to look for it", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { extras: { "notes/moved.md": "# Moved\n", "index.md": "# Index\n\nSee moved.md for more.\n" } } });
+  await page.goto("/docs/moved.md");
+  await expect(page.locator("#preview-title")).toHaveText("Document not found");
+  await expect(page.locator("#preview-path")).toHaveText("docs/moved.md");
+  await expect(page.locator("#preview p")).toHaveText("There is no document at this path. It may have been moved, renamed or deleted.");
+
+  // Its text, in every file.
+  await page.getByRole("button", { name: "Search in files", exact: true }).and(page.locator("#preview button")).click();
+  await expect(page.locator("#search-query")).toHaveValue("moved.md");
+  await expect(page.locator('[data-pane-id="search"]')).toContainText("index.md");
+
+  // Its name, in the tree.
+  await page.getByRole("button", { name: "Find moved.md in Files" }).click();
+  await expect(page.locator("#files-query")).toHaveValue("moved.md");
+  await expect(page.locator("#files-query")).toBeFocused();
+  await expect(treeRow(page, "README.md")).toHaveCount(0);
+  await treeRow(page, "notes/moved.md").click();
+  await expect(page.locator("#preview-title")).toHaveText("Moved");
+});
+
+test("on a phone a missing document's name is looked for in the Files tab", async ({ page, request }) => {
+  await request.post("/__e2e/reset", { data: { extras: { "notes/moved.md": "# Moved\n" } } });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/docs/moved.md");
+  await page.locator("#preview button[data-find-file]").click();
+  await expect(page.locator("#files-query")).toHaveValue("moved.md");
+  await expect(treeRow(page, "notes/moved.md")).toBeVisible();
 });
 
 test("URL pathname percent-encodes path segments with spaces", async ({ page, request }) => {

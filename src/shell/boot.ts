@@ -8,7 +8,7 @@ import { appDocumentRelativePath, appUrl } from "../shared/app-url";
 import { findDocumentById, findDocumentByRelativePath, syncStateGeneration } from "./storage";
 import { loadDocument } from "../preview/mount";
 import { restoreTabPlace } from "../preview/tab-place";
-import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
+import { renderDocumentNotFound, renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setupTerminalPanel } from "../terminal/panel";
 import { initColorSchemeTracking } from "./theme";
@@ -92,6 +92,7 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   syncFilesPaneFilterControl();
 
   let directLinkMessage: { title: string; body: string } | null = null;
+  let notFoundPath: string | null = null;
   let explicitDocumentPath: string | null = null;
   const initialCommitPreview = commitPreviewParamsFromUrl();
   // A commit surface is not document resumption. Preserve browser-local
@@ -158,10 +159,7 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
       setSelectedId(null);
       if (!requestedDoc) setPendingDocumentPath(urlRelativePath);
       setPreviewMode({ kind: "empty" });
-      directLinkMessage = {
-        title: "Document not found",
-        body: `Document not found at ${urlRelativePath}.`,
-      };
+      notFoundPath = urlRelativePath;
     }
   }
 
@@ -197,6 +195,8 @@ export async function loadInitialState(onWorkspaceReady?: () => void) {
   const previewMode = appState.previewMode;
   if (previewMode.kind === "commit") {
     renderCommitPreview(previewMode);
+  } else if (notFoundPath !== null) {
+    renderDocumentNotFound(notFoundPath);
   } else if (directLinkMessage) {
     renderEmptyPreview(directLinkMessage.title, directLinkMessage.body);
   } else if (appState.selectedId) {

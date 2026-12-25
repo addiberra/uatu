@@ -14,7 +14,7 @@ import { signalActiveDocumentUpdated } from "../preview/file-facts-strip";
 import { documentDiffCache, forgetDocumentCache, learnEmbeddedImages, loadDocument, refreshPreviewImages } from "../preview/mount";
 import { embeddedImageMembership, type EmbeddedImageMembership } from "../preview/embedded-images";
 import { applyDiffForActiveDocument, diffInputsMoved, dropStaleDiffs, forgetAllDiffs } from "../preview/diff";
-import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
+import { renderDocumentNotFound, renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar, renderSidebarPatch } from "../sidebar/shell";
 import { documentIndex, resetDocumentIndex, documentRevisionKey } from "./document-state";
 import { enrichDocumentFacts, forgetDocumentFacts } from "../preview/facts-enrichment";
@@ -117,9 +117,8 @@ function scopesEqual(left: StatePayload["scope"], right: StatePayload["scope"]):
 function renderPendingDocument(): boolean {
   const path = getPendingDocumentPath();
   if (!path) return false;
-  const complete = appState.discovery.status === "ready";
-  renderEmptyPreview(complete ? "Document not found" : "Document indexing",
-    complete ? `Document not found at ${path}.` : `Waiting for indexing to resolve ${path}.`);
+  if (appState.discovery.status === "ready") renderDocumentNotFound(path);
+  else renderEmptyPreview("Document indexing", `Waiting for indexing to resolve ${path}.`);
   return true;
 }
 

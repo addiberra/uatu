@@ -12,7 +12,7 @@ import { carryNotificationTarget } from "../chat/notification-navigation";
 import { findDocumentById, findDocumentByRelativePath } from "./storage";
 import { loadDocument } from "../preview/mount";
 import { restoreDocumentScroll } from "../preview/scroll-memory";
-import { renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
+import { renderDocumentNotFound, renderEmptyPreview, renderNoDocumentPreview } from "../preview/empty";
 import { renderSidebar } from "../sidebar/shell";
 import { setFollowEnabled, syncFollowToggle } from "./follow";
 import { defaultDocumentId, isPreviewableFile } from "../shared/types";
@@ -258,6 +258,6 @@ export function attachPopstateHandler() {
     setSelectedId(null);
     setPreviewMode({ kind: "empty" });
     renderSidebar();
-    renderEmptyPreview("Document not found", `Document not found at ${urlRelativePath}.`);
+    renderDocumentNotFound(urlRelativePath);
   });
 }
