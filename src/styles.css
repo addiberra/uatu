@@ -7466,6 +7466,17 @@ html[data-chat-code-nowrap] .chat-assistant-content pre:not(.chat-visual *) > co
   border-color: var(--danger);
 }
 
+/* Not by its colour alone: the drawing says the result too. */
+.action-icon .copy-result,
+.action-icon:is(.is-copied, .is-failed) > svg {
+  display: none;
+}
+
+.action-icon.is-copied > .copy-result-copied,
+.action-icon.is-failed > .copy-result-failed {
+  display: block;
+}
+
 /* Outline panel — a non-modal rail docked on the right of the
    preview area. The document reflows beside it (see the gutter rule below) so
    it never covers text, and it never traps focus. Closed by default via the

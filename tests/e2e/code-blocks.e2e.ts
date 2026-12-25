@@ -25,8 +25,15 @@ test("a code file is copied by the header's Copy, the only one it has", async ({
   await expect(page.locator("#preview .code-copy")).toHaveCount(0);
 
   const copyButton = page.locator("#copy-source-action");
+  const drawing = copyButton.locator("svg:visible");
+  const usual = await drawing.innerHTML();
   await copyButton.click();
   await expect(copyButton).toHaveClass(/is-copied/);
+  // The result is a drawing of its own and is told, not a colour alone.
+  await expect(drawing).toHaveClass(/copy-result-copied/);
+  await expect(page.locator("#copy-status")).toHaveText("Copied to clipboard");
+  await expect(copyButton).not.toHaveClass(/is-copied/);
+  expect(await drawing.innerHTML()).toBe(usual);
 
   const clipboard = await readClipboardMock(page);
   expect(clipboard).toBe("key: value\nport: 4321\n");

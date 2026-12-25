@@ -30,6 +30,7 @@ import { presentationLocalStorage } from "../shell/presentation-storage";
 import { tabBarBottomInset } from "../shell/tab-bar";
 import { copySourceButton, outlineToggleButton } from "./header";
 import { showPane } from "./both-panes";
+import { announceCopy } from "./code-block";
 import { outlineWouldSqueezeColumns } from "./layout";
 import { showHeadingSource } from "./link-scroll";
 import { collectHeadings, spyTriggerOffset, type OutlineHeading } from "./outline-headings";
@@ -909,23 +910,21 @@ async function handleCopySource(): Promise<void> {
     scratch.innerHTML = payload.html ?? "";
     const text = scratch.textContent ?? "";
     const copied = await writeClipboardText(text);
-    flashActionIcon(copySourceButton, copied ? "is-copied" : "is-failed");
+    flashCopied(copied);
   } catch {
-    flashActionIcon(copySourceButton, "is-failed");
+    flashCopied(false);
   }
 }
 
-let flashTimeoutId: number | null = null;
+let flashTimeoutId: number | undefined;
 
-function flashActionIcon(button: HTMLButtonElement, modifier: string): void {
-  button.classList.add(modifier);
-  if (flashTimeoutId !== null) {
-    window.clearTimeout(flashTimeoutId);
-  }
-  flashTimeoutId = window.setTimeout(() => {
-    button.classList.remove("is-copied", "is-failed");
-    flashTimeoutId = null;
-  }, 1200);
+/** The button's drawing says for a moment how the copy went, and a status region tells it. */
+function flashCopied(copied: boolean): void {
+  copySourceButton.classList.toggle("is-copied", copied);
+  copySourceButton.classList.toggle("is-failed", !copied);
+  announceCopy(copied);
+  window.clearTimeout(flashTimeoutId);
+  flashTimeoutId = window.setTimeout(() => copySourceButton.classList.remove("is-copied", "is-failed"), 1500);
 }
 
 // Boot-time wiring for the action bar's click handlers and the global Escape
