@@ -518,7 +518,7 @@ test.describe("touch tab navigation", () => {
     // Files' header is the boundary under Change Overview: drag it down for
     // a taller Change Overview than the short window can give it.
     const filesHeader = page.locator('[data-pane-id="files"] .pane-header');
-    await (await startDrag(page, filesHeader, 140)).release();
+    await (await startDrag(page, filesHeader, 200)).release();
     await page.setViewportSize({ width: 1194, height: 800 });
     await expect.poll(async () => (await measurePanes(page))["change-overview"]!.height).toBeLessThan(250);
     const fitted = await measurePanes(page);
